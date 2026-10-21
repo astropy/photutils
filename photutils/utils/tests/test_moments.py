@@ -21,6 +21,7 @@ from photutils.utils._moments import (PIXEL_VARIANCE, PSD_RTOL,
                                       floor_covariance_eigvals, image_moments,
                                       inertia_tensor_from_moments,
                                       is_invalid_covariance,
+                                      is_invalid_xy_covariance,
                                       is_singular_covariance, major_axis_angle,
                                       orientation_from_covariance,
                                       pixel_to_sky_covariance,
@@ -492,6 +493,104 @@ class TestIsInvalidCovariance:
         reg = regularize_covariance(covar, determinant=det)
         assert 0 < np.count_nonzero(invalid) < len(det)
         assert_equal(np.isnan(reg).all(axis=(1, 2)), invalid)
+
+
+class TestIsInvalidXYCovariance:
+    """
+    Tests for is_invalid_xy_covariance.
+    """
+
+    def test_bound(self):
+        """
+        Test that only a covariance beyond the bound is flagged.
+
+        A covariance at the bound (a correlation of +1 or -1) is valid,
+        as is one that exceeds the bound by less than the tolerance.
+        """
+        x_err = np.full(7, 0.1)
+        y_err = np.full(7, 0.2)
+        bound = 0.1 * 0.2
+        xy_cov = np.array([0.0, 0.5 * bound, bound, -bound,
+                           bound * (1.0 + 0.5 * PSD_RTOL), 1.1 * bound,
+                           -1.1 * bound])
+        mask = is_invalid_xy_covariance(x_err, y_err, xy_cov)
+        assert mask.dtype == bool
+        assert_equal(mask, [False, False, False, False, False, True, True])
+
+    def test_zero_error(self):
+        """
+        Test that a zero error allows only a covariance at the level of
+        the rounding of the other variance.
+        """
+        x_err = np.array([0.0, 0.0, 0.0])
+        y_err = np.array([0.2, 0.2, 0.2])
+        xy_cov = np.array([0.0, 1.0e-9, 1.0e-6])
+        mask = is_invalid_xy_covariance(x_err, y_err, xy_cov)
+        assert_equal(mask, [False, False, True])
+
+    def test_rtol(self):
+        """
+        Test that the tolerance of the bound can be relaxed for values
+        of lower precision.
+        """
+        x_err = np.full(3, 0.1)
+        y_err = np.full(3, 0.2)
+        bound = 0.1 * 0.2
+        xy_cov = bound * np.array([1.0 + 1.0e-9, 1.0 + 1.0e-5, 1.1])
+        mask = is_invalid_xy_covariance(x_err, y_err, xy_cov)
+        assert_equal(mask, [True, True, True])
+        mask = is_invalid_xy_covariance(x_err, y_err, xy_cov, rtol=1.0e-7)
+        assert_equal(mask, [False, True, True])
+
+    def test_nonfinite(self):
+        """
+        Test that a NaN error or covariance is never flagged and that
+        infinite or huge errors give no warning.
+        """
+        x_err = np.array([np.nan, 0.1, 0.1, np.inf, 1.0e200])
+        y_err = np.array([0.2, np.nan, 0.2, np.inf, 1.0e200])
+        xy_cov = np.array([0.01, 0.01, np.nan, np.inf, 1.0e300])
+        mask = is_invalid_xy_covariance(x_err, y_err, xy_cov)
+        assert not np.any(mask)
+
+    def test_scalar(self):
+        """
+        Test scalar inputs.
+        """
+        assert not is_invalid_xy_covariance(0.1, 0.2, 0.01)
+        assert is_invalid_xy_covariance(0.1, 0.2, 0.03)
+
+    def test_rotated_rank1(self):
+        """
+        Test that a rank-1 covariance rotated close to an axis is not
+        flagged.
+
+        The elements of a rotated matrix carry a rounding error that
+        is relative to its trace. That error is much larger than the
+        product of the errors allows when one error is small, so the
+        covariance exceeds the exact bound for many of the matrices.
+        """
+        rng = np.random.default_rng(0)
+        n_matrices = 2000
+        direction = rng.uniform(0.0, 2.0 * np.pi, n_matrices)
+        vector = (rng.uniform(0.1, 10.0, n_matrices)
+                  * np.array([np.cos(direction), np.sin(direction)]))
+        covariance = vector.T[:, :, np.newaxis] * vector.T[:, np.newaxis, :]
+
+        # Rotate each matrix to within 0.02 rad of the x or y axis
+        tilt = (rng.uniform(0.001, 0.02, n_matrices)
+                * rng.choice([-1.0, 1.0], n_matrices)
+                + rng.choice([0.0, 0.5 * np.pi], n_matrices))
+        cos = np.cos(tilt - direction)
+        sin = np.sin(tilt - direction)
+        rotation = np.array([[cos, -sin], [sin, cos]]).transpose(2, 0, 1)
+        covariance = rotation @ covariance @ rotation.transpose(0, 2, 1)
+
+        x_err = np.sqrt(covariance[:, 0, 0])
+        y_err = np.sqrt(covariance[:, 1, 1])
+        xy_cov = covariance[:, 0, 1]
+        assert np.count_nonzero(np.abs(xy_cov) > x_err * y_err) > 100
+        assert not np.any(is_invalid_xy_covariance(x_err, y_err, xy_cov))
 
 
 class TestFloorCovarianceEigvals:

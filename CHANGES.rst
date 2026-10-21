@@ -184,6 +184,15 @@ New Features
     pixel and sky error covariance matrices of the centroid positions
     and their off-diagonal covariance terms. [#2594]
 
+- ``photutils.utils``
+
+  - Added a ``pixel_to_sky_covariance`` function to convert the
+    covariance matrices of pixel positions (e.g., from centroiding
+    or PSF fitting) to the covariance matrices of the sky positions,
+    ordered along the longitude and latitude directions of the
+    celestial frame of the WCS, using the local WCS Jacobian at each
+    position. [#2604]
+
 Bug Fixes
 ^^^^^^^^^
 

@@ -25,13 +25,10 @@ from photutils.utils._wcs_helpers import (compute_pixel_to_sky_jacobians,
                                           sky_to_pixel_mean_scale,
                                           sky_to_pixel_svd_scales,
                                           validate_wcs)
-from photutils.utils.tests.wcs_test_helpers import (INVALID_WCS_PARAMS,
-                                                    SIP_THREAD_UNSAFE,
-                                                    SIP_WCS_PARAM,
-                                                    WCS_CDELT_ARCSEC,
-                                                    WCS_CENTER, CountingWCS,
-                                                    make_cube_wcs,
-                                                    make_sip_wcs)
+from photutils.utils.tests.wcs_test_helpers import (
+    INVALID_WCS_PARAMS, SIP_THREAD_UNSAFE, SIP_WCS_PARAM, WCS_CDELT_ARCSEC,
+    WCS_CENTER, CountingWCS, make_coupled_cube_slice_wcs, make_cube_wcs,
+    make_frameless_gwcs, make_sip_wcs)
 
 # WCS centers that historically broke the flat-sky finite-difference
 # Jacobian and SVD shape conversions:
@@ -121,18 +118,6 @@ def sheared_wcs():
     A sheared TAN WCS (see ``_make_sheared_wcs``).
     """
     return _make_sheared_wcs()
-
-
-@pytest.fixture
-def wcs(request):
-    """
-    The WCS fixture named by an indirect ``wcs`` parameter.
-
-    The named fixture is resolved here, during setup on the main
-    thread, because ``request.getfixturevalue`` is not thread-safe
-    inside a test body run by pytest-run-parallel.
-    """
-    return request.getfixturevalue(request.param)
 
 
 class TestMeanScale:
@@ -1438,27 +1423,58 @@ class TestFrameRotation:
         assert (rotation == 0.0) == isinstance(frame_instance, ICRS)
 
 
-class TestValidateWCS:
+class TestGetCelestialAxisIndices:
     """
-    Tests for the validation of a WCS input.
+    Tests for get_celestial_axis_indices.
     """
 
-    def test_fits_wcs(self, simple_wcs, swapped_wcs):
-        validate_wcs(simple_wcs)
-        validate_wcs(swapped_wcs)
+    def test_axis_order(self, simple_wcs, swapped_wcs):
+        """
+        Test that the indices follow the axis order of the WCS.
+        """
         assert get_celestial_axis_indices(simple_wcs) == (0, 1)
         assert get_celestial_axis_indices(swapped_wcs) == (1, 0)
 
+    def test_high_level_wrapper(self, swapped_wcs):
+        """
+        Test a WCS behind a high-level wrapper.
+        """
+        wcs = HighLevelWCSWrapper(swapped_wcs)
+        assert get_celestial_axis_indices(wcs) == (1, 0)
+
     @pytest.mark.skipif(not HAS_GWCS, reason='gwcs is required')
     def test_gwcs(self):
-        wcs = make_gwcs((20, 20))
-        validate_wcs(wcs)
-        validate_wcs(HighLevelWCSWrapper(wcs))
+        """
+        Test a gwcs.
+        """
+        assert get_celestial_axis_indices(make_gwcs((10, 10))) == (0, 1)
+
+    @pytest.mark.parametrize('ctype', [('FREQ', 'STOKES'),
+                                       ('RA---TAN', 'DEC--TAN', 'FREQ')])
+    def test_invalid(self, ctype):
+        """
+        Test that a WCS without celestial axes, or with a world axis
+        besides the celestial ones, raises an error.
+        """
+        wcs = APWCS(naxis=len(ctype))
+        wcs.wcs.ctype = ctype
+        match = 'wcs must have exactly one celestial longitude axis'
+        with pytest.raises(ValueError, match=match):
+            get_celestial_axis_indices(wcs)
+
+    def test_frameless_gwcs(self):
+        """
+        Test that a gwcs whose coordinate frames are given only by
+        name, which cannot describe its world axes, raises an error.
+        """
+        match = 'wcs must have exactly one celestial longitude axis'
+        with pytest.raises(ValueError, match=match):
+            get_celestial_axis_indices(make_frameless_gwcs())
 
     @pytest.mark.skipif(not HAS_GWCS, reason='gwcs is required')
     def test_gwcs_without_output_frame(self):
         """
-        Test that a gwcs whose output frame is None is rejected.
+        Test that a gwcs whose output frame is None raises an error.
 
         gwcs 1.0.3 and earlier report None for an output frame that is
         given only by name. The gwcs here is otherwise celestial, so
@@ -1476,9 +1492,27 @@ class TestValidateWCS:
             forward_transform=celestial_wcs.forward_transform,
             input_frame=celestial_wcs.input_frame,
             output_frame=celestial_wcs.output_frame)
-        match = 'exactly one celestial longitude axis'
+        match = 'wcs must have exactly one celestial longitude axis'
         with pytest.raises(ValueError, match=match):
-            validate_wcs(wcs)
+            get_celestial_axis_indices(wcs)
+
+
+class TestValidateWCS:
+    """
+    Tests for the validation of a WCS input.
+    """
+
+    def test_fits_wcs(self, simple_wcs, swapped_wcs):
+        validate_wcs(simple_wcs)
+        validate_wcs(swapped_wcs)
+        assert get_celestial_axis_indices(simple_wcs) == (0, 1)
+        assert get_celestial_axis_indices(swapped_wcs) == (1, 0)
+
+    @pytest.mark.skipif(not HAS_GWCS, reason='gwcs is required')
+    def test_gwcs(self):
+        wcs = make_gwcs((20, 20))
+        validate_wcs(wcs)
+        validate_wcs(HighLevelWCSWrapper(wcs))
 
     def test_high_level_wrapper(self, simple_wcs):
         validate_wcs(HighLevelWCSWrapper(simple_wcs))
@@ -1508,3 +1542,28 @@ class TestValidateWCS:
         assert wcs.n_pixel_to_world == 0
         assert wcs.n_pixel_to_world_values == 0
         assert wcs.n_world_to_pixel == 0
+
+    def test_pixel_dimensions(self, simple_wcs):
+        """
+        Test that a WCS with celestial world axes must also have
+        exactly two pixel dimensions.
+        """
+        match = 'wcs must have exactly two pixel dimensions, but it has 3'
+        with pytest.raises(ValueError, match=match):
+            validate_wcs(make_cube_wcs())
+
+        wcs = SlicedLowLevelWCS(simple_wcs, (5, slice(None)))
+        match = 'wcs must have exactly two pixel dimensions, but it has 1'
+        with pytest.raises(ValueError, match=match):
+            validate_wcs(wcs, high_level=False)
+
+    def test_world_axes(self):
+        """
+        Test that a WCS with a world axis besides the two celestial
+        axes raises an error that names the number of world axes.
+        """
+        wcs = make_coupled_cube_slice_wcs()
+        assert wcs.pixel_n_dim == 2
+        match = 'wcs must have exactly two world axes, but it has 3'
+        with pytest.raises(ValueError, match=match):
+            validate_wcs(wcs, high_level=False)

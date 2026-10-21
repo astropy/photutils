@@ -288,6 +288,44 @@ def is_invalid_covariance(covariance, *, determinant):
                 | (covar_trace < 0))
 
 
+def is_invalid_xy_covariance(x_err, y_err, xy_cov, *, rtol=PSD_RTOL):
+    """
+    Return a mask of positions whose x-y covariance is larger than
+    their errors allow.
+
+    The covariance of two coordinates cannot exceed the product of
+    their 1-sigma errors in absolute value (a correlation of +1 or
+    -1). At that bound the determinant of the covariance matrix is
+    zero, but its computed value can be slightly negative from
+    rounding. As in `is_invalid_covariance`, the determinant is
+    treated as negative only if it is below ``-rtol`` times the squared
+    trace.
+
+    Parameters
+    ----------
+    x_err, y_err : `~numpy.ndarray`
+        The 1-sigma errors of the x and y coordinates.
+
+    xy_cov : `~numpy.ndarray`
+        The covariance of the x and y coordinates.
+
+    rtol : float, optional
+        The relative tolerance of the test. The default, ``PSD_RTOL``,
+        is for values computed in double precision.
+
+    Returns
+    -------
+    mask : `~numpy.ndarray`
+        The boolean mask. Positions with a NaN error or covariance are
+        never flagged.
+    """
+    # Ignore floating-point errors from nonfinite or huge errors
+    with np.errstate(over='ignore', invalid='ignore'):
+        var_x = x_err**2
+        var_y = y_err**2
+        return xy_cov**2 > var_x * var_y + rtol * (var_x + var_y)**2
+
+
 def is_singular_covariance(covariance, *, determinant):
     """
     Return a mask of sources whose raw covariance matrix is singular or
