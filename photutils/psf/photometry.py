@@ -1855,9 +1855,9 @@ class PSFPhotometry(_ModelImageMixin):
         return data_array, mask, error
 
     @staticmethod
-    def _check_nddata_kwargs(*, mask, error):
+    def _check_nddata_kwargs(*, mask, error, wcs):
         """
-        Reject explicit mask/error keywords for NDData inputs.
+        Reject explicit mask/error/wcs keywords for NDData inputs.
 
         Parameters
         ----------
@@ -1867,19 +1867,23 @@ class PSFPhotometry(_ModelImageMixin):
         error : 2D `~numpy.ndarray` or `None`
             The error keyword value passed to ``__call__``.
 
+        wcs : WCS object or `None`
+            The wcs keyword value passed to ``__call__``.
+
         Raises
         ------
         ValueError
-            If mask or error is not None.
+            If mask, error, or wcs is not None.
         """
-        if mask is not None or error is not None:
-            msg = ('The mask and error keywords must be None when '
-                   'data is an NDData instance. Define the mask and '
-                   'uncertainty in the NDData object instead.')
+        if mask is not None or error is not None or wcs is not None:
+            msg = ('The mask, error, and wcs keywords must be None when '
+                   'data is an NDData instance. Define the mask, '
+                   'uncertainty, and wcs in the NDData object instead.')
             raise ValueError(msg)
 
     @_create_call_docstring(iterative=False)
-    def __call__(self, data, *, mask=None, error=None, init_params=None):
+    def __call__(self, data, *, mask=None, error=None, init_params=None,
+                 wcs=None):
         # Reset state from previous runs
         self._reset_results()
 
@@ -1891,7 +1895,8 @@ class PSFPhotometry(_ModelImageMixin):
         try:
             # Handle NDData input
             if isinstance(data, NDData):
-                self._check_nddata_kwargs(mask=mask, error=error)
+                self._check_nddata_kwargs(mask=mask, error=error, wcs=wcs)
+                wcs = data.wcs
                 data, mask, error = self._coerce_nddata(data)
 
             data, mask = split_masked_array(data, mask)
@@ -1913,15 +1918,21 @@ class PSFPhotometry(_ModelImageMixin):
 
             # Assemble the final results table
             # Note: _assemble_results_table handles _state cleanup
-            self.results = self._assemble_results_table(
+            results = self._assemble_results_table(
                 init_params, fit_params, data.shape)
+            if wcs is not None:
+                self._results_assembler.add_sky_columns(results, wcs)
 
             # Reorder fit_info to match the results table rows, which
             # are sorted by the id column during table assembly
             row_map = {src_id: idx
                        for idx, src_id in enumerate(init_params['id'])}
             self.fit_info = [self.fit_info[row_map[src_id]]
-                             for src_id in self.results['id']]
+                             for src_id in results['id']]
+
+            # The results are set last so that they stay unset if any
+            # step above fails.
+            self.results = results
 
         except Exception:
             # Ensure state cleanup even if an exception occurs
@@ -1954,12 +1965,15 @@ class PSFPhotometry(_ModelImageMixin):
         if self.results is None:
             return None
 
+        # The error columns are selected by name because the sky
+        # position errors also end with "_err".
+        err_colnames = self._param_mapper.err_colnames.values()
         tbl = QTable()
         for col_name in self.results.colnames:
             if (col_name == 'id'
                     or (col_name.endswith('_fit')
                         and col_name not in self._NON_PARAM_FIT_COLS)
-                    or col_name.endswith('_err')):
+                    or col_name in err_colnames):
                 tbl[col_name] = self.results[col_name]
 
         return tbl

@@ -25,7 +25,9 @@ from photutils.utils._deprecation import (DeprecatedColumnQTable,
                                           deprecated_renamed_argument)
 from photutils.utils._flags import update_flag_docstring
 from photutils.utils._misc import _get_meta
+from photutils.utils._moments import is_invalid_xy_covariance
 from photutils.utils._overlap import overlap_slices
+from photutils.utils.wcs import pixel_to_sky_covariance
 
 from .flags import PSF_FLAGS
 
@@ -1277,6 +1279,62 @@ class PSFResultsAssembler:
             if (param_cov := info.get('param_cov')) is not None:
                 xy_cov[i] = param_cov[x_index, y_index]
         return xy_cov
+
+    def add_sky_columns(self, results_tbl, wcs):
+        """
+        Add the sky positions and their errors to a results table.
+
+        The ``sky_position``, ``sky_position_lon_err``,
+        ``sky_position_lat_err``, and
+        ``sky_position_err_covariance_lon_lat`` columns are appended to
+        the table. The sky errors and their covariance are computed
+        from the ``x_err``, ``y_err``, and
+        ``position_err_covariance_xy`` columns with
+        `~photutils.utils.pixel_to_sky_covariance`.
+
+        Parameters
+        ----------
+        results_tbl : `~astropy.table.QTable`
+            The results table, which is modified in place.
+
+        wcs : WCS object
+            The world coordinate system (WCS) transformation of the
+            data.
+        """
+        mapper = self.param_mapper
+        x_fit = np.asarray(results_tbl[mapper.fit_colnames['x']], dtype=float)
+        y_fit = np.asarray(results_tbl[mapper.fit_colnames['y']], dtype=float)
+        x_err = np.asarray(results_tbl[mapper.err_colnames['x']], dtype=float)
+        y_err = np.asarray(results_tbl[mapper.err_colnames['y']], dtype=float)
+        xy_cov = np.asarray(results_tbl['position_err_covariance_xy'],
+                            dtype=float)
+
+        # A fitter covariance matrix that is not positive semidefinite
+        # can have an x-y covariance larger in absolute value than
+        # x_err * y_err. Its sky errors are undefined, so they are set
+        # to NaN instead of raising an error.
+        invalid_cov = is_invalid_xy_covariance(x_err, y_err, xy_cov)
+        xy_cov = np.where(invalid_cov, np.nan, xy_cov)
+
+        # Ignore floating-point errors from nonfinite or huge errors,
+        # which give NaN sky errors.
+        with np.errstate(over='ignore', invalid='ignore'):
+            var_x = x_err**2
+            var_y = y_err**2
+
+        pixel_covariance = np.empty((len(x_fit), 2, 2))
+        pixel_covariance[:, 0, 0] = var_x
+        pixel_covariance[:, 1, 1] = var_y
+        pixel_covariance[:, 0, 1] = xy_cov
+        pixel_covariance[:, 1, 0] = xy_cov
+        sky_covariance = pixel_to_sky_covariance(wcs, x_fit, y_fit,
+                                                 pixel_covariance)
+
+        results_tbl['sky_position'] = wcs.pixel_to_world(x_fit, y_fit)
+        results_tbl['sky_position_lon_err'] = np.sqrt(sky_covariance[:, 0, 0])
+        results_tbl['sky_position_lat_err'] = np.sqrt(sky_covariance[:, 1, 1])
+        results_tbl['sky_position_err_covariance_lon_lat'] = (
+            sky_covariance[:, 0, 1])
 
     def param_errors_to_table(self, fit_param_errs, data_unit):
         """

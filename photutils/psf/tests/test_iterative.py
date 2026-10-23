@@ -9,6 +9,7 @@ import warnings
 import astropy.units as u
 import numpy as np
 import pytest
+from astropy.coordinates import SkyCoord
 from astropy.modeling.fitting import TRFLSQFitter
 from astropy.modeling.models import Const2D, Gaussian2D
 from astropy.nddata import NDData, StdDevUncertainty
@@ -17,12 +18,13 @@ from astropy.utils.exceptions import AstropyUserWarning
 from numpy.testing import assert_allclose, assert_equal
 
 from photutils.background import LocalBackground, MMMBackground
-from photutils.datasets import make_model_image, make_noise_image
+from photutils.datasets import make_model_image, make_noise_image, make_wcs
 from photutils.detection import DAOStarFinder
 from photutils.psf import (CircularGaussianPRF, GaussianPRF,
                            IterativePSFPhotometry, SourceGrouper,
                            make_psf_model_image)
 from photutils.psf.flags import decode_psf_flags
+from photutils.utils import pixel_to_sky_covariance
 from photutils.utils.exceptions import (NoDetectionsWarning,
                                         PhotutilsDeprecationWarning)
 
@@ -1096,3 +1098,79 @@ def test_xy_cov(rotated_psf_data, mode):
     corr = (phot['position_err_covariance_xy']
             / (phot['x_err'] * phot['y_err']))
     assert np.all(corr < -0.3)
+
+
+SKY_COLNAMES = ['sky_position', 'sky_position_lon_err',
+                'sky_position_lat_err',
+                'sky_position_err_covariance_lon_lat']
+
+
+def make_rotated_psfphot(psf_model, mode):
+    """
+    Make an `IterativePSFPhotometry` object for the ``rotated_psf_data``
+    image, whose finder returns the third source once.
+    """
+    return IterativePSFPhotometry(
+        psf_model, (7, 7), finder=make_one_shot_finder(50.0, 50.0),
+        grouper=SourceGrouper(min_separation=5), aperture_radius=4,
+        mode=mode, maxiters=3, sub_shape=(15, 15))
+
+
+@pytest.mark.parametrize('mode', ['new', 'all'])
+def test_wcs(rotated_psf_data, mode):
+    """
+    Test that the sky position columns are added to the results of
+    every iteration when a WCS is input.
+    """
+    psf_model, data, error, init_params = rotated_psf_data
+    wcs = make_wcs(data.shape)
+
+    psfphot = make_rotated_psfphot(psf_model, mode)
+    phot0 = psfphot(data, error=error, init_params=init_params)
+    psfphot = make_rotated_psfphot(psf_model, mode)
+    phot = psfphot(data, error=error, init_params=init_params, wcs=wcs)
+
+    assert phot.colnames == [*phot0.colnames, *SKY_COLNAMES]
+    assert_equal(phot['iter_detected'], [1, 1, 2])
+    assert isinstance(phot['sky_position'], SkyCoord)
+    expected = wcs.pixel_to_world(phot['x_fit'], phot['y_fit'])
+    assert_allclose(phot['sky_position'].ra.deg, expected.ra.deg)
+    assert_allclose(phot['sky_position'].dec.deg, expected.dec.deg)
+    covariance = np.empty((len(phot), 2, 2))
+    covariance[:, 0, 0] = phot['x_err']**2
+    covariance[:, 1, 1] = phot['y_err']**2
+    covariance[:, 0, 1] = phot['position_err_covariance_xy']
+    covariance[:, 1, 0] = phot['position_err_covariance_xy']
+    sky_cov = pixel_to_sky_covariance(wcs, phot['x_fit'], phot['y_fit'],
+                                      covariance)
+    assert_allclose(phot['sky_position_lon_err'], np.sqrt(sky_cov[:, 0, 0]))
+    assert_allclose(phot['sky_position_lat_err'], np.sqrt(sky_cov[:, 1, 1]))
+    assert_allclose(phot['sky_position_err_covariance_lon_lat'],
+                    sky_cov[:, 0, 1])
+    for result in psfphot.fit_results:
+        assert result.results.colnames[-4:] == SKY_COLNAMES
+
+
+@pytest.mark.parametrize('mode', ['new', 'all'])
+def test_wcs_nddata(rotated_psf_data, mode):
+    """
+    Test that the WCS of an NDData input gives the same sky position
+    columns as the ``wcs`` keyword, and that the keyword must not be
+    set with an NDData input.
+    """
+    psf_model, data, error, init_params = rotated_psf_data
+    wcs = make_wcs(data.shape)
+
+    psfphot = make_rotated_psfphot(psf_model, mode)
+    phot = psfphot(data, error=error, init_params=init_params, wcs=wcs)
+
+    psfphot = make_rotated_psfphot(psf_model, mode)
+    nddata = NDData(data, uncertainty=StdDevUncertainty(error), wcs=wcs)
+    phot2 = psfphot(nddata, init_params=init_params)
+    assert phot2.colnames == phot.colnames
+    for colname in SKY_COLNAMES[1:]:
+        assert_allclose(phot2[colname], phot[colname])
+
+    match = 'must be None when data is an NDData instance'
+    with pytest.raises(ValueError, match=match):
+        psfphot(nddata, init_params=init_params, wcs=wcs)

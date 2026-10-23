@@ -148,6 +148,15 @@ New Features
     ``IterativePSFPhotometry`` now have a ``position_err_covariance_xy``
     column with the covariance of the fitted x and y positions. [#2604]
 
+  - ``PSFPhotometry`` and ``IterativePSFPhotometry`` now accept a
+    ``wcs`` keyword, which is also taken from the ``wcs`` attribute of
+    an ``NDData`` input. The WCS must be a two-dimensional celestial
+    WCS. If a WCS is input, the results table includes ``sky_position``,
+    ``sky_position_lon_err``, ``sky_position_lat_err``, and
+    ``sky_position_err_covariance_lon_lat`` columns with the sky
+    positions of the fitted sources, their errors, and the covariance of
+    the errors. [#2604]
+
 - ``photutils.segmentation``
 
   - Added a ``segment_flux_area`` property to ``SourceCatalog``, the
