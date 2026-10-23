@@ -144,6 +144,10 @@ New Features
     large detector coordinates with ``astropy`` versions before 7.2.3.
     [#2602]
 
+  - The results tables of ``PSFPhotometry`` and
+    ``IterativePSFPhotometry`` now have a ``position_err_covariance_xy``
+    column with the covariance of the fitted x and y positions. [#2604]
+
 - ``photutils.segmentation``
 
   - Added a ``segment_flux_area`` property to ``SourceCatalog``, the

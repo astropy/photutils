@@ -992,6 +992,7 @@ class PSFPhotometry(_ModelImageMixin):
             'fit_param_errs': None,
             'fit_error_indices': None,
             'fitted_models_table': None,
+            'position_err_covariance_xy': None,
             'n_pixels_fit': None,
             'group_size': None,
             'invalid_reasons': None,
@@ -1716,6 +1717,8 @@ class PSFPhotometry(_ModelImageMixin):
         # Store results in state for other methods that need them
         self._state['fit_error_indices'] = fit_error_indices
         self._state['fitted_models_table'] = fitted_models_table
+        xy_cov = self._results_assembler.get_xy_covariances(self.fit_info)
+        self._state['position_err_covariance_xy'] = xy_cov
 
         return fit_params
 

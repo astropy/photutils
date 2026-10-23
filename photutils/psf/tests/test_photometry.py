@@ -3864,3 +3864,185 @@ def test_read_only_inputs(dtype, grouped):
         assert_equal(res, exp)
     for arr, original in zip(arrays, originals, strict=True):
         assert_equal(arr, original)
+
+
+def _fit_info_xy_cov(psf_model, fit_info):
+    """
+    Return the x-y position covariance of each source from its
+    ``fit_info`` parameter covariance matrix.
+    """
+    fitted = [name for name in psf_model.param_names
+              if not psf_model.fixed[name]]
+    x_index = fitted.index(getattr(psf_model, 'x_name', 'x_0'))
+    y_index = fitted.index(getattr(psf_model, 'y_name', 'y_0'))
+    return np.array([info['param_cov'][x_index, y_index]
+                     for info in fit_info])
+
+
+class TestXYCovariance:
+    """
+    Test the ``position_err_covariance_xy`` column of the PSF photometry
+    results.
+    """
+
+    @staticmethod
+    def make_data(psf_model):
+        data, true_params = make_psf_model_image((101, 101), psf_model, 10,
+                                                 model_shape=(15, 15),
+                                                 flux=(500, 700),
+                                                 min_separation=15, seed=0)
+        sigma = 0.9
+        data += make_noise_image(data.shape, mean=0, stddev=sigma, seed=0)
+        error = np.full(data.shape, sigma)
+        init_params = Table({'x': true_params['x_0'],
+                             'y': true_params['y_0']})
+        return data, error, init_params
+
+    @pytest.mark.parametrize(('psf_model', 'corr_range'), [
+        (CircularGaussianPRF(flux=1, fwhm=2.7), (-0.1, 0.1)),
+        (GaussianPRF(flux=1, x_fwhm=2.0, y_fwhm=4.0, theta=30.0),
+         (-0.7, -0.3)),
+    ])
+    def test_matches_fit_info(self, psf_model, corr_range):
+        data, error, init_params = self.make_data(psf_model)
+        psfphot = PSFPhotometry(psf_model, (7, 7), aperture_radius=4)
+        phot = psfphot(data, error=error, init_params=init_params)
+
+        assert phot.colnames[-1] == 'position_err_covariance_xy'
+        assert not isinstance(phot['position_err_covariance_xy'], u.Quantity)
+        assert_allclose(phot['position_err_covariance_xy'],
+                        _fit_info_xy_cov(psf_model, psfphot.fit_info),
+                        rtol=0, atol=0)
+
+        corr = (phot['position_err_covariance_xy']
+                / (phot['x_err'] * phot['y_err']))
+        assert np.all(corr > corr_range[0])
+        assert np.all(corr < corr_range[1])
+
+    def test_grouped_unsorted_ids(self):
+        """
+        Test that each source of a group gets the covariance of its
+        own x and y positions and that the column follows the rows of
+        the results table, which is sorted by ``id``.
+        """
+        psf_model = GaussianPRF(flux=1, x_fwhm=2.0, y_fwhm=4.0, theta=30.0)
+        data, true_params = make_psf_model_image((101, 101), psf_model, 25,
+                                                 model_shape=(15, 15),
+                                                 flux=(500, 700),
+                                                 min_separation=5, seed=0)
+        sigma = 0.9
+        data += make_noise_image(data.shape, mean=0, stddev=sigma, seed=0)
+        error = np.full(data.shape, sigma)
+        init_params = Table({'x': true_params['x_0'],
+                             'y': true_params['y_0']})
+        psfphot = PSFPhotometry(psf_model, (7, 7), aperture_radius=4,
+                                grouper=SourceGrouper(min_separation=12))
+        phot0 = psfphot(data, error=error, init_params=init_params)
+
+        ids = np.random.default_rng(1).permutation(len(init_params)) + 1
+        init_params['id'] = ids
+        phot = psfphot(data, error=error, init_params=init_params)
+        assert_equal(phot['id'], np.arange(len(phot)) + 1)
+        assert np.count_nonzero(phot['group_size'] > 1) > 10
+
+        # The rows of the fit_info attribute match the rows of the
+        # results table.
+        xy_cov = phot['position_err_covariance_xy']
+        assert_allclose(xy_cov, _fit_info_xy_cov(psf_model, psfphot.fit_info),
+                        rtol=0, atol=0)
+
+        # The source with a given id has the covariance it had before
+        # the ids were shuffled.
+        assert_allclose(xy_cov, phot0['position_err_covariance_xy'][
+            np.argsort(ids)], rtol=1e-10)
+
+        # The sources of a group must not share the covariance of one
+        # of them. Each covariance is that of the PSF orientation.
+        assert len(np.unique(xy_cov)) == len(phot)
+        corr = xy_cov / (phot['x_err'] * phot['y_err'])
+        assert np.all(corr > -0.8)
+        assert np.all(corr < -0.2)
+
+    def test_units(self):
+        psf_model = GaussianPRF(flux=1, x_fwhm=2.0, y_fwhm=4.0, theta=30.0)
+        data, error, init_params = self.make_data(psf_model)
+        psfphot = PSFPhotometry(psf_model, (7, 7), aperture_radius=4)
+        phot = psfphot(data, error=error, init_params=init_params)
+        photu = psfphot(data << u.Jy, error=error << u.Jy,
+                        init_params=init_params)
+        assert not isinstance(photu['position_err_covariance_xy'], u.Quantity)
+        assert_allclose(photu['position_err_covariance_xy'],
+                        phot['position_err_covariance_xy'])
+
+    def test_model_aliases(self, test_data):
+        """
+        Test a compound model whose x and y parameters are not the
+        first fitted parameters and are named by the ``x_name`` and
+        ``y_name`` attributes.
+        """
+        data, error, _ = test_data
+        psf_model = Const2D(1.0) * Gaussian2D(x_stddev=1.2, y_stddev=1.2)
+        psf_model.x_name = 'x_mean_1'
+        psf_model.y_name = 'y_mean_1'
+        psf_model.flux_name = 'amplitude_0'
+        psf_model.amplitude_1 = 1.0 / (2.0 * np.pi * 1.2**2)
+        psf_model.amplitude_1.fixed = True
+        psf_model.theta_1.fixed = True
+
+        psfphot = PSFPhotometry(psf_model, (5, 5),
+                                finder=DAOStarFinder(5.0, 3.0),
+                                aperture_radius=4)
+        phot = psfphot(data, error=error)
+        expected = _fit_info_xy_cov(psf_model, psfphot.fit_info)
+        assert np.all(np.isfinite(expected))
+        assert_allclose(phot['position_err_covariance_xy'], expected,
+                        rtol=0, atol=0)
+
+    @pytest.mark.parametrize('fixed_param', ['x_0', 'y_0'])
+    def test_fixed_position(self, test_data, fixed_param):
+        data, error, sources = test_data
+        psf_model = CircularGaussianPRF(flux=1, fwhm=2.7)
+        getattr(psf_model, fixed_param).fixed = True
+        init_params = Table({'x': sources['x_0'], 'y': sources['y_0']})
+        psfphot = PSFPhotometry(psf_model, (5, 5), aperture_radius=4)
+        phot = psfphot(data, error=error, init_params=init_params)
+        assert np.all(np.isfinite(phot['flux_err']))
+        assert np.all(np.isnan(phot['position_err_covariance_xy']))
+
+    def test_missing_covariance(self):
+        def mock_fitter(model, *args, **kwargs):  # noqa: ARG001
+            mock_fitter.fit_info = {'status': 1}
+            return model
+
+        mock_fitter.fit_info = {}
+        psf_model = CircularGaussianPRF(fwhm=2.5)
+        data = np.zeros((21, 21))
+        init_params = QTable({'x_0': [10.0], 'y_0': [10.0],
+                              'flux': [500.0]})
+        match = "'fitter_maxiters' will be ignored because the fitter's"
+        with pytest.warns(AstropyUserWarning, match=match):
+            psfphot = PSFPhotometry(psf_model, (5, 5), fitter=mock_fitter)
+        phot = psfphot(data, init_params=init_params)
+        assert np.isnan(phot['position_err_covariance_xy'][0])
+
+    def test_invalid_source(self, test_data):
+        data, error, sources = test_data
+        psf_model = CircularGaussianPRF(flux=1, fwhm=2.7)
+        init_params = Table({'x': [*sources['x_0'], -50.0],
+                             'y': [*sources['y_0'], -50.0],
+                             'flux': [600.0] * (len(sources) + 1)})
+        psfphot = PSFPhotometry(psf_model, (5, 5))
+        phot = psfphot(data, error=error, init_params=init_params)
+        assert np.all(np.isfinite(phot['position_err_covariance_xy'][:-1]))
+        assert np.isnan(phot['position_err_covariance_xy'][-1])
+        assert phot['flags'][-1] & 64
+
+    def test_not_in_init_params(self, test_data):
+        data, error, sources = test_data
+        psf_model = CircularGaussianPRF(flux=1, fwhm=2.7)
+        init_params = Table({'x': sources['x_0'], 'y': sources['y_0']})
+        psfphot = PSFPhotometry(psf_model, (5, 5), aperture_radius=4)
+        psfphot(data, error=error, init_params=init_params)
+        colname = 'position_err_covariance_xy'
+        assert colname not in psfphot.results_to_init_params().colnames
+        assert colname not in psfphot.results_to_model_params().colnames
