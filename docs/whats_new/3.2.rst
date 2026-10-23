@@ -478,6 +478,45 @@ shared WCS interface, including ``gwcs`` objects::
     <Quantity [0.01544012, 0.01617413] arcsec>
 
 
+Sky Positions in PSF Photometry Results
+=======================================
+
+The results tables of `~photutils.psf.PSFPhotometry` and
+`~photutils.psf.IterativePSFPhotometry` now include a
+``position_err_covariance_xy`` column with the covariance of the fitted
+x and y positions. The covariance is nonzero for an elliptical PSF that
+is rotated with respect to the pixel axes. The ``x_err`` and ``y_err``
+columns alone do not describe the position uncertainty in that case.
+
+Both classes also accept a new ``wcs`` keyword in their ``__call__``
+method. If a WCS is input, the results table includes the sky position
+of each fitted source (``sky_position``) and its errors in arcsec along
+the longitude and latitude directions of the celestial frame of the
+WCS (``sky_position_lon_err`` and ``sky_position_lat_err``). For an
+equatorial frame, these are the errors along the Right Ascension and
+Declination directions. The covariance of the two sky errors is in the
+``sky_position_err_covariance_lon_lat`` column. The sky errors and their
+covariance are computed with `~photutils.utils.pixel_to_sky_covariance`
+from the pixel errors and the ``position_err_covariance_xy`` column. For
+an `~astropy.nddata.NDData` input, the WCS is taken from its ``wcs``
+attribute, so these columns are added whenever the input has a WCS. The
+WCS must be a two-dimensional celestial WCS. For an image ``data`` with
+errors ``error``, a PSF model ``psf_model``, a fit shape ``fit_shape``,
+and a star finder ``finder``::
+
+    >>> from photutils.datasets import make_wcs
+    >>> wcs = make_wcs(data.shape)
+    >>> psfphot = PSFPhotometry(psf_model, fit_shape, finder=finder,
+    ...                         aperture_radius=4)
+    >>> phot = psfphot(data, error=error, wcs=wcs)
+    >>> for colname in phot.colnames[-4:]:
+    ...     print(colname)
+    sky_position
+    sky_position_lon_err
+    sky_position_lat_err
+    sky_position_err_covariance_lon_lat
+
+
 Dependency Version Updates
 ==========================
 
