@@ -19,7 +19,7 @@ import numpy as np
 
 cimport numpy as np
 
-__all__ = ['pill_overlap_grid']
+__all__ = ['pill_annulus_overlap_grid', 'pill_overlap_grid']
 
 
 cdef extern from "math.h" nogil:
@@ -157,6 +157,143 @@ def pill_overlap_grid(double xmin, double xmax, double ymin, double ymax,
                     pxmin, pymin, pxmax, pymax, dx, dy, margin,
                     half_straight, radius, cos_theta, sin_theta,
                     use_exact, subpixels)
+
+    return frac
+
+
+def pill_annulus_overlap_grid(double xmin, double xmax, double ymin,
+                              double ymax, int nx, int ny,
+                              double length_in, double width_in,
+                              double width_out, double theta,
+                              int use_exact, int subpixels):
+    """
+    Calculate the fractional overlap between a pill annulus and a pixel
+    grid.
+
+    The annulus is centered on the origin. It is the region between an
+    inner pill and an outer pill that share one straight section, so it
+    has a constant thickness of ``(width_out - width_in) / 2``. The
+    half length of the straight section, ``(length_in - width_in) /
+    2``, is calculated once and used for both pills.
+
+    Parameters
+    ----------
+    xmin, xmax, ymin, ymax : float
+        The extent of the grid in the x and y direction. The grid is
+        defined by the rectangle with corners (xmin, ymin) and (xmax,
+        ymax).
+
+    nx, ny : int
+        The grid dimensions in the x and y direction. The grid is
+        defined by the rectangle with corners (xmin, ymin) and (xmax,
+        ymax) and is divided into nx and ny pixels in the x and y
+        direction, respectively.
+
+    length_in : float
+        The full extent of the inner pill along its long axis, from tip
+        to tip. It must be greater than or equal to ``width_in``.
+
+    width_in : float
+        The full extent of the inner pill perpendicular to its long
+        axis, which is also the diameter of the inner pill ends.
+
+    width_out : float
+        The full extent of the outer pill perpendicular to its long
+        axis, which is also the diameter of the outer pill ends. It
+        must be greater than ``width_in``.
+
+    theta : float
+        The rotation angle of the long axis in radians, measured
+        counterclockwise from the positive x-axis.
+
+    use_exact : 0 or 1
+        Set to ``1`` to use an exact method to calculate the overlap
+        between each pill and each pixel. Set to ``0`` to use a
+        subpixel sampling method to calculate the overlap, where each
+        pixel is divided into ``subpixels ** 2`` subpixels and the
+        fraction of subpixels that are within each pill is used to
+        estimate the overlap.
+
+    subpixels : int
+        The number of subpixels to use in each dimension when using
+        the subpixel sampling method (``use_exact=0``). It must be at
+        least 1 in that case. It is ignored when ``use_exact=1``.
+
+    Returns
+    -------
+    result : `~numpy.ndarray` (float)
+        A 2D array of shape (ny, nx) giving the fraction of each
+        pixel's area that overlaps with the annulus, ranging from 0 to
+        1. The element at index (j, i) corresponds to the pixel with
+        corners at (xmin + i * dx, ymin + j * dy) and (xmin + (i + 1)
+        * dx, ymin + (j + 1) * dy), where dx and dy are the width of
+        each pixel in the x and y direction, respectively. Each value
+        is the outer pill fraction minus the inner pill fraction,
+        clamped at zero to remove tiny negative values from
+        floating-point noise.
+
+    Raises
+    ------
+    ValueError
+        If ``use_exact`` is not 0 or 1, or if ``subpixels`` is less
+        than 1 when ``use_exact=0``.
+    """
+    if use_exact != 0 and use_exact != 1:
+        msg = 'use_exact must be 0 or 1'
+        raise ValueError(msg)
+    if use_exact == 0 and subpixels < 1:
+        msg = 'subpixels must be a strictly positive integer'
+        raise ValueError(msg)
+
+    cdef unsigned int i, j
+    cdef int i_min, i_max, j_min, j_max
+    cdef double pxmin, pxmax, pymin, pymax
+    cdef double dx, dy, margin, value
+    cdef double half_straight = 0.5 * (length_in - width_in)
+    cdef double radius_in = 0.5 * width_in
+    cdef double radius_out = 0.5 * width_out
+    cdef double cos_theta = cos(theta)
+    cdef double sin_theta = sin(theta)
+    cdef double bbox_dx, bbox_dy
+
+    cdef np.ndarray[DTYPE_t, ndim=2] frac = np.zeros([ny, nx], dtype=DTYPE)
+    cdef double[:, ::1] frac_view = frac
+
+    dx = (xmax - xmin) / nx
+    dy = (ymax - ymin) / ny
+    margin = 0.5 * sqrt(dx * dx + dy * dy)
+
+    # Axis-aligned bounding box of the rotated outer pill, used to
+    # restrict the pixel loops as in ``pill_overlap_grid``.
+    bbox_dx = half_straight * fabs(cos_theta) + radius_out
+    bbox_dy = half_straight * fabs(sin_theta) + radius_out
+
+    i_min = <int>fmax(0.0, fmin(<double>nx,
+                                floor((-bbox_dx - xmin) / dx)))
+    i_max = <int>fmax(0.0, fmin(<double>nx,
+                                ceil((bbox_dx - xmin) / dx)))
+    j_min = <int>fmax(0.0, fmin(<double>ny,
+                                floor((-bbox_dy - ymin) / dy)))
+    j_max = <int>fmax(0.0, fmin(<double>ny,
+                                ceil((bbox_dy - ymin) / dy)))
+
+    with nogil:
+        for i in range(i_min, i_max):
+            pxmin = xmin + i * dx
+            pxmax = pxmin + dx
+            for j in range(j_min, j_max):
+                pymin = ymin + j * dy
+                pymax = pymin + dy
+                value = (pill_frac_core(
+                    pxmin, pymin, pxmax, pymax, dx, dy, margin,
+                    half_straight, radius_out, cos_theta, sin_theta,
+                    use_exact, subpixels)
+                    - pill_frac_core(
+                        pxmin, pymin, pxmax, pymax, dx, dy, margin,
+                        half_straight, radius_in, cos_theta, sin_theta,
+                        use_exact, subpixels))
+                if value > 0.0:
+                    frac_view[j, i] = value
 
     return frac
 

@@ -11,6 +11,7 @@ import numpy as np
 from astropy.coordinates import Angle
 
 from photutils.aperture._batch_photometry import SHAPE_PILL
+from photutils.aperture._batch_stats import SHAPE_PILL_ANNULUS
 from photutils.aperture.attributes import (PixelPositions, PositiveScalar,
                                            PositiveScalarAngle, ScalarAngle,
                                            ScalarAngleOrValue,
@@ -19,7 +20,8 @@ from photutils.aperture.core import (PixelAperture, SkyAperture,
                                      _enable_batch_photometry,
                                      _RotatableApertureMixin,
                                      _update_method_subpixels_docstring)
-from photutils.geometry._pill_overlap import pill_overlap_grid
+from photutils.geometry._pill_overlap import (pill_annulus_overlap_grid,
+                                              pill_overlap_grid)
 from photutils.utils._wcs_helpers import (pixel_shape_to_sky_svd,
                                           sky_shape_to_pixel_svd)
 
@@ -328,6 +330,7 @@ class _PillAnnulusMixin:
             raise ValueError(msg)
 
 
+@_enable_batch_photometry
 class PillAnnulus(_PillAnnulusMixin, _RotatableApertureMixin, PixelAperture):
     """
     A pill-shaped annulus aperture defined in pixel coordinates.
@@ -377,6 +380,14 @@ class PillAnnulus(_PillAnnulusMixin, _RotatableApertureMixin, PixelAperture):
         if ``length_out`` is less than ``width_out``, or if
         ``length_out - length_in`` is not less than ``width_out``.
 
+    Notes
+    -----
+    `~photutils.aperture.ApertureStats` uses the fast batch code path
+    for the pixel-value statistics of this aperture. The aperture sums
+    use the mask-based code path, so the ``n_threads`` keyword of
+    `~photutils.aperture.AperturePhotometry` has no effect for this
+    aperture.
+
     Examples
     --------
     >>> from astropy.coordinates import Angle
@@ -397,6 +408,7 @@ class PillAnnulus(_PillAnnulusMixin, _RotatableApertureMixin, PixelAperture):
     _params = ('positions', 'length_in', 'length_out', 'width_out', 'theta')
     _ordered_pairs = (('length_in', 'length_out'),)
     _ordered_pairs_inclusive = (('width_out', 'length_out'),)
+    _batch_sums_supported = False
     positions = PixelPositions('The center pixel position(s).')
     length_in = PositiveScalar('The inner full length in pixels, tip to '
                                'tip.')
@@ -426,6 +438,10 @@ class PillAnnulus(_PillAnnulusMixin, _RotatableApertureMixin, PixelAperture):
         theta_rad = self._theta_rad
         return (half_straight * abs(math.cos(theta_rad)) + radius,
                 half_straight * abs(math.sin(theta_rad)) + radius)
+
+    def _batch_shape_params(self):
+        return SHAPE_PILL_ANNULUS, (self.length_in, self.width_in,
+                                    self.width_out, self._theta_rad)
 
     @cached_property
     def area(self):
@@ -498,18 +514,11 @@ class PillAnnulus(_PillAnnulusMixin, _RotatableApertureMixin, PixelAperture):
 
         <compute_overlap_docs>
         """
-        overlap = pill_overlap_grid(edges[0], edges[1], edges[2],
-                                    edges[3], nx, ny, self.length_out,
-                                    self.width_out, self._theta_rad,
-                                    use_exact, subpixels)
-        overlap -= pill_overlap_grid(edges[0], edges[1], edges[2],
-                                     edges[3], nx, ny, self.length_in,
-                                     self.width_in, self._theta_rad,
-                                     use_exact, subpixels)
-        # Clip tiny negative values arising from floating-point noise in
-        # the subtraction.
-        np.maximum(overlap, 0.0, out=overlap)
-        return overlap
+        return pill_annulus_overlap_grid(edges[0], edges[1], edges[2],
+                                         edges[3], nx, ny, self.length_in,
+                                         self.width_in, self.width_out,
+                                         self._theta_rad, use_exact,
+                                         subpixels)
 
     def to_sky(self, wcs):
         """

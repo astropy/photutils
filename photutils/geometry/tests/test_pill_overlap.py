@@ -8,7 +8,8 @@ import pytest
 from numpy.testing import assert_allclose, assert_array_equal
 
 from photutils.geometry import circular_overlap_grid, rectangular_overlap_grid
-from photutils.geometry._pill_overlap import pill_overlap_grid
+from photutils.geometry._pill_overlap import (pill_annulus_overlap_grid,
+                                              pill_overlap_grid)
 
 CASES = [(12.0, 5.0, 0.0), (12.0, 5.0, 0.6), (9.3, 2.2, 2.1),
          (6.0, 5.0, -1.0), (30.0, 1.0, 0.3), (3.0, 0.4, 1.3),
@@ -190,3 +191,56 @@ def test_invalid_inputs():
     match = 'subpixels must be a strictly positive integer'
     with pytest.raises(ValueError, match=match):
         pill_overlap_grid(*args, 0, 0)
+
+
+ANNULUS_CASES = [(12.0, 5.0, 9.0, 0.0), (12.0, 5.0, 9.0, 0.6),
+                 (9.3, 2.2, 4.0, 2.1), (6.0, 6.0, 10.0, 0.4),
+                 (12.0, 4.8, 5.0, -1.0), (7.01, 0.01, 5.0, 1.3)]
+
+
+@pytest.mark.parametrize(('use_exact', 'subpixels'), [(1, 1), (0, 1), (0, 5)])
+@pytest.mark.parametrize(('length_in', 'width_in', 'width_out', 'theta'),
+                         ANNULUS_CASES)
+def test_annulus_outer_minus_inner(length_in, width_in, width_out, theta,
+                                   use_exact, subpixels):
+    length_out = length_in + (width_out - width_in)
+    edges = grid_edges(length_out)
+    frac = pill_annulus_overlap_grid(*edges, length_in, width_in, width_out,
+                                     theta, use_exact, subpixels)
+    outer = pill_overlap_grid(*edges, length_out, width_out, theta,
+                              use_exact, subpixels)
+    inner = pill_overlap_grid(*edges, length_in, width_in, theta,
+                              use_exact, subpixels)
+    assert_allclose(frac, outer - inner, atol=1e-12)
+    assert frac.min() >= 0.0
+    assert frac.max() <= 1.0 + 1e-12
+    if use_exact:
+        area = pill_area(length_out, width_out) - pill_area(length_in,
+                                                            width_in)
+        assert_allclose(frac.sum(), area, rtol=1e-9)
+
+
+def test_annulus_center_on_inner_boundary():
+    # Pixel centers at a distance of exactly ``width_in / 2`` from the
+    # long axis lie on the inner boundary, which is not inside the
+    # inner pill, so they are in the annulus.
+    edges = (-10.5, 10.5, -10.5, 10.5, 21, 21)
+    frac = pill_annulus_overlap_grid(*edges, 3.7, 2.0, 8.5, 0.0, 0, 1)
+    assert frac[11, 10] == 1.0
+    assert frac[9, 10] == 1.0
+    assert frac[10, 10] == 0.0
+
+
+def test_annulus_outside_grid_is_zero():
+    frac = pill_annulus_overlap_grid(50.0, 60.0, 50.0, 60.0, 10, 10, 12.0,
+                                     5.0, 9.0, 0.6, 1, 1)
+    assert_array_equal(frac, 0.0)
+
+
+def test_annulus_invalid_inputs():
+    args = (-5.0, 5.0, -5.0, 5.0, 10, 10, 6.0, 3.0, 5.0, 0.0)
+    with pytest.raises(ValueError, match='use_exact must be 0 or 1'):
+        pill_annulus_overlap_grid(*args, 2, 1)
+    match = 'subpixels must be a strictly positive integer'
+    with pytest.raises(ValueError, match=match):
+        pill_annulus_overlap_grid(*args, 0, 0)

@@ -23,7 +23,8 @@ from photutils.aperture._batch_photometry import (SHAPE_CIRCLE,
                                                   SHAPE_CIRCULAR_ANNULUS,
                                                   SHAPE_ELLIPSE, SHAPE_PILL,
                                                   SHAPE_RECTANGLE)
-from photutils.aperture._batch_stats import batch_aperture_gather
+from photutils.aperture._batch_stats import (SHAPE_PILL_ANNULUS,
+                                             batch_aperture_gather)
 from photutils.aperture.circle import CircularAperture
 from photutils.aperture.stats import ApertureStats
 from photutils.datasets import make_100gaussians_image
@@ -53,6 +54,7 @@ _GATHER_SPECS = [
     (SHAPE_ELLIPSE, [8.0, 5.0, 0.7], 8.0, 8.0),
     (SHAPE_RECTANGLE, [12.0, 7.0, 0.5], 7.0, 7.0),
     (SHAPE_PILL, [12.0, 5.0, 0.5], 8.0, 8.0),
+    (SHAPE_PILL_ANNULUS, [8.0, 3.0, 7.0, 0.5], 8.0, 8.0),
 ]
 
 
