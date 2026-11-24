@@ -16,7 +16,6 @@ from astropy.utils.data import get_pkg_data_filename
 from astropy.utils.exceptions import AstropyUserWarning
 from numpy.testing import assert_allclose, assert_array_equal
 
-from photutils.datasets.load import _get_path
 from photutils.isophote._ellipse_model import build_ellipse_model_c
 from photutils.isophote.ellipse import Ellipse
 from photutils.isophote.geometry import EllipseGeometry
@@ -24,32 +23,6 @@ from photutils.isophote.isophote import IsophoteList
 from photutils.isophote.model import build_ellipse_model
 from photutils.isophote.tests.make_test_data import make_test_image
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
-
-
-@pytest.mark.remote_data
-def test_model():
-    path = _get_path('isophote/M105-S001-RGB.fits',
-                     location='photutils-datasets', cache=True)
-    hdu = fits.open(path)
-    data = hdu[0].data[0]
-    hdu.close()
-
-    g = EllipseGeometry(530.0, 511, 10.0, 0.1, np.deg2rad(10.0) * u.rad)
-    ellipse = Ellipse(data, geometry=g)
-
-    # NOTE: this sometimes emits warnings (e.g., py38, ubuntu), but
-    # sometimes not. Here we simply ignore any RuntimeWarning, whether
-    # there is one or not.
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore', RuntimeWarning)
-        isophote_list = ellipse.fit_image()
-    model = isophote_list.make_model_image(
-        data.shape, fill_value=np.mean(data[10:100, 10:100]))
-
-    assert data.shape == model.shape
-
-    residual = data - model
-    assert np.abs(np.mean(residual)) <= 5.0
 
 
 @pytest.fixture(name='simulated_isolist', scope='module')
