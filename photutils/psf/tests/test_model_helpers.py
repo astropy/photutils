@@ -6,19 +6,15 @@ Tests for the model_helpers module.
 import astropy.units as u
 import numpy as np
 import pytest
-from astropy.io import fits
 from astropy.modeling.fitting import TRFLSQFitter
 from astropy.modeling.models import Const2D, Gaussian2D, Moffat2D
-from astropy.nddata import NDData
-from astropy.table import Table
 from astropy.units import Quantity
 from numpy.testing import assert_allclose, assert_equal
 from scipy.interpolate import RectBivariateSpline
 from scipy.special import erf
 
-from photutils.detection import find_peaks
-from photutils.psf import (EPSFBuilder, ImagePSF, extract_stars,
-                           grid_from_epsfs, make_epsf_from_psf, make_psf_model)
+from photutils.psf import (ImagePSF, grid_from_epsfs, make_epsf_from_psf,
+                           make_psf_model)
 from photutils.psf.model_helpers import _integrate_model, _InverseShift
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
@@ -231,68 +227,27 @@ def test_make_psf_model_offset():
     assert moffat(10, 0) == psfmod1(10, 0) == psfmod2(10, 0) == 1.0
 
 
-@pytest.mark.remote_data
 class TestGridFromEPSFs:
     """
     Tests for `photutils.psf.utils.grid_from_epsfs`.
     """
 
-    def setup_class(self, *, cutout_size=25):
-        # Make a set of 4 EPSF models
-
-        self.cutout_size = cutout_size
-
-        # Make simulated image
-        url = ('https://github.com/astropy/photutils-datasets/raw/main/'
-               'data/hst_wfc3ir_f160w_simulated_starfield.fits')
-        data = fits.getdata(url)
-
-        # Break up the image into four quadrants
-        q1 = data[0:500, 0:500]
-        q2 = data[0:500, 500:1000]
-        q3 = data[500:1000, 0:500]
-        q4 = data[500:1000, 500:1000]
-
-        # Select some starts from each quadrant to use to build the epsf
-        quad_stars = {'q1': {'data': q1, 'fiducial': (0., 0.), 'epsf': None},
-                      'q2': {'data': q2, 'fiducial': (1000., 1000.),
-                             'epsf': None},
-                      'q3': {'data': q3, 'fiducial': (1000., 0.),
-                             'epsf': None},
-                      'q4': {'data': q4, 'fiducial': (0., 1000.),
-                             'epsf': None}}
-
-        for q in ['q1', 'q2', 'q3', 'q4']:
-            quad_data = quad_stars[q]['data']
-            peaks_tbl = find_peaks(quad_data, threshold=500.)
-
-            # Filter out sources near edge
-            size = cutout_size
-            hsize = (size - 1) / 2
-            x = peaks_tbl['x_peak']
-            y = peaks_tbl['y_peak']
-            mask = ((x > hsize) & (x < (quad_data.shape[1] - 1 - hsize))
-                    & (y > hsize) & (y < (quad_data.shape[0] - 1 - hsize)))
-
-            stars_tbl = Table()
-            stars_tbl['x'] = peaks_tbl['x_peak'][mask]
-            stars_tbl['y'] = peaks_tbl['y_peak'][mask]
-
-            stars = extract_stars(NDData(quad_data), stars_tbl,
-                                  size=cutout_size)
-
-            epsf_builder = EPSFBuilder(oversampling=4, maxiters=3,
-                                       progress_bar=False)
-            epsf, _ = epsf_builder(stars)
-
-            # Set x_0, y_0 to fiducial point
-            epsf.y_0 = quad_stars[q]['fiducial'][0]
-            epsf.x_0 = quad_stars[q]['fiducial'][1]
-
-            quad_stars[q]['epsf'] = epsf
-
-        self.epsfs = [val['epsf'] for val in quad_stars.values()]
-        self.grid_xypos = [val['fiducial'] for val in quad_stars.values()]
+    def setup_class(self):
+        # Make a set of 4 ePSF models with an oversampling of 4 and a
+        # size of 25 pixels, one at each corner of a 1000 x 1000 image.
+        oversampling = 4
+        size = oversampling * 25 + 1
+        center = (size - 1) / 2
+        yy, xx = np.mgrid[0:size, 0:size]
+        fiducials = [(0.0, 0.0), (1000.0, 1000.0), (1000.0, 0.0),
+                     (0.0, 1000.0)]
+        self.epsfs = []
+        for i, (y_0, x_0) in enumerate(fiducials):
+            sigma = (1.4 + 0.1 * i) * oversampling
+            data = Gaussian2D(1.0, center, center, sigma, sigma)(xx, yy)
+            data /= data.sum() / oversampling**2
+            self.epsfs.append(ImagePSF(data, x_0=x_0, y_0=y_0,
+                                       oversampling=oversampling))
 
     def test_basic_test_grid_from_epsfs(self):
         with pytest.warns(PhotutilsDeprecationWarning):
@@ -315,6 +270,13 @@ class TestGridFromEPSFs:
                      [(0.0, 0.0), (1000.0, 0.0),
                       (0.0, 1000.0), (1000.0, 1000.0)])
         assert_equal(psf_grid.meta['grid_xypos'], psf_grid.grid_xypos)
+
+        # The ePSF data are sorted in the same order as the positions
+        epsf_data = {(epsf.x_0.value, epsf.y_0.value): epsf.data
+                     for epsf in self.epsfs}
+        for xypos, data in zip(psf_grid.grid_xypos, psf_grid.data,
+                               strict=True):
+            assert_equal(data, epsf_data[tuple(xypos)])
 
         # Pass in a list
         grid_xypos = [(250.0, 250.0), (750.0, 750.0),
