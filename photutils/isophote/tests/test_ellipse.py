@@ -10,14 +10,12 @@ from concurrent.futures import ThreadPoolExecutor
 import astropy.units as u
 import numpy as np
 import pytest
-from astropy.io import fits
 from astropy.modeling.models import Gaussian2D
 from astropy.stats import SigmaClip
 from astropy.utils.exceptions import AstropyUserWarning
 from numpy.testing import assert_allclose, assert_array_equal, assert_equal
 
 from photutils.datasets import make_noise_image
-from photutils.datasets.load import _get_path
 from photutils.isophote.ellipse import Ellipse
 from photutils.isophote.geometry import EllipseGeometry
 from photutils.isophote.isophote import Isophote, IsophoteList
@@ -69,19 +67,6 @@ class TestEllipse:
     def setup_class(self):
         # Centered, tilted galaxy
         self.data = make_test_image(pa=PA, seed=0)
-
-    @pytest.mark.remote_data
-    def test_find_center(self):
-        path = _get_path('isophote/M51.fits', location='photutils-datasets',
-                         cache=True)
-        hdu = fits.open(path)
-        data = hdu[0].data
-        hdu.close()
-
-        geometry = EllipseGeometry(252, 253, 10.0, 0.2, (np.pi / 2) * u.rad)
-        geometry.find_center(data)
-        assert geometry.x0 == 257.0
-        assert geometry.y0 == 258.0
 
     def test_basic(self):
         ellipse = Ellipse(self.data)

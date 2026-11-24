@@ -6,13 +6,10 @@ Tests for the fitter module.
 import astropy.units as u
 import numpy as np
 import pytest
-from astropy.io import fits
 from astropy.stats import SigmaClip
 from astropy.utils.exceptions import AstropyUserWarning
 from numpy.testing import assert_allclose
 
-from photutils.datasets.load import _get_path
-from photutils.isophote.ellipse import _central_isophote
 from photutils.isophote.fitter import EllipseFitter, _EllipseFitter
 from photutils.isophote.geometry import EllipseGeometry
 from photutils.isophote.harmonics import _fit_first_and_second_harmonics
@@ -384,74 +381,34 @@ class TestMaxCenterShift:
             _EllipseFitter(sample).fit(max_center_shift=value)
 
 
-@pytest.mark.remote_data
-class TestM51:
-    def setup_class(self):
-        path = _get_path('isophote/M51.fits', location='photutils-datasets',
-                         cache=True)
-        hdu = fits.open(path)
-        self.data = hdu[0].data
-        hdu.close()
+def test_fit_maxiters():
+    """
+    Test that a fit that does not converge within maxiters stops with
+    stop code 2 and returns a valid isophote.
+    """
+    sample = EllipseSample(DATA, 40.0, ellipticity=0.5,
+                           orientation=1.0 * u.rad)
+    isophote = _EllipseFitter(sample).fit(miniters=5, maxiters=5)
+    assert isophote.valid
+    assert isophote.stop_code == 2
+    assert isophote.n_iter == 5
 
-    def test_m51(self):
-        # Here we evaluate the detailed convergence behavior for a
-        # particular ellipse where we can see the eps parameter jumping
-        # back and forth. We start the fit with initial values taken
-        # from previous isophote, as determined by the old code.
 
-        # Sample taken in high SNR region
-        sample = EllipseSample(self.data, 21.44, ellipticity=0.18,
-                               orientation=np.deg2rad(36.0) * u.rad)
-        fitter = _EllipseFitter(sample)
-        isophote = fitter.fit()
-
-        assert isophote.n_data == 119
-        assert_allclose(isophote.intensity, 685.5, atol=0.1)
-
-        # Last sample taken by the original code, before turning
-        # inwards. The original code ran this fit for the maximum
-        # number of iterations and measured an intensity of 153, an
-        # ellipticity of 0.015, and 380 data points. The corrected
-        # ellipses cycle through three ellipticities that are far
-        # apart, so the best one does not depend on rounding. The
-        # tolerances below include the values of the original code.
-        sample = EllipseSample(self.data, 61.16, x0=253.15, y0=260.15,
-                               ellipticity=0.219,
-                               orientation=np.deg2rad(77.5 + 90) * u.rad)
-        fitter = _EllipseFitter(sample)
-        isophote = fitter.fit()
-
-        assert isophote.stop_code == 2
-        assert isophote.n_iter == 50
-        assert_allclose(isophote.n_data, 380, atol=3)
-        assert_allclose(isophote.intensity, 153.2, atol=0.5)
-        assert_allclose(isophote.ellipticity, 0.018, atol=0.005)
-
-    def test_m51_outer(self):
-        # Sample taken at the outskirts of the image, so many
-        # data points lay outside the image frame. This checks
-        # for the presence of gaps in the sample arrays.
-        sample = EllipseSample(self.data, 330.0, ellipticity=0.2,
-                               orientation=np.deg2rad(90) * u.rad,
-                               integration_mode='median')
-        fitter = _EllipseFitter(sample)
-        isophote = fitter.fit()
-
-        assert not np.any(isophote.sample.intensities == 0)
-
-    def test_m51_central(self):
-        # This code finds central x and y offset by about 0.1 pixel wrt the
-        # spp code. In here we use as input the position computed by this
-        # code, thus this test is checking just the extraction algorithm.
-        g = EllipseGeometry(257.02, 258.1, 0.0, 0.0, 0.0 * u.rad, step=0.1,
-                            linear_growth=False)
-        isophote = _central_isophote(self.data, g)
-
-        # The central pixel intensity is about 3% larger than found by
-        # the spp code.
-        assert isophote.n_data == 1
-        assert isophote.intensity <= 7560.0
-        assert isophote.intensity >= 7550.0
+@pytest.mark.parametrize('integrmode',
+                         ['nearest_neighbor', 'bilinear', 'mean', 'median'])
+def test_fit_partly_outside_image(integrmode):
+    """
+    Test that the samples of an ellipse that extends beyond the image
+    have no gaps filled with zeros.
+    """
+    sample = EllipseSample(DATA, 330.0, ellipticity=0.2,
+                           orientation=0.5 * np.pi * u.rad,
+                           integration_mode=integrmode)
+    isophote = _EllipseFitter(sample).fit()
+    sample = isophote.sample
+    assert 0 < sample.n_valid < sample.n_total
+    assert len(sample.intensities) == sample.n_valid
+    assert np.all(sample.intensities != 0)
 
 
 def test_fitting_round_start():

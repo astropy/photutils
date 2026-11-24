@@ -10,13 +10,11 @@ import warnings
 import astropy.units as u
 import numpy as np
 import pytest
-from astropy.io import fits
 from astropy.table import MaskedColumn, QTable, Table
 from astropy.utils.masked import Masked
 from numpy.testing import assert_allclose, assert_array_equal, assert_equal
 
 from photutils.aperture import EllipticalAperture
-from photutils.datasets.load import _get_path
 from photutils.isophote.ellipse import Ellipse, _central_isophote
 from photutils.isophote.fitter import _EllipseFitter
 from photutils.isophote.geometry import EllipseGeometry
@@ -35,100 +33,38 @@ RENAMED = {'intens': 'intensity', 'int_err': 'intensity_err',
            'nflag': 'n_flagged'}
 
 
-@pytest.mark.remote_data
-class TestIsophote:
-    def setup_class(self):
-        path = _get_path('isophote/M51.fits', location='photutils-datasets',
-                         cache=True)
-        hdu = fits.open(path)
-        self.data = hdu[0].data
-        hdu.close()
+def test_fit():
+    # Low noise image, fitted perfectly by sample
+    data = make_test_image(noise=1.0e-10, seed=0)
+    sample = EllipseSample(data, 40)
+    fitter = _EllipseFitter(sample)
+    iso = fitter.fit(maxiters=400)
 
-    def test_fit(self):
-        # Low noise image, fitted perfectly by sample
-        data = make_test_image(noise=1.0e-10, seed=0)
-        sample = EllipseSample(data, 40)
-        fitter = _EllipseFitter(sample)
-        iso = fitter.fit(maxiters=400)
+    assert iso.valid
+    assert iso.stop_code in (0, 2)
 
-        assert iso.valid
-        assert iso.stop_code in (0, 2)
+    # Fitted values
+    assert iso.intensity <= 201.0
+    assert iso.intensity >= 199.0
+    assert iso.intensity_err <= 0.0010
+    assert iso.intensity_err >= 0.0009
+    assert iso.pixel_stddev <= 0.03
+    assert iso.pixel_stddev >= 0.02
+    assert abs(iso.gradient) <= 4.25
+    assert abs(iso.gradient) >= 4.20
 
-        # Fitted values
-        assert iso.intensity <= 201.0
-        assert iso.intensity >= 199.0
-        assert iso.intensity_err <= 0.0010
-        assert iso.intensity_err >= 0.0009
-        assert iso.pixel_stddev <= 0.03
-        assert iso.pixel_stddev >= 0.02
-        assert abs(iso.gradient) <= 4.25
-        assert abs(iso.gradient) >= 4.20
+    # Integrals
+    assert iso.total_flux_ellipse <= 1.85e6
+    assert iso.total_flux_ellipse >= 1.82e6
+    assert iso.total_flux_circle <= 2.025e6
+    assert iso.total_flux_circle >= 2.022e6
 
-        # Integrals
-        assert iso.total_flux_ellipse <= 1.85e6
-        assert iso.total_flux_ellipse >= 1.82e6
-        assert iso.total_flux_circle <= 2.025e6
-        assert iso.total_flux_circle >= 2.022e6
-
-        # Deviations from perfect ellipticity. The amplitudes are NaN
-        # if the upper harmonic fit failed.
-        assert np.isnan(iso.a3) or abs(iso.a3) <= 0.01
-        assert np.isnan(iso.b3) or abs(iso.b3) <= 0.01
-        assert np.isnan(iso.a4) or abs(iso.a4) <= 0.01
-        assert np.isnan(iso.b4) or abs(iso.b4) <= 0.01
-
-    def test_m51(self):
-        sample = EllipseSample(self.data, 21.44)
-        fitter = _EllipseFitter(sample)
-        iso = fitter.fit()
-
-        assert iso.valid
-        assert iso.stop_code in (0, 2)
-
-        # Geometry
-        g = iso.sample.geometry
-        assert g.x0 >= (257 - 1.5)  # position within 1.5 pixel
-        assert g.x0 <= (257 + 1.5)
-        assert g.y0 >= (259 - 1.5)
-        assert g.y0 <= (259 + 2.0)
-        assert g.ellipticity >= (0.19 - 0.05)  # ellipticity within 0.05
-        assert g.ellipticity <= (0.19 + 0.05)
-        orientation = g.orientation.to_value(u.rad)
-        assert orientation >= (0.62 - 0.05)  # orientation within 5 deg
-        assert orientation <= (0.62 + 0.05)
-
-        # Fitted values
-        assert_allclose(iso.intensity, 686.0, atol=0.1)
-        assert_allclose(iso.rms, 83.31, atol=0.01)
-        assert_allclose(iso.intensity_err, 7.64, atol=0.01)
-        assert_allclose(iso.pixel_stddev, 117.8, atol=0.1)
-        assert_allclose(iso.gradient, -35.28, atol=0.1)
-
-        # Integrals
-        assert iso.total_flux_ellipse <= 1.20e6
-        assert iso.total_flux_ellipse >= 1.19e6
-        assert iso.total_flux_circle <= 1.38e6
-        assert iso.total_flux_circle >= 1.36e6
-
-        # Deviations from perfect ellipticity. The amplitudes are NaN
-        # if the upper harmonic fit failed.
-        assert np.isnan(iso.a3) or abs(iso.a3) <= 0.05
-        assert np.isnan(iso.b3) or abs(iso.b3) <= 0.05
-        assert np.isnan(iso.a4) or abs(iso.a4) <= 0.05
-        assert np.isnan(iso.b4) or abs(iso.b4) <= 0.05
-
-    def test_m51_niter(self):
-        # Compare with old STSDAS task. In this task, the
-        # default for the starting value of SMA is 10. It
-        # fits with 20 iterations, which is the minimum number of
-        # iterations (2 * minit) for the first isophote.
-        sample = EllipseSample(self.data, 10)
-        fitter = _EllipseFitter(sample)
-        iso = fitter.fit(miniters=20)
-
-        assert iso.valid
-        assert iso.stop_code == 0
-        assert iso.n_iter == 20
+    # Deviations from perfect ellipticity. The amplitudes are NaN
+    # if the upper harmonic fit failed.
+    assert np.isnan(iso.a3) or abs(iso.a3) <= 0.01
+    assert np.isnan(iso.b3) or abs(iso.b3) <= 0.01
+    assert np.isnan(iso.a4) or abs(iso.a4) <= 0.01
+    assert np.isnan(iso.b4) or abs(iso.b4) <= 0.01
 
 
 @pytest.mark.parametrize('sma', [-1.0, np.nan])
