@@ -26,6 +26,7 @@ PHOTUTILS_APERTURE_CONVERTERS = [
     apertures.EllipticalApertureConverter(),
     apertures.EllipticalAnnulusConverter(),
     apertures.PillApertureConverter(),
+    apertures.PillAnnulusConverter(),
     apertures.PolygonApertureConverter(),
     apertures.RectangularApertureConverter(),
     apertures.RectangularAnnulusConverter(),

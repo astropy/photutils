@@ -1,0 +1,176 @@
+%YAML 1.1
+---
+$schema: 'http://stsci.edu/schemas/yaml-schema/draft-01'
+id: 'asdf://astropy.org/photutils/schemas/aperture/pill_annulus-1.0.0'
+title: Pill annulus aperture
+description: |
+  ASDF schema for serializing a pill annulus aperture with one or more
+  positions, in pixel or sky coordinates. The annulus has a constant
+  thickness. The inner width is derived from the three stored sizes and
+  is not serialized. The sizes must satisfy ``length_in < length_out``,
+  ``width_out <= length_out``, and
+  ``length_out - length_in < width_out``.
+
+examples:
+  - - |
+      A PillAnnulus with a single position, an inner length of 5
+      pixels, an outer length of 7 pixels, an outer width of 4 pixels,
+      and a rotation angle of 80 degrees.
+    - |
+      !<tag:astropy.org:photutils/aperture/pill_annulus-1.0.0>
+        length_in: 5.0
+        length_out: 7.0
+        positions: [10.0, 20.0]
+        theta: !<tag:astropy.org:astropy/coordinates/angle-1.2.0>
+          datatype: float64
+          unit: !unit/unit-1.0.0 deg
+          value: 80.0
+        width_out: 4.0
+  - - |
+      A SkyPillAnnulus with a single position, an inner length of 1
+      arcsec, an outer length of 1.4 arcsec, an outer width of 0.8
+      arcsec, and a position angle of 0 degrees.
+    - |
+      !<tag:astropy.org:photutils/aperture/pill_annulus-1.0.0>
+        length_in: !unit/quantity-1.3.0
+          datatype: float64
+          unit: !unit/unit-1.0.0 arcsec
+          value: 1.0
+        length_out: !unit/quantity-1.3.0
+          datatype: float64
+          unit: !unit/unit-1.0.0 arcsec
+          value: 1.4
+        positions: !<tag:astropy.org:astropy/coordinates/skycoord-1.0.0>
+          dec: !<tag:astropy.org:astropy/coordinates/latitude-1.2.0>
+            datatype: float64
+            unit: !unit/unit-1.0.0 deg
+            value: 30.0
+          frame: icrs
+          ra: !<tag:astropy.org:astropy/coordinates/longitude-1.2.0>
+            datatype: float64
+            unit: !unit/unit-1.0.0 deg
+            value: 10.0
+            wrap_angle: !<tag:astropy.org:astropy/coordinates/angle-1.2.0>
+              datatype: float64
+              unit: !unit/unit-1.0.0 deg
+              value: 360.0
+          representation_type: spherical
+        theta: !unit/quantity-1.3.0
+          datatype: float64
+          unit: !unit/unit-1.0.0 deg
+          value: 0.0
+        width_out: !unit/quantity-1.3.0
+          datatype: float64
+          unit: !unit/unit-1.0.0 arcsec
+          value: 0.8
+
+type: object
+properties:
+  positions:
+    title: Aperture position(s).
+    description: |
+      The coordinates of the aperture center(s) in one of the following
+      formats.
+
+      If a PillAnnulus in pixel coordinates:
+
+        * single ``(x, y)`` pair as an array
+        * `numpy.ndarray` of ``(x, y)`` pairs
+
+      If a SkyPillAnnulus:
+
+        * `astropy.coordinates.SkyCoord` object
+    anyOf:
+      - type: array
+        items:
+          type: number
+        maxItems: 2
+        minItems: 2
+      - tag: 'tag:stsci.edu:asdf/core/ndarray-1.*'
+      - tag: 'tag:astropy.org:astropy/coordinates/skycoord-1.0.0'
+  length_in:
+    title: Inner length.
+    description: |
+      PillAnnulus: the full length of the inner pill in pixels,
+      measured tip to tip along the long axis. For ``theta=0`` the long
+      axis is along the x-axis.
+      SkyPillAnnulus: the full length of the inner pill in angular
+      units, measured tip to tip along the long axis. For ``theta=0``
+      the long axis is along the North-South axis.
+      The inner length must be less than the outer length.
+    anyOf:
+      - type: number
+      - tag: 'tag:stsci.edu:asdf/unit/quantity-1.*'
+  length_out:
+    title: Outer length.
+    description: |
+      PillAnnulus: the full length of the outer pill in pixels,
+      measured tip to tip along the long axis.
+      SkyPillAnnulus: the full length of the outer pill in angular
+      units, measured tip to tip along the long axis.
+      The outer length must be greater than or equal to the outer
+      width.
+    anyOf:
+      - type: number
+      - tag: 'tag:stsci.edu:asdf/unit/quantity-1.*'
+  width_out:
+    title: Outer width.
+    description: |
+      PillAnnulus: the full width of the outer pill in pixels, measured
+      across the long axis. This is the diameter of the outer
+      semicircular ends.
+      SkyPillAnnulus: the full width of the outer pill in angular
+      units, measured across the long axis. This is the diameter of the
+      outer semicircular ends.
+      The difference between the outer and inner lengths must be less
+      than the outer width.
+    anyOf:
+      - type: number
+      - tag: 'tag:stsci.edu:asdf/unit/quantity-1.*'
+  theta:
+    title: Rotation angle.
+    description: |
+      PillAnnulus: the rotation angle of the long axis from the
+      positive x-axis, as an angular quantity or as a number in
+      radians. The rotation angle increases counterclockwise.
+      SkyPillAnnulus: the position angle (in angular units) of the
+      long axis. For a right-handed world coordinate system, the
+      position angle increases counterclockwise from North (PA=0).
+    anyOf:
+      - type: number
+      - tag: 'tag:stsci.edu:asdf/unit/quantity-1.*'
+      - tag: 'tag:astropy.org:astropy/coordinates/angle-1.*'
+required: [positions, length_in, length_out, width_out]
+additionalProperties: false
+# PillAnnulus and SkyPillAnnulus share a tag, so this requires a file to
+# use pixel values or angular quantities consistently. ``theta`` is
+# constrained only in the sky branch because PillAnnulus also accepts an
+# angular quantity.
+oneOf:
+  - title: Pixel coordinates
+    properties:
+      positions:
+        anyOf:
+          - type: array
+          - tag: 'tag:stsci.edu:asdf/core/ndarray-1.*'
+      length_in:
+        type: number
+      length_out:
+        type: number
+      width_out:
+        type: number
+  - title: Sky coordinates
+    properties:
+      positions:
+        tag: 'tag:astropy.org:astropy/coordinates/skycoord-1.0.0'
+      length_in:
+        tag: 'tag:stsci.edu:asdf/unit/quantity-1.*'
+      length_out:
+        tag: 'tag:stsci.edu:asdf/unit/quantity-1.*'
+      width_out:
+        tag: 'tag:stsci.edu:asdf/unit/quantity-1.*'
+      theta:
+        anyOf:
+          - tag: 'tag:stsci.edu:asdf/unit/quantity-1.*'
+          - tag: 'tag:astropy.org:astropy/coordinates/angle-1.*'
+...

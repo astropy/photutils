@@ -35,6 +35,7 @@ APERTURE_EXAMPLES = [
     examples.sky_elliptical_aperture,
     examples.sky_polygon_aperture,
     examples.sky_pill_aperture,
+    examples.sky_pill_annulus,
     examples.sky_rectangular_aperture,
     examples.sky_rectangular_annulus,
 ]
@@ -44,6 +45,7 @@ THETA_EXAMPLES = [
     examples.elliptical_annulus,
     examples.elliptical_aperture,
     examples.pill_aperture,
+    examples.pill_annulus,
     examples.rectangular_annulus,
     examples.rectangular_aperture,
 ]

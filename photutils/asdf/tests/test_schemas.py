@@ -58,6 +58,7 @@ SIZE_PARAMS = {
     'elliptical_annulus': ('a_in', 'a_out', 'b_in', 'b_out'),
     'polygon_aperture': ('vertex_offsets',),
     'pill_aperture': ('length', 'width'),
+    'pill_annulus': ('length_in', 'length_out', 'width_out'),
     'rectangular_aperture': ('w', 'h'),
     'rectangular_annulus': ('w_in', 'w_out', 'h_in', 'h_out'),
 }
@@ -255,9 +256,12 @@ def _sizes(names, *, sky=False):
     """
     Build the size parameters of an aperture in pixel or sky form.
 
-    The pill aperture needs ``length >= width``, so it gets fixed sizes.
+    The pill aperture needs ``length >= width``, and the pill annulus
+    needs its three sizes to satisfy the annulus validation rules, so
+    both get fixed sizes.
     """
-    pill_sizes = {'length': 4.0, 'width': 3.0}
+    pill_sizes = {'length': 4.0, 'width': 3.0,
+                  'length_in': 4.0, 'length_out': 6.0, 'width_out': 5.0}
     values = {}
     for index, name in enumerate(names):
         size = pill_sizes.get(name, index + 3.0)
@@ -321,6 +325,7 @@ REQUIRED_SIZE_PARAMS = {
     'elliptical_aperture': ('a', 'b'),
     'elliptical_annulus': ('a_in', 'a_out', 'b_out'),
     'pill_aperture': ('length', 'width'),
+    'pill_annulus': ('length_in', 'length_out', 'width_out'),
     'rectangular_aperture': ('w', 'h'),
     'rectangular_annulus': ('w_in', 'w_out', 'h_out'),
 }

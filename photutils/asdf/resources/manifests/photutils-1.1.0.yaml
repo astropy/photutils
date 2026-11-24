@@ -22,6 +22,10 @@ tags:
     schema_uri: asdf://astropy.org/photutils/schemas/aperture/elliptical_annulus-1.0.0
     title: Elliptical annulus aperture
     description: An elliptical annulus aperture in pixel or sky coordinates.
+  - tag_uri: tag:astropy.org:photutils/aperture/pill_annulus-1.0.0
+    schema_uri: asdf://astropy.org/photutils/schemas/aperture/pill_annulus-1.0.0
+    title: Pill annulus aperture
+    description: A pill annulus aperture in pixel or sky coordinates.
   - tag_uri: tag:astropy.org:photutils/aperture/pill_aperture-1.0.0
     schema_uri: asdf://astropy.org/photutils/schemas/aperture/pill_aperture-1.0.0
     title: Pill aperture

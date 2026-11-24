@@ -106,6 +106,9 @@ quantities.
     * - ``photutils/aperture/elliptical_annulus-1.0.0``
       - `~photutils.aperture.EllipticalAnnulus`,
         `~photutils.aperture.SkyEllipticalAnnulus`
+    * - ``photutils/aperture/pill_annulus-1.0.0``
+      - `~photutils.aperture.PillAnnulus`,
+        `~photutils.aperture.SkyPillAnnulus`
     * - ``photutils/aperture/pill_aperture-1.0.0``
       - `~photutils.aperture.PillAperture`,
         `~photutils.aperture.SkyPillAperture`

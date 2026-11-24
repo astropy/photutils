@@ -49,6 +49,8 @@ parameters = {
                           'b_in', 'b_out', 'theta'],
     'PolygonAperture': ['positions', 'vertex_offsets'],
     'PillAperture': ['positions', 'length', 'width', 'theta'],
+    'PillAnnulus': ['positions', 'length_in', 'length_out', 'width_out',
+                    'theta'],
     'RectangularAperture': ['positions', 'w', 'h', 'theta'],
     'RectangularAnnulus': ['positions', 'w_in', 'w_out',
                            'h_in', 'h_out', 'theta'],
@@ -429,6 +431,29 @@ def sky_pill_aperture():
     return (aperture.SkyPillAperture(positions, 1.0 * u.arcsec,
                                      0.5 * u.arcsec),
             parameters['PillAperture'])
+
+
+def pill_annulus(theta):
+    """
+    Pill annulus in pixel space.
+
+    Parameters
+    ----------
+    theta : float, `~astropy.units.Quantity`, `~astropy.coordinates.Angle`
+        Rotation angle.
+    """
+    return (aperture.PillAnnulus((10, 20), 5, 7, 4, theta=theta),
+            parameters['PillAnnulus'])
+
+
+def sky_pill_annulus():
+    """
+    Pill annulus on the sky.
+    """
+    positions = SkyCoord(ra=[10.0, 20.0], dec=[30.0, 40.0], unit='deg')
+    return (aperture.SkyPillAnnulus(positions, 1.0 * u.arcsec,
+                                    1.4 * u.arcsec, 0.8 * u.arcsec),
+            parameters['PillAnnulus'])
 
 
 def rectangular_aperture(theta):
