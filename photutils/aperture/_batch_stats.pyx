@@ -10,7 +10,8 @@ arithmetic as the `photutils.geometry` grid functions (and the
 `~photutils.aperture._batch_photometry` driver), packs the unmasked
 "center"-method pixel values into a single buffer. The ``sum_method``
 aperture sum, error variance, and area are computed separately by
-``batch_aperture_sums``. The packed value buffer is then reduced lazily
+``batch_aperture_sums``, except for the pill annulus, whose sums use the
+mask-based code path. The packed value buffer is then reduced lazily
 by the higher tiers (moments, median, and other order statistics)
 without creating per-source mask arrays or making per-source Python
 calls.

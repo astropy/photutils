@@ -18,6 +18,11 @@ New Features
     ``'center'``, and ``'subpixel'`` methods, batch photometry, and
     ASDF serialization. [#NNNN]
 
+  - Added the ``PillAnnulus`` and ``SkyPillAnnulus`` classes, which
+    define the ring between two pills that share one trail segment.
+    The annulus has a constant thickness, so it can be used as a
+    background annulus for a pill aperture. [#NNNN]
+
 - ``photutils.background``
 
   - Added a ``make_morans_i_mask`` function to make a source

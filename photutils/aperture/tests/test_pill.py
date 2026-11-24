@@ -7,6 +7,7 @@ import astropy.units as u
 import numpy as np
 import pytest
 from astropy.coordinates import SkyCoord
+from astropy.stats import SigmaClip
 from numpy.testing import assert_allclose, assert_array_equal
 
 from photutils.aperture import (AperturePhotometry, ApertureStats,
@@ -240,8 +241,41 @@ class TestPillAnnulusBatch:
         stats = ApertureStats(self.data, aper)
         stats_nobatch = ApertureStats(self.data, nobatch)
         assert stats._batch_inputs is not None
+        assert stats._fast_sum is None
         assert stats_nobatch._batch_inputs is None
         for prop in ('median', 'mean', 'std', 'min', 'max', 'sum'):
+            assert_allclose(getattr(stats, prop),
+                            getattr(stats_nobatch, prop), rtol=1e-13,
+                            equal_nan=True, err_msg=prop)
+        assert_array_equal(stats.flags, stats_nobatch.flags)
+
+    @pytest.mark.parametrize('sum_method', ['exact', 'center'])
+    def test_sigma_clip_follows_one_rule(self, sum_method):
+        # One clipping iteration removes every value of this two-valued
+        # data. The value statistics use the compiled clip kernel and
+        # the sums use SigmaClip on the mask path. Both clip every value
+        # in astropy 8.0.3 and later, while older versions keep every
+        # value, so the comparison is made only when the installed
+        # astropy clips every value.
+        yy, xx = np.mgrid[:41, :41]
+        data = ((xx + yy) % 2).astype(float)
+        sigma_clip = SigmaClip(sigma=0.9, cenfunc='mean', stdfunc='std',
+                               maxiters=5)
+        with np.errstate(invalid='ignore'):
+            clipped = sigma_clip(data.ravel(), masked=True)
+        if not np.all(clipped.mask):
+            pytest.skip('installed astropy keeps all values when sigma '
+                        'clipping rejects every value')
+
+        aper = PillAnnulus((20, 20), 8, 12, 7, theta=0.5)
+        nobatch = NoBatchPillAnnulus((20, 20), 8, 12, 7, theta=0.5)
+        stats = ApertureStats(data, aper, sigma_clip=sigma_clip,
+                              sum_method=sum_method)
+        stats_nobatch = ApertureStats(data, nobatch, sigma_clip=sigma_clip,
+                                      sum_method=sum_method)
+        assert stats._batch_inputs is not None
+        for prop in ('mean', 'median', 'center_aper_area', 'sum',
+                     'sum_aper_area'):
             assert_allclose(getattr(stats, prop),
                             getattr(stats_nobatch, prop), rtol=1e-13,
                             equal_nan=True, err_msg=prop)
@@ -262,6 +296,9 @@ class TestPillAnnulusBatch:
         aper = PillAnnulus(self.positions, **self.sizes, theta=0.5)
         nobatch = NoBatchPillAnnulus(self.positions, **self.sizes,
                                      theta=0.5)
+        kwargs = {'error': None, 'mask': None, 'method': 'exact',
+                  'subpixels': 5}
+        assert aper._batch_photometry(self.data, **kwargs) is None
         assert_array_equal(AperturePhotometry(self.data, aper).flags,
                            AperturePhotometry(self.data, nobatch).flags)
 

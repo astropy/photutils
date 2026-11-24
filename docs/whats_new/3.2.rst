@@ -436,7 +436,19 @@ degrees in an image ``data``::
 
 The pill apertures support the ``'exact'``, ``'center'``, and
 ``'subpixel'`` methods and work with `~photutils.aperture.ApertureStats`
-and ASDF files. See :ref:`pill-apertures` for more details.
+and ASDF files. The new `~photutils.aperture.PillAnnulus` and
+`~photutils.aperture.SkyPillAnnulus` classes define the
+constant-thickness ring between two pills that share one trail segment,
+which makes a background annulus for a pill aperture::
+
+    >>> from photutils.aperture import PillAnnulus
+    >>> annulus = PillAnnulus((31.4, 32.9), length_in=20.0,
+    ...                       length_out=28.0, width_out=16.0,
+    ...                       theta=np.deg2rad(30.0))
+    >>> print(annulus.width_in)
+    8.0
+
+See :ref:`pill-apertures` for more details.
 
 
 Dependency Version Updates

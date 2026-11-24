@@ -1015,8 +1015,7 @@ class ApertureStats:
         the aperture or inputs are not supported by the batch driver,
         for example when an unsupported ``sigma_clip`` is used, the
         aperture does not opt in to the batch driver, or the data/mask
-        dtypes are not supported. The set of supported inputs matches
-        `~photutils.aperture.PixelAperture._batch_photometry`.
+        dtypes are not supported.
         """
         # A non-None sigma_clip is only supported when it maps to the
         # fast clipping kernel. Otherwise fall back to the mask path.

@@ -384,9 +384,12 @@ class PillAnnulus(_PillAnnulusMixin, _RotatableApertureMixin, PixelAperture):
     -----
     `~photutils.aperture.ApertureStats` uses the fast batch code path
     for the pixel-value statistics of this aperture. The aperture sums
-    use the mask-based code path, so the ``n_threads`` keyword of
-    `~photutils.aperture.AperturePhotometry` has no effect for this
-    aperture.
+    always use the mask-based code path. The ``n_threads`` keyword of
+    `~photutils.aperture.AperturePhotometry` therefore has no effect
+    for this aperture.
+
+    Each size is validated when it is assigned, so to change several
+    sizes at once it is simplest to create a new aperture.
 
     Examples
     --------
@@ -756,6 +759,11 @@ class SkyPillAnnulus(_PillAnnulusMixin, _RotatableApertureMixin,
         not positive, if ``length_in`` is not less than ``length_out``,
         if ``length_out`` is less than ``width_out``, or if
         ``length_out - length_in`` is not less than ``width_out``.
+
+    Notes
+    -----
+    Each size is validated when it is assigned, so to change several
+    sizes at once it is simplest to create a new aperture.
 
     Examples
     --------
