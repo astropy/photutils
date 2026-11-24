@@ -1067,19 +1067,6 @@ def test_from_table_round_trip():
     assert result.sample == [None] * len(result)
 
 
-def test_from_table_equivalent_units():
-    """
-    Test that from_table converts a column whose unit is equivalent to
-    the required unit.
-    """
-    data = make_test_image(seed=0)
-    isolist = Ellipse(data).fit_image(max_sma=30.0)
-    tbl = isolist.to_table(columns=isolist.properties)
-    tbl['ellipticity'] = 100.0 * np.asarray(tbl['ellipticity']) * u.percent
-    result = IsophoteList.from_table(tbl)
-    assert_allclose(result.ellipticity, isolist.ellipticity, rtol=1e-14)
-
-
 def test_upper_harmonic_fit_failure(monkeypatch):
     """
     Test that the upper harmonics and their errors are NaN if their fit
@@ -1507,6 +1494,21 @@ def test_from_table_quantity_units(name):
     tbl[name] = values * u.arcsec
     with pytest.raises(ValueError, match=rf"'{name}'.*arcsec"):
         IsophoteList.from_table(tbl)
+
+
+def test_from_table_equivalent_units():
+    """
+    Test that columns in units equivalent to the allowed units are
+    converted.
+    """
+    tbl = _make_geometry_table()
+    ellipticity = np.asarray(tbl['ellipticity'])
+    sma = np.asarray(tbl['sma'])
+    tbl['ellipticity'] = ellipticity * 100.0 * u.percent
+    tbl['sma'] = sma * 2.0 * u.Unit(0.5 * u.pix)
+    result = IsophoteList.from_table(tbl)
+    assert_allclose(result.ellipticity, ellipticity)
+    assert_allclose(result.sma, sma)
 
 
 def test_from_table_float_valid_column():
