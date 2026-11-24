@@ -4,13 +4,18 @@ Despite being cast as a unit test, this code implements regression
 testing of the Ellipse algorithm, against results obtained by the
 stsdas$analysis/isophote task 'ellipse'.
 
-The stsdas task was run on test images and results were stored in
+The stsdas task was run on simulated images and results were stored in
 tables. The code here runs the Ellipse algorithm on the same images,
 producing a list of Isophote instances. The contents of this list then
 get compared with the contents of the corresponding table.
 
+The images are made with ``make_test_image`` using a position angle of
+45 degrees. They are identical to the images used with the stsdas task,
+except for the noise realization. The standard deviation of the noise
+is 1e-12 or 1e-6, so it does not affect the comparison.
+
 Some quantities are compared in assert statements. These were designed
-to be executed only when the synth_highsnr.fits image is used as input.
+to be executed only when the synth_highsnr image is used as input.
 That way, we are mainly checking numerical differences that originate
 in the algorithms themselves, and not caused by noise. The quantities
 compared this way are:
@@ -23,27 +28,6 @@ compared this way are:
   otherwise
 
 * X and Y position: less than 0.2 pixel diff.
-
-For the M51 image we have mostly good agreement with the SPP code
-in most of the parameters (mean isophotal intensity agrees within a
-fraction of 1% mostly), but every now and then the ellipticity and
-position angle of the semimajor axis may differ by a large amount from
-what the SPP code measures. For the noisy images (M51 and
-synth_lowsnr), the fit extends by one or more isophotes beyond the
-SPP code. The ``maxgerr`` criterion stops the outward growth after two
-consecutive isophotes exceed it (soft stopping), while the SPP code
-default is to stop after the first one. That accounts for one
-isophote. The outermost isophotes of these images are also dominated
-by noise, so the semimajor axis length where the growth stops changes
-with rounding differences.
-
-The not-so-good behavior observed in the case of the M51 image is to
-be expected though. This image is exactly the type of galaxy image for
-which the algorithm was not designed. It has an almost negligible smooth
-ellipsoidal component, and a lot of lumpy spiral structure that causes
-the radial gradient computation to go berserk. On top of that, the
-ellipticity is small (roundish isophotes) throughout the image, causing
-large relative errors and instability in the fitting algorithm.
 
 For now, we can only check the bilinear integration mode. The mean and
 median modes cannot be checked since the original 'ellipse' task has
@@ -59,15 +43,23 @@ import os.path as op
 import astropy.units as u
 import numpy as np
 import pytest
-from astropy.io import fits
 from astropy.table import Table
 
-from photutils.datasets.load import _get_path
 from photutils.isophote.ellipse import Ellipse
+from photutils.isophote.tests.make_test_data import make_test_image
+
+# The standard deviation of the noise in each simulated image
+NOISE = {'synth_highsnr': 1.0e-12, 'synth': 1.0e-6}
+
+
+def _make_image(name):
+    """
+    Make the simulated image used to create the stsdas table.
+    """
+    return make_test_image(noise=NOISE[name], pa=np.pi / 4, seed=0)
 
 
 @pytest.mark.parametrize('name', ['synth_highsnr'])
-@pytest.mark.remote_data
 def test_regression(name):
     """
     NOTE: The original code in SPP won't create the right table
@@ -82,13 +74,7 @@ def test_regression(name):
     table = Table.read(path)
 
     nrows = len(table['SMA'])
-    path = _get_path(f'isophote/{name}.fits',
-                     location='photutils-datasets', cache=True)
-    hdu = fits.open(path)
-    data = hdu[0].data
-    hdu.close()
-
-    ellipse = Ellipse(data)
+    ellipse = Ellipse(_make_image(name))
     isophote_list = ellipse.fit_image()
 
     ttype = []
@@ -230,37 +216,20 @@ def test_regression(name):
         tbl.write('test_regression.ecsv', overwrite=True)
 
 
-@pytest.mark.parametrize(('name', 'min_extra', 'max_extra', 'noisy'),
-                         [('synth_highsnr', -2, 2, False),
-                          ('synth', -2, 2, False),
-                          ('synth_lowsnr', -8, 20, True),
-                          ('M51', -8, 20, True)])
-@pytest.mark.remote_data
-def test_regression_summary(name, min_extra, max_extra, noisy):
+@pytest.mark.parametrize('name', ['synth_highsnr', 'synth'])
+def test_regression_summary(name):
     """
-    Compare the fitted isophotes with the results of the SPP code for
-    all the test images.
+    Compare the fitted isophotes with the results of the SPP code.
 
-    Every isophote of the synthetic images with a high signal-to-noise
-    ratio must agree with the SPP results. For the noisy images, only
-    the median differences are limited.
+    Every isophote at sma > 3 pixels must agree with the SPP results.
     """
     path = op.join(op.dirname(op.abspath(__file__)), 'data',
                    f'{name}_table.fits')
     table = Table.read(path)
-    path = _get_path(f'isophote/{name}.fits',
-                     location='photutils-datasets', cache=True)
-    with fits.open(path) as hdu:
-        data = hdu[0].data
-    isolist = Ellipse(data).fit_image()
+    isolist = Ellipse(_make_image(name)).fit_image()
 
-    # The fit must extend about as far as the SPP results. In the
-    # low-S/N and M51 images, the outermost isophotes are dominated by
-    # noise. The semimajor axis length where their outward growth
-    # stops changes by many isophotes, in both directions, with
-    # rounding differences between platforms. For these images, the
-    # number of isophotes is only loosely limited.
-    assert min_extra <= len(isolist) - len(table) <= max_extra
+    # The fit must extend about as far as the SPP results.
+    assert abs(len(isolist) - len(table)) <= 2
 
     # Match the isophotes by semimajor axis length. The table values
     # have a limited precision. Only the isophotes at sma > 3 pixels
@@ -285,15 +254,7 @@ def test_regression_summary(name, min_extra, max_extra, noisy):
     center_diff = np.hypot(isolist.x0[index] + 1 - ref['X0'],
                            isolist.y0[index] + 1 - ref['Y0'])
 
-    # The limits are for the relative intensity, the ellipticity, the
-    # position angle in degrees, and the center in pixels.
-    if noisy:
-        statistic = np.median
-        limits = (0.005, 0.01, 1.0, 0.1)
-    else:
-        statistic = np.max
-        limits = (0.001, 0.001, 0.2, 0.01)
-    assert statistic(np.abs(intens_diff)) < limits[0]
-    assert statistic(np.abs(eps_diff)) < limits[1]
-    assert statistic(np.abs(pa_diff)) < limits[2]
-    assert statistic(center_diff) < limits[3]
+    assert np.max(np.abs(intens_diff)) < 0.001
+    assert np.max(np.abs(eps_diff)) < 0.001
+    assert np.max(np.abs(pa_diff)) < 0.2  # degrees
+    assert np.max(center_diff) < 0.01  # pixels

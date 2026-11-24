@@ -9,12 +9,10 @@ import warnings
 import astropy.units as u
 import numpy as np
 import pytest
-from astropy.io import fits
 from astropy.modeling.models import Gaussian2D
 from numpy.testing import assert_allclose, assert_array_equal
 
 import photutils.isophote
-from photutils.datasets.load import _get_path
 from photutils.isophote import integrator
 from photutils.isophote.ellipse import Ellipse
 from photutils.isophote.geometry import EllipseGeometry
@@ -24,14 +22,9 @@ from photutils.isophote.tests.make_test_data import make_test_image
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 
-@pytest.mark.remote_data
 class TestData:
     def setup_class(self):
-        path = _get_path('isophote/synth_highsnr.fits',
-                         location='photutils-datasets', cache=True)
-        hdu = fits.open(path)
-        self.data = hdu[0].data
-        hdu.close()
+        self.data = make_test_image(noise=1.0e-12, pa=np.pi / 4, seed=0)
 
     def make_sample(self, *, masked=False, sma=40.0, integrmode='bilinear'):
         if masked:
@@ -48,7 +41,6 @@ class TestData:
         return s, sample
 
 
-@pytest.mark.remote_data
 class TestUnmasked(TestData):
     def test_bilinear(self):
         s, sample = self.make_sample()
@@ -138,7 +130,6 @@ class TestUnmasked(TestData):
         assert sample.n_valid == 64
 
 
-@pytest.mark.remote_data
 class TestMasked(TestData):
     def test_bilinear(self):
         s, sample = self.make_sample(masked=True, integrmode='bilinear')
