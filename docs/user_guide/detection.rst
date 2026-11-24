@@ -64,22 +64,36 @@ example, :class:`~photutils.detection.DAOStarFinder` includes
 ``orientation`` columns. See each class's API documentation for the full
 list of output columns.
 
-As an example, let's load a simulated HST star image and add Gaussian
-noise. We will then estimate the background and background noise using
-sigma-clipped statistics::
+As an example, let's simulate an image of 500 stars with
+:func:`~photutils.psf.make_psf_model_image` and add Gaussian noise.
+The stars are Moffat profiles integrated over the pixels
+(:class:`~photutils.psf.MoffatPRF`) with a FWHM of about 1.5 pixels.
+We will then estimate the background and background noise using
+sigma-clipped statistics. The light from the stars, including their
+faint wings, biases these statistics upward, so we first mask the
+stars with :func:`~photutils.background.make_morans_i_mask`::
 
     >>> import numpy as np
-    >>> from astropy.io import fits
     >>> from astropy.stats import sigma_clipped_stats
+    >>> from photutils.background import make_morans_i_mask
     >>> from photutils.datasets import make_noise_image
-    >>> url = ('https://github.com/astropy/photutils-datasets/raw/main/'
-    ...        'data/hst_wfc3ir_f160w_simulated_starfield.fits')
-    >>> data = fits.getdata(url)  # doctest: +REMOTE_DATA
+    >>> from photutils.psf import MoffatPRF, make_psf_model_image
+    >>> psf_model = MoffatPRF(alpha=1.33, beta=2.5)
+    >>> data, _ = make_psf_model_image((1000, 1000), psf_model, 500,
+    ...                                flux=(1000, 10000), min_separation=25,
+    ...                                border_size=0, seed=0)
     >>> data += make_noise_image(data.shape, distribution='gaussian',
-    ...                          mean=10.0, stddev=5.0, seed=0)  # doctest: +REMOTE_DATA
-    >>> mean, median, std = sigma_clipped_stats(data, sigma=3.0)  # doctest: +REMOTE_DATA
-    >>> print(np.array((mean, median, std)))  # doctest: +REMOTE_DATA
-    [10.44410657 10.39699777  5.09141794]
+    ...                          mean=10.0, stddev=5.0, seed=0)
+    >>> source_mask = make_morans_i_mask(data)
+    >>> mean, median, std = sigma_clipped_stats(data, sigma=3.0,
+    ...                                         mask=source_mask)
+    >>> print(np.array((mean, median, std)))
+    [10.01238935 10.0136559   4.93170693]
+
+The background in this simulated image is constant, so a single
+masked sigma-clipped median is sufficient. For images with a spatially
+varying background, use `~photutils.background.Background2D` instead
+(see :ref:`background`).
 
 Now we will subtract the background and use an instance of
 :class:`~photutils.detection.DAOStarFinder` to find the stars in the
@@ -94,9 +108,9 @@ astropy `~astropy.table.QTable` containing the results of the star
 finder::
 
     >>> from photutils.detection import DAOStarFinder
-    >>> threshold = 5.0 * std  # doctest: +REMOTE_DATA
+    >>> threshold = 5.0 * std
     >>> daofind = DAOStarFinder(threshold, fwhm=2.5,
-    ...                         sharpness_range=(0.2, 1.5))  # doctest: +REMOTE_DATA
+    ...                         sharpness_range=(0.2, 1.5))
 
 By default, :class:`~photutils.detection.DAOStarFinder` internally
 scales the input threshold by a factor derived from the convolution
@@ -106,26 +120,26 @@ background-RMS map), set ``scale_threshold=False``::
 
     >>> daofind_unscaled = DAOStarFinder(threshold, fwhm=2.5,
     ...                                  sharpness_range=(0.2, 1.5),
-    ...                                  scale_threshold=False)  # doctest: +REMOTE_DATA
+    ...                                  scale_threshold=False)
 
 Running the finder on the background-subtracted data::
 
-    >>> sources = daofind(data - median)  # doctest: +REMOTE_DATA
-    >>> for col in sources.colnames:  # doctest: +REMOTE_DATA
+    >>> sources = daofind(data - median)
+    >>> for col in sources.colnames:
     ...     if col not in ('id', 'n_pixels'):
     ...         sources[col].info.format = '%.2f'  # for consistent table output
-    >>> sources.pprint(max_lines=12, max_width=76)  # doctest: +REMOTE_DATA
+    >>> sources.pprint(max_lines=12, max_width=76)
      id x_centroid y_centroid sharpness ...   peak    flux   mag  daofind_mag
     --- ---------- ---------- --------- ... ------- ------- ----- -----------
-      1     848.57       2.15      0.89 ... 1051.78 3391.76 -8.83       -3.80
-      2     181.85       3.75      0.97 ... 1711.87 4823.64 -9.21       -4.28
-      3     323.88       3.70      0.96 ... 3005.97 8627.30 -9.84       -4.90
-      4      99.89       8.95      1.07 ... 1134.12 2789.54 -8.61       -3.77
+      1     560.81       0.37      0.89 ... 1590.69 4975.10 -9.24       -4.30
+      2     438.33       2.23      0.73 ...  337.53 1455.44 -7.91       -2.69
+      3     586.31       1.53      0.69 ... 1516.02 7135.32 -9.63       -4.33
+      4      32.52       3.97      0.72 ... 1003.72 4391.33 -9.11       -3.88
     ...        ...        ...       ... ...     ...     ...   ...         ...
-    497     114.16     993.47      0.84 ... 1577.91 5697.73 -9.39       -4.26
-    498     298.44     993.87      0.83 ...  644.97 2282.34 -8.40       -3.31
-    499     207.21     998.15      0.97 ... 2800.62 7693.48 -9.72       -4.83
-    500     691.03     998.77      1.15 ... 2600.83 5132.75 -9.28       -4.64
+    497       0.52     991.15      0.83 ...  973.05 3416.44 -8.83       -3.80
+    498     127.41     993.49      0.66 ...  278.58 1375.88 -7.85       -2.51
+    499     488.85     996.92      0.78 ... 1569.73 6068.49 -9.46       -4.34
+    500     258.27     998.86      0.95 ...  591.01 1614.58 -8.02       -3.19
     Length = 500 rows
 
 Let's plot the image and mark the location of detected sources:
@@ -134,19 +148,23 @@ Let's plot the image and mark the location of detected sources:
 
     import matplotlib.pyplot as plt
     import numpy as np
-    from astropy.io import fits
     from astropy.stats import sigma_clipped_stats
     from astropy.visualization import simple_norm
     from photutils.aperture import CircularAperture
+    from photutils.background import make_morans_i_mask
     from photutils.datasets import make_noise_image
     from photutils.detection import DAOStarFinder
+    from photutils.psf import MoffatPRF, make_psf_model_image
 
-    url = ('https://github.com/astropy/photutils-datasets/raw/main/'
-           'data/hst_wfc3ir_f160w_simulated_starfield.fits')
-    data = fits.getdata(url)
+    psf_model = MoffatPRF(alpha=1.33, beta=2.5)
+    data, _ = make_psf_model_image((1000, 1000), psf_model, 500,
+                                   flux=(1000, 10000), min_separation=25,
+                                   border_size=0, seed=0)
     data += make_noise_image(data.shape, distribution='gaussian', mean=10.0,
                              stddev=5.0, seed=0)
-    mean, median, std = sigma_clipped_stats(data, sigma=3.0)
+    source_mask = make_morans_i_mask(data)
+    mean, median, std = sigma_clipped_stats(data, sigma=3.0,
+                                            mask=source_mask)
     threshold = 5.0 * std
     daofind = DAOStarFinder(threshold, fwhm=2.5, sharpness_range=(0.2, 1.5))
     sources = daofind(data - median)
@@ -166,34 +184,37 @@ keyword with the :class:`~photutils.detection.DAOStarFinder`,
 :class:`~photutils.detection.IRAFStarFinder`, or
 :class:`~photutils.detection.StarFinder` instance. This simple example
 uses :class:`~photutils.detection.DAOStarFinder` and masks two
-rectangular regions. No sources will be detected in the masked regions:
+rectangular regions. No sources will be detected in the masked regions::
 
-.. doctest-skip::
-
-   >>> from photutils.detection import DAOStarFinder
-   >>> daofind = DAOStarFinder(threshold, fwhm=2.5, sharpness_range=(0.2, 1.5))
-   >>> mask = np.zeros(data.shape, dtype=bool)
-   >>> mask[650:851, 600:851] = True
-   >>> mask[250:451, 150:551] = True
-   >>> sources = daofind(data - median, mask=mask)
+    >>> from photutils.detection import DAOStarFinder
+    >>> daofind = DAOStarFinder(threshold, fwhm=2.5,
+    ...                         sharpness_range=(0.2, 1.5))
+    >>> mask = np.zeros(data.shape, dtype=bool)
+    >>> mask[650:851, 600:851] = True
+    >>> mask[250:451, 150:551] = True
+    >>> sources = daofind(data - median, mask=mask)
 
 .. plot::
 
     import matplotlib.pyplot as plt
     import numpy as np
-    from astropy.io import fits
     from astropy.stats import sigma_clipped_stats
     from astropy.visualization import simple_norm
     from photutils.aperture import CircularAperture, RectangularAperture
+    from photutils.background import make_morans_i_mask
     from photutils.datasets import make_noise_image
     from photutils.detection import DAOStarFinder
+    from photutils.psf import MoffatPRF, make_psf_model_image
 
-    url = ('https://github.com/astropy/photutils-datasets/raw/main/'
-           'data/hst_wfc3ir_f160w_simulated_starfield.fits')
-    data = fits.getdata(url)
+    psf_model = MoffatPRF(alpha=1.33, beta=2.5)
+    data, _ = make_psf_model_image((1000, 1000), psf_model, 500,
+                                   flux=(1000, 10000), min_separation=25,
+                                   border_size=0, seed=0)
     data += make_noise_image(data.shape, distribution='gaussian', mean=10.0,
                              stddev=5.0, seed=0)
-    mean, median, std = sigma_clipped_stats(data, sigma=3.0)
+    source_mask = make_morans_i_mask(data)
+    mean, median, std = sigma_clipped_stats(data, sigma=3.0,
+                                            mask=source_mask)
     threshold = 5.0 * std
     daofind = DAOStarFinder(threshold, fwhm=2.5, sharpness_range=(0.2, 1.5))
     mask = np.zeros(data.shape, dtype=bool)
@@ -239,24 +260,24 @@ As a simple example, let's find the local peaks in the image above that
 are 5 sigma above the background using a box size of 11 pixels::
 
     >>> from photutils.detection import find_peaks
-    >>> threshold = median + (5.0 * std)  # doctest: +REMOTE_DATA
-    >>> tbl = find_peaks(data, threshold, box_size=11)  # doctest: +REMOTE_DATA
-    >>> tbl['peak_value'].info.format = '%.8g'  # doctest: +REMOTE_DATA
-    >>> print(tbl)  # doctest: +REMOTE_DATA
+    >>> threshold = median + (5.0 * std)
+    >>> tbl = find_peaks(data, threshold, box_size=11)
+    >>> tbl['peak_value'].info.format = '%.8g'
+    >>> print(tbl)
      id x_peak y_peak peak_value
     --- ------ ------ ----------
-      1    849      2  1062.1752
-      2    182      4  1722.2687
-      3    324      4  3016.3684
-      4    100      9  1144.5217
-      5    824      9  1311.2049
+      1    561      0  1600.7024
+      2    438      2  347.54612
+      3    586      2  1526.0359
+      4     33      4  1013.7295
+      5    383      4  623.91355
     ...    ...    ...        ...
-    497    889    992  194.27323
-    498    114    994  1588.3073
-    499    299    994  655.36699
-    500    207    998  2811.0195
-    501    691    999  2611.2233
-    Length = 501 rows
+    496    307    990  2056.8864
+    497      0    991  983.06594
+    498    127    993  288.59612
+    499    489    997  1579.7473
+    500    258    999  601.01992
+    Length = 500 rows
 
 Let's plot the location of the detected peaks in the image:
 
@@ -264,19 +285,23 @@ Let's plot the location of the detected peaks in the image:
 
     import matplotlib.pyplot as plt
     import numpy as np
-    from astropy.io import fits
     from astropy.stats import sigma_clipped_stats
     from astropy.visualization import simple_norm
     from photutils.aperture import CircularAperture
+    from photutils.background import make_morans_i_mask
     from photutils.datasets import make_noise_image
     from photutils.detection import find_peaks
+    from photutils.psf import MoffatPRF, make_psf_model_image
 
-    url = ('https://github.com/astropy/photutils-datasets/raw/main/'
-           'data/hst_wfc3ir_f160w_simulated_starfield.fits')
-    data = fits.getdata(url)
+    psf_model = MoffatPRF(alpha=1.33, beta=2.5)
+    data, _ = make_psf_model_image((1000, 1000), psf_model, 500,
+                                   flux=(1000, 10000), min_separation=25,
+                                   border_size=0, seed=0)
     data += make_noise_image(data.shape, distribution='gaussian', mean=10.0,
                              stddev=5.0, seed=0)
-    mean, median, std = sigma_clipped_stats(data, sigma=3.0)
+    source_mask = make_morans_i_mask(data)
+    mean, median, std = sigma_clipped_stats(data, sigma=3.0,
+                                            mask=source_mask)
     threshold = median + (5.0 * std)
     tbl = find_peaks(data, threshold, box_size=11)
     positions = np.transpose((tbl['x_peak'], tbl['y_peak']))
