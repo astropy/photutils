@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 import astropy.units as u
 import numpy as np
 import pytest
-from astropy.modeling.models import Gaussian2D
+from astropy.modeling.models import Gaussian2D, Sersic2D
 from astropy.stats import SigmaClip
 from astropy.utils.exceptions import AstropyUserWarning
 from numpy.testing import assert_allclose, assert_array_equal, assert_equal
@@ -58,6 +58,49 @@ def tilted_galaxy_isophotes(request):
     data = make_test_image(pa=PA, seed=0)
     data.flags.writeable = False
     request.cls.data = data
+    request.cls.isolist = Ellipse(data).fit_image()
+
+
+# The center of the simulated spiral galaxy
+SPIRAL_CENTER = (150.4, 149.7)
+
+
+@pytest.fixture(scope='class')
+def spiral_galaxy_isophotes(request):
+    """
+    Build the shared read-only image of a simulated spiral galaxy and
+    its fitted isophotes on the test class.
+
+    The galaxy is nearly round, like M51, and has a bulge, a disk with
+    two logarithmic spiral arms, bright clumps, and noise that
+    dominates its outskirts.
+    """
+    x0, y0 = SPIRAL_CENTER
+    yy, xx = np.mgrid[0:301, 0:301]
+    bulge = Sersic2D(amplitude=200.0, r_eff=5.0, n=4.0, x_0=x0, y_0=y0,
+                     ellip=0.15, theta=0.6)(xx, yy)
+    disk = Sersic2D(amplitude=20.0, r_eff=40.0, n=1.0, x_0=x0, y_0=y0,
+                    ellip=0.1, theta=0.6)(xx, yy)
+    radius = np.hypot(xx - x0, yy - y0) + 1.0e-3
+    angle = np.arctan2(yy - y0, xx - x0)
+    pitch = np.deg2rad(20.0)
+    arms = 1.0 + 0.5 * np.cos(2.0 * (angle - np.log(radius) / np.tan(pitch)))
+    data = bulge + disk * arms
+
+    rng = np.random.default_rng(0)
+    for _ in range(15):
+        clump_radius = rng.uniform(15.0, 110.0)
+        clump_angle = rng.uniform(0.0, 2.0 * np.pi)
+        data += Gaussian2D(rng.uniform(5.0, 30.0),
+                           x0 + clump_radius * np.cos(clump_angle),
+                           y0 + clump_radius * np.sin(clump_angle),
+                           1.5, 1.5)(xx, yy)
+    data += make_noise_image(data.shape, distribution='gaussian', mean=0.0,
+                             stddev=1.0, seed=0)
+    data.flags.writeable = False
+
+    request.cls.data = data
+    request.cls.radius = radius
     request.cls.isolist = Ellipse(data).fit_image()
 
 
@@ -1091,6 +1134,67 @@ class TestInvalidInputs:
             ellipse.measure_isophotes([], sigma_clip=3.0)
         with pytest.raises(TypeError, match=match):
             ellipse.fit_isophote(40.0, sigma_clip=3.0)
+
+
+@pytest.mark.usefixtures('spiral_galaxy_isophotes')
+class TestSpiralGalaxy:
+    """
+    Test a fit of a simulated spiral galaxy with clumps and noise.
+
+    The spiral arms and clumps make the fit take the paths that a real
+    galaxy takes, e.g., corrections that oscillate until the maximum
+    number of iterations. The fit of the noise-dominated outer
+    isophotes changes with rounding differences between platforms, so
+    only the properties that are stable under such differences are
+    tested.
+    """
+
+    def test_stop_codes(self):
+        """
+        Test that the fit converges for most isophotes, that some fits
+        oscillate until the maximum number of iterations, and that the
+        outward growth stops at the image edge.
+        """
+        stop_code = self.isolist.stop_code
+        assert 55 <= len(self.isolist) <= 70
+        assert set(stop_code) <= {0, 1, 2, 5}
+        assert np.count_nonzero(stop_code == 0) > 50
+        maxiters = stop_code == 2
+        assert np.any(maxiters)
+        assert np.all(self.isolist.n_iter[maxiters] == 50)
+        assert self.isolist[-1].stop_code == 1
+
+    def test_center(self):
+        """
+        Test that the inner isophotes are centered on the galaxy.
+        """
+        sma = self.isolist.sma
+        inner = (sma > 3) & (sma < 60)
+        x0, y0 = SPIRAL_CENTER
+        shift = np.hypot(self.isolist.x0[inner] - x0,
+                         self.isolist.y0[inner] - y0)
+        assert np.all(shift < 1.0)
+
+    def test_profile(self):
+        """
+        Test that the intensity profile is finite and decreases outward
+        within the region where the galaxy dominates the noise.
+        """
+        intensity = self.isolist.intensity
+        assert np.all(np.isfinite(intensity))
+        sma = self.isolist.sma
+        bright = (sma > 0) & (sma < 100)
+        assert np.all(np.diff(intensity[bright]) < 0)
+
+    def test_model_image(self):
+        """
+        Test that the model image matches the azimuthally averaged
+        galaxy, whose arms and clumps it does not include.
+        """
+        model = self.isolist.make_model_image(self.data.shape)
+        annulus = (self.radius > 10) & (self.radius < 80)
+        residual = self.data[annulus] - model[annulus]
+        assert abs(np.mean(residual)) < 0.05 * np.mean(self.data[annulus])
 
 
 @pytest.mark.usefixtures('tilted_galaxy')
