@@ -63,8 +63,8 @@ SAMPLE_HARMONICS = {
 def test_fit_sample_harmonics(galaxy_image, name):
     """
     Test the first and second harmonics fitted to samples of a galaxy
-    image along ellipses that match it or differ from it in one of the
-    ellipse parameters.
+    image along ellipses that match it or differ from it in their
+    center, ellipticity, or orientation.
     """
     pa, kwargs, expected = SAMPLE_HARMONICS[name]
     data = galaxy_image if pa == 0 else make_test_image(pa=pa, seed=0)

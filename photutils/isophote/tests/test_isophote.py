@@ -596,6 +596,20 @@ class TestIsophoteList:
         assert cenpix.ellipticity == 0.0
         assert cenpix.orientation == 0.0 * u.deg
 
+        # The intensity is the bilinear interpolation of the image at a
+        # fractional center.
+        x0, y0 = 256.3, 255.6
+        geometry = EllipseGeometry(x0, y0, 10.0, 0.2, 0.3 * u.rad)
+        cenpix = _central_isophote(self.data, geometry)
+        i, j = int(x0), int(y0)
+        dx, dy = x0 - i, y0 - j
+        expected = ((1 - dx) * (1 - dy) * self.data[j, i]
+                    + dx * (1 - dy) * self.data[j, i + 1]
+                    + (1 - dx) * dy * self.data[j + 1, i]
+                    + dx * dy * self.data[j + 1, i + 1])
+        assert cenpix.n_data == 1
+        assert_allclose(cenpix.intensity, expected, rtol=1e-12)
+
     def test_to_aperture(self):
         """
         Test that the aperture of an isophote is the ellipse of its
@@ -1067,8 +1081,8 @@ class TestFromTable:
         tbl['ellipticity'] = ellipticity * 100.0 * u.percent
         tbl['sma'] = sma * 2.0 * u.Unit(0.5 * u.pix)
         result = IsophoteList.from_table(tbl)
-        assert_allclose(result.ellipticity, ellipticity)
-        assert_allclose(result.sma, sma)
+        assert_allclose(result.ellipticity, ellipticity, rtol=1e-14)
+        assert_allclose(result.sma, sma, rtol=1e-14)
 
     def test_float_valid_column(self):
         tbl = make_geometry_table()

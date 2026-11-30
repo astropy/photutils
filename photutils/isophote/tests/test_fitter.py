@@ -337,6 +337,40 @@ class TestCorrections:
         assert isophote.stop_code == 2
         assert isophote.n_iter == 5
 
+    def test_maxiters_best_sample(self, monkeypatch, galaxy_image):
+        """
+        Test that a fit that stops at maxiters returns the sampled
+        ellipse with the smallest harmonic amplitude, not the last
+        sampled ellipse.
+
+        The harmonic fit is replaced by one where the ellipticity
+        harmonic has amplitudes of 1, 0.2, 0.9, and 0.8. The second
+        sampled ellipse has the smallest amplitude, so the fits that
+        stop after two and four iterations return the same ellipse.
+        """
+        def fit_ellipticity(maxiters):
+            amplitudes = iter([1.0, 0.2, 0.9, 0.8])
+
+            def fit_harmonics(angles, intensities):  # noqa: ARG001
+                coeffs = np.zeros(5)
+                coeffs[0] = np.mean(intensities)
+                coeffs[4] = next(amplitudes)
+                return (coeffs,)
+
+            monkeypatch.setattr('photutils.isophote.fitter.'
+                                '_fit_first_and_second_harmonics',
+                                fit_harmonics)
+            sample = EllipseSample(galaxy_image, 40.0)
+            isophote = _EllipseFitter(sample).fit(convergence=0.0,
+                                                  maxiters=maxiters)
+            assert isophote.stop_code == 2
+            return isophote.ellipticity
+
+        # The correction after the first sample changes the ellipticity.
+        ellipticity = fit_ellipticity(2)
+        assert ellipticity != 0.2
+        assert fit_ellipticity(4) == ellipticity
+
     def test_keeps_sample_settings(self, galaxy_image):
         """
         Test that the sample of the fitted isophote, which is made by the

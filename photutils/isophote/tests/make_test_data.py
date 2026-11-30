@@ -125,8 +125,6 @@ def make_fits_test_image(name, *, nx=512, ny=512, x0=None, y0=None,
     --------
     import numpy as np
     pa = np.pi / 4.
-    make_fits_test_image('synth_lowsnr.fits', noise=40., pa=pa,
-                         seed=0)
     make_fits_test_image('synth_highsnr.fits', noise=1.e-12, pa=pa,
                          seed=0)
     make_fits_test_image('synth.fits', pa=pa, seed=0)

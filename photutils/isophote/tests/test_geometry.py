@@ -153,9 +153,16 @@ class TestOrientation:
         with pytest.raises(TypeError, match=match):
             EllipseGeometry(50.0, 50.0, 10.0, 0.3, orientation=value)
 
-    def test_non_angular_unit(self):
+    @pytest.mark.parametrize(('args', 'kwargs'),
+                             [((), {'orientation': 30.0 * u.m}),
+                              ((30.0 * u.m,), {})])
+    def test_non_angular_unit(self, args, kwargs):
+        """
+        Test that an orientation with a non-angular unit is rejected,
+        whether it is input by keyword or by position.
+        """
         with pytest.raises(u.UnitsError):
-            EllipseGeometry(50.0, 50.0, 10.0, 0.3, orientation=30.0 * u.m)
+            EllipseGeometry(50.0, 50.0, 10.0, 0.3, *args, **kwargs)
 
     def test_set_orientation_quantity(self):
         geometry = EllipseGeometry(50.0, 50.0, 10.0, 0.3, 0.5 * u.rad)

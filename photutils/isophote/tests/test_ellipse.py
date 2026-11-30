@@ -1261,9 +1261,10 @@ class TestThreads:
                                            sigma_clip=sigma_clip)
 
         expected = [fit(data) for data in images]
-        # A short switch interval makes the threads interleave often.
-        # With an interval of 1e-5 seconds, sharing the SigmaClip object
-        # changes the results in fewer than 10% of the runs.
+        # A switch interval of 1e-6 seconds makes the threads interleave
+        # often. With a longer interval of 1e-5 seconds, sharing the
+        # SigmaClip object changes the results in fewer than 10% of the
+        # runs.
         interval = sys.getswitchinterval()
         sys.setswitchinterval(1.0e-6)
         try:

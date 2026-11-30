@@ -10,6 +10,8 @@ import pytest
 from astropy.modeling.models import Gaussian2D
 from numpy.testing import assert_allclose, assert_array_equal
 
+import photutils.isophote
+from photutils.isophote import integrator
 from photutils.isophote.ellipse import Ellipse
 from photutils.isophote.geometry import EllipseGeometry
 from photutils.isophote.integrator import _INTEGRATORS
@@ -262,3 +264,26 @@ def test_area_integrator_full_sectors(integration_mode):
     good = np.abs(angles) < 3.0
     assert np.any(angles[good] < 0.0)
     assert_allclose(values[good], angles[good], atol=0.012)
+
+
+def test_getattr_unknown_name():
+    """
+    Test that an unknown name raises an AttributeError from the package
+    and the integrator module, which define ``__getattr__``.
+    """
+    for module in (photutils.isophote, integrator):
+        assert not hasattr(module, 'NOT_A_NAME')
+        with pytest.raises(AttributeError, match='NOT_A_NAME'):
+            module.NOT_A_NAME  # noqa: B018
+
+
+def test_wildcard_import():
+    """
+    Test that a wildcard import of the package imports the public API,
+    but not the deprecated integrator constants.
+    """
+    namespace = {}
+    exec(  # noqa: S102
+        'from photutils.isophote import *', namespace)  # nosec B102
+    assert 'Ellipse' in namespace
+    assert 'BILINEAR' not in namespace

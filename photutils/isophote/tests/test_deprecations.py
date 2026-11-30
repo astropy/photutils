@@ -4,11 +4,12 @@ Tests for the deprecated names, keywords, and positional arguments of
 the isophote subpackage.
 
 The deprecations are removed in version 4.0, together with this file.
-The tests also check that each deprecation warning is attributed to
-the line of the caller.
+The attribution tests also check that each deprecation warning is
+attributed to the file of the caller.
 """
 
 import copy
+import re
 import sys
 
 import astropy.units as u
@@ -65,16 +66,27 @@ def _make_geometry():
                            orientation=(np.pi / 2) * u.rad)
 
 
-def _assert_attributed(func, *, n_warnings):
+def _assert_attributed(func, *, n_warnings, match=()):
     """
     Assert that ``func`` emits ``n_warnings`` deprecation warnings and
     that each one is attributed to this file.
+
+    Each regular expression in ``match`` must match the message of at
+    least one of the warnings.
     """
     records, _ = record_deprecation_warnings(func)
     assert len(records) == n_warnings
     for record in records:
         assert record.filename == __file__, str(record.message)
+    messages = [str(record.message) for record in records]
+    for pattern in match:
+        assert any(re.search(pattern, message) for message in messages), (
+            pattern, messages)
 
+
+# The warning for the deprecated fixed_parameters argument of
+# EllipseSample.update
+FIXED_PARAMETERS_MESSAGE = "'fixed_parameters' was deprecated in version 3.2"
 
 # The renamed keywords of each callable, as {old name: new name}, and
 # base keywords that use the new names
@@ -287,7 +299,7 @@ class TestEllipseGeometry:
         _assert_attributed(
             lambda: EllipseGeometry(64.0, 64.0, 10.0, 0.2, 0.5 * u.rad,
                                     0.1),
-            n_warnings=1)
+            n_warnings=1, match=["'step' positionally to '__init__'"])
 
     def test_positional_and_old_keyword(self):
         _assert_attributed(
@@ -320,7 +332,8 @@ class TestEllipseGeometry:
     def test_find_center_positional(self, data):
         geometry = _make_geometry()
         _assert_attributed(lambda: geometry.find_center(data, 0.1),
-                           n_warnings=1)
+                           n_warnings=1,
+                           match=["'threshold' positionally to 'find_center'"])
 
     def test_keywords_no_warning(self, data):
         def use_keywords():
@@ -533,11 +546,12 @@ class TestEllipseSample:
     @pytest.mark.parametrize('old', LEGACY_CLIP_KEYWORDS)
     def test_removed_keyword(self, data, old):
         _assert_attributed(lambda: EllipseSample(data, 10.0, **{old: 1}),
-                           n_warnings=1)
+                           n_warnings=1, match=[f"'{old}'"])
 
     def test_positional(self, data):
         _assert_attributed(lambda: EllipseSample(data, 10.0, 64.0, 64.0),
-                           n_warnings=1)
+                           n_warnings=1,
+                           match=["'x0' and 'y0' positionally to '__init__'"])
 
     def test_positional_and_old_keyword(self, data):
         _assert_attributed(
@@ -549,13 +563,18 @@ class TestEllipseSample:
         sample = EllipseSample(data, sma)
         fixed = np.zeros(4, dtype=bool)
         _assert_attributed(lambda: sample.update(fixed_parameters=fixed),
-                           n_warnings=1)
+                           n_warnings=1, match=[FIXED_PARAMETERS_MESSAGE])
+        assert sample.n_valid > 0
 
     @pytest.mark.parametrize('sma', [10.0, 0.0])
     def test_update_positional(self, data, sma):
         sample = EllipseSample(data, sma)
         fixed = np.zeros(4, dtype=bool)
-        _assert_attributed(lambda: sample.update(fixed), n_warnings=1)
+        # The argument itself is deprecated, so passing it positionally
+        # emits only the warning for the argument.
+        _assert_attributed(lambda: sample.update(fixed), n_warnings=1,
+                           match=[FIXED_PARAMETERS_MESSAGE])
+        assert sample.n_valid > 0
 
     def test_keywords_no_warning(self, data):
         records, _ = record_deprecation_warnings(
@@ -745,7 +764,8 @@ class TestEllipse:
 
     def test_init_positional(self, data):
         geometry = _make_geometry()
-        _assert_attributed(lambda: Ellipse(data, geometry), n_warnings=1)
+        _assert_attributed(lambda: Ellipse(data, geometry), n_warnings=1,
+                           match=["'geometry' positionally to '__init__'"])
 
     def test_init_positional_and_old_keyword(self, data):
         geometry = _make_geometry()
@@ -764,12 +784,13 @@ class TestEllipse:
         ellipse = Ellipse(data)
         _assert_attributed(
             lambda: ellipse.fit_image(max_sma=12.0, **{old: 1}),
-            n_warnings=1)
+            n_warnings=1, match=[f"'{old}'"])
 
     def test_fit_image_positional(self, data):
         ellipse = Ellipse(data)
         _assert_attributed(lambda: ellipse.fit_image(10.0, 8.0, 12.0),
-                           n_warnings=1)
+                           n_warnings=1,
+                           match=["positionally to 'fit_image'"])
 
     def test_fit_image_positional_and_old_keyword(self, data):
         ellipse = Ellipse(data)
@@ -788,12 +809,13 @@ class TestEllipse:
     def test_fit_isophote_removed_keyword(self, data, old):
         ellipse = Ellipse(data)
         _assert_attributed(lambda: ellipse.fit_isophote(10.0, **{old: 1}),
-                           n_warnings=1)
+                           n_warnings=1, match=[f"'{old}'"])
 
     def test_fit_isophote_positional(self, data):
         ellipse = Ellipse(data)
         _assert_attributed(lambda: ellipse.fit_isophote(10.0, 0.1),
-                           n_warnings=1)
+                           n_warnings=1,
+                           match=["'step' positionally to 'fit_isophote'"])
 
     def test_fit_isophote_positional_and_old_keyword(self, data):
         ellipse = Ellipse(data)
@@ -959,7 +981,8 @@ class TestEllipseFitter:
         sample = EllipseSample(data, 10.0)
         sample.update()
         _assert_attributed(lambda: EllipseFitter(sample).fit(**{old: 1}),
-                           n_warnings=2)
+                           n_warnings=2,
+                           match=['EllipseFitter was deprecated', f"'{old}'"])
 
     @pytest.mark.parametrize(('old', 'new'), FITTER_RENAMES.items())
     def test_old_keyword_result(self, galaxy_image, old, new):
@@ -1002,7 +1025,9 @@ class TestBuildEllipseModel:
     def test_positional(self, isolist):
         _assert_attributed(
             lambda: build_ellipse_model((128, 128), isolist, 0.0),
-            n_warnings=2)
+            n_warnings=2,
+            match=["The 'build_ellipse_model' function was deprecated",
+                   "'fill' positionally to 'build_ellipse_model'"])
 
     def test_keyword_no_positional_warning(self, isolist):
         match = "The 'build_ellipse_model' function was deprecated"
@@ -1031,7 +1056,8 @@ class TestBuildEllipseModel:
 class TestIsophoteList:
     def test_to_table_positional(self, isolist):
         _assert_attributed(lambda: isolist.to_table(['sma']),
-                           n_warnings=1)
+                           n_warnings=1,
+                           match=["'columns' positionally to 'to_table'"])
 
     def test_to_table_old_column_name(self, galaxy_isolist):
         """
@@ -1213,7 +1239,8 @@ class TestIsophote:
 
     def test_pa_attributes(self, galaxy_isolist):
         isolist = galaxy_isolist
-        iso = isolist[5]
+        iso = isolist[20]
+        assert np.isfinite(iso.orientation_err)
         with pytest.warns(PhotutilsDeprecationWarning, match="'pa'"):
             pa = iso.pa
         assert pa == iso.geometry._orientation_rad
@@ -1398,16 +1425,3 @@ class TestIntegratorConstants:
         patch(monkeypatch)
         with pytest.warns(PhotutilsDeprecationWarning, match='MEAN'):
             assert photutils.isophote.MEAN == 'mean'
-
-    def test_getattr_unknown_name(self):
-        for module in (photutils.isophote, integrator):
-            assert not hasattr(module, 'NOT_A_NAME')
-            with pytest.raises(AttributeError, match='NOT_A_NAME'):
-                module.NOT_A_NAME  # noqa: B018
-
-    def test_wildcard_import(self):
-        namespace = {}
-        exec(  # noqa: S102
-            'from photutils.isophote import *', namespace)  # nosec B102
-        assert 'Ellipse' in namespace
-        assert 'BILINEAR' not in namespace
