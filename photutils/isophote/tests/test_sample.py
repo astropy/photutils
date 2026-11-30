@@ -149,22 +149,35 @@ def test_repr_str():
 
 
 def test_coordinates():
-    sample = EllipseSample(DATA, 50.0)
-    sample._update(fixed_parameters=DEFAULT_FIX)
+    """
+    Test that the pixel coordinates of the sampled points lie on the
+    ellipse.
+    """
+    sample = EllipseSample(DATA, 50.0, ellipticity=0.3,
+                           orientation=0.4 * u.rad)
+    sample.update()
     x, y = sample.coordinates()
-
-    assert isinstance(x, np.ndarray)
-    assert isinstance(y, np.ndarray)
+    assert x.shape == y.shape == (sample.n_valid,)
+    radius, angle = sample.geometry.to_polar(x, y)
+    radius = radius[0]
+    assert_allclose(radius, sample.geometry.radius(angle[0]))
+    assert_allclose(radius, sample.radii)
 
 
 def test_sigma_clip_coordinates():
-    sample = EllipseSample(DATA, 50.0,
-                           sigma_clip=SigmaClip(sigma=3.0, maxiters=3))
-    sample._update(fixed_parameters=DEFAULT_FIX)
+    """
+    Test that the coordinates of the points removed by sigma clipping
+    are not returned.
+    """
+    data = _make_outlier_image()
+    sigma_clip = SigmaClip(sigma=3.0, maxiters=3)
+    sample = EllipseSample(data, 40.0, sigma_clip=sigma_clip)
+    sample.update()
     x, y = sample.coordinates()
-
-    assert isinstance(x, np.ndarray)
-    assert isinstance(y, np.ndarray)
+    assert sample.n_valid < sample.n_total
+    assert len(x) == len(y) == sample.n_valid
+    values = data[np.round(y).astype(int), np.round(x).astype(int)]
+    assert np.max(values) < 5000.0
 
 
 def test_geometry_sma_override_resets_cached_attributes():
@@ -176,14 +189,14 @@ def test_geometry_sma_override_resets_cached_attributes():
 
     assert sample.geometry.sma == 20.0
     assert geometry.sma == 10.0
-    np.testing.assert_allclose(sample.geometry._area_factor,
-                               expected_geometry._area_factor)
-    np.testing.assert_allclose(sample.geometry._sector_angular_width,
-                               expected_geometry._sector_angular_width)
-    np.testing.assert_allclose(sample.geometry._initial_polar_angle,
-                               expected_geometry._initial_polar_angle)
-    np.testing.assert_allclose(sample.geometry._initial_polar_radius,
-                               expected_geometry._initial_polar_radius)
+    assert_allclose(sample.geometry._area_factor,
+                    expected_geometry._area_factor)
+    assert_allclose(sample.geometry._sector_angular_width,
+                    expected_geometry._sector_angular_width)
+    assert_allclose(sample.geometry._initial_polar_angle,
+                    expected_geometry._initial_polar_angle)
+    assert_allclose(sample.geometry._initial_polar_radius,
+                    expected_geometry._initial_polar_radius)
 
 
 @pytest.mark.parametrize(('x0', 'y0'), [(0.0, 40.0), (40.0, 0.0),

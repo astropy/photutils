@@ -8,7 +8,6 @@ import numpy as np
 import pytest
 from astropy.modeling.models import Gaussian2D
 from numpy.testing import assert_allclose
-from scipy.optimize import leastsq
 
 from photutils.isophote import harmonics
 from photutils.isophote.ellipse import Ellipse
@@ -22,85 +21,28 @@ from photutils.isophote.tests.make_test_data import make_test_image
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 
-def test_harmonics_1():
-    npts = 100  # number of data points
-    theta = np.linspace(0, 4 * np.pi, npts)
-
-    # Create artificial data with noise:
-    # mean = 0.5, amplitude = 3.0, phase = 0.1, noise-std = 0.01.
-    rng = np.random.default_rng(0)
-    data = 3.0 * np.sin(theta + 0.1) + 0.5 + 0.01 * rng.standard_normal(npts)
-
-    # First guesses for harmonic parameters
-    guess_mean = np.mean(data)
-    guess_std = 3 * np.std(data) / 2**0.5
-    guess_phase = 0
-
-    # Minimize the difference between the actual data and our "guessed"
-    # parameters.
-    def optimize_func(x):
-        return x[0] * np.sin(theta + x[1]) + x[2] - data
-
-    est_std, est_phase, est_mean = leastsq(
-        optimize_func, [guess_std, guess_phase, guess_mean])[0]
-
-    # Recreate the fitted curve using the optimized parameters.
-    data_fit = est_std * np.sin(theta + est_phase) + est_mean
-    residual = data - data_fit
-
-    assert_allclose(np.mean(residual), 0.0, atol=0.001)
-    assert_allclose(np.std(residual), 0.01, atol=0.01)
-
-
-def test_harmonics_2():
-    # This uses the actual functional form used for fitting ellipses.
-    npts = 100
-    theta = np.linspace(0, 4 * np.pi, npts)
-
-    y0_0 = 100.0
-    a1_0 = 10.0
-    b1_0 = 5.0
-    a2_0 = 8.0
-    b2_0 = 2.0
-    rng = np.random.default_rng(0)
-    data = (y0_0 + a1_0 * np.sin(theta) + b1_0 * np.cos(theta)
-            + a2_0 * np.sin(2 * theta) + b2_0 * np.cos(2 * theta)
-            + 0.01 * rng.standard_normal(npts))
-
-    harmonics = _fit_first_and_second_harmonics(theta, data)
-    y0, a1, b1, a2, b2 = harmonics[0]
-    data_fit = (y0 + a1 * np.sin(theta) + b1 * np.cos(theta)
-                + a2 * np.sin(2 * theta) + b2 * np.cos(2 * theta)
-                + 0.01 * rng.standard_normal(npts))
-    residual = data - data_fit
-
-    assert_allclose(np.mean(residual), 0.0, atol=0.01)
-    assert_allclose(np.std(residual), 0.015, atol=0.01)
-
-
-def test_harmonics_3():
+@pytest.mark.parametrize('order', [None, 3, 4])
+def test_harmonic_fit_noisy(order):
     """
-    Tests an upper harmonic fit.
+    Test that the harmonic fits recover the coefficients of noisy data.
+
+    The data cover two full turns. The noise has a standard deviation
+    of 0.01, so each fitted coefficient has an error of about 0.0014.
     """
-    npts = 100
-    theta = np.linspace(0, 4 * np.pi, npts)
-    y0_0 = 100.0
-    a1_0 = 10.0
-    b1_0 = 5.0
-    order = 3
+    n_points = 100
+    phi = np.linspace(0, 4 * np.pi, n_points)
     rng = np.random.default_rng(0)
-    data = (y0_0 + a1_0 * np.sin(order * theta) + b1_0 * np.cos(order * theta)
-            + 0.01 * rng.standard_normal(npts))
-
-    harmonic = _fit_upper_harmonic(theta, data, order)
-    y0, a1, b1 = harmonic[0]
-    rng = np.random.default_rng(0)
-    data_fit = (y0 + a1 * np.sin(order * theta) + b1 * np.cos(order * theta)
-                + 0.01 * rng.standard_normal(npts))
-    residual = data - data_fit
-
-    assert_allclose(np.mean(residual), 0.0, atol=0.01)
-    assert_allclose(np.std(residual), 0.015, atol=0.014)
+    noise = 0.01 * rng.standard_normal(n_points)
+    if order is None:
+        coeffs = np.array([100.0, 10.0, 5.0, 8.0, 2.0])
+        data = _first_and_second_harmonic_function(phi, coeffs) + noise
+        fit_coeffs, _ = _fit_first_and_second_harmonics(phi, data)
+    else:
+        coeffs = np.array([100.0, 10.0, 5.0])
+        data = (coeffs[0] + coeffs[1] * np.sin(order * phi)
+                + coeffs[2] * np.cos(order * phi) + noise)
+        fit_coeffs, _ = _fit_upper_harmonic(phi, data, order)
+    assert_allclose(fit_coeffs, coeffs, rtol=0, atol=0.007)
 
 
 class TestFitEllipseSamples:
@@ -118,11 +60,11 @@ class TestFitEllipseSamples:
         harmonics = _fit_first_and_second_harmonics(s[0], s[2])
         y0, a1, b1, a2, b2 = harmonics[0]
 
-        assert_allclose(np.mean(y0), 200.019, atol=0.001)
-        assert_allclose(np.mean(a1), -0.000148, atol=0.001)
-        assert_allclose(np.mean(b1), -0.000229, atol=0.001)
-        assert_allclose(np.mean(a2), -7.7e-05, atol=0.001)
-        assert_allclose(np.mean(b2), -0.00959, atol=0.001)
+        assert_allclose(y0, 200.019, atol=0.001)
+        assert_allclose(a1, -0.000148, atol=0.001)
+        assert_allclose(b1, -0.000229, atol=0.001)
+        assert_allclose(a2, -7.7e-05, atol=0.001)
+        assert_allclose(b2, -0.00959, atol=0.001)
 
         # Check that harmonics subtract nicely.
         model = _first_and_second_harmonic_function(
@@ -140,11 +82,11 @@ class TestFitEllipseSamples:
         harmonics = _fit_first_and_second_harmonics(s[0], s[2])
         y0, a1, b1, a2, b2 = harmonics[0]
 
-        assert_allclose(np.mean(y0), 188.686, atol=0.001)
-        assert_allclose(np.mean(a1), 0.000633, atol=0.001)
-        assert_allclose(np.mean(b1), 0.00692, atol=0.001)
-        assert_allclose(np.mean(a2), -0.000215, atol=0.001)
-        assert_allclose(np.mean(b2), 10.153, atol=0.001)
+        assert_allclose(y0, 188.686, atol=0.001)
+        assert_allclose(a1, 0.000633, atol=0.001)
+        assert_allclose(b1, 0.00692, atol=0.001)
+        assert_allclose(a2, -0.000215, atol=0.001)
+        assert_allclose(b2, 10.153, atol=0.001)
 
     def test_fit_ellipsesample_3(self):
         # Initial guess for center is offset.
@@ -154,11 +96,11 @@ class TestFitEllipseSamples:
         harmonics = _fit_first_and_second_harmonics(s[0], s[2])
         y0, a1, b1, a2, b2 = harmonics[0]
 
-        assert_allclose(np.mean(y0), 152.660, atol=0.001)
-        assert_allclose(np.mean(a1), 55.338, atol=0.001)
-        assert_allclose(np.mean(b1), 33.091, atol=0.001)
-        assert_allclose(np.mean(a2), 33.036, atol=0.001)
-        assert_allclose(np.mean(b2), -14.306, atol=0.001)
+        assert_allclose(y0, 152.660, atol=0.001)
+        assert_allclose(a1, 55.338, atol=0.001)
+        assert_allclose(b1, 33.091, atol=0.001)
+        assert_allclose(a2, 33.036, atol=0.001)
+        assert_allclose(b2, -14.306, atol=0.001)
 
     def test_fit_ellipsesample_4(self):
         sample = EllipseSample(self.data2, 40.0, ellipticity=0.4)
@@ -167,11 +109,11 @@ class TestFitEllipseSamples:
         harmonics = _fit_first_and_second_harmonics(s[0], s[2])
         y0, a1, b1, a2, b2 = harmonics[0]
 
-        assert_allclose(np.mean(y0), 245.119, atol=0.001)
-        assert_allclose(np.mean(a1), -0.000755, atol=0.001)
-        assert_allclose(np.mean(b1), -0.0179, atol=0.001)
-        assert_allclose(np.mean(a2), 28.786, atol=0.001)
-        assert_allclose(np.mean(b2), -63.144, atol=0.001)
+        assert_allclose(y0, 245.119, atol=0.001)
+        assert_allclose(a1, -0.000755, atol=0.001)
+        assert_allclose(b1, -0.0179, atol=0.001)
+        assert_allclose(a2, 28.786, atol=0.001)
+        assert_allclose(b2, -63.144, atol=0.001)
 
     def test_fit_upper_harmonics(self):
         data = make_test_image(noise=1.0e-10, seed=0)

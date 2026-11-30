@@ -44,20 +44,14 @@ def test_fit():
     assert iso.stop_code in (0, 2)
 
     # Fitted values
-    assert iso.intensity <= 201.0
-    assert iso.intensity >= 199.0
-    assert iso.intensity_err <= 0.0010
-    assert iso.intensity_err >= 0.0009
-    assert iso.pixel_stddev <= 0.03
-    assert iso.pixel_stddev >= 0.02
-    assert abs(iso.gradient) <= 4.25
-    assert abs(iso.gradient) >= 4.20
+    assert_allclose(iso.intensity, 200.0, atol=1.0)
+    assert_allclose(iso.intensity_err, 0.00095, atol=0.00005)
+    assert_allclose(iso.pixel_stddev, 0.025, atol=0.005)
+    assert_allclose(abs(iso.gradient), 4.225, atol=0.025)
 
     # Integrals
-    assert iso.total_flux_ellipse <= 1.85e6
-    assert iso.total_flux_ellipse >= 1.82e6
-    assert iso.total_flux_circle <= 2.025e6
-    assert iso.total_flux_circle >= 2.022e6
+    assert_allclose(iso.total_flux_ellipse, 1.835e6, atol=0.015e6)
+    assert_allclose(iso.total_flux_circle, 2.0235e6, atol=0.0015e6)
 
     # Deviations from perfect ellipticity. The amplitudes are NaN
     # if the upper harmonic fit failed.

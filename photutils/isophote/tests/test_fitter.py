@@ -550,20 +550,35 @@ def test_everything_fixed_no_data():
     assert isophote.n_data == 0
 
 
-@pytest.mark.parametrize(('old', 'new', 'value'),
-                         [('conver', 'convergence', 0.1),
-                          ('minit', 'miniters', 5),
-                          ('maxit', 'maxiters', 30),
-                          ('fflag', 'min_valid_fraction', 0.5)])
-def test_fit_renamed_keywords(old, new, value):
-    sample = EllipseSample(DATA, 40.0)
-    expected = _EllipseFitter(sample).fit(**{new: value})
+@pytest.mark.parametrize(('old', 'new', 'value', 'sma'),
+                         [('conver', 'convergence', 1.0e-6, 40.0),
+                          ('minit', 'miniters', 5, 40.0),
+                          ('maxit', 'maxiters', 5, 40.0),
+                          ('fflag', 'min_valid_fraction', 0.5, 300.0)])
+def test_fit_renamed_keywords(old, new, value, sma):
+    """
+    Test that the renamed fit keywords give the same result as the new
+    names.
+
+    The ellipse with a semimajor axis length of 300 pixels extends
+    beyond the image, so the minimum valid fraction changes its fit.
+    """
+    def fit(**kwargs):
+        sample = EllipseSample(DATA, sma, ellipticity=0.3)
+        isophote = _EllipseFitter(sample).fit(**kwargs)
+        return (isophote.intensity, isophote.ellipticity, isophote.n_iter,
+                isophote.stop_code)
+
+    expected = fit(**{new: value})
+    # The value must change the result, so that a shim that dropped
+    # the keyword would fail.
+    assert expected != fit()
     with pytest.warns(PhotutilsDeprecationWarning, match=f"'{old}'"):
-        result = _EllipseFitter(sample).fit(**{old: value})
-    assert result.intensity == expected.intensity
+        result = fit(**{old: value})
+    assert result == expected
     with (pytest.warns(PhotutilsDeprecationWarning, match=f"'{old}'"),
           pytest.raises(TypeError)):
-        _EllipseFitter(sample).fit(**{old: value, new: value})
+        fit(**{old: value, new: value})
 
 
 def test_ellipse_fitter_deprecated():

@@ -1,44 +1,23 @@
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
 """
-Despite being cast as a unit test, this code implements regression
-testing of the Ellipse algorithm, against results obtained by the
-stsdas$analysis/isophote task 'ellipse'.
+Regression tests of the Ellipse algorithm against results obtained by
+the stsdas$analysis/isophote task 'ellipse'.
 
-The stsdas task was run on simulated images and results were stored in
-tables. The code here runs the Ellipse algorithm on the same images,
-producing a list of Isophote instances. The contents of this list then
-get compared with the contents of the corresponding table.
+The stsdas task was run on simulated images and its results were
+stored in tables. These tests run the Ellipse algorithm on the same
+images and compare the fitted isophotes with the tables.
 
 The images are made with ``make_test_image`` using a position angle of
 45 degrees. They are identical to the images used with the stsdas task,
 except for the noise realization. The standard deviation of the noise
 is 1e-12 or 1e-6, so it does not affect the comparison.
 
-Some quantities are compared in assert statements. These were designed
-to be executed only when the synth_highsnr image is used as input.
-That way, we are mainly checking numerical differences that originate
-in the algorithms themselves, and not caused by noise. The quantities
-compared this way are:
-
-* mean intensity: less than 1% diff. for sma > 3 pixels, 5% otherwise
-
-* ellipticity: less than 1% diff. for sma > 3 pixels, 20% otherwise
-
-* position angle: less than 1 deg. diff. for sma > 3 pixels, 20 deg.
-  otherwise
-
-* X and Y position: less than 0.2 pixel diff.
-
-For now, we can only check the bilinear integration mode. The mean and
-median modes cannot be checked since the original 'ellipse' task has
-a bug that causes the creation of erroneous output tables. A partial
-comparison could be made if we write new code that reads the standard
-output of 'ellipse' instead, captured from screen, and use it as
-reference for the regression.
+Only the bilinear integration mode is compared. The original 'ellipse'
+task has a bug that creates erroneous output tables for the mean and
+median modes.
 """
 
-import math
-import os.path as op
+from pathlib import Path
 
 import astropy.units as u
 import numpy as np
@@ -59,172 +38,16 @@ def _make_image(name):
     return make_test_image(noise=NOISE[name], pa=np.pi / 4, seed=0)
 
 
-@pytest.mark.parametrize('name', ['synth_highsnr'])
-def test_regression(name):
-    """
-    NOTE: The original code in SPP won't create the right table
-    for the MEAN integration mode, so use the screen output
-    at synth_table_mean.txt to compare results visually with
-    synth_table_mean.fits.
-    """
-    integrmode = 'bilinear'
-    verbose = False
-    filename = f'{name}_table.fits'
-    path = op.join(op.dirname(op.abspath(__file__)), 'data', filename)
-    table = Table.read(path)
-
-    nrows = len(table['SMA'])
-    ellipse = Ellipse(_make_image(name))
-    isophote_list = ellipse.fit_image()
-
-    ttype = []
-    tsma = []
-    tintens = []
-    tint_err = []
-    tpix_stddev = []
-    trms = []
-    tellip = []
-    tpa = []
-    tx0 = []
-    ty0 = []
-    trerr = []
-    tndata = []
-    tnflag = []
-    tniter = []
-    tstop = []
-    for row in range(nrows):
-        try:
-            iso = isophote_list[row]
-        except IndexError:
-            # Skip nonexistent rows in isophote list, if that's the case.
-            break
-
-        # Data from Isophote
-        sma_i = iso.sample.geometry.sma
-        intens_i = iso.intensity
-        int_err_i = iso.intensity_err or 0.0
-        pix_stddev_i = iso.pixel_stddev or 0.0
-        rms_i = iso.rms or 0.0
-        ellip_i = iso.sample.geometry.ellipticity or 0.0
-        pa_i = iso.sample.geometry.orientation.to_value(u.rad)
-        x0_i = iso.sample.geometry.x0
-        y0_i = iso.sample.geometry.y0
-        rerr_i = (iso.sample.gradient_rel_err or 0.0)
-        ndata_i = iso.n_data
-        nflag_i = iso.n_flagged
-        niter_i = iso.n_iter
-        stop_i = iso.stop_code
-
-        # Convert to old code reference system.
-        pa_i = np.rad2deg(pa_i - np.pi / 2)
-        x0_i += 1
-        y0_i += 1
-
-        # Ref data from table
-        sma_t = table['SMA'][row]
-        intens_t = table['INTENS'][row]
-        int_err_t = table['INT_ERR'][row]
-        pix_stddev_t = table['PIX_VAR'][row]
-        rms_t = table['RMS'][row]
-        ellip_t = table['ELLIP'][row]
-        pa_t = table['PA'][row]
-        x0_t = table['X0'][row]
-        y0_t = table['Y0'][row]
-        rerr_t = table['GRAD_R_ERR'][row]
-        ndata_t = table['NDATA'][row]
-        nflag_t = table['NFLAG'][row]
-
-        niter_t = table['NITER'][row] or 0
-        stop_t = table['STOP'][row] or -1
-
-        # Relative differences
-        sma_d = (sma_i - sma_t) / sma_t * 100.0 if sma_t > 0.0 else 0.0
-        intens_d = (intens_i - intens_t) / intens_t * 100.0
-        int_err_d = ((int_err_i - int_err_t) / int_err_t * 100.0
-                     if int_err_t > 0.0 else 0.0)
-        pix_stddev_d = ((pix_stddev_i - pix_stddev_t) / pix_stddev_t * 100.0
-                        if pix_stddev_t > 0.0 else 0.0)
-        rms_d = (rms_i - rms_t) / rms_t * 100.0 if rms_t > 0.0 else 0.0
-        ellip_d = (ellip_i - ellip_t) / ellip_t * 100.0
-        pa_d = pa_i - pa_t  # diff in angle is absolute
-        x0_d = x0_i - x0_t  # diff in position is absolute
-        y0_d = y0_i - y0_t
-        rerr_d = rerr_i - rerr_t  # diff in relative error is absolute
-        ndata_d = (ndata_i - ndata_t) / ndata_t * 100.0
-        nflag_d = 0
-        niter_d = 0
-        stop_d = 0 if stop_i == stop_t else -1
-
-        if verbose:
-            ttype.extend(('data', 'ref', 'diff'))
-            tsma.extend((sma_i, sma_t, sma_d))
-            tintens.extend((intens_i, intens_t, intens_d))
-            tint_err.extend((int_err_i, int_err_t, int_err_d))
-            tpix_stddev.extend((pix_stddev_i, pix_stddev_t, pix_stddev_d))
-            trms.extend((rms_i, rms_t, rms_d))
-            tellip.extend((ellip_i, ellip_t, ellip_d))
-            tpa.extend((pa_i, pa_t, pa_d))
-            tx0.extend((x0_i, x0_t, x0_d))
-            ty0.extend((y0_i, y0_t, y0_d))
-            trerr.extend((rerr_i, rerr_t, rerr_d))
-            tndata.extend((ndata_i, ndata_t, ndata_d))
-            tnflag.extend((nflag_i, nflag_t, nflag_d))
-            tniter.extend((niter_i, niter_t, niter_d))
-            tstop.extend((stop_i, stop_t, stop_d))
-
-        if name == 'synth_highsnr' and integrmode == 'bilinear':
-            assert abs(x0_d) <= 0.21
-            assert abs(y0_d) <= 0.21
-
-            if sma_i > 3.0:
-                assert abs(intens_d) <= 1.0
-            else:
-                assert abs(intens_d) <= 5.0
-
-            # Prevent "converting a masked element to nan" warning.
-            if ellip_d is np.ma.masked:
-                continue
-
-            if not math.isnan(ellip_d):
-                if sma_i > 3.0:
-                    assert abs(ellip_d) <= 1.0  # 1%
-                else:
-                    assert abs(ellip_d) <= 20.0  # 20%
-            if not math.isnan(pa_d):
-                if sma_i > 3.0:
-                    assert abs(pa_d) <= 1.0  # 1 deg.
-                else:
-                    assert abs(pa_d) <= 20.0  # 20 deg.
-
-    if verbose:
-        tbl = Table()
-        tbl['type'] = ttype
-        tbl['sma'] = tsma
-        tbl['intens'] = tintens
-        tbl['int_err'] = tint_err
-        tbl['pix_stddev'] = tpix_stddev
-        tbl['rms'] = trms
-        tbl['ellip'] = tellip
-        tbl['pa'] = tpa
-        tbl['x0'] = tx0
-        tbl['y0'] = ty0
-        tbl['rerr'] = trerr
-        tbl['ndata'] = tndata
-        tbl['nflag'] = tnflag
-        tbl['niter'] = tniter
-        tbl['stop'] = tstop
-        tbl.write('test_regression.ecsv', overwrite=True)
-
-
 @pytest.mark.parametrize('name', ['synth_highsnr', 'synth'])
-def test_regression_summary(name):
+def test_regression(name):
     """
     Compare the fitted isophotes with the results of the SPP code.
 
-    Every isophote at sma > 3 pixels must agree with the SPP results.
+    Every matched isophote must agree with the SPP results. The limits
+    are looser for the inner isophotes (sma <= 3 pixels), which sample
+    only a few pixels.
     """
-    path = op.join(op.dirname(op.abspath(__file__)), 'data',
-                   f'{name}_table.fits')
+    path = Path(__file__).parent / 'data' / f'{name}_table.fits'
     table = Table.read(path)
     isolist = Ellipse(_make_image(name)).fit_image()
 
@@ -232,29 +55,36 @@ def test_regression_summary(name):
     assert abs(len(isolist) - len(table)) <= 2
 
     # Match the isophotes by semimajor axis length. The table values
-    # have a limited precision. Only the isophotes at sma > 3 pixels
-    # are compared.
+    # have a limited precision. The central pixel is not compared.
     table_sma = np.array(table['SMA'])
     index = np.argmin(np.abs(isolist.sma[:, np.newaxis] - table_sma),
                       axis=0)
     matched = np.isclose(isolist.sma[index], table_sma, rtol=1e-3)
     assert np.count_nonzero(matched) >= min(len(isolist), len(table)) - 2
-    mask = matched & (table_sma > 3)
-    index = index[mask]
-    ref = {colname: np.asarray(table[colname][mask], dtype=float)
-           for colname in ('INTENS', 'ELLIP', 'PA', 'X0', 'Y0')}
 
-    intens_diff = isolist.intensity[index] / ref['INTENS'] - 1.0
-    eps_diff = isolist.ellipticity[index] - ref['ELLIP']
-    # The SPP position angle is measured from the y axis. The
-    # difference is wrapped into the range [-90, 90) degrees.
-    pa_ref = ref['PA'] + 90.0
-    pa_diff = ((isolist.orientation[index].to_value(u.deg) - pa_ref + 90.0)
-               % 180.0 - 90.0)
-    center_diff = np.hypot(isolist.x0[index] + 1 - ref['X0'],
-                           isolist.y0[index] + 1 - ref['Y0'])
+    # The limits are for the relative intensity, the ellipticity, the
+    # position angle in degrees, and the center in pixels.
+    regions = {'inner': ((table_sma > 0) & (table_sma <= 3),
+                         (0.005, 0.005, 1.0, 0.01)),
+               'outer': (table_sma > 3, (0.001, 0.001, 0.2, 0.01))}
+    for region, (in_region, limits) in regions.items():
+        mask = matched & in_region
+        assert np.count_nonzero(mask) > 10, region
+        idx = index[mask]
+        ref = {colname: np.asarray(table[colname][mask], dtype=float)
+               for colname in ('INTENS', 'ELLIP', 'PA', 'X0', 'Y0')}
 
-    assert np.max(np.abs(intens_diff)) < 0.001
-    assert np.max(np.abs(eps_diff)) < 0.001
-    assert np.max(np.abs(pa_diff)) < 0.2  # degrees
-    assert np.max(center_diff) < 0.01  # pixels
+        intens_diff = isolist.intensity[idx] / ref['INTENS'] - 1.0
+        eps_diff = isolist.ellipticity[idx] - ref['ELLIP']
+        # The SPP position angle is measured from the y axis. The
+        # difference is wrapped into the range [-90, 90) degrees.
+        pa_ref = ref['PA'] + 90.0
+        pa_diff = ((isolist.orientation[idx].to_value(u.deg) - pa_ref
+                    + 90.0) % 180.0 - 90.0)
+        center_diff = np.hypot(isolist.x0[idx] + 1 - ref['X0'],
+                               isolist.y0[idx] + 1 - ref['Y0'])
+
+        assert np.max(np.abs(intens_diff)) < limits[0], region
+        assert np.max(np.abs(eps_diff)) < limits[1], region
+        assert np.max(np.abs(pa_diff)) < limits[2], region
+        assert np.max(center_diff) < limits[3], region

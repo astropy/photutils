@@ -661,11 +661,20 @@ class TestEllipse:
         assert_allclose(isolist.sma[-1], 26.0)
 
     def test_fit_one_ellipse(self):
+        """
+        Test that fit_isophote recovers the geometry of the galaxy and
+        its surface brightness at the reference semimajor axis length.
+        """
         ellipse = Ellipse(self.data)
         isophote = ellipse.fit_isophote(40.0)
 
         assert isinstance(isophote, Isophote)
         assert isophote.valid
+        assert isophote.stop_code == 0
+        assert_allclose(isophote.intensity, 200.0, rtol=1e-3)
+        assert_allclose(isophote.ellipticity, 0.2, atol=0.005)
+        assert_allclose(isophote.orientation.to_value(u.rad), PA, atol=0.01)
+        assert_allclose((isophote.x0, isophote.y0), 256.0, atol=0.05)
 
     def test_nearest_neighbor_zero_gradient(self):
         """
