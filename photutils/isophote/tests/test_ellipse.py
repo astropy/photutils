@@ -22,16 +22,44 @@ from photutils.isophote.isophote import Isophote, IsophoteList
 from photutils.isophote.tests.make_test_data import make_test_image
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
-# Define an off-center position and a tilted sma.
+# The center of the off-center galaxy and the position angle of the
+# tilted galaxies
 POS = 384
 PA = np.deg2rad(10.0)
 
-# Build off-center test data. It's fine to have a single np array to use
-# in all tests that need it, but do not use a single instance of
-# EllipseGeometry. The code may eventually modify its contents. The safe
-# bet is to build it wherever it's needed. The cost is negligible.
-OFFSET_GALAXY = make_test_image(x0=POS, y0=POS, pa=PA, noise=1.0e-12,
-                                seed=0)
+
+@pytest.fixture(name='offset_galaxy_image', scope='module')
+def fixture_offset_galaxy_image():
+    """
+    Return a read-only image of a tilted galaxy that is centered far
+    from the image center.
+    """
+    data = make_test_image(x0=POS, y0=POS, pa=PA, noise=1.0e-12, seed=0)
+    data.flags.writeable = False
+    return data
+
+
+@pytest.fixture(scope='class')
+def tilted_galaxy(request):
+    """
+    Build the shared read-only image of a centered, tilted galaxy on
+    the test class.
+    """
+    data = make_test_image(pa=PA, seed=0)
+    data.flags.writeable = False
+    request.cls.data = data
+
+
+@pytest.fixture(scope='class')
+def tilted_galaxy_isophotes(request):
+    """
+    Build the shared read-only image of a centered, tilted galaxy and
+    its fitted isophotes on the test class.
+    """
+    data = make_test_image(pa=PA, seed=0)
+    data.flags.writeable = False
+    request.cls.data = data
+    request.cls.isolist = Ellipse(data).fit_image()
 
 
 def _assert_sma_grid(isolist, *, step=0.1):
@@ -63,11 +91,8 @@ def _assert_same_geometry(isophote1, isophote2):
         assert getattr(isophote1, name) == getattr(isophote2, name)
 
 
+@pytest.mark.usefixtures('tilted_galaxy')
 class TestEllipse:
-    def setup_class(self):
-        # Centered, tilted galaxy
-        self.data = make_test_image(pa=PA, seed=0)
-
     def test_basic(self):
         ellipse = Ellipse(self.data)
         isophote_list = ellipse.fit_image()
@@ -696,11 +721,11 @@ class TestEllipse:
         assert isinstance(isophote_list, IsophoteList)
         assert len(isophote_list) > 1
 
-    def test_offcenter_fail(self):
+    def test_offcenter_fail(self, offset_galaxy_image):
         # A first guess ellipse that is centered in the image frame.
         # This should result in failure since the real galaxy image is
         # off-center by a large offset.
-        ellipse = Ellipse(OFFSET_GALAXY)
+        ellipse = Ellipse(offset_galaxy_image)
 
         match = (r'No meaningful fit was possible\. The first isophote '
                  r'\(sma=10\) failed with stop code 5 because the ellipse '
@@ -765,12 +790,12 @@ class TestEllipse:
             isophote_list = ellipse.fit_image(max_iterative_sma=10.0)
         assert len(isophote_list) == 0
 
-    def test_offcenter_fit(self):
+    def test_offcenter_fit(self, offset_galaxy_image):
         # A first guess ellipse that is roughly centered on the offset
         # galaxy image.
         g = EllipseGeometry(POS + 5, POS + 5, 10.0, ellipticity=0.2,
                             orientation=PA * u.rad, step=0.1)
-        ellipse = Ellipse(OFFSET_GALAXY, geometry=g)
+        ellipse = Ellipse(offset_galaxy_image, geometry=g)
         isophote_list = ellipse.fit_image()
 
         # The fit should stop when too many potential sample points fall
@@ -814,23 +839,23 @@ class TestEllipse:
         assert_allclose(isolist_bound.ellipticity[at_bound],
                         isolist_fixed.ellipticity[at_bound], atol=0.01)
 
-    def test_max_center_shift_fit_isophote(self):
+    def test_max_center_shift_fit_isophote(self, offset_galaxy_image):
         x0 = POS + 5
         y0 = POS + 5
         g = EllipseGeometry(x0, y0, 40.0, ellipticity=0.2,
                             orientation=PA * u.rad, step=0.1)
-        ellipse = Ellipse(OFFSET_GALAXY, geometry=g)
+        ellipse = Ellipse(offset_galaxy_image, geometry=g)
         isophote = ellipse.fit_isophote(40.0, max_center_shift=2.0)
 
         geom = isophote.sample.geometry
         assert_allclose(np.hypot(geom.x0 - x0, geom.y0 - y0), 2.0)
 
-    def test_offcenter_go_beyond_frame(self):
+    def test_offcenter_go_beyond_frame(self, offset_galaxy_image):
         # Same as before, but now force the fit to go beyond the image
         # frame limits.
         g = EllipseGeometry(POS + 5, POS + 5, 10.0, ellipticity=0.2,
                             orientation=PA * u.rad, step=0.1)
-        ellipse = Ellipse(OFFSET_GALAXY, geometry=g)
+        ellipse = Ellipse(offset_galaxy_image, geometry=g)
         isophote_list = ellipse.fit_image(max_sma=400.0)
 
         # The fit should go to max_sma, but with fixed geometry
@@ -1075,11 +1100,8 @@ class TestEllipse:
         assert isophote.sample.geometry.linear_growth is True
 
 
+@pytest.mark.usefixtures('tilted_galaxy_isophotes')
 class TestMeasureIsophotes:
-    def setup_class(self):
-        self.data = make_test_image(pa=PA, seed=0)
-        self.isolist = Ellipse(self.data).fit_image()
-
     def test_same_image(self):
         """
         Test that measuring the fitted image along its own isophotes
@@ -1279,11 +1301,14 @@ def _isophotes_equal(isophote1, isophote2):
 
 
 @pytest.mark.parametrize(('old', 'new', 'value'), FIT_IMAGE_RENAMES)
-def test_fit_image_renamed_keywords(old, new, value):
-    data = make_test_image(seed=0)
-    ellipse = Ellipse(data)
-    # A linear step of 0.1 pixels would fit thousands of isophotes.
-    extra = {'linear_growth': {'step': 5.0}}.get(new, {})
+def test_fit_image_renamed_keywords(old, new, value, galaxy_image):
+    ellipse = Ellipse(galaxy_image)
+    # A max_sma of 60 limits the runtime. The minimum valid fraction
+    # changes only the outer isophotes, near the image edges. A linear
+    # step of 0.1 pixels would fit thousands of isophotes.
+    extra = {'max_sma': {}, 'min_valid_fraction': {},
+             'linear_growth': {'step': 5.0, 'max_sma': 60.0}}.get(
+                 new, {'max_sma': 60.0})
     expected = ellipse.fit_image(**{new: value}, **extra)
     # The value must change the result, so that a shim that dropped
     # the keyword would fail.
@@ -1297,11 +1322,10 @@ def test_fit_image_renamed_keywords(old, new, value):
 
 
 @pytest.mark.parametrize(('old', 'new', 'value'), FIT_ISOPHOTE_RENAMES)
-def test_fit_isophote_renamed_keywords(old, new, value):
-    data = make_test_image(seed=0)
+def test_fit_isophote_renamed_keywords(old, new, value, galaxy_image):
     geometry = EllipseGeometry(256.0, 256.0, 10.0, 0.2, 0.0 * u.deg)
-    ellipse = Ellipse(data, geometry=geometry)
-    # The minimum valid fraction has an effect only when data points
+    ellipse = Ellipse(galaxy_image, geometry=geometry)
+    # The minimum valid fraction has an effect only when galaxy_image points
     # are flagged. Linear growth with the default step narrows the
     # sampling annulus. In the 'bilinear' mode, this only shifts the
     # starting angle of the path slightly. The 'mean' mode falls back to
@@ -1337,9 +1361,8 @@ def _legacy_sigma_clip():
 
 
 @pytest.mark.parametrize('kwargs', LEGACY_CLIP_KWARGS)
-def test_fit_image_deprecated_clip_keywords(kwargs):
-    data = make_test_image(seed=0)
-    ellipse = Ellipse(data)
+def test_fit_image_deprecated_clip_keywords(kwargs, galaxy_image):
+    ellipse = Ellipse(galaxy_image)
     expected = ellipse.fit_image(max_sma=60.0,
                                  sigma_clip=_legacy_sigma_clip())
     # The clipping must change the result, so that a shim that dropped
@@ -1354,9 +1377,8 @@ def test_fit_image_deprecated_clip_keywords(kwargs):
 
 
 @pytest.mark.parametrize('kwargs', LEGACY_CLIP_KWARGS)
-def test_fit_isophote_deprecated_clip_keywords(kwargs):
-    data = make_test_image(seed=0)
-    ellipse = Ellipse(data)
+def test_fit_isophote_deprecated_clip_keywords(kwargs, galaxy_image):
+    ellipse = Ellipse(galaxy_image)
     expected = ellipse.fit_isophote(40.0, sigma_clip=_legacy_sigma_clip())
     assert not _isophotes_equal(expected, ellipse.fit_isophote(40.0))
     match = "Use argument 'sigma_clip' instead"
@@ -1366,13 +1388,12 @@ def test_fit_isophote_deprecated_clip_keywords(kwargs):
     assert _isophotes_equal(result, expected)
 
 
-def test_fit_image_positional_clip_values():
+def test_fit_image_positional_clip_values(galaxy_image):
     """
     Test that the deprecated sigma-clipping values keep their
     positions in the argument list.
     """
-    data = make_test_image(seed=0)
-    ellipse = Ellipse(data)
+    ellipse = Ellipse(galaxy_image)
     expected = ellipse.fit_image(max_sma=60.0,
                                  sigma_clip=_legacy_sigma_clip())
     with pytest.warns(PhotutilsDeprecationWarning) as record:
@@ -1386,13 +1407,12 @@ def test_fit_image_positional_clip_values():
     assert _isophote_lists_equal(result, expected)
 
 
-def test_invalid_sigma_clip():
+def test_invalid_sigma_clip(galaxy_image):
     """
     Test that an invalid sigma_clip raises an error even if no sample is
     made.
     """
-    data = make_test_image(seed=0)
-    ellipse = Ellipse(data)
+    ellipse = Ellipse(galaxy_image)
     match = 'sigma_clip must be a SigmaClip instance'
     with pytest.raises(TypeError, match=match):
         ellipse.fit_image(fix_center=True, fix_orientation=True,
@@ -1404,9 +1424,8 @@ def test_invalid_sigma_clip():
 
 
 @pytest.mark.parametrize('method', ['fit_image', 'fit_isophote'])
-def test_deprecated_clip_keywords_with_sigma_clip(method):
-    data = make_test_image(seed=0)
-    ellipse = Ellipse(data)
+def test_deprecated_clip_keywords_with_sigma_clip(method, galaxy_image):
+    ellipse = Ellipse(galaxy_image)
     args = (40.0,) if method == 'fit_isophote' else ()
     match = 'sigma_clip cannot be used with the deprecated'
     with (pytest.warns(PhotutilsDeprecationWarning, match="'n_clip'"),
@@ -1414,9 +1433,8 @@ def test_deprecated_clip_keywords_with_sigma_clip(method):
         getattr(ellipse, method)(*args, sigma_clip=SigmaClip(), n_clip=3)
 
 
-def test_fit_image_positional_order_unchanged():
-    data = make_test_image(seed=0)
-    ellipse = Ellipse(data)
+def test_fit_image_positional_order_unchanged(galaxy_image):
+    ellipse = Ellipse(galaxy_image)
     expected = ellipse.fit_image(sma_start=20.0, min_sma=5.0,
                                  max_sma=60.0)
     with pytest.warns(PhotutilsDeprecationWarning, match='positional'):
@@ -1424,16 +1442,16 @@ def test_fit_image_positional_order_unchanged():
     assert_array_equal(result.sma, expected.sma)
 
 
-def test_measure_isophotes_keywords_have_no_shim():
-    data = make_test_image(seed=0)
-    ellipse = Ellipse(data)
-    isolist = ellipse.fit_image()
+def test_measure_isophotes_keywords_have_no_shim(galaxy_image,
+                                                 galaxy_isolist):
+    ellipse = Ellipse(galaxy_image)
     for old in ('sclip', 'n_clip', 'integrmode'):
         with pytest.raises(TypeError):
-            ellipse.measure_isophotes(isolist, **{old: 3.0})
-    result = ellipse.measure_isophotes(isolist, sigma_clip=SigmaClip(),
+            ellipse.measure_isophotes(galaxy_isolist, **{old: 3.0})
+    result = ellipse.measure_isophotes(galaxy_isolist,
+                                       sigma_clip=SigmaClip(),
                                        integration_mode='mean')
-    assert len(result) == len(isolist)
+    assert len(result) == len(galaxy_isolist)
 
 
 def test_fit_image_default_geometry_flattened_galaxy():

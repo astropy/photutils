@@ -3,6 +3,7 @@
 Tests for the model module.
 """
 
+import copy
 import warnings
 from concurrent.futures import ThreadPoolExecutor
 
@@ -23,6 +24,27 @@ from photutils.isophote.isophote import IsophoteList
 from photutils.isophote.model import build_ellipse_model
 from photutils.isophote.tests.make_test_data import make_test_image
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
+
+
+@pytest.fixture(name='isolist_shared', scope='module')
+def fixture_isolist_shared(galaxy_image):
+    """
+    Return the isophotes fitted to the default simulated galaxy up to a
+    semimajor axis length of 40 pixels.
+
+    The list is shared by all tests, so tests must use the ``isolist``
+    fixture instead.
+    """
+    return Ellipse(galaxy_image).fit_image(max_sma=40.0)
+
+
+@pytest.fixture(name='isolist')
+def fixture_isolist(isolist_shared):
+    """
+    Return a copy of the isophotes fitted to the default simulated
+    galaxy up to a semimajor axis length of 40 pixels.
+    """
+    return copy.deepcopy(isolist_shared)
 
 
 @pytest.fixture(name='simulated_isolist', scope='module')
@@ -125,88 +147,75 @@ def test_make_model_image_central_pixel():
     assert model[yc, xc] != central.intensity
 
 
-def test_make_model_image_central_pixel_outside():
+def test_make_model_image_central_pixel_outside(isolist):
     """
     Test a model image whose shape does not contain the center of the
     central pixel isophote.
     """
-    data = make_test_image(seed=0)
-    geometry = EllipseGeometry(256.0, 256.0, 20.0, 0.2, 0.0 * u.deg)
-    isolist = Ellipse(data, geometry=geometry).fit_image(max_sma=40.0)
     assert isolist[0].sma == 0
     model = isolist.make_model_image((100, 100), fill_value=-1.0)
     assert np.all(model == -1.0)
 
 
-def test_make_model_image_keyword_only():
-    data = make_test_image(seed=0)
-    isolist = Ellipse(data).fit_image(max_sma=20.0)
+def test_make_model_image_keyword_only(galaxy_image, isolist):
     with pytest.raises(TypeError):
-        isolist.make_model_image(data.shape, 1.0)
+        isolist.make_model_image(galaxy_image.shape, 1.0)
 
 
-def test_make_model_image_nan_gradient():
+def test_make_model_image_nan_gradient(galaxy_image, isolist):
     """
     Test that the gradient is not needed without high harmonics.
     """
-    data = make_test_image(seed=0)
-    isolist = Ellipse(data).fit_image(max_sma=40.0)
-    expected = isolist.make_model_image(data.shape)
+    expected = isolist.make_model_image(galaxy_image.shape)
     for isophote in isolist:
         isophote.gradient = np.nan
-    model = isolist.make_model_image(data.shape)
+    model = isolist.make_model_image(galaxy_image.shape)
     assert_array_equal(model, expected)
 
     match = "'gradient'"
     with pytest.raises(ValueError, match=match):
-        isolist.make_model_image(data.shape, high_harmonics=True)
+        isolist.make_model_image(galaxy_image.shape, high_harmonics=True)
 
 
-def test_make_model_image_table_list_high_harmonics():
+def test_make_model_image_table_list_high_harmonics(galaxy_image, isolist):
     """
     Test that the high harmonics require the gradients, which a table
     without a gradient column does not have.
     """
-    data = make_test_image(seed=0)
-    isolist = Ellipse(data).fit_image(max_sma=40.0)
     names = ['sma', 'x0', 'y0', 'ellipticity', 'orientation', 'intensity',
              'a3', 'b3', 'a4', 'b4']
     loaded = IsophoteList.from_table(isolist.to_table(columns=names))
-    assert_allclose(loaded.make_model_image(data.shape),
-                    isolist.make_model_image(data.shape), rtol=1e-10)
+    assert_allclose(loaded.make_model_image(galaxy_image.shape),
+                    isolist.make_model_image(galaxy_image.shape), rtol=1e-10)
     match = "'gradient'"
     with pytest.raises(ValueError, match=match):
-        loaded.make_model_image(data.shape, high_harmonics=True)
+        loaded.make_model_image(galaxy_image.shape, high_harmonics=True)
 
 
-def test_model_inputs():
+def test_model_inputs(galaxy_image, isolist):
     match = 'isolist must not be empty'
     with pytest.raises(ValueError, match=match):
         IsophoteList([]).make_model_image((10, 10))
 
-    data = make_test_image(seed=0)
-    isolist = Ellipse(data).fit_image(max_sma=20.0)
     match = 'isolist must contain at least 4 isophotes'
     with pytest.raises(ValueError, match=match):
-        isolist[-3:].make_model_image(data.shape)
-    model = isolist[-4:].make_model_image(data.shape)
+        isolist[-3:].make_model_image(galaxy_image.shape)
+    model = isolist[-4:].make_model_image(galaxy_image.shape)
     assert np.all(np.isfinite(model))
     assert np.max(model) > 0
 
     match = 'must be sorted by strictly increasing semimajor axis'
     with pytest.raises(ValueError, match=match):
-        isolist[::-1].make_model_image(data.shape)
+        isolist[::-1].make_model_image(galaxy_image.shape)
     with pytest.raises(ValueError, match=match):
-        (isolist + isolist[-1:]).make_model_image(data.shape)
+        (isolist + isolist[-1:]).make_model_image(galaxy_image.shape)
 
 
-def test_model_outer_isophote():
+def test_model_outer_isophote(galaxy_image, isolist):
     """
     Test that the model extends to the outermost isophote.
     """
-    data = make_test_image(seed=0)
-    isolist = Ellipse(data).fit_image(max_sma=40.0)
-    model = isolist.make_model_image(data.shape, fill_value=np.nan,
+    model = isolist.make_model_image(galaxy_image.shape, fill_value=np.nan,
                                      sma_interval=10.0)
 
     # The fitted isophotes have position angles near 0 or pi, so the
@@ -345,18 +354,22 @@ def test_model_integration():
     assert np.nanmean(np.abs(model[100:, 60:] - data[100:, 60:])) < 2
 
 
+def _model_arrays(n):
+    """
+    Return the semimajor axis lengths, intensities, ellipticities,
+    position angles, and center coordinates of ``n`` concentric
+    isophotes for ``build_ellipse_model_c``.
+    """
+    sma = np.linspace(0.5, 20.0, n)
+    return [sma, *(np.full(n, value) for value in (1.0, 0.3, 0.5, 50.0, 50.0))]
+
+
 def test_build_ellipse_model_c_threadsafe():
     """
     Test that build_ellipse_model_c is thread-safe by running it in
     multiple threads and checking that the results are consistent.
     """
-    n = 64
-    sma = np.linspace(0.5, 20.0, n)
-    intens = np.full(n, 1.0)
-    eps = np.full(n, 0.3)
-    pa = np.full(n, 0.5)
-    x0 = np.full(n, 50.0)
-    y0 = np.full(n, 50.0)
+    sma, intens, eps, pa, x0, y0 = _model_arrays(64)
 
     def fn():
         return build_ellipse_model_c(100, 100, sma, intens, eps, pa, x0, y0)
@@ -380,13 +393,7 @@ def test_build_ellipse_model_c_invalid_center(value):
     Test that build_ellipse_model_c skips an isophote whose center
     coordinates are nonfinite or too large to be pixel indices.
     """
-    n = 16
-    sma = np.linspace(0.5, 20.0, n)
-    intens = np.full(n, 1.0)
-    eps = np.full(n, 0.3)
-    pa = np.full(n, 0.5)
-    x0 = np.full(n, 50.0)
-    y0 = np.full(n, 50.0)
+    sma, intens, eps, pa, x0, y0 = _model_arrays(16)
 
     # The reference isophote lies outside of the image.
     x0[8] = -1000.0
@@ -408,14 +415,7 @@ def test_build_ellipse_model_c_readonly_arrays():
     build_ellipse_model_c and give results identical to writable
     arrays.
     """
-    n = 16
-    sma = np.linspace(0.5, 20.0, n)
-    intens = np.full(n, 1.0)
-    eps = np.full(n, 0.3)
-    pa = np.full(n, 0.5)
-    x0 = np.full(n, 50.0)
-    y0 = np.full(n, 50.0)
-    arrays = (sma, intens, eps, pa, x0, y0)
+    arrays = _model_arrays(16)
     expected = build_ellipse_model_c(100, 100, *arrays)
 
     arrays_ro = []
@@ -440,14 +440,7 @@ def test_build_ellipse_model_c_noncontiguous_arrays():
     were ever changed to C-contiguous ``double[::1]`` memoryviews, which
     would reject strided arrays.
     """
-    n = 16
-    sma = np.linspace(0.5, 20.0, n)
-    intens = np.full(n, 1.0)
-    eps = np.full(n, 0.3)
-    pa = np.full(n, 0.5)
-    x0 = np.full(n, 50.0)
-    y0 = np.full(n, 50.0)
-    arrays = (sma, intens, eps, pa, x0, y0)
+    arrays = _model_arrays(16)
     expected = build_ellipse_model_c(100, 100, *arrays)
 
     # Build strided (noncontiguous) views by interleaving and slicing.
@@ -469,8 +462,7 @@ def test_build_ellipse_model_c_length_mismatch(index):
     does not have the same length as finely_spaced_sma.
     """
     n = 16
-    sma = np.linspace(0.5, 20.0, n)
-    arrays = [np.full(n, value) for value in (1.0, 0.3, 0.5, 50.0, 50.0)]
+    sma, *arrays = _model_arrays(n)
     arrays[index] = arrays[index][:-1]
     match = 'All input arrays must be same length'
     with pytest.raises(ValueError, match=match):
@@ -484,8 +476,7 @@ def test_build_ellipse_model_c_harmonic_length_mismatch(index):
     does not have the same length as finely_spaced_sma.
     """
     n = 16
-    sma = np.linspace(0.5, 20.0, n)
-    arrays = [np.full(n, value) for value in (1.0, 0.3, 0.5, 50.0, 50.0)]
+    sma, *arrays = _model_arrays(n)
     names = ('a3_array', 'b3_array', 'a4_array', 'b4_array')
     harmonics = {name: np.full(n, 0.01) for name in names}
     harmonics[names[index]] = harmonics[names[index]][:-1]
@@ -500,8 +491,7 @@ def test_build_ellipse_model_c_partial_harmonics():
     arrays are input.
     """
     n = 16
-    sma = np.linspace(0.5, 20.0, n)
-    arrays = [np.full(n, value) for value in (1.0, 0.3, 0.5, 50.0, 50.0)]
+    sma, *arrays = _model_arrays(n)
     match = 'Must supply all harmonic arrays if any is not None'
     with pytest.raises(ValueError, match=match):
         build_ellipse_model_c(100, 100, sma, *arrays,

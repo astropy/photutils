@@ -5,7 +5,6 @@ Tests for the geometry module.
 
 import copy
 import pickle  # nosec B403
-import warnings
 
 import astropy.units as u
 import numpy as np
@@ -19,6 +18,7 @@ from scipy.integrate import quad
 from photutils.aperture import EllipticalAperture
 from photutils.datasets import make_noise_image
 from photutils.isophote.geometry import EllipseGeometry, _format_repr_value
+from photutils.isophote.tests.helpers import record_deprecation_warnings
 from photutils.isophote.tests.make_test_data import make_test_image
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
@@ -478,19 +478,6 @@ def test_geometry_orientation_bad_unit():
         EllipseGeometry(50.0, 50.0, 10.0, 0.3, 30.0 * u.m)
 
 
-def _deprecation_records(func):
-    """
-    Call ``func`` and return its recorded deprecation warnings and its
-    result.
-    """
-    with warnings.catch_warnings(record=True) as records:
-        warnings.simplefilter('always')
-        result = func()
-    records = [record for record in records
-               if issubclass(record.category, PhotutilsDeprecationWarning)]
-    return records, result
-
-
 # Numbers without units, as Python and NumPy floats and integers
 NUMBERS = [0.5, 1, np.float32(0.5), np.float64(0.5), np.int64(1)]
 NUMBER_IDS = ['float', 'int', 'float32', 'float64', 'int64']
@@ -506,7 +493,7 @@ class TestOrientationUnits:
 
     @pytest.mark.parametrize('value', [30.0 * u.deg, Angle(30.0, 'deg')])
     def test_keyword_quantity(self, value):
-        records, geometry = _deprecation_records(
+        records, geometry = record_deprecation_warnings(
             lambda: EllipseGeometry(50.0, 50.0, 10.0, 0.3,
                                     orientation=value))
         assert records == []
@@ -514,7 +501,7 @@ class TestOrientationUnits:
 
     @pytest.mark.parametrize('value', [30.0 * u.deg, Angle(30.0, 'deg')])
     def test_positional_quantity(self, value):
-        records, geometry = _deprecation_records(
+        records, geometry = record_deprecation_warnings(
             lambda: EllipseGeometry(50.0, 50.0, 10.0, 0.3, value))
         assert records == []
         assert_allclose(geometry._orientation_rad, np.pi / 6)
@@ -527,7 +514,7 @@ class TestOrientationUnits:
 
     @pytest.mark.parametrize('value', NUMBERS, ids=NUMBER_IDS)
     def test_positional_number(self, value):
-        records, geometry = _deprecation_records(
+        records, geometry = record_deprecation_warnings(
             lambda: EllipseGeometry(50.0, 50.0, 10.0, 0.3, value))
         assert len(records) == 1
         message = str(records[0].message)
@@ -540,7 +527,7 @@ class TestOrientationUnits:
         assert geometry._orientation_rad == expected._orientation_rad
 
     def test_positional_number_with_positional_defaults(self):
-        records, geometry = _deprecation_records(
+        records, geometry = record_deprecation_warnings(
             lambda: EllipseGeometry(50.0, 50.0, 10.0, 0.3, 0.5, 0.2))
         assert len(records) == 2
         messages = [str(record.message) for record in records]
@@ -560,7 +547,7 @@ class TestOrientationUnits:
         assert geometry._orientation_rad == value
 
     def test_pa_keyword_number(self):
-        records, geometry = _deprecation_records(
+        records, geometry = record_deprecation_warnings(
             lambda: EllipseGeometry(50.0, 50.0, 10.0, 0.3, pa=0.5))
         assert len(records) == 1
         assert "'pa' was deprecated" in str(records[0].message)
@@ -568,7 +555,7 @@ class TestOrientationUnits:
         assert geometry._orientation_rad == 0.5
 
     def test_pa_keyword_quantity(self):
-        records, geometry = _deprecation_records(
+        records, geometry = record_deprecation_warnings(
             lambda: EllipseGeometry(50.0, 50.0, 10.0, 0.3,
                                     pa=30.0 * u.deg))
         assert len(records) == 1
@@ -643,7 +630,7 @@ class TestOrientationUnits:
                     pickle.loads(  # noqa: S301
                         pickle.dumps(geometry)))  # nosec B301
 
-        records, result = _deprecation_records(clones)
+        records, result = record_deprecation_warnings(clones)
         assert records == []
         for clone in result:
             assert clone._orientation_rad == 0.5

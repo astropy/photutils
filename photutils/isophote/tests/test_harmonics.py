@@ -45,91 +45,62 @@ def test_harmonic_fit_noisy(order):
     assert_allclose(fit_coeffs, coeffs, rtol=0, atol=0.007)
 
 
-class TestFitEllipseSamples:
-    def setup_class(self):
-        # Major axis parallel to X image axis
-        self.data1 = make_test_image(seed=0)
+# The harmonic coefficients of samples of a galaxy with an ellipticity
+# of 0.2. The galaxy position angle, the sample keywords, and the
+# expected (y0, a1, b1, a2, b2) coefficients are listed. Only the
+# sample of the matching ellipse has negligible harmonics.
+SAMPLE_HARMONICS = {
+    'matching': (0.0, {},
+                 (200.019, -0.000148, -0.000229, -7.7e-05, -0.00959)),
+    'rounder': (0.0, {'ellipticity': 0.1},
+                (188.686, 0.000633, 0.00692, -0.000215, 10.153)),
+    'offset_center': (0.0, {'x0': 220.0, 'y0': 210.0},
+                      (152.660, 55.338, 33.091, 33.036, -14.306)),
+    'tilted_flatter': (np.pi / 4, {'ellipticity': 0.4},
+                       (245.119, -0.000755, -0.0179, 28.786, -63.144)),
+}
 
-        # Major axis tilted 45 deg wrt X image axis
-        self.data2 = make_test_image(pa=np.pi / 4, seed=0)
 
-    def test_fit_ellipsesample_1(self):
-        sample = EllipseSample(self.data1, 40.0)
-        s = sample.extract()
+@pytest.mark.parametrize('name', SAMPLE_HARMONICS)
+def test_fit_sample_harmonics(galaxy_image, name):
+    """
+    Test the first and second harmonics fitted to samples of a galaxy
+    image along ellipses that match it or differ from it in one of the
+    ellipse parameters.
+    """
+    pa, kwargs, expected = SAMPLE_HARMONICS[name]
+    data = galaxy_image if pa == 0 else make_test_image(pa=pa, seed=0)
+    sample = EllipseSample(data, 40.0, **kwargs)
+    angles, _, intensities = sample.extract()
 
-        harmonics = _fit_first_and_second_harmonics(s[0], s[2])
-        y0, a1, b1, a2, b2 = harmonics[0]
+    coeffs, _ = _fit_first_and_second_harmonics(angles, intensities)
+    assert_allclose(coeffs, expected, rtol=0, atol=0.001)
 
-        assert_allclose(y0, 200.019, atol=0.001)
-        assert_allclose(a1, -0.000148, atol=0.001)
-        assert_allclose(b1, -0.000229, atol=0.001)
-        assert_allclose(a2, -7.7e-05, atol=0.001)
-        assert_allclose(b2, -0.00959, atol=0.001)
-
-        # Check that harmonics subtract nicely.
-        model = _first_and_second_harmonic_function(
-            s[0], np.array([y0, a1, b1, a2, b2]))
-        residual = s[2] - model
-
+    if name == 'matching':
+        residual = intensities - _first_and_second_harmonic_function(
+            angles, coeffs)
         assert_allclose(np.mean(residual), 0.0, atol=0.001)
         assert_allclose(np.std(residual), 0.015, atol=0.01)
 
-    def test_fit_ellipsesample_2(self):
-        # Initial guess is rounder than actual image.
-        sample = EllipseSample(self.data1, 40.0, ellipticity=0.1)
-        s = sample.extract()
 
-        harmonics = _fit_first_and_second_harmonics(s[0], s[2])
-        y0, a1, b1, a2, b2 = harmonics[0]
+def test_fit_upper_harmonics():
+    """
+    Test the upper harmonics of a fitted isophote of a noiseless galaxy
+    image with elliptical isophotes.
+    """
+    data = make_test_image(noise=1.0e-10, seed=0)
+    sample = EllipseSample(data, 40)
+    iso = _EllipseFitter(sample).fit(maxiters=400)
 
-        assert_allclose(y0, 188.686, atol=0.001)
-        assert_allclose(a1, 0.000633, atol=0.001)
-        assert_allclose(b1, 0.00692, atol=0.001)
-        assert_allclose(a2, -0.000215, atol=0.001)
-        assert_allclose(b2, 10.153, atol=0.001)
+    assert_allclose(iso.a3, 7.160e-7, atol=1.0e-8)
+    assert_allclose(iso.b3, -1.685e-6, atol=1.0e-8)
+    assert_allclose(iso.a4, 4.364e-6, atol=1.0e-8)
+    assert_allclose(iso.b4, -4.731e-5, atol=1.0e-7)
 
-    def test_fit_ellipsesample_3(self):
-        # Initial guess for center is offset.
-        sample = EllipseSample(self.data1, x0=220.0, y0=210.0, sma=40.0)
-        s = sample.extract()
-
-        harmonics = _fit_first_and_second_harmonics(s[0], s[2])
-        y0, a1, b1, a2, b2 = harmonics[0]
-
-        assert_allclose(y0, 152.660, atol=0.001)
-        assert_allclose(a1, 55.338, atol=0.001)
-        assert_allclose(b1, 33.091, atol=0.001)
-        assert_allclose(a2, 33.036, atol=0.001)
-        assert_allclose(b2, -14.306, atol=0.001)
-
-    def test_fit_ellipsesample_4(self):
-        sample = EllipseSample(self.data2, 40.0, ellipticity=0.4)
-        s = sample.extract()
-
-        harmonics = _fit_first_and_second_harmonics(s[0], s[2])
-        y0, a1, b1, a2, b2 = harmonics[0]
-
-        assert_allclose(y0, 245.119, atol=0.001)
-        assert_allclose(a1, -0.000755, atol=0.001)
-        assert_allclose(b1, -0.0179, atol=0.001)
-        assert_allclose(a2, 28.786, atol=0.001)
-        assert_allclose(b2, -63.144, atol=0.001)
-
-    def test_fit_upper_harmonics(self):
-        data = make_test_image(noise=1.0e-10, seed=0)
-        sample = EllipseSample(data, 40)
-        fitter = _EllipseFitter(sample)
-        iso = fitter.fit(maxiters=400)
-
-        assert_allclose(iso.a3, 7.160e-7, atol=1.0e-8)
-        assert_allclose(iso.b3, -1.685e-6, atol=1.0e-8)
-        assert_allclose(iso.a4, 4.364e-6, atol=1.0e-8)
-        assert_allclose(iso.b4, -4.731e-5, atol=1.0e-7)
-
-        assert_allclose(iso.a3_err, 8.156e-6, atol=1.0e-7)
-        assert_allclose(iso.b3_err, 8.121e-6, atol=1.0e-7)
-        assert_allclose(iso.a4_err, 7.500e-6, atol=1.0e-7)
-        assert_allclose(iso.b4_err, 7.472e-6, atol=1.0e-7)
+    assert_allclose(iso.a3_err, 8.156e-6, atol=1.0e-7)
+    assert_allclose(iso.b3_err, 8.121e-6, atol=1.0e-7)
+    assert_allclose(iso.a4_err, 7.500e-6, atol=1.0e-7)
+    assert_allclose(iso.b4_err, 7.472e-6, atol=1.0e-7)
 
 
 def test_upper_harmonics_sign():

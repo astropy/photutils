@@ -4,7 +4,6 @@ Tests that the deprecation warnings of the decorated public callables
 are attributed to the line of the caller.
 """
 
-import warnings
 
 import astropy.units as u
 import numpy as np
@@ -12,8 +11,8 @@ import pytest
 
 from photutils.isophote import (Ellipse, EllipseFitter, EllipseGeometry,
                                 EllipseSample, build_ellipse_model)
+from photutils.isophote.tests.helpers import record_deprecation_warnings
 from photutils.isophote.tests.make_test_data import make_test_image
-from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 
 @pytest.fixture(name='data', scope='module')
@@ -32,23 +31,12 @@ def _make_geometry():
                            orientation=(np.pi / 2) * u.rad)
 
 
-def _record(func):
-    """
-    Call ``func`` and return the recorded deprecation warnings.
-    """
-    with warnings.catch_warnings(record=True) as records:
-        warnings.simplefilter('always')
-        func()
-    return [record for record in records
-            if issubclass(record.category, PhotutilsDeprecationWarning)]
-
-
 def _assert_attributed(func, *, n_warnings):
     """
     Assert that ``func`` emits ``n_warnings`` deprecation warnings and
     that each one is attributed to this file.
     """
-    records = _record(func)
+    records, _ = record_deprecation_warnings(func)
     assert len(records) == n_warnings
     for record in records:
         assert record.filename == __file__, str(record.message)

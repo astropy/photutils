@@ -15,17 +15,16 @@ from photutils.isophote.geometry import EllipseGeometry
 from photutils.isophote.harmonics import _fit_first_and_second_harmonics
 from photutils.isophote.isophote import Isophote
 from photutils.isophote.sample import EllipseSample
+from photutils.isophote.tests.helpers import DEFAULT_FIX
 from photutils.isophote.tests.make_test_data import make_test_image
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
-DATA = make_test_image(seed=0)
+# The center of the default simulated galaxy
 DEFAULT_POS = 256
 
-DEFAULT_FIX = np.array([False, False, False, False])
 
-
-def test_gradient():
-    sample = EllipseSample(DATA, 40.0)
+def test_gradient(galaxy_image):
+    sample = EllipseSample(galaxy_image, 40.0)
     sample._update(fixed_parameters=DEFAULT_FIX)
 
     assert_allclose(sample.intensity, 200.02, atol=0.01)
@@ -119,7 +118,7 @@ def test_nonmeaningful_gradient_center_at_bound():
     assert_allclose(isophote.x0, 100.5)
 
 
-def test_everything_fixed():
+def test_everything_fixed(galaxy_image):
     """
     Test that the isophote is extracted with the input geometry,
     without fitting, if all the ellipse parameters are fixed.
@@ -127,7 +126,7 @@ def test_everything_fixed():
     geometry = EllipseGeometry(250.0, 260.0, 40.0, 0.3, 1.0 * u.rad,
                                fix_center=True, fix_orientation=True,
                                fix_ellipticity=True)
-    sample = EllipseSample(DATA, 40.0, geometry=geometry)
+    sample = EllipseSample(galaxy_image, 40.0, geometry=geometry)
     isophote = _EllipseFitter(sample).fit()
     assert isophote.stop_code == 4
     assert isophote.n_iter == 0
@@ -135,13 +134,13 @@ def test_everything_fixed():
             isophote.orientation) == (250.0, 260.0, 0.3, 1.0 * u.rad)
 
 
-def test_fit_keeps_sample_settings():
+def test_fit_keeps_sample_settings(galaxy_image):
     """
     Test that the sample of the fitted isophote, which is made by the
     parameter correctors, keeps the settings of the input sample.
     """
     sigma_clip = SigmaClip(sigma=2.5, maxiters=2)
-    sample = EllipseSample(DATA, 60.0, step=0.2, ellipticity=0.3,
+    sample = EllipseSample(galaxy_image, 60.0, step=0.2, ellipticity=0.3,
                            sigma_clip=sigma_clip,
                            integration_mode='mean')
     isophote = _EllipseFitter(sample).fit()
@@ -155,14 +154,14 @@ def test_fit_keeps_sample_settings():
     assert not fitted_sample.geometry.linear_growth
 
 
-def test_fitting_raw():
+def test_fitting_raw(galaxy_image):
     """
     This test performs a raw (no fitter), 1-step correction in
     one single ellipse coefficient.
     """
     # Pick first guess ellipse that is off in just one of the parameters
     # (eps).
-    sample = EllipseSample(DATA, 40.0, ellipticity=2 * 0.2)
+    sample = EllipseSample(galaxy_image, 40.0, ellipticity=2 * 0.2)
     sample._update(fixed_parameters=DEFAULT_FIX)
     s = sample.extract()
 
@@ -182,8 +181,8 @@ def test_fitting_raw():
     assert_allclose(new_eps, 0.21, atol=0.01)
 
 
-def test_fitting_small_radii():
-    sample = EllipseSample(DATA, 2.0)
+def test_fitting_small_radii(galaxy_image):
+    sample = EllipseSample(galaxy_image, 2.0)
     fitter = _EllipseFitter(sample)
     isophote = fitter.fit()
 
@@ -191,13 +190,14 @@ def test_fitting_small_radii():
     assert isophote.n_data == 13
 
 
-def test_fitting_small_sample():
+def test_fitting_small_sample(galaxy_image):
     """
     Test that a sample with fewer data points than harmonic
     coefficients is not fit.
     """
-    data = np.ma.masked_array(DATA, mask=np.ones(DATA.shape, dtype=bool))
-    data.mask[255:258, 295:298] = False
+    mask = np.ones(galaxy_image.shape, dtype=bool)
+    mask[255:258, 295:298] = False
+    data = np.ma.masked_array(galaxy_image, mask=mask)
     sample = EllipseSample(data, 40.0)
     assert 0 < len(sample.extract()[2]) < 5
 
@@ -208,7 +208,7 @@ def test_fitting_small_sample():
     assert isophote.stop_code == 3
 
 
-def test_fitting_failed_harmonic_fit(monkeypatch):
+def test_fitting_failed_harmonic_fit(monkeypatch, galaxy_image):
     """
     Test that a failed harmonic fit gives an invalid isophote.
     """
@@ -218,7 +218,7 @@ def test_fitting_failed_harmonic_fit(monkeypatch):
 
     monkeypatch.setattr('photutils.isophote.fitter.'
                         '_fit_first_and_second_harmonics', fit_harmonics)
-    sample = EllipseSample(DATA, 40.0)
+    sample = EllipseSample(galaxy_image, 40.0)
     match = 'The harmonic fit failed at SMA 40.0: Error in least-squares'
     with pytest.warns(AstropyUserWarning, match=match):
         isophote = _EllipseFitter(sample).fit()
@@ -226,9 +226,9 @@ def test_fitting_failed_harmonic_fit(monkeypatch):
     assert isophote.stop_code == 3
 
 
-def test_fitting_eps():
+def test_fitting_eps(galaxy_image):
     # Initial guess is off in the eps parameter.
-    sample = EllipseSample(DATA, 40.0, ellipticity=2 * 0.2)
+    sample = EllipseSample(galaxy_image, 40.0, ellipticity=2 * 0.2)
     fitter = _EllipseFitter(sample)
     isophote = fitter.fit()
 
@@ -254,8 +254,8 @@ def test_fitting_eps_diverged(galaxy_eps):
 
 @pytest.mark.parametrize('kwargs', [{'maxgerr': 0.5},
                                     {'going_inwards': True}])
-def test_fit_deprecated_keywords(kwargs):
-    sample = EllipseSample(DATA, 40.0)
+def test_fit_deprecated_keywords(kwargs, galaxy_image):
+    sample = EllipseSample(galaxy_image, 40.0)
     match = f"'{next(iter(kwargs))}' was deprecated"
     with pytest.warns(PhotutilsDeprecationWarning, match=match):
         _EllipseFitter(sample).fit(**kwargs)
@@ -318,13 +318,21 @@ def test_fitting_all():
     assert isophote_m.stop_code == 0
 
 
-class TestMaxCenterShift:
-    def setup_class(self):
-        # The galaxy is offset by (-5, -5) pixels from the default
-        # initial guess at (256, 256).
-        self.pos = DEFAULT_POS - 5
-        self.data = make_test_image(x0=self.pos, y0=self.pos, seed=0)
+@pytest.fixture(scope='class')
+def shifted_galaxy(request):
+    """
+    Build the shared image of a galaxy that is offset by (-5, -5)
+    pixels from the default initial guess at (256, 256) on the test
+    class.
+    """
+    cls = request.cls
+    cls.pos = DEFAULT_POS - 5
+    cls.data = make_test_image(x0=cls.pos, y0=cls.pos, seed=0)
+    cls.data.flags.writeable = False
 
+
+@pytest.mark.usefixtures('shifted_galaxy')
+class TestMaxCenterShift:
     def test_center_held_at_bound(self):
         sample = EllipseSample(self.data, 40)
         isophote = _EllipseFitter(sample).fit(max_center_shift=2.0)
@@ -381,12 +389,12 @@ class TestMaxCenterShift:
             _EllipseFitter(sample).fit(max_center_shift=value)
 
 
-def test_fit_maxiters():
+def test_fit_maxiters(galaxy_image):
     """
     Test that a fit that does not converge within maxiters stops with
     stop code 2 and returns a valid isophote.
     """
-    sample = EllipseSample(DATA, 40.0, ellipticity=0.5,
+    sample = EllipseSample(galaxy_image, 40.0, ellipticity=0.5,
                            orientation=1.0 * u.rad)
     isophote = _EllipseFitter(sample).fit(miniters=5, maxiters=5)
     assert isophote.valid
@@ -396,12 +404,12 @@ def test_fit_maxiters():
 
 @pytest.mark.parametrize('integrmode',
                          ['nearest_neighbor', 'bilinear', 'mean', 'median'])
-def test_fit_partly_outside_image(integrmode):
+def test_fit_partly_outside_image(integrmode, galaxy_image):
     """
     Test that the samples of an ellipse that extends beyond the image
     have no gaps filled with zeros.
     """
-    sample = EllipseSample(DATA, 330.0, ellipticity=0.2,
+    sample = EllipseSample(galaxy_image, 330.0, ellipticity=0.2,
                            orientation=0.5 * np.pi * u.rad,
                            integration_mode=integrmode)
     isophote = _EllipseFitter(sample).fit()
@@ -452,7 +460,7 @@ def test_fitting_orientation_overshoot(offset):
 
 
 @pytest.mark.parametrize('index', [0, 1, 2, 3])
-def test_fitting_reversed_correction_damped(monkeypatch, index):
+def test_fitting_reversed_correction_damped(monkeypatch, index, galaxy_image):
     """
     Test that a correction that reverses the previous correction of
     the same ellipse parameter is halved.
@@ -478,7 +486,7 @@ def test_fitting_reversed_correction_damped(monkeypatch, index):
         monkeypatch.setattr('photutils.isophote.fitter.'
                             '_fit_first_and_second_harmonics',
                             make_fit_harmonics())
-        sample = EllipseSample(DATA, 40.0)
+        sample = EllipseSample(galaxy_image, 40.0)
         isophote = _EllipseFitter(sample).fit(convergence=0.0,
                                               maxiters=maxiters)
         geometry = isophote.sample.geometry
@@ -496,7 +504,7 @@ def test_fitting_reversed_correction_damped(monkeypatch, index):
 
 
 @pytest.mark.parametrize('fix_center', [False, True])
-def test_fixed_round_ellipse(fix_center):
+def test_fixed_round_ellipse(fix_center, galaxy_image):
     """
     Test that a fixed ellipticity of zero is not changed.
 
@@ -504,7 +512,7 @@ def test_fixed_round_ellipse(fix_center):
     """
     geometry = EllipseGeometry(257.0, 255.0, 40.0, 0.0, 0.5 * u.rad,
                                fix_ellipticity=True, fix_center=fix_center)
-    sample = EllipseSample(DATA, 40.0, geometry=geometry)
+    sample = EllipseSample(galaxy_image, 40.0, geometry=geometry)
     isophote = _EllipseFitter(sample).fit()
     assert isophote.ellipticity == 0.0
     assert isophote.orientation == 0.5 * u.rad
@@ -518,7 +526,7 @@ def test_fixed_round_ellipse(fix_center):
 
 @pytest.mark.parametrize(('fix_eps', 'fix_center'),
                          [(False, False), (True, False), (True, True)])
-def test_fit_does_not_modify_input(fix_eps, fix_center):
+def test_fit_does_not_modify_input(fix_eps, fix_center, galaxy_image):
     """
     Test that fitting a round starting ellipse does not modify the
     geometry of the input sample.
@@ -526,7 +534,7 @@ def test_fit_does_not_modify_input(fix_eps, fix_center):
     geometry = EllipseGeometry(257.0, 255.0, 40.0, 0.0, 0.5 * u.rad,
                                fix_ellipticity=fix_eps,
                                fix_center=fix_center)
-    sample = EllipseSample(DATA, 40.0, geometry=geometry)
+    sample = EllipseSample(galaxy_image, 40.0, geometry=geometry)
     fix = sample.geometry._fix.copy()
     _EllipseFitter(sample).fit()
     assert sample.geometry.ellipticity == 0.0
@@ -535,7 +543,7 @@ def test_fit_does_not_modify_input(fix_eps, fix_center):
     assert np.array_equal(sample.geometry._fix, fix)
 
 
-def test_everything_fixed_no_data():
+def test_everything_fixed_no_data(galaxy_image):
     """
     Test that an isophote extracted without fitting is invalid if it has
     no valid data points.
@@ -543,7 +551,7 @@ def test_everything_fixed_no_data():
     geometry = EllipseGeometry(250.0, 260.0, 2000.0, 0.3, 1.0 * u.rad,
                                fix_center=True, fix_orientation=True,
                                fix_ellipticity=True)
-    sample = EllipseSample(DATA, 2000.0, geometry=geometry)
+    sample = EllipseSample(galaxy_image, 2000.0, geometry=geometry)
     isophote = _EllipseFitter(sample).fit()
     assert not isophote.valid
     assert isophote.stop_code == 3
@@ -555,7 +563,7 @@ def test_everything_fixed_no_data():
                           ('minit', 'miniters', 5, 40.0),
                           ('maxit', 'maxiters', 5, 40.0),
                           ('fflag', 'min_valid_fraction', 0.5, 300.0)])
-def test_fit_renamed_keywords(old, new, value, sma):
+def test_fit_renamed_keywords(old, new, value, sma, galaxy_image):
     """
     Test that the renamed fit keywords give the same result as the new
     names.
@@ -564,7 +572,7 @@ def test_fit_renamed_keywords(old, new, value, sma):
     beyond the image, so the minimum valid fraction changes its fit.
     """
     def fit(**kwargs):
-        sample = EllipseSample(DATA, sma, ellipticity=0.3)
+        sample = EllipseSample(galaxy_image, sma, ellipticity=0.3)
         isophote = _EllipseFitter(sample).fit(**kwargs)
         return (isophote.intensity, isophote.ellipticity, isophote.n_iter,
                 isophote.stop_code)
@@ -581,8 +589,8 @@ def test_fit_renamed_keywords(old, new, value, sma):
         fit(**{old: value, new: value})
 
 
-def test_ellipse_fitter_deprecated():
-    sample = EllipseSample(DATA, 40.0)
+def test_ellipse_fitter_deprecated(galaxy_image):
+    sample = EllipseSample(galaxy_image, 40.0)
     match = 'EllipseFitter.*Ellipse.fit_isophote'
     with pytest.warns(PhotutilsDeprecationWarning, match=match):
         fitter = EllipseFitter(sample)
