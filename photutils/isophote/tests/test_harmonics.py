@@ -9,7 +9,6 @@ import pytest
 from astropy.modeling.models import Gaussian2D
 from numpy.testing import assert_allclose
 
-from photutils.isophote import harmonics
 from photutils.isophote.ellipse import Ellipse
 from photutils.isophote.fitter import _EllipseFitter
 from photutils.isophote.geometry import EllipseGeometry
@@ -18,7 +17,6 @@ from photutils.isophote.harmonics import (_first_and_second_harmonic_function,
                                           _fit_upper_harmonic)
 from photutils.isophote.sample import EllipseSample
 from photutils.isophote.tests.make_test_data import make_test_image
-from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 
 @pytest.mark.parametrize('order', [None, 3, 4])
@@ -271,20 +269,3 @@ def test_harmonic_fit_singular():
                                                          np.arange(10.0))
     assert coeffs.shape == (5,)
     assert covariance is None
-
-
-def test_harmonic_functions_deprecated():
-    phi = np.linspace(0.0, 2.0 * np.pi, 20, endpoint=False)
-    coeffs = np.array([1.0, 0.1, 0.2, 0.3, 0.4])
-    match = "The 'first_and_second_harmonic_function' function was"
-    with pytest.warns(PhotutilsDeprecationWarning, match=match):
-        values = harmonics.first_and_second_harmonic_function(phi, coeffs)
-    match = "The 'fit_first_and_second_harmonics' function was"
-    with pytest.warns(PhotutilsDeprecationWarning, match=match):
-        fit_coeffs, _ = harmonics.fit_first_and_second_harmonics(phi,
-                                                                 values)
-    assert_allclose(fit_coeffs, coeffs, atol=1.0e-10)
-    match = "The 'fit_upper_harmonic' function was"
-    with pytest.warns(PhotutilsDeprecationWarning, match=match):
-        fit_coeffs, _ = harmonics.fit_upper_harmonic(phi, values, 3)
-    assert fit_coeffs.shape == (3,)

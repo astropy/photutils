@@ -12,7 +12,7 @@ import pytest
 from astropy import log
 from astropy.coordinates import Angle
 from astropy.modeling.models import Gaussian2D
-from numpy.testing import assert_allclose, assert_array_equal
+from numpy.testing import assert_allclose
 from scipy.integrate import quad
 
 from photutils.aperture import EllipticalAperture
@@ -20,7 +20,6 @@ from photutils.datasets import make_noise_image
 from photutils.isophote.geometry import EllipseGeometry, _format_repr_value
 from photutils.isophote.tests.helpers import record_deprecation_warnings
 from photutils.isophote.tests.make_test_data import make_test_image
-from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 
 @pytest.mark.parametrize(('astep', 'linear_growth'),
@@ -512,73 +511,6 @@ class TestOrientationUnits:
         with pytest.raises(TypeError, match=match):
             EllipseGeometry(50.0, 50.0, 10.0, 0.3, orientation=value)
 
-    @pytest.mark.parametrize('value', NUMBERS, ids=NUMBER_IDS)
-    def test_positional_number(self, value):
-        records, geometry = record_deprecation_warnings(
-            lambda: EllipseGeometry(50.0, 50.0, 10.0, 0.3, value))
-        assert len(records) == 1
-        message = str(records[0].message)
-        assert self.number_message in message
-        assert 'deprecated in version 3.2' in message
-        assert 'removed in version 4.0' in message
-        assert 'interpreted as radians' in message
-        assert records[0].filename == __file__
-        expected = EllipseGeometry(50.0, 50.0, 10.0, 0.3, value * u.rad)
-        assert geometry._orientation_rad == expected._orientation_rad
-
-    def test_positional_number_with_positional_defaults(self):
-        records, geometry = record_deprecation_warnings(
-            lambda: EllipseGeometry(50.0, 50.0, 10.0, 0.3, 0.5, 0.2))
-        assert len(records) == 2
-        messages = [str(record.message) for record in records]
-        assert sum(self.number_message in msg for msg in messages) == 1
-        assert sum("'step' positionally" in msg for msg in messages) == 1
-        assert all(record.filename == __file__ for record in records)
-        assert geometry._orientation_rad == 0.5
-        assert geometry.step == 0.2
-
-    @pytest.mark.parametrize('value', [0.5, np.pi / 7])
-    def test_positional_number_bit_identical(self, value):
-        with pytest.warns(PhotutilsDeprecationWarning,
-                          match=self.number_message):
-            geometry = EllipseGeometry(50.0, 50.0, 10.0, 0.3, value)
-        expected = EllipseGeometry(50.0, 50.0, 10.0, 0.3, value * u.rad)
-        assert geometry._orientation_rad == expected._orientation_rad
-        assert geometry._orientation_rad == value
-
-    def test_pa_keyword_number(self):
-        records, geometry = record_deprecation_warnings(
-            lambda: EllipseGeometry(50.0, 50.0, 10.0, 0.3, pa=0.5))
-        assert len(records) == 1
-        assert "'pa' was deprecated" in str(records[0].message)
-        assert records[0].filename == __file__
-        assert geometry._orientation_rad == 0.5
-
-    def test_pa_keyword_quantity(self):
-        records, geometry = record_deprecation_warnings(
-            lambda: EllipseGeometry(50.0, 50.0, 10.0, 0.3,
-                                    pa=30.0 * u.deg))
-        assert len(records) == 1
-        assert "'pa' was deprecated" in str(records[0].message)
-        assert records[0].filename == __file__
-        assert_allclose(geometry._orientation_rad, np.pi / 6)
-
-    @pytest.mark.parametrize(('args', 'kwargs'),
-                             [((0.5 * u.rad,), {'pa': 0.5}),
-                              ((), {'orientation': 0.5 * u.rad, 'pa': 0.5})])
-    def test_pa_and_orientation(self, args, kwargs):
-        match = 'cannot specify both "pa" and "orientation"'
-        with (pytest.warns(PhotutilsDeprecationWarning, match="'pa'"),
-              pytest.raises(TypeError, match=match)):
-            EllipseGeometry(50.0, 50.0, 10.0, 0.3, *args, **kwargs)
-
-    def test_non_angular_unit(self):
-        with pytest.raises(u.UnitsError):
-            EllipseGeometry(50.0, 50.0, 10.0, 0.3, orientation=30.0 * u.m)
-        with (pytest.warns(PhotutilsDeprecationWarning, match="'pa'"),
-              pytest.raises(u.UnitsError)):
-            EllipseGeometry(50.0, 50.0, 10.0, 0.3, pa=30.0 * u.m)
-
     def test_set_orientation_quantity(self):
         geometry = EllipseGeometry(50.0, 50.0, 10.0, 0.3, 0.5 * u.rad)
         geometry.orientation = 30.0 * u.deg
@@ -600,22 +532,6 @@ class TestOrientationUnits:
             geometry.orientation = 30.0 * u.m
         assert geometry._orientation_rad == 0.5
 
-    def test_pa_attribute(self):
-        geometry = EllipseGeometry(50.0, 50.0, 10.0, 0.3, 0.5 * u.rad)
-        with pytest.warns(PhotutilsDeprecationWarning,
-                          match="'pa' attribute") as record:
-            geometry.pa = 0.7
-        assert len(record) == 1
-        assert record[0].filename == __file__
-        assert geometry._orientation_rad == 0.7
-        with pytest.warns(PhotutilsDeprecationWarning,
-                          match="'pa' attribute") as record:
-            value = geometry.pa
-        assert len(record) == 1
-        assert record[0].filename == __file__
-        assert isinstance(value, float)
-        assert value == 0.7
-
     def test_orientation_attribute(self):
         geometry = EllipseGeometry(50.0, 50.0, 10.0, 0.3, 30.0 * u.deg)
         assert isinstance(geometry.orientation, u.Quantity)
@@ -636,28 +552,6 @@ class TestOrientationUnits:
             assert clone._orientation_rad == 0.5
 
 
-def test_geometry_deprecated_names():
-    with pytest.warns(PhotutilsDeprecationWarning, match="'eps'"):
-        geometry = EllipseGeometry(50.0, 50.0, 10.0, eps=0.3,
-                                   orientation=0.5 * u.rad)
-    with pytest.warns(PhotutilsDeprecationWarning, match="'pa'"):
-        geometry = EllipseGeometry(50.0, 50.0, 10.0, 0.3, pa=30.0 * u.deg)
-    assert_allclose(geometry._orientation_rad, np.pi / 6)
-    with pytest.warns(PhotutilsDeprecationWarning, match="'pa'"):
-        geometry = EllipseGeometry(50.0, 50.0, 10.0, 0.3, pa=0.5)
-    with pytest.warns(PhotutilsDeprecationWarning, match="'pa'"):
-        assert geometry.pa == 0.5
-    with pytest.warns(PhotutilsDeprecationWarning, match="'pa'"):
-        geometry.pa = 0.7
-    assert_allclose(geometry.orientation.to_value(u.rad), 0.7)
-    with pytest.warns(PhotutilsDeprecationWarning, match="'eps'"):
-        geometry.eps = 0.1
-    assert geometry.ellipticity == 0.1
-    with pytest.warns(PhotutilsDeprecationWarning, match="'astep'"):
-        geometry.astep = 0.2
-    assert geometry.step == 0.2
-
-
 def test_geometry_copy_and_pickle():
     geometry = EllipseGeometry(50.0, 50.0, 10.0, 0.3, 0.5 * u.rad,
                                fix_center=True)
@@ -669,101 +563,18 @@ def test_geometry_copy_and_pickle():
         assert clone.step == geometry.step
 
 
-@pytest.mark.parametrize(('old', 'new', 'value'),
-                         [('astep', 'step', 0.2),
-                          ('fix_pa', 'fix_orientation', True),
-                          ('fix_eps', 'fix_ellipticity', True)])
-def test_geometry_deprecated_keywords(old, new, value):
-    with pytest.warns(PhotutilsDeprecationWarning, match=f"'{old}'"):
-        geometry = EllipseGeometry(50.0, 50.0, 10.0, 0.3, 0.5 * u.rad,
-                                   **{old: value})
-    expected = EllipseGeometry(50.0, 50.0, 10.0, 0.3, 0.5 * u.rad,
-                               **{new: value})
-    assert geometry.step == expected.step
-    assert_array_equal(geometry._fix, expected._fix)
-
-
-@pytest.mark.parametrize(('name', 'args'),
-                         [('bounding_ellipses', ()),
-                          ('polar_angle_sector_limits', ()),
-                          ('update_sma', (0.2,)),
-                          ('reset_sma', (0.2,)),
-                          ('initialize_sector_geometry', (0.1,))])
-def test_geometry_deprecated_methods(name, args):
-    # The sector initialization changes the geometry, so use two
-    # identical instances.
-    geometry = EllipseGeometry(50.0, 50.0, 10.0, 0.3, 0.5 * u.rad)
-    geometry2 = copy.deepcopy(geometry)
-    geometry._initialize_sector_geometry(0.1)
-    geometry2._initialize_sector_geometry(0.1)
-    expected = getattr(geometry, f'_{name}')(*args)
-    match = f"The 'EllipseGeometry.{name}' method was deprecated"
-    with pytest.warns(PhotutilsDeprecationWarning, match=match):
-        result = getattr(geometry2, name)(*args)
-    assert_allclose(result, expected)
-
-
-@pytest.mark.parametrize('name', ['sector_angular_width',
-                                  'initial_polar_angle',
-                                  'initial_polar_radius'])
-def test_geometry_deprecated_sector_attributes(name):
-    geometry = EllipseGeometry(50.0, 50.0, 10.0, 0.3, 0.5 * u.rad)
-    match = (f"The '{name}' attribute was deprecated in version 3.2. It "
-             'is internal to the fitter and has no replacement. It will '
-             'be removed in version 4.0.')
-    with pytest.warns(PhotutilsDeprecationWarning, match=match) as record:
-        value = getattr(geometry, name)
-    assert record[0].filename == __file__
-    assert value == getattr(geometry, f'_{name}')
-    with pytest.warns(PhotutilsDeprecationWarning, match=match) as record:
-        setattr(geometry, name, 0.1)
-    assert record[0].filename == __file__
-    assert getattr(geometry, f'_{name}') == 0.1
-    assert "'_" not in getattr(EllipseGeometry, name).__doc__
-
-
-@pytest.mark.parametrize('name', ['sector_angular_width',
-                                  'initial_polar_angle',
-                                  'initial_polar_radius'])
-def test_geometry_deprecated_sector_attributes_zero_sma(name):
-    """
-    Test the deprecated sector attributes of a geometry with sma = 0.
-
-    The sector attributes are not defined for the central pixel. A
-    lookup emits the same single deprecation warning, at the caller
-    line, as for sma > 0, and then raises an `AttributeError` that
-    names the public attribute, not the private one.
-    """
-    geometry = EllipseGeometry(50.0, 50.0, 0.0, 0.3, 0.5 * u.rad)
-    match = f"The '{name}' attribute was deprecated in version 3.2"
-    with (pytest.warns(PhotutilsDeprecationWarning, match=match) as record,
-          pytest.raises(AttributeError,
-                        match=f"has no attribute '{name}'") as excinfo):
-        getattr(geometry, name)
-    assert f"'_{name}'" not in str(excinfo.value)
-    assert len(record) == 1
-    assert record[0].filename == __file__
-
-
 def test_geometry_fix_flags():
     geometry = EllipseGeometry(50.0, 50.0, 10.0, 0.3, 0.5 * u.rad,
                                fix_orientation=True)
     assert geometry.fix_center is False
     assert geometry.fix_orientation is True
     assert geometry.fix_ellipticity is False
-    match = ("The 'fix' attribute was deprecated in version 3.2. Use "
-             "'fix_center', 'fix_orientation', and 'fix_ellipticity' "
-             'instead. It will be removed in version 4.0.')
-    with pytest.warns(PhotutilsDeprecationWarning, match=match) as record:
-        assert_array_equal(geometry.fix, [False, False, True, False])
-    assert record[0].filename == __file__
-    with pytest.warns(PhotutilsDeprecationWarning, match=match) as record:
-        geometry.fix = np.array([True, True, False, True])
-    assert record[0].filename == __file__
-    assert "'_fix'" not in EllipseGeometry.fix.__doc__
+    geometry._fix = np.array([True, True, False, True])
     assert geometry.fix_center is True
     assert geometry.fix_orientation is False
     assert geometry.fix_ellipticity is True
+
+    # The center is fixed only if both of its coordinates are fixed.
     geometry._fix = np.array([True, False, False, False])
     assert geometry.fix_center is False
 

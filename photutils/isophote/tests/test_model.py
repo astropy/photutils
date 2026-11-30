@@ -21,9 +21,7 @@ from photutils.isophote._ellipse_model import build_ellipse_model_c
 from photutils.isophote.ellipse import Ellipse
 from photutils.isophote.geometry import EllipseGeometry
 from photutils.isophote.isophote import IsophoteList
-from photutils.isophote.model import build_ellipse_model
 from photutils.isophote.tests.make_test_data import make_test_image
-from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 
 @pytest.fixture(name='isolist_shared', scope='module')
@@ -108,23 +106,6 @@ def test_model_minimum_radius():
         # It's enough that the algorithm reached this point. The
         # actual accuracy of the modelling is being tested elsewhere.
         assert data.shape == model.shape
-
-
-def test_make_model_image_matches_function():
-    """
-    Test that the deprecated function gives the same image as the
-    method.
-    """
-    data = make_test_image(seed=0)
-    isolist = Ellipse(data).fit_image()
-    match = "The 'build_ellipse_model' function was deprecated"
-    for kwargs in ({}, {'high_harmonics': True}, {'sma_interval': 0.37}):
-        model = isolist.make_model_image(data.shape, fill_value=1.0,
-                                         **kwargs)
-        with pytest.warns(PhotutilsDeprecationWarning, match=match):
-            old = build_ellipse_model(data.shape, isolist, fill=1.0,
-                                      **kwargs)
-        assert_array_equal(model, old)
 
 
 def test_make_model_image_central_pixel():

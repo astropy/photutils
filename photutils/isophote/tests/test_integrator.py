@@ -3,7 +3,6 @@
 Tests for the integrator module.
 """
 
-import sys
 
 import astropy.units as u
 import numpy as np
@@ -11,15 +10,11 @@ import pytest
 from astropy.modeling.models import Gaussian2D
 from numpy.testing import assert_allclose, assert_array_equal
 
-import photutils.isophote
-from photutils.isophote import integrator
 from photutils.isophote.ellipse import Ellipse
 from photutils.isophote.geometry import EllipseGeometry
 from photutils.isophote.integrator import _INTEGRATORS
 from photutils.isophote.sample import EllipseSample
-from photutils.isophote.tests.helpers import record_deprecation_warnings
 from photutils.isophote.tests.make_test_data import make_test_image
-from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 
 @pytest.fixture(name='tilted_galaxy_image', scope='module')
@@ -266,96 +261,3 @@ def test_area_integrator_full_sectors(integrmode):
     good = np.abs(angles) < 3.0
     assert np.any(angles[good] < 0.0)
     assert_allclose(values[good], angles[good], atol=0.012)
-
-
-@pytest.mark.parametrize('name', ['BILINEAR', 'NEAREST_NEIGHBOR', 'MEAN',
-                                  'MEDIAN', 'INTEGRATORS'])
-def test_integrator_constants_deprecated(name):
-    assert name not in integrator.__all__
-    assert name not in vars(photutils.isophote)
-    with pytest.warns(PhotutilsDeprecationWarning, match=name):
-        value = getattr(photutils.isophote, name)
-    with pytest.warns(PhotutilsDeprecationWarning, match=name):
-        assert getattr(integrator, name) == value
-
-
-def _from_package_import():
-    from photutils.isophote import MEAN
-    return MEAN
-
-
-def _from_module_import():
-    from photutils.isophote.integrator import MEAN
-    return MEAN
-
-
-def _attribute_access():
-    return photutils.isophote.MEAN
-
-
-@pytest.mark.parametrize('func', [_from_package_import, _from_module_import,
-                                  _attribute_access])
-def test_integrator_constant_warns_once(func):
-    """
-    Test that each way of using a deprecated constant emits exactly one
-    warning at the line of the caller, even when repeated warnings are
-    shown.
-    """
-    records, _ = record_deprecation_warnings(func)
-    assert len(records) == 1
-    assert 'MEAN was deprecated' in str(records[0].message)
-    assert records[0].filename == __file__
-
-
-def test_integrator_constant_silent_uses():
-    def uses():
-        namespace = {}
-        exec(  # noqa: S102
-            'from photutils.isophote import *', namespace)  # nosec B102
-        dir(photutils.isophote)
-        dir(integrator)
-        assert not hasattr(photutils.isophote, 'nonexistent')
-        assert not hasattr(integrator, 'nonexistent')
-
-    records, _ = record_deprecation_warnings(uses)
-    assert records == []
-
-
-def _no_frame_inspection(monkeypatch):
-    monkeypatch.delattr(sys, '_getframe')
-
-
-def _shallow_call_stack(monkeypatch):
-    def get_frame(depth=0):  # noqa: ARG001
-        msg = 'call stack is not deep enough'
-        raise ValueError(msg)
-
-    monkeypatch.setattr(sys, '_getframe', get_frame)
-
-
-@pytest.mark.parametrize('patch', [_no_frame_inspection,
-                                   _shallow_call_stack])
-def test_integrator_constant_without_import_probe(monkeypatch, patch):
-    """
-    Test that a deprecated constant still warns if the caller cannot be
-    inspected, e.g., on a Python implementation without
-    ``sys._getframe``.
-    """
-    patch(monkeypatch)
-    with pytest.warns(PhotutilsDeprecationWarning, match='MEAN'):
-        assert photutils.isophote.MEAN == 'mean'
-
-
-def test_integrator_getattr_unknown_name():
-    for module in (photutils.isophote, integrator):
-        assert not hasattr(module, 'NOT_A_NAME')
-        with pytest.raises(AttributeError, match='NOT_A_NAME'):
-            module.NOT_A_NAME  # noqa: B018
-
-
-def test_isophote_wildcard_import():
-    namespace = {}
-    exec(  # noqa: S102
-        'from photutils.isophote import *', namespace)  # nosec B102
-    assert 'Ellipse' in namespace
-    assert 'BILINEAR' not in namespace

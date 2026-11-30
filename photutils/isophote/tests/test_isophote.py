@@ -21,15 +21,8 @@ from photutils.isophote.geometry import EllipseGeometry
 from photutils.isophote.isophote import (_ISOPHOTE_PROPERTIES, Isophote,
                                          IsophoteList, _make_property)
 from photutils.isophote.sample import EllipseSample
-from photutils.isophote.tests.helpers import DEFAULT_FIX
+from photutils.isophote.tests.helpers import DEFAULT_FIX, make_geometry_table
 from photutils.isophote.tests.make_test_data import make_test_image
-from photutils.utils.exceptions import PhotutilsDeprecationWarning
-
-RENAMED = {'intens': 'intensity', 'int_err': 'intensity_err',
-           'eps': 'ellipticity', 'ellip_err': 'ellipticity_err',
-           'grad': 'gradient', 'pix_stddev': 'pixel_stddev',
-           'sarea': 'sector_area', 'n_flag': 'n_flagged',
-           'nflag': 'n_flagged'}
 
 
 def test_fit():
@@ -74,45 +67,6 @@ def test_isophote_invalid_sma(sma, galaxy_image):
     match = 'sma of the sample must be nonnegative'
     with pytest.raises(ValueError, match=match):
         Isophote(sample, 0, valid=False, stop_code=3)
-
-
-@pytest.mark.filterwarnings('ignore::photutils.utils.exceptions.'
-                            'PhotutilsDeprecationWarning')
-def test_isophote_comparisons(galaxy_image):
-    sma1 = 40.0
-    sma2 = 100.0
-    k = 5
-    sample0 = EllipseSample(galaxy_image, sma1 + k)
-    sample1 = EllipseSample(galaxy_image, sma1 + k)
-    sample2 = EllipseSample(galaxy_image, sma2 + k)
-    sample0._update(fixed_parameters=DEFAULT_FIX)
-    sample1._update(fixed_parameters=DEFAULT_FIX)
-    sample2._update(fixed_parameters=DEFAULT_FIX)
-    iso0 = Isophote(sample0, k, valid=True, stop_code=0)
-    iso1 = Isophote(sample1, k, valid=True, stop_code=0)
-    iso2 = Isophote(sample2, k, valid=True, stop_code=0)
-
-    assert iso1 < iso2
-    assert iso2 > iso1
-    assert iso1 <= iso2
-    assert iso2 >= iso1
-    assert iso1 != iso2
-    assert iso0 == iso1
-
-    # Objects without a semimajor axis length cannot be ordered and
-    # are never equal to an isophote.
-    match = 'not supported between instances'
-    for other in (sample1, None, 1.0):
-        with pytest.raises(TypeError, match=match):
-            assert iso1 < other
-        with pytest.raises(TypeError, match=match):
-            assert iso1 > other
-        with pytest.raises(TypeError, match=match):
-            assert iso1 <= other
-        with pytest.raises(TypeError, match=match):
-            assert iso1 >= other
-        assert iso1 != other
-        assert not iso1 == other  # noqa: SIM201
 
 
 def test_fix_geometry(galaxy_image):
@@ -279,21 +233,6 @@ class TestIsophoteList:
         assert_allclose(tbl['ellipticity'], isolist.ellipticity)
         assert_allclose(tbl['intensity_err'], isolist.intensity_err)
 
-        # A deprecated name gives a column with the new name.
-        match = "'eps' attribute was deprecated"
-        with pytest.warns(PhotutilsDeprecationWarning, match=match):
-            tbl = isolist.to_table(columns=['eps'])
-        assert tbl.colnames == ['ellipticity']
-
-    def test_to_table_deprecated_column_warns_once(self):
-        match = "'niter' attribute was deprecated"
-        with pytest.warns(PhotutilsDeprecationWarning,
-                          match=match) as record:
-            tbl = self.isolist_sma10.to_table(columns=['sma', 'niter'])
-        assert len(record) == 1
-        assert record[0].filename == __file__
-        assert tbl.colnames == ['sma', 'n_iter']
-
     def test_mutators(self):
         isolist = IsophoteList(list(self.isolist_sma10))
         n_isophotes = len(isolist)
@@ -332,54 +271,6 @@ class TestIsophoteList:
         if name == 'orientation_err':
             expected = u.Quantity(expected)
         assert_allclose(values, expected)
-
-    def test_deprecated_attribute(self):
-        match = "'niter' attribute was deprecated"
-        with pytest.warns(PhotutilsDeprecationWarning, match=match):
-            n_iter = self.isolist_sma10.niter
-        assert_allclose(n_iter, self.isolist_sma10.n_iter)
-
-    def test_isophote_deprecated_attribute(self):
-        isophote = self.isolist_sma10[2]
-        match = "'niter' attribute was deprecated"
-        with pytest.warns(PhotutilsDeprecationWarning, match=match):
-            n_iter = isophote.niter
-        assert n_iter == isophote.n_iter
-
-    @pytest.mark.parametrize(('old_name', 'new_name'),
-                             [('tflux_e', 'total_flux_ellipse'),
-                              ('tflux_c', 'total_flux_circle'),
-                              ('npix_e', 'n_pixels_ellipse'),
-                              ('npix_c', 'n_pixels_circle')])
-    def test_deprecated_flux_attributes(self, old_name, new_name):
-        isolist = self.isolist_sma10
-        isophote = isolist[2]
-        match = f"'{old_name}' attribute was deprecated in version 3.2"
-        with pytest.warns(PhotutilsDeprecationWarning, match=match):
-            value = getattr(isophote, old_name)
-        assert value == getattr(isophote, new_name)
-        with pytest.warns(PhotutilsDeprecationWarning, match=match):
-            values = getattr(isolist, old_name)
-        assert_allclose(values, getattr(isolist, new_name))
-
-        with pytest.warns(PhotutilsDeprecationWarning, match=match):
-            tbl = isolist.to_table(columns=[old_name])
-        assert tbl.colnames == [new_name]
-
-        tbl = isolist.to_table(columns=isolist.properties)
-        assert new_name in tbl.colnames
-        assert old_name not in tbl.colnames
-        match = f"'{old_name}' was deprecated in version 3.2"
-        with pytest.warns(PhotutilsDeprecationWarning, match=match):
-            column = tbl[old_name]
-        assert_allclose(column, tbl[new_name])
-
-    def test_deprecated_since_versions(self):
-        tbl = self.isolist_sma10.to_table(
-            columns=self.isolist_sma10.properties)
-        match = "'niter' was deprecated in version 3.0"
-        with pytest.warns(PhotutilsDeprecationWarning, match=match):
-            _ = tbl['niter']
 
     def test_isophote_methods(self):
         isophote = self.isolist_sma10[2]
@@ -516,40 +407,6 @@ class TestIsophoteList:
         match = 'Invalid column name'
         with pytest.raises(ValueError, match=match):
             isolist.to_table(columns=columns)
-
-    def test_deprecated_column(self):
-        """
-        Regression test to ensure that deprecated column names are still
-        accepted by ``to_table``, not rejected by the new column-name
-        validation.
-        """
-        isolist = self.small_isolist
-        match = "'grad_error' attribute was deprecated"
-        with pytest.warns(PhotutilsDeprecationWarning, match=match):
-            tbl = isolist.to_table(columns=['grad_error'])
-        assert tbl.colnames == ['gradient_err']
-
-    def test_deprecated_grad_rerror_column(self):
-        """
-        Regression test for the deprecated ``grad_rerror`` column name,
-        which was removed by mistake in version 3.1.
-        """
-        isolist = self.small_isolist
-        tbl = isolist.to_table(columns=isolist.properties)
-        assert 'grad_rerror' not in tbl.colnames
-
-        match = "'grad_rerror' was deprecated"
-        with pytest.warns(PhotutilsDeprecationWarning, match=match) as rec:
-            values = tbl['grad_rerror']
-        assert len(rec) == 1
-        assert_equal(values, tbl['gradient_rel_err'])
-
-        match = "'grad_rerror' column was deprecated"
-        with pytest.warns(PhotutilsDeprecationWarning, match=match) as rec:
-            tbl2 = isolist.to_table(columns=['grad_rerror'])
-        assert len(rec) == 1
-        assert tbl2.colnames == ['gradient_rel_err']
-        assert_equal(tbl2['gradient_rel_err'], isolist.gradient_rel_err)
 
 
 def test_sample_standard_deviations():
@@ -780,25 +637,6 @@ def test_isophote_property_unit_must_be_degrees():
         _make_property('length', float, u.m, 'A length.')
 
 
-@pytest.mark.parametrize(('old', 'new'), RENAMED.items())
-def test_renamed_result_attributes(old, new, galaxy_isolist):
-    since = '3.0' if old == 'nflag' else '3.2'
-    match = f"'{old}' attribute was deprecated in version {since}"
-    with pytest.warns(PhotutilsDeprecationWarning, match=match):
-        old_values = getattr(galaxy_isolist, old)
-    assert_array_equal(old_values, getattr(galaxy_isolist, new))
-    with pytest.warns(PhotutilsDeprecationWarning, match=match):
-        assert_equal(getattr(galaxy_isolist[5], old),
-                     getattr(galaxy_isolist[5], new))
-
-
-def test_to_table_columns_equal_attributes(galaxy_isolist):
-    tbl = galaxy_isolist.to_table(columns=galaxy_isolist.properties)
-    assert tbl.colnames == galaxy_isolist.properties
-    with pytest.warns(PhotutilsDeprecationWarning, match='intens_err'):
-        assert_array_equal(tbl['intens_err'], galaxy_isolist.intensity_err)
-
-
 def test_missing_values_are_nan(galaxy_isolist):
     for iso in galaxy_isolist:
         for name, *_ in _ISOPHOTE_PROPERTIES:
@@ -817,118 +655,6 @@ def test_isophote_list_copy_and_pickle(galaxy_isolist):
         assert_array_equal(clone.sma, galaxy_isolist.sma)
         assert_array_equal(clone.orientation, galaxy_isolist.orientation)
         assert clone[3].geometry is clone[3].sample.geometry
-
-
-def test_isophote_orientation_units():
-    data = make_test_image(pa=np.pi / 4, eps=0.4, seed=2)
-    isolist = Ellipse(data).fit_image()
-    assert isolist.orientation.unit == u.deg
-    assert isolist.orientation_err.unit == u.deg
-    assert isolist[5].orientation.unit == u.deg
-    with pytest.warns(PhotutilsDeprecationWarning, match="'pa'"):
-        pa = isolist.pa
-    assert not isinstance(pa, u.Quantity)
-    assert_allclose(pa, isolist.orientation.to_value(u.rad))
-    with pytest.warns(PhotutilsDeprecationWarning, match="'pa_err'"):
-        assert_allclose(isolist.pa_err,
-                        isolist.orientation_err.to_value(u.rad))
-    tbl = isolist.to_table()
-    assert_array_equal(tbl['orientation'], isolist.orientation)
-    with pytest.warns(PhotutilsDeprecationWarning, match="'pa'"):
-        assert_array_equal(tbl['pa'], isolist.orientation)
-
-
-def test_isophote_deprecated_orientation_names():
-    data = make_test_image(pa=np.pi / 4, eps=0.4, seed=2)
-    isolist = Ellipse(data).fit_image()
-    iso = isolist[5]
-    with pytest.warns(PhotutilsDeprecationWarning, match="'pa'"):
-        pa = iso.pa
-    assert pa == iso.geometry._orientation_rad
-    assert not isinstance(pa, u.Quantity)
-    with pytest.warns(PhotutilsDeprecationWarning, match="'pa_err'"):
-        pa_err = iso.pa_err
-    assert not isinstance(pa_err, u.Quantity)
-    assert_allclose(pa_err, iso.orientation_err.to_value(u.rad))
-
-    match = "'pa_err' attribute was deprecated in version 3.2"
-    with pytest.warns(PhotutilsDeprecationWarning, match=match):
-        tbl = isolist.to_table(columns=['sma', 'pa_err'])
-    assert tbl.colnames == ['sma', 'orientation_err']
-    assert tbl['orientation_err'].unit == u.deg
-
-
-# The deprecated Isophote attribute names that were plain instance
-# attributes, with their new names and deprecation versions.
-SETTABLE_RENAMED = {
-    'intens': ('intensity', '3.2'),
-    'int_err': ('intensity_err', '3.2'),
-    'grad': ('gradient', '3.2'),
-    'pix_stddev': ('pixel_stddev', '3.2'),
-    'sarea': ('sector_area', '3.2'),
-    'n_flag': ('n_flagged', '3.2'),
-    'ellip_err': ('ellipticity_err', '3.2'),
-    'tflux_e': ('total_flux_ellipse', '3.2'),
-    'tflux_c': ('total_flux_circle', '3.2'),
-    'npix_e': ('n_pixels_ellipse', '3.2'),
-    'npix_c': ('n_pixels_circle', '3.2'),
-    'grad_error': ('gradient_err', '3.0'),
-    'grad_r_error': ('gradient_rel_err', '3.0'),
-    'niter': ('n_iter', '3.0'),
-    'ndata': ('n_data', '3.0'),
-    'nflag': ('n_flagged', '3.0'),
-}
-
-
-def _make_isophote(galaxy_image):
-    sample = EllipseSample(galaxy_image, 20.0)
-    sample._update(fixed_parameters=DEFAULT_FIX)
-    return Isophote(sample, 0, valid=True, stop_code=0)
-
-
-@pytest.mark.parametrize(('old', 'new', 'since'),
-                         [(old, *value)
-                          for old, value in SETTABLE_RENAMED.items()])
-def test_isophote_deprecated_attribute_assignment(old, new, since,
-                                                  galaxy_image):
-    iso = _make_isophote(galaxy_image)
-    match = f"'{old}' attribute was deprecated in version {since}"
-    with pytest.warns(PhotutilsDeprecationWarning, match=match) as record:
-        setattr(iso, old, 7)
-    assert record[0].filename == __file__
-    assert getattr(iso, new) == 7
-    assert old not in vars(iso)
-    with pytest.warns(PhotutilsDeprecationWarning, match=match) as record:
-        assert getattr(iso, old) == 7
-    assert record[0].filename == __file__
-
-
-def test_isophote_deprecated_assignment_changes_list(galaxy_isolist):
-    expected = galaxy_isolist[5].intensity - 50.0
-    with pytest.warns(PhotutilsDeprecationWarning, match="'intens'"):
-        galaxy_isolist[5].intens = expected
-    assert galaxy_isolist.intensity[5] == expected
-
-
-def test_isophote_deprecated_angle_assignment(galaxy_image):
-    iso = _make_isophote(galaxy_image)
-    match = "'pa_err' attribute was deprecated in version 3.2"
-    with pytest.warns(PhotutilsDeprecationWarning, match=match) as record:
-        iso.pa_err = np.pi / 4
-    assert record[0].filename == __file__
-    assert_allclose(iso.orientation_err.to_value(u.deg), 45.0)
-    assert 'pa_err' not in vars(iso)
-
-    for name in ('pa', 'eps'):
-        with pytest.raises(AttributeError):
-            setattr(iso, name, 0.5)
-        assert name not in vars(iso)
-    with pytest.warns(PhotutilsDeprecationWarning, match="'eps'") as record:
-        assert iso.eps == iso.ellipticity
-    assert record[0].filename == __file__
-    with pytest.warns(PhotutilsDeprecationWarning, match="'pa'") as record:
-        assert iso.pa == iso.geometry._orientation_rad
-    assert record[0].filename == __file__
 
 
 def test_isophote_copy_and_pickle_no_warnings(galaxy_isolist):
@@ -971,43 +697,6 @@ def test_default_columns_carried_as_copy(galaxy_isolist):
         IsophoteList([]).default_columns)
 
 
-@pytest.mark.parametrize('name', ['main', 'all'])
-def test_to_table_deprecated_shortcuts(name, galaxy_isolist):
-    with pytest.warns(PhotutilsDeprecationWarning, match=name) as record:
-        tbl = galaxy_isolist.to_table(columns=name)
-    assert len(record) == 1
-    assert record[0].filename == __file__
-    expected = (galaxy_isolist.default_columns if name == 'main'
-                else galaxy_isolist.properties)
-    assert tbl.colnames == expected
-
-
-def test_get_names_deprecated():
-    isolist = IsophoteList([])
-    match = "The 'IsophoteList.get_names' method was deprecated"
-    with pytest.warns(PhotutilsDeprecationWarning, match=match) as record:
-        assert isolist.get_names() == isolist.properties
-    assert record[0].filename == __file__
-
-
-def test_isophote_comparisons_deprecated(galaxy_isolist):
-    match = 'omparing isophotes'
-    for compare in (lambda a, b: a < b, lambda a, b: a > b,
-                    lambda a, b: a <= b, lambda a, b: a >= b,
-                    lambda a, b: a == b):
-        with pytest.warns(PhotutilsDeprecationWarning, match=match):
-            compare(galaxy_isolist[1], galaxy_isolist[2])
-
-
-def test_fix_geometry_deprecated(galaxy_image):
-    sample = EllipseSample(galaxy_image, 20.0)
-    sample._update(fixed_parameters=DEFAULT_FIX)
-    iso = Isophote(sample, 0, valid=True, stop_code=0)
-    match = "The 'Isophote.fix_geometry' method was deprecated"
-    with pytest.warns(PhotutilsDeprecationWarning, match=match):
-        iso.fix_geometry(iso)
-
-
 def test_from_table_round_trip(galaxy_isolist):
     tbl = galaxy_isolist.to_table(columns=galaxy_isolist.properties)
     result = IsophoteList.from_table(tbl)
@@ -1041,24 +730,6 @@ def test_upper_harmonic_fit_failure(monkeypatch):
                  'b4_err'):
         assert np.isnan(getattr(isophote, name))
     assert np.isfinite(isophote.x0_err)
-
-
-def test_from_table_plain_table_and_copies(galaxy_isolist):
-    tbl = Table(galaxy_isolist.to_table(columns=galaxy_isolist.properties))
-    result = IsophoteList.from_table(tbl)
-    assert_array_equal(result.intensity, galaxy_isolist.intensity)
-    assert_array_equal(result.sample, [None] * len(result))
-    unpickled = pickle.loads(  # noqa: S301
-        pickle.dumps(result))  # nosec B301
-    for clone in (copy.deepcopy(result), unpickled):
-        assert_array_equal(clone.sma, result.sma)
-        assert_array_equal(clone.intensity, result.intensity)
-        assert_allclose(clone.orientation.to_value(u.deg),
-                        result.orientation.to_value(u.deg))
-    iso = copy.deepcopy(result[3])
-    assert iso.sample is None
-    with pytest.warns(PhotutilsDeprecationWarning, match='intens'):
-        assert iso.intens == result[3].intensity
 
 
 def test_from_table_defaults_and_errors(galaxy_isolist):
@@ -1097,18 +768,6 @@ def test_from_table_unitless_angle(tmp_path, galaxy_isolist):
     tbl['orientation'] = tbl['orientation'].value << u.m
     with pytest.raises(ValueError, match=r"'orientation'.*angular"):
         IsophoteList.from_table(tbl)
-
-
-def test_from_table_old_column_names(galaxy_isolist):
-    tbl = QTable(galaxy_isolist.to_table())
-    tbl.rename_column('intensity', 'intens')
-    tbl.rename_column('orientation', 'pa')
-    with pytest.warns(PhotutilsDeprecationWarning) as record:
-        result = IsophoteList.from_table(tbl)
-    assert len(record) == 2
-    assert_array_equal(result.intensity, galaxy_isolist.intensity)
-    assert_allclose(result.orientation.to_value(u.deg),
-                    galaxy_isolist.orientation.to_value(u.deg))
 
 
 def test_from_table_then_measure_and_model(galaxy_image):
@@ -1196,7 +855,7 @@ def test_from_table_conflicting_columns(galaxy_isolist):
 
 
 def test_from_table_masked_quantity_angle_column():
-    tbl = _make_geometry_table()
+    tbl = make_geometry_table()
     mask = [False, True, False, False]
     tbl['orientation_err'] = Masked(tbl['orientation_err'], mask=mask)
     result = IsophoteList.from_table(tbl)
@@ -1273,18 +932,6 @@ def test_from_table_valid_integer_invalid(galaxy_isolist):
         IsophoteList.from_table(tbl)
 
 
-def _make_geometry_table():
-    """
-    Make a small table with the required from_table columns.
-    """
-    return QTable({'sma': [0.0, 2.0, 4.0, 8.0],
-                   'x0': [50.0, 50.1, 50.2, 50.3],
-                   'y0': [40.0, 40.1, 40.2, 40.3],
-                   'ellipticity': [0.0, 0.1, 0.2, 0.3],
-                   'orientation': [0.0, 10.0, 20.0, 30.0] * u.deg,
-                   'orientation_err': [np.nan, 1.0, 1.0, 1.0] * u.deg})
-
-
 @pytest.mark.parametrize(('name', 'value'), [
     ('sma', -1.0), ('sma', np.nan), ('sma', np.inf),
     ('x0', np.nan), ('x0', -np.inf), ('y0', np.nan), ('y0', np.inf),
@@ -1294,31 +941,22 @@ def _make_geometry_table():
     ('orientation_err', np.inf), ('orientation_err', -np.inf),
 ])
 def test_from_table_invalid_values(name, value):
-    tbl = _make_geometry_table()
+    tbl = make_geometry_table()
     tbl[name][2] = value * tbl[name].unit if tbl[name].unit else value
     with pytest.raises(ValueError, match=rf"'{name}' column.*row 2\b"):
         IsophoteList.from_table(tbl)
 
 
 def test_from_table_invalid_value_first_row():
-    tbl = _make_geometry_table()
+    tbl = make_geometry_table()
     tbl['sma'][1] = -1.0
     tbl['sma'][3] = -2.0
     with pytest.raises(ValueError, match=r'row 1\b'):
         IsophoteList.from_table(tbl)
 
 
-def test_from_table_invalid_value_deprecated_name():
-    tbl = _make_geometry_table()
-    tbl.rename_column('ellipticity', 'eps')
-    tbl['eps'][3] = 1.0
-    with (pytest.warns(PhotutilsDeprecationWarning, match="'eps'"),
-          pytest.raises(ValueError, match=r"'eps' column.*row 3\b")):
-        IsophoteList.from_table(tbl)
-
-
 def test_from_table_valid_edge_values():
-    tbl = _make_geometry_table()
+    tbl = make_geometry_table()
     tbl['ellipticity'][3] = 0.999
     tbl['orientation'][3] = -400.0 * u.deg
     result = IsophoteList.from_table(tbl)
@@ -1329,19 +967,19 @@ def test_from_table_valid_edge_values():
 
 @pytest.mark.parametrize('step', [0.0, -0.1, np.nan, np.inf, None, 'a'])
 def test_from_table_invalid_step(step):
-    tbl = _make_geometry_table()
+    tbl = make_geometry_table()
     with pytest.raises(ValueError, match='step'):
         IsophoteList.from_table(tbl, step=step)
 
 
 def test_from_table_numeric_step_string():
-    tbl = _make_geometry_table()
+    tbl = make_geometry_table()
     result = IsophoteList.from_table(tbl, step='0.2')
     assert result[1].geometry.step == 0.2
 
 
 def test_from_table_numeric_text_columns():
-    tbl = _make_geometry_table()
+    tbl = make_geometry_table()
     for name in ('sma', 'x0', 'ellipticity', 'orientation'):
         tbl[name] = np.asarray(tbl[name]).astype(str)
     tbl['orientation'].unit = u.deg
@@ -1353,7 +991,7 @@ def test_from_table_numeric_text_columns():
 
 @pytest.mark.parametrize('name', ['sma', 'orientation', 'intensity'])
 def test_from_table_non_numeric_column(name):
-    tbl = Table(_make_geometry_table())
+    tbl = Table(make_geometry_table())
     tbl[name] = ['a', 'b', 'c', 'd']
     if name == 'orientation':
         tbl[name].unit = u.deg
@@ -1364,7 +1002,7 @@ def test_from_table_non_numeric_column(name):
 @pytest.mark.parametrize('name', ['sma', 'x0', 'y0', 'x0_err', 'y0_err',
                                   'ellipticity', 'intensity'])
 def test_from_table_plain_column_units(name):
-    tbl = Table(_make_geometry_table())
+    tbl = Table(make_geometry_table())
     if name not in tbl.colnames:
         tbl[name] = np.ones(len(tbl))
     values = np.array(tbl[name])
@@ -1401,7 +1039,7 @@ def test_from_table_ecsv_round_trip(tmp_path, table_class, galaxy_isolist):
 @pytest.mark.parametrize('name', ['sma', 'x0', 'y0', 'x0_err', 'y0_err',
                                   'ellipticity', 'intensity'])
 def test_from_table_quantity_units(name):
-    tbl = _make_geometry_table()
+    tbl = make_geometry_table()
     if name not in tbl.colnames:
         tbl[name] = np.ones(len(tbl))
     values = np.asarray(tbl[name])
@@ -1429,7 +1067,7 @@ def test_from_table_equivalent_units():
     Test that columns in units equivalent to the allowed units are
     converted.
     """
-    tbl = _make_geometry_table()
+    tbl = make_geometry_table()
     ellipticity = np.asarray(tbl['ellipticity'])
     sma = np.asarray(tbl['sma'])
     tbl['ellipticity'] = ellipticity * 100.0 * u.percent
@@ -1440,7 +1078,7 @@ def test_from_table_equivalent_units():
 
 
 def test_from_table_float_valid_column():
-    tbl = _make_geometry_table()
+    tbl = make_geometry_table()
     tbl['valid'] = [1.0, 0.0, 1.0, 1.0]
     result = IsophoteList.from_table(tbl)
     assert_array_equal(result.valid, [True, False, True, True])
@@ -1455,7 +1093,7 @@ def test_from_table_float_valid_column():
 
 
 def test_from_table_dimensionless_angle_message():
-    tbl = _make_geometry_table()
+    tbl = make_geometry_table()
     tbl['orientation'] = tbl['orientation'].value * u.dimensionless_unscaled
     match = ("The 'orientation' column must have an angular unit, not a "
              'dimensionless unit.')
@@ -1471,13 +1109,40 @@ def test_from_table_not_a_table(galaxy_isolist):
             IsophoteList.from_table(value)
 
 
-def test_isophote_equality_with_non_isophote(galaxy_image):
-    isolist = Ellipse(galaxy_image).fit_image(max_sma=20.0)
-    iso = isolist[3]
+def test_orientation_units(galaxy_isolist):
+    """
+    Test that the orientations are angular quantities in degrees.
+    """
+    assert galaxy_isolist.orientation.unit == u.deg
+    assert galaxy_isolist.orientation_err.unit == u.deg
+    assert galaxy_isolist[5].orientation.unit == u.deg
+    tbl = galaxy_isolist.to_table()
+    assert_array_equal(tbl['orientation'], galaxy_isolist.orientation)
+
+
+def test_from_table_plain_table_and_copies(galaxy_isolist):
+    tbl = Table(galaxy_isolist.to_table(columns=galaxy_isolist.properties))
+    result = IsophoteList.from_table(tbl)
+    assert_array_equal(result.intensity, galaxy_isolist.intensity)
+    assert_array_equal(result.sample, [None] * len(result))
+    unpickled = pickle.loads(  # noqa: S301
+        pickle.dumps(result))  # nosec B301
+    for clone in (copy.deepcopy(result), unpickled):
+        assert_array_equal(clone.sma, result.sma)
+        assert_array_equal(clone.intensity, result.intensity)
+        assert_allclose(clone.orientation.to_value(u.deg),
+                        result.orientation.to_value(u.deg))
+    assert copy.deepcopy(result[3]).sample is None
+
+
+def test_isophote_equality_with_non_isophote(galaxy_isolist):
+    """
+    Test that an isophote is not equal to an object that is not an
+    isophote, without warnings.
+    """
+    iso = galaxy_isolist[3]
     with warnings.catch_warnings():
         warnings.simplefilter('error')
         assert (iso == None) is False  # noqa: E711
         assert (iso != 'a') is True
         assert iso != 1.0
-    with pytest.warns(PhotutilsDeprecationWarning, match='omparing'):
-        assert iso == isolist[3]

@@ -17,10 +17,9 @@ from photutils.isophote.ellipse import Ellipse
 from photutils.isophote.geometry import EllipseGeometry
 from photutils.isophote.isophote import Isophote
 from photutils.isophote.sample import EllipseSample
-from photutils.isophote.tests.helpers import (DEFAULT_FIX,
+from photutils.isophote.tests.helpers import (DEFAULT_FIX, make_outlier_image,
                                               record_deprecation_warnings)
 from photutils.isophote.tests.make_test_data import make_test_image
-from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 
 @pytest.fixture(name='noise_image', scope='module')
@@ -31,16 +30,6 @@ def fixture_noise_image():
     """
     data = make_test_image(background=100.0, i0=0.0, noise=10.0, seed=0)
     data.flags.writeable = False
-    return data
-
-
-def _make_outlier_image():
-    """
-    Make a galaxy image with a bright spot on the default ellipse with
-    a semimajor axis length of 40 pixels.
-    """
-    data = make_test_image(seed=0)
-    data[254:259, 294:299] += 1.0e4
     return data
 
 
@@ -179,7 +168,7 @@ def test_sigma_clip_coordinates():
     Test that the coordinates of the points removed by sigma clipping
     are not returned.
     """
-    data = _make_outlier_image()
+    data = make_outlier_image()
     sigma_clip = SigmaClip(sigma=3.0, maxiters=3)
     sample = EllipseSample(data, 40.0, sigma_clip=sigma_clip)
     sample.update()
@@ -433,7 +422,7 @@ def test_sigma_clip():
     Test that sigma clipping removes the outlying sample points from
     the angles, radii, and intensities.
     """
-    data = _make_outlier_image()
+    data = make_outlier_image()
     sample = EllipseSample(data, 40.0)
     intensities = sample.extract()[2]
     assert sample.sigma_clip is None
@@ -611,19 +600,6 @@ def test_sample_named_arrays(galaxy_image):
                        [sample.angles, sample.radii, sample.intensities])
 
 
-def test_sample_deprecated_values_setter(galaxy_image):
-    sample = EllipseSample(galaxy_image, 40.0)
-    sample.update()
-    first = sample.intensities
-    with pytest.warns(PhotutilsDeprecationWarning, match="'values'"):
-        assert_array_equal(sample.values[2], first)
-    with pytest.warns(PhotutilsDeprecationWarning, match="'values'"):
-        sample.values = None
-    assert sample.intensities is None
-    sample.extract()
-    assert_array_equal(sample.intensities, first)
-
-
 def test_sample_copy_and_pickle(galaxy_image):
     sample = EllipseSample(galaxy_image, 40.0)
     sample.update()
@@ -632,55 +608,6 @@ def test_sample_copy_and_pickle(galaxy_image):
                       pickle.dumps(sample))):  # nosec B301
         assert_array_equal(clone.intensities, sample.intensities)
         assert clone.n_valid == sample.n_valid
-
-
-@pytest.mark.parametrize(('old', 'new', 'value'),
-                         [('astep', 'step', 0.2),
-                          ('eps', 'ellipticity', 0.3),
-                          ('position_angle', 'orientation', 0.5 * u.rad),
-                          ('integrmode', 'integration_mode', 'mean')])
-def test_sample_deprecated_keywords(old, new, value, galaxy_image):
-    with pytest.warns(PhotutilsDeprecationWarning, match=f"'{old}'"):
-        old_sample = EllipseSample(galaxy_image, 40.0, **{old: value})
-    new_sample = EllipseSample(galaxy_image, 40.0, **{new: value})
-    assert_array_equal(old_sample.extract(), new_sample.extract())
-
-
-@pytest.mark.parametrize('kwargs', [{'sclip': 2.0, 'n_clip': 3},
-                                    {'sclip': 2.0, 'nclip': 3},
-                                    {'n_clip': 3}])
-def test_sample_deprecated_clip_keywords(kwargs):
-    """
-    Test that the deprecated sigma-clipping keywords give the same
-    sample as the equivalent ``sigma_clip``.
-    """
-    data = _make_outlier_image()
-    sigma_clip = SigmaClip(sigma=kwargs.get('sclip', 3.0), maxiters=3,
-                           cenfunc='mean', stdfunc='std')
-    new_sample = EllipseSample(data, 40.0, sigma_clip=sigma_clip)
-    match = "Use argument 'sigma_clip' instead"
-    with pytest.warns(PhotutilsDeprecationWarning, match=match) as record:
-        old_sample = EllipseSample(data, 40.0, **kwargs)
-    assert len(record) == len(kwargs)
-    assert_array_equal(old_sample.extract(), new_sample.extract())
-    assert old_sample.n_valid < old_sample.n_total
-
-
-def test_sample_deprecated_sclip_without_iterations(noise_image):
-    """
-    Test that the deprecated ``sclip`` keyword alone does not clip,
-    because the number of clipping iterations was zero by default.
-    """
-    with pytest.warns(PhotutilsDeprecationWarning, match="'sclip'"):
-        sample = EllipseSample(noise_image, 40.0, sclip=2.0)
-    assert sample.sigma_clip is None
-
-
-def test_sample_deprecated_clip_keywords_with_sigma_clip(noise_image):
-    match = 'sigma_clip cannot be used with the deprecated'
-    with (pytest.warns(PhotutilsDeprecationWarning, match="'n_clip'"),
-          pytest.raises(ValueError, match=match)):
-        EllipseSample(noise_image, 40.0, sigma_clip=SigmaClip(), n_clip=3)
 
 
 class TestOrientationUnits:
@@ -716,32 +643,6 @@ class TestOrientationUnits:
         assert sample.geometry._orientation_rad == 0.0
         assert sample.geometry.orientation == 0.0 * u.deg
 
-    def test_position_angle_number(self, noise_image):
-        records, sample = record_deprecation_warnings(
-            lambda: EllipseSample(noise_image, 40.0, position_angle=0.5))
-        assert len(records) == 1
-        assert "'position_angle' was deprecated" in str(records[0].message)
-        assert records[0].filename == __file__
-        assert sample.geometry._orientation_rad == 0.5
-
-    def test_position_angle_quantity(self, noise_image):
-        records, sample = record_deprecation_warnings(
-            lambda: EllipseSample(noise_image, 40.0,
-                                  position_angle=30.0 * u.deg))
-        assert len(records) == 1
-        assert "'position_angle' was deprecated" in str(records[0].message)
-        assert records[0].filename == __file__
-        assert_allclose(sample.geometry._orientation_rad, np.pi / 6)
-
-    def test_positional_number(self, noise_image):
-        records, sample = record_deprecation_warnings(
-            lambda: EllipseSample(noise_image, 40.0, 256.0, 256.0, 0.1, 0.2,
-                                  0.5))
-        assert len(records) == 1
-        assert 'positionally' in str(records[0].message)
-        assert records[0].filename == __file__
-        assert sample.geometry._orientation_rad == 0.5
-
     def test_copy_and_pickle(self, noise_image):
         sample = EllipseSample(noise_image, 40.0, orientation=0.5 * u.rad)
 
@@ -754,108 +655,3 @@ class TestOrientationUnits:
         assert records == []
         for clone in result:
             assert clone.geometry._orientation_rad == 0.5
-
-
-@pytest.mark.parametrize(('old', 'new'),
-                         [('mean', 'intensity'),
-                          ('actual_points', 'n_valid'),
-                          ('total_points', 'n_total'),
-                          ('integrmode', 'integration_mode')])
-def test_sample_deprecated_attributes(old, new, galaxy_image):
-    sample = EllipseSample(galaxy_image, 40.0)
-    sample.update()
-    with pytest.warns(PhotutilsDeprecationWarning, match=f"'{old}'"):
-        assert getattr(sample, old) == getattr(sample, new)
-    with pytest.warns(PhotutilsDeprecationWarning, match=f"'{old}'"):
-        setattr(sample, old, getattr(sample, new))
-
-
-@pytest.mark.parametrize(('name', 'value', 'default'),
-                         [('sclip', 2.0, 3.0), ('n_clip', 3, 0),
-                          ('nclip', 3, 0)])
-def test_sample_deprecated_clip_attributes(name, value, default, noise_image):
-    """
-    Test that the deprecated sigma-clipping attributes give the values
-    of the ``sigma_clip`` attribute.
-    """
-    match = f"The '{name}' attribute was deprecated.*Use 'sigma_clip'"
-    sample = EllipseSample(noise_image, 40.0,
-                           sigma_clip=SigmaClip(sigma=2.0, maxiters=3))
-    with pytest.warns(PhotutilsDeprecationWarning, match=match):
-        assert getattr(sample, name) == value
-
-    sample = EllipseSample(noise_image, 40.0)
-    with pytest.warns(PhotutilsDeprecationWarning, match=match):
-        assert getattr(sample, name) == default
-
-
-def test_sample_deprecated_clip_attributes_set(noise_image):
-    """
-    Test that setting the deprecated sigma-clipping attributes sets the
-    ``sigma_clip`` attribute.
-    """
-    sample = EllipseSample(noise_image, 40.0)
-    with pytest.warns(PhotutilsDeprecationWarning, match="'n_clip'"):
-        sample.n_clip = 3
-    assert sample.sigma_clip.sigma == 3.0
-    assert sample.sigma_clip.maxiters == 3
-
-    with pytest.warns(PhotutilsDeprecationWarning, match="'sclip'"):
-        sample.sclip = 2.0
-    assert sample.sigma_clip.sigma == 2.0
-    assert sample.sigma_clip.maxiters == 3
-
-    with pytest.warns(PhotutilsDeprecationWarning, match="'nclip'"):
-        sample.nclip = 0
-    assert sample.sigma_clip is None
-
-
-def test_sample_deprecated_clip_attributes_set_sclip_first(noise_image):
-    """
-    Test that a ``sclip`` value set without sigma clipping is used when
-    ``n_clip`` is set later.
-    """
-    sample = EllipseSample(noise_image, 40.0)
-    with pytest.warns(PhotutilsDeprecationWarning, match="'sclip'"):
-        sample.sclip = 2.5
-    assert sample.sigma_clip is None
-    with pytest.warns(PhotutilsDeprecationWarning, match="'sclip'"):
-        assert sample.sclip == 2.5
-
-    with pytest.warns(PhotutilsDeprecationWarning, match="'n_clip'"):
-        sample.n_clip = 3
-    assert sample.sigma_clip.sigma == 2.5
-    assert sample.sigma_clip.maxiters == 3
-
-
-def test_sample_deprecated_clip_attributes_keep_settings(noise_image):
-    """
-    Test that setting the deprecated sigma-clipping attributes keeps the
-    other settings of the ``sigma_clip`` attribute.
-    """
-    sigma_clip = SigmaClip(sigma_lower=2.0, sigma_upper=4.0, maxiters=3,
-                           cenfunc='median', stdfunc='mad_std')
-    sample = EllipseSample(noise_image, 40.0, sigma_clip=sigma_clip)
-    with pytest.warns(PhotutilsDeprecationWarning, match="'n_clip'"):
-        sample.n_clip = 5
-    assert sample.sigma_clip.maxiters == 5
-    assert sample.sigma_clip.sigma_lower == 2.0
-    assert sample.sigma_clip.sigma_upper == 4.0
-    assert sample.sigma_clip.cenfunc == 'median'
-    assert sample.sigma_clip.stdfunc == 'mad_std'
-
-    # A new sigma value replaces the lower and upper values.
-    with pytest.warns(PhotutilsDeprecationWarning, match="'sclip'"):
-        sample.sclip = 2.5
-    assert sample.sigma_clip.sigma_lower == 2.5
-    assert sample.sigma_clip.sigma_upper == 2.5
-    assert sample.sigma_clip.maxiters == 5
-    assert sample.sigma_clip.cenfunc == 'median'
-
-
-def test_sample_deprecated_update_fixed_parameters(galaxy_image):
-    sample = EllipseSample(galaxy_image, 40.0)
-    with pytest.warns(PhotutilsDeprecationWarning,
-                      match="'fixed_parameters'"):
-        sample.update(fixed_parameters=DEFAULT_FIX)
-    assert sample.n_valid > 0

@@ -20,7 +20,6 @@ from photutils.isophote.ellipse import Ellipse
 from photutils.isophote.geometry import EllipseGeometry
 from photutils.isophote.isophote import Isophote, IsophoteList
 from photutils.isophote.tests.make_test_data import make_test_image
-from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 # The center of the off-center galaxy and the position angle of the
 # tilted galaxies
@@ -206,14 +205,6 @@ class TestEllipse:
             assert np.all(stop_code[sma > last_fitted] == 4)
             assert sma[-1] <= max_sma < sma[-1] * 1.1
 
-    @pytest.mark.parametrize('kwargs', [{'maxgerr': 0.5},
-                                        {'going_inwards': True}])
-    def test_fit_isophote_deprecated_keywords(self, kwargs):
-        ellipse = Ellipse(self.data)
-        match = f"'{next(iter(kwargs))}' was deprecated"
-        with pytest.warns(PhotutilsDeprecationWarning, match=match):
-            ellipse.fit_isophote(40.0, **kwargs)
-
     def test_round_galaxy_sample_matches_geometry(self):
         """
         Test that the sampled values of the fitted isophotes match their
@@ -393,20 +384,6 @@ class TestEllipse:
         assert any(isolist[idx + 1].stop_code == 0
                    and isolist[idx + 1].ellipticity != first.ellipticity
                    for idx in failed)
-
-    def test_threshold_deprecated(self):
-        geometry = EllipseGeometry(250.0, 260.0, 10.0, 0.2, PA * u.rad)
-        match = "'threshold' was deprecated"
-        with pytest.warns(PhotutilsDeprecationWarning, match=match):
-            ellipse = Ellipse(self.data, geometry=geometry, threshold=0.1)
-
-        match = "The 'Ellipse.set_threshold' method was deprecated"
-        with pytest.warns(PhotutilsDeprecationWarning, match=match):
-            ellipse.set_threshold(0.1)
-
-        # The object centerer is not run.
-        assert geometry.x0 == 250.0
-        assert geometry.y0 == 260.0
 
     def test_nonfinite_values(self):
         """
@@ -1248,165 +1225,6 @@ class TestMeasureIsophotes:
             ellipse.measure_isophotes([geometry])
 
 
-# The values differ from the defaults enough to change the fit result.
-FIT_IMAGE_RENAMES = [
-    ('sma0', 'sma_start', 20.0), ('minsma', 'min_sma', 5.0),
-    ('maxsma', 'max_sma', 60.0), ('conver', 'convergence', 0.1),
-    ('minit', 'miniters', 5), ('maxit', 'maxiters', 5),
-    ('fflag', 'min_valid_fraction', 0.5),
-    ('maxgerr', 'max_gradient_rel_err', 0.001),
-    ('integrmode', 'integration_mode', 'mean'),
-    ('linear', 'linear_growth', True),
-    ('maxrit', 'max_iterative_sma', 50.0),
-    ('fix_pa', 'fix_orientation', True),
-    ('fix_eps', 'fix_ellipticity', True),
-]
-
-FIT_ISOPHOTE_RENAMES = [
-    ('conver', 'convergence', 1.0e-4), ('minit', 'miniters', 5),
-    ('maxit', 'maxiters', 5), ('fflag', 'min_valid_fraction', 0.5),
-    ('integrmode', 'integration_mode', 'mean'),
-    ('linear', 'linear_growth', True),
-    ('maxrit', 'max_iterative_sma', 20.0),
-]
-
-
-def _isophote_list_values(isolist):
-    """
-    Return the values that tell whether two isophote lists differ.
-    """
-    return [isolist.sma, isolist.intensity, isolist.ellipticity,
-            isolist.orientation.value, isolist.x0, isolist.y0,
-            isolist.n_iter, isolist.stop_code]
-
-
-def _isophote_lists_equal(isolist1, isolist2):
-    return len(isolist1) == len(isolist2) and all(
-        np.array_equal(values1, values2, equal_nan=True)
-        for values1, values2 in zip(_isophote_list_values(isolist1),
-                                    _isophote_list_values(isolist2),
-                                    strict=True))
-
-
-def _isophotes_equal(isophote1, isophote2):
-    """
-    Return whether two isophotes have the same values.
-    """
-    values1, values2 = (
-        np.array([isophote.sma, isophote.intensity, isophote.ellipticity,
-                  isophote.orientation.value, isophote.x0, isophote.y0,
-                  isophote.n_iter, isophote.stop_code])
-        for isophote in (isophote1, isophote2))
-    return np.array_equal(values1, values2, equal_nan=True)
-
-
-@pytest.mark.parametrize(('old', 'new', 'value'), FIT_IMAGE_RENAMES)
-def test_fit_image_renamed_keywords(old, new, value, galaxy_image):
-    ellipse = Ellipse(galaxy_image)
-    # A max_sma of 60 limits the runtime. The minimum valid fraction
-    # changes only the outer isophotes, near the image edges. A linear
-    # step of 0.1 pixels would fit thousands of isophotes.
-    extra = {'max_sma': {}, 'min_valid_fraction': {},
-             'linear_growth': {'step': 5.0, 'max_sma': 60.0}}.get(
-                 new, {'max_sma': 60.0})
-    expected = ellipse.fit_image(**{new: value}, **extra)
-    # The value must change the result, so that a shim that dropped
-    # the keyword would fail.
-    assert not _isophote_lists_equal(expected, ellipse.fit_image(**extra))
-    with pytest.warns(PhotutilsDeprecationWarning, match=f"'{old}'"):
-        result = ellipse.fit_image(**{old: value}, **extra)
-    assert _isophote_lists_equal(result, expected)
-    with (pytest.warns(PhotutilsDeprecationWarning, match=f"'{old}'"),
-          pytest.raises(TypeError)):
-        ellipse.fit_image(**{old: value, new: value}, **extra)
-
-
-@pytest.mark.parametrize(('old', 'new', 'value'), FIT_ISOPHOTE_RENAMES)
-def test_fit_isophote_renamed_keywords(old, new, value, galaxy_image):
-    geometry = EllipseGeometry(256.0, 256.0, 10.0, 0.2, 0.0 * u.deg)
-    ellipse = Ellipse(galaxy_image, geometry=geometry)
-    # The minimum valid fraction has an effect only when galaxy_image points
-    # are flagged. Linear growth with the default step narrows the
-    # sampling annulus. In the 'bilinear' mode, this only shifts the
-    # starting angle of the path slightly. The 'mean' mode falls back to
-    # the 'bilinear' mode for the narrow annulus, which changes the
-    # result clearly.
-    sigma_clip = SigmaClip(sigma=1.0, maxiters=1, cenfunc='mean',
-                           stdfunc='std')
-    extra = {'min_valid_fraction': {'sigma_clip': sigma_clip},
-             'linear_growth': {'integration_mode': 'mean'}}.get(new, {})
-    expected = ellipse.fit_isophote(40.0, **{new: value}, **extra)
-    # The value must change the result, so that a shim that dropped
-    # the keyword would fail.
-    default = ellipse.fit_isophote(40.0, **extra)
-    assert not _isophotes_equal(expected, default)
-    with pytest.warns(PhotutilsDeprecationWarning, match=f"'{old}'"):
-        result = ellipse.fit_isophote(40.0, **{old: value}, **extra)
-    assert _isophotes_equal(result, expected)
-    with (pytest.warns(PhotutilsDeprecationWarning, match=f"'{old}'"),
-          pytest.raises(TypeError)):
-        ellipse.fit_isophote(40.0, **{old: value, new: value}, **extra)
-
-
-# The deprecated sigma-clipping keywords
-LEGACY_CLIP_KWARGS = [{'sclip': 2.5, 'n_clip': 3},
-                      {'sclip': 2.5, 'nclip': 3}]
-
-
-def _legacy_sigma_clip():
-    """
-    Return the sigma clipping equivalent to ``LEGACY_CLIP_KWARGS``.
-    """
-    return SigmaClip(sigma=2.5, maxiters=3, cenfunc='mean', stdfunc='std')
-
-
-@pytest.mark.parametrize('kwargs', LEGACY_CLIP_KWARGS)
-def test_fit_image_deprecated_clip_keywords(kwargs, galaxy_image):
-    ellipse = Ellipse(galaxy_image)
-    expected = ellipse.fit_image(max_sma=60.0,
-                                 sigma_clip=_legacy_sigma_clip())
-    # The clipping must change the result, so that a shim that dropped
-    # the keywords would fail.
-    assert not _isophote_lists_equal(expected,
-                                     ellipse.fit_image(max_sma=60.0))
-    match = "Use argument 'sigma_clip' instead"
-    with pytest.warns(PhotutilsDeprecationWarning, match=match) as record:
-        result = ellipse.fit_image(max_sma=60.0, **kwargs)
-    assert len(record) == 2
-    assert _isophote_lists_equal(result, expected)
-
-
-@pytest.mark.parametrize('kwargs', LEGACY_CLIP_KWARGS)
-def test_fit_isophote_deprecated_clip_keywords(kwargs, galaxy_image):
-    ellipse = Ellipse(galaxy_image)
-    expected = ellipse.fit_isophote(40.0, sigma_clip=_legacy_sigma_clip())
-    assert not _isophotes_equal(expected, ellipse.fit_isophote(40.0))
-    match = "Use argument 'sigma_clip' instead"
-    with pytest.warns(PhotutilsDeprecationWarning, match=match) as record:
-        result = ellipse.fit_isophote(40.0, **kwargs)
-    assert len(record) == 2
-    assert _isophotes_equal(result, expected)
-
-
-def test_fit_image_positional_clip_values(galaxy_image):
-    """
-    Test that the deprecated sigma-clipping values keep their
-    positions in the argument list.
-    """
-    ellipse = Ellipse(galaxy_image)
-    expected = ellipse.fit_image(max_sma=60.0,
-                                 sigma_clip=_legacy_sigma_clip())
-    with pytest.warns(PhotutilsDeprecationWarning) as record:
-        result = ellipse.fit_image(None, 0.0, 60.0, 0.1, 0.05, 10, 50, 0.7,
-                                   0.5, 2.5, 3)
-    messages = sorted(str(item.message) for item in record)
-    assert len(messages) == 3
-    assert messages[0].startswith("'n_clip' was deprecated")
-    assert messages[1].startswith("'sclip' was deprecated")
-    assert 'positional' in messages[2]
-    assert _isophote_lists_equal(result, expected)
-
-
 def test_invalid_sigma_clip(galaxy_image):
     """
     Test that an invalid sigma_clip raises an error even if no sample is
@@ -1421,37 +1239,6 @@ def test_invalid_sigma_clip(galaxy_image):
         ellipse.measure_isophotes([], sigma_clip=3.0)
     with pytest.raises(TypeError, match=match):
         ellipse.fit_isophote(40.0, sigma_clip=3.0)
-
-
-@pytest.mark.parametrize('method', ['fit_image', 'fit_isophote'])
-def test_deprecated_clip_keywords_with_sigma_clip(method, galaxy_image):
-    ellipse = Ellipse(galaxy_image)
-    args = (40.0,) if method == 'fit_isophote' else ()
-    match = 'sigma_clip cannot be used with the deprecated'
-    with (pytest.warns(PhotutilsDeprecationWarning, match="'n_clip'"),
-          pytest.raises(ValueError, match=match)):
-        getattr(ellipse, method)(*args, sigma_clip=SigmaClip(), n_clip=3)
-
-
-def test_fit_image_positional_order_unchanged(galaxy_image):
-    ellipse = Ellipse(galaxy_image)
-    expected = ellipse.fit_image(sma_start=20.0, min_sma=5.0,
-                                 max_sma=60.0)
-    with pytest.warns(PhotutilsDeprecationWarning, match='positional'):
-        result = ellipse.fit_image(20.0, 5.0, 60.0)
-    assert_array_equal(result.sma, expected.sma)
-
-
-def test_measure_isophotes_keywords_have_no_shim(galaxy_image,
-                                                 galaxy_isolist):
-    ellipse = Ellipse(galaxy_image)
-    for old in ('sclip', 'n_clip', 'integrmode'):
-        with pytest.raises(TypeError):
-            ellipse.measure_isophotes(galaxy_isolist, **{old: 3.0})
-    result = ellipse.measure_isophotes(galaxy_isolist,
-                                       sigma_clip=SigmaClip(),
-                                       integration_mode='mean')
-    assert len(result) == len(galaxy_isolist)
 
 
 def test_fit_image_default_geometry_flattened_galaxy():

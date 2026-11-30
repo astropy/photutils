@@ -10,14 +10,13 @@ from astropy.stats import SigmaClip
 from astropy.utils.exceptions import AstropyUserWarning
 from numpy.testing import assert_allclose
 
-from photutils.isophote.fitter import EllipseFitter, _EllipseFitter
+from photutils.isophote.fitter import _EllipseFitter
 from photutils.isophote.geometry import EllipseGeometry
 from photutils.isophote.harmonics import _fit_first_and_second_harmonics
 from photutils.isophote.isophote import Isophote
 from photutils.isophote.sample import EllipseSample
 from photutils.isophote.tests.helpers import DEFAULT_FIX
 from photutils.isophote.tests.make_test_data import make_test_image
-from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 # The center of the default simulated galaxy
 DEFAULT_POS = 256
@@ -250,15 +249,6 @@ def test_fitting_eps_diverged(galaxy_eps):
     isophote = _EllipseFitter(sample).fit()
     assert isophote.stop_code == 5
     assert isophote.ellipticity == 0.9
-
-
-@pytest.mark.parametrize('kwargs', [{'maxgerr': 0.5},
-                                    {'going_inwards': True}])
-def test_fit_deprecated_keywords(kwargs, galaxy_image):
-    sample = EllipseSample(galaxy_image, 40.0)
-    match = f"'{next(iter(kwargs))}' was deprecated"
-    with pytest.warns(PhotutilsDeprecationWarning, match=match):
-        _EllipseFitter(sample).fit(**kwargs)
 
 
 def test_fitting_pa():
@@ -556,42 +546,3 @@ def test_everything_fixed_no_data(galaxy_image):
     assert not isophote.valid
     assert isophote.stop_code == 3
     assert isophote.n_data == 0
-
-
-@pytest.mark.parametrize(('old', 'new', 'value', 'sma'),
-                         [('conver', 'convergence', 1.0e-6, 40.0),
-                          ('minit', 'miniters', 5, 40.0),
-                          ('maxit', 'maxiters', 5, 40.0),
-                          ('fflag', 'min_valid_fraction', 0.5, 300.0)])
-def test_fit_renamed_keywords(old, new, value, sma, galaxy_image):
-    """
-    Test that the renamed fit keywords give the same result as the new
-    names.
-
-    The ellipse with a semimajor axis length of 300 pixels extends
-    beyond the image, so the minimum valid fraction changes its fit.
-    """
-    def fit(**kwargs):
-        sample = EllipseSample(galaxy_image, sma, ellipticity=0.3)
-        isophote = _EllipseFitter(sample).fit(**kwargs)
-        return (isophote.intensity, isophote.ellipticity, isophote.n_iter,
-                isophote.stop_code)
-
-    expected = fit(**{new: value})
-    # The value must change the result, so that a shim that dropped
-    # the keyword would fail.
-    assert expected != fit()
-    with pytest.warns(PhotutilsDeprecationWarning, match=f"'{old}'"):
-        result = fit(**{old: value})
-    assert result == expected
-    with (pytest.warns(PhotutilsDeprecationWarning, match=f"'{old}'"),
-          pytest.raises(TypeError)):
-        fit(**{old: value, new: value})
-
-
-def test_ellipse_fitter_deprecated(galaxy_image):
-    sample = EllipseSample(galaxy_image, 40.0)
-    match = 'EllipseFitter.*Ellipse.fit_isophote'
-    with pytest.warns(PhotutilsDeprecationWarning, match=match):
-        fitter = EllipseFitter(sample)
-    assert fitter.fit().valid
