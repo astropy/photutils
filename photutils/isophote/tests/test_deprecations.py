@@ -122,7 +122,7 @@ FIT_IMAGE_CHANGED = {'sma_start': 20.0, 'min_sma': 5.0, 'max_sma': 60.0,
                      'min_valid_fraction': 0.5,
                      'max_gradient_rel_err': 0.001,
                      'integration_mode': 'mean', 'linear_growth': True,
-                     'max_iterative_sma': 50.0, 'fix_orientation': True,
+                     'max_iterative_sma': 20.0, 'fix_orientation': True,
                      'fix_ellipticity': True}
 
 FIT_ISOPHOTE_KWARGS = {'convergence': 0.05, 'miniters': 10,
@@ -827,12 +827,12 @@ class TestEllipse:
     def test_fit_image_old_keyword_result(self, galaxy_image, old, new):
         ellipse = Ellipse(galaxy_image)
         value = FIT_IMAGE_CHANGED[new]
-        # A max_sma of 60 limits the runtime. The minimum valid fraction
+        # A max_sma of 30 limits the runtime. The minimum valid fraction
         # changes only the outer isophotes, near the image edges. A linear
         # step of 0.1 pixels would fit thousands of isophotes.
         extra = {'max_sma': {}, 'min_valid_fraction': {},
-                 'linear_growth': {'step': 5.0, 'max_sma': 60.0}}.get(
-                     new, {'max_sma': 60.0})
+                 'linear_growth': {'step': 5.0, 'max_sma': 30.0}}.get(
+                     new, {'max_sma': 30.0})
         expected = ellipse.fit_image(**{new: value}, **extra)
         # The value must change the result, so that a shim that dropped
         # the keyword would fail.

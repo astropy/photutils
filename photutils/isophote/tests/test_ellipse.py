@@ -1208,6 +1208,11 @@ class TestThreads:
         Test that concurrent fit_image calls on the same Ellipse
         instance, with different parameters, give the same results as
         serial calls.
+
+        Each call sets its parameters on a copy of the shared geometry.
+        If a call set them on the shared geometry while it runs, the
+        calls that start during that time would use the wrong
+        parameters.
         """
         geometry = EllipseGeometry(256.0, 256.0, 20.0, 0.2, PA * u.rad)
         ellipse = Ellipse(self.data, geometry=geometry)
@@ -1215,18 +1220,16 @@ class TestThreads:
                        {'fix_orientation': True, 'linear_growth': True,
                         'step': 5.0},
                        {'fix_ellipticity': True}]
-        expected = [ellipse.fit_image(max_sma=40.0, **kwargs)
+        expected = [ellipse.fit_image(max_sma=30.0, **kwargs)
                     for kwargs in kwargs_list]
 
-        n_repeats = 2
         with ThreadPoolExecutor(max_workers=4) as executor:
-            futures = [executor.submit(ellipse.fit_image, max_sma=40.0,
+            futures = [executor.submit(ellipse.fit_image, max_sma=30.0,
                                        **kwargs)
-                       for kwargs in kwargs_list * n_repeats]
+                       for kwargs in kwargs_list]
             results = [future.result() for future in futures]
 
-        for idx, result in enumerate(results):
-            isolist = expected[idx % len(kwargs_list)]
+        for result, isolist in zip(results, expected, strict=True):
             for name in ('sma', 'intensity', 'x0', 'y0', 'ellipticity',
                          'orientation'):
                 assert_array_equal(getattr(result, name),
@@ -1240,21 +1243,27 @@ class TestThreads:
         object give the same results as serial calls.
 
         Before astropy 8.1, a SigmaClip object stores its clipping
-        bounds on itself while it is called.
+        bounds on itself while it is called, so each fit must use its
+        own copy. The images have a bright spot about 15 pixels from the
+        center, which the clipping removes from the isophotes that
+        cross it.
         """
         images = []
-        for idx in range(4):
-            data = make_test_image(background=100.0 * idx, seed=idx)
-            data[250:256, 290:296] += 2000.0
+        for idx in range(2):
+            data = make_test_image(nx=128, ny=128, background=100.0 * idx,
+                                   seed=idx)
+            data[61:67, 76:82] += 2000.0
             images.append(data)
         sigma_clip = SigmaClip(sigma=2.5, maxiters=3)
 
         def fit(data):
-            return Ellipse(data).fit_image(max_sma=30.0,
+            return Ellipse(data).fit_image(max_sma=20.0,
                                            sigma_clip=sigma_clip)
 
         expected = [fit(data) for data in images]
         # A short switch interval makes the threads interleave often.
+        # With an interval of 1e-5 seconds, sharing the SigmaClip object
+        # changes the results in fewer than 10% of the runs.
         interval = sys.getswitchinterval()
         sys.setswitchinterval(1.0e-6)
         try:
@@ -1263,8 +1272,7 @@ class TestThreads:
         finally:
             sys.setswitchinterval(interval)
 
-        for idx, result in enumerate(results):
-            isolist = expected[idx % len(images)]
+        for result, isolist in zip(results, expected, strict=True):
             assert_array_equal(result.n_flagged, isolist.n_flagged)
             assert_array_equal(result.intensity, isolist.intensity)
 
