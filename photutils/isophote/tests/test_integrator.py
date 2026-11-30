@@ -14,6 +14,7 @@ from photutils.isophote.ellipse import Ellipse
 from photutils.isophote.geometry import EllipseGeometry
 from photutils.isophote.integrator import _INTEGRATORS
 from photutils.isophote.sample import EllipseSample
+from photutils.isophote.tests.helpers import INTEGRATION_MODES
 from photutils.isophote.tests.make_test_data import make_test_image
 
 
@@ -72,9 +73,8 @@ def test_sample_values(tilted_galaxy_image, integration_mode, sma, masked,
     assert_allclose(sample.sector_area, sector_area, rtol=1e-3)
 
 
-@pytest.mark.parametrize('integrmode',
-                         ['nearest_neighbor', 'bilinear', 'mean', 'median'])
-def test_masked_and_nonfinite(integrmode, galaxy_image):
+@pytest.mark.parametrize('integration_mode', INTEGRATION_MODES)
+def test_masked_and_nonfinite(integration_mode, galaxy_image):
     """
     Test that masked pixels and nonfinite pixels are excluded in the
     same way.
@@ -82,14 +82,15 @@ def test_masked_and_nonfinite(integrmode, galaxy_image):
     mask = np.zeros(galaxy_image.shape, dtype=bool)
     mask[230:260, 280:300] = True
 
-    sample = EllipseSample(galaxy_image, 40.0, integration_mode=integrmode)
+    kwargs = {'integration_mode': integration_mode}
+    sample = EllipseSample(galaxy_image, 40.0, **kwargs)
     sample.update()
     masked = np.ma.masked_array(galaxy_image, mask=mask)
-    sample_masked = EllipseSample(masked, 40.0, integration_mode=integrmode)
+    sample_masked = EllipseSample(masked, 40.0, **kwargs)
     sample_masked.update()
     data_nan = galaxy_image.copy()
     data_nan[mask] = np.nan
-    sample_nan = EllipseSample(data_nan, 40.0, integration_mode=integrmode)
+    sample_nan = EllipseSample(data_nan, 40.0, **kwargs)
     sample_nan.update()
 
     assert sample_masked.n_valid < sample.n_valid
@@ -97,9 +98,8 @@ def test_masked_and_nonfinite(integrmode, galaxy_image):
     assert_array_equal(sample_masked.extract(), sample_nan.extract())
 
 
-@pytest.mark.parametrize('integrmode',
-                         ['nearest_neighbor', 'bilinear', 'mean', 'median'])
-def test_masked_infinite_values(integrmode):
+@pytest.mark.parametrize('integration_mode', INTEGRATION_MODES)
+def test_masked_infinite_values(integration_mode):
     """
     Test that infinite values of both signs in masked pixels do not
     change the sample.
@@ -111,7 +111,7 @@ def test_masked_infinite_values(integrmode):
     data_inf[mask] = np.inf
     data_inf[62:66, 82:86] = -np.inf
 
-    kwargs = {'x0': 64.0, 'y0': 64.0, 'integration_mode': integrmode}
+    kwargs = {'x0': 64.0, 'y0': 64.0, 'integration_mode': integration_mode}
     sample = EllipseSample(np.ma.masked_array(data, mask=mask), 20.0,
                            **kwargs)
     sample_inf = EllipseSample(np.ma.masked_array(data_inf, mask=mask), 20.0,
@@ -121,30 +121,30 @@ def test_masked_infinite_values(integrmode):
     assert_array_equal(sample_inf.extract(), sample.extract())
 
 
-@pytest.mark.parametrize('integrmode', ['nearest_neighbor', 'bilinear'])
+@pytest.mark.parametrize('integration_mode', ['nearest_neighbor', 'bilinear'])
 @pytest.mark.parametrize('x0', [1.0e30, -1.0e30])
-def test_very_large_path_coordinates(integrmode, x0):
+def test_very_large_path_coordinates(integration_mode, x0):
     """
     Test that path points with coordinates too large to be pixel
     indices are skipped like the points outside of the image.
     """
     data = make_test_image(nx=128, ny=128, seed=0)
     sample = EllipseSample(data, 10.0, x0=x0, y0=64.0,
-                           integration_mode=integrmode)
+                           integration_mode=integration_mode)
     values = sample.extract()
     assert values.shape == (3, 0)
     assert sample.n_total > 0
     assert sample.n_valid == 0
 
 
-@pytest.mark.parametrize('integrmode', ['mean', 'median'])
-def test_area_sectors_outside_image(integrmode):
+@pytest.mark.parametrize('integration_mode', ['mean', 'median'])
+def test_area_sectors_outside_image(integration_mode):
     """
     Test that the area integrators skip the sectors that are not
     entirely inside the image.
     """
     data = make_test_image(nx=128, ny=128, seed=0)
-    kwargs = {'x0': 100.0, 'y0': 64.0, 'integration_mode': integrmode}
+    kwargs = {'x0': 100.0, 'y0': 64.0, 'integration_mode': integration_mode}
     sample = EllipseSample(data, 40.0, **kwargs)
     angles, _, values = sample.extract()
     assert 0 < sample.n_valid < sample.n_total
@@ -175,13 +175,14 @@ def test_median_integrator_value(values, expected):
     assert integrator.compute_sample_value(np.array(values)) == expected
 
 
-def _sample_point(integrmode, data, x, y):
+def _sample_point(integration_mode, data, x, y):
     """
     Sample a single image point using the given integrator.
     """
     geometry = EllipseGeometry(x, y, 1.0, 0.0, 0.0 * u.rad)
     intensities = []
-    integrator = _INTEGRATORS[integrmode](data, geometry, [], [], intensities)
+    integrator = _INTEGRATORS[integration_mode](data, geometry, [], [],
+                                                intensities)
     integrator.integrate(0.0, 0.0)
     return intensities
 
@@ -226,8 +227,8 @@ def test_nearest_neighbor_pixel(x, y, expected):
     assert_allclose(_sample_point('nearest_neighbor', data, x, y), expected)
 
 
-@pytest.mark.parametrize('integrmode', ['nearest_neighbor', 'bilinear'])
-def test_fit_center(integrmode):
+@pytest.mark.parametrize('integration_mode', ['nearest_neighbor', 'bilinear'])
+def test_fit_center(integration_mode):
     """
     Test that the fitted center of a symmetric source is not offset.
     """
@@ -235,14 +236,14 @@ def test_fit_center(integrmode):
     data = Gaussian2D(100.0, 50.0, 50.0, 12.0, 8.0, theta=0.5)(xx, yy)
     geometry = EllipseGeometry(50.0, 50.0, 10.0, 0.3, 0.5 * u.rad)
     ellipse = Ellipse(data, geometry=geometry)
-    isolist = ellipse.fit_image(integration_mode=integrmode, sma_start=10.0,
-                                max_sma=25.0)
+    isolist = ellipse.fit_image(integration_mode=integration_mode,
+                                sma_start=10.0, max_sma=25.0)
     assert_allclose(np.median(isolist.x0), 50.0, atol=0.05)
     assert_allclose(np.median(isolist.y0), 50.0, atol=0.05)
 
 
-@pytest.mark.parametrize('integrmode', ['mean', 'median'])
-def test_area_integrator_full_sectors(integrmode):
+@pytest.mark.parametrize('integration_mode', ['mean', 'median'])
+def test_area_integrator_full_sectors(integration_mode):
     """
     Test that the area integrators sample whole sectors, including a
     sector that extends past a polar angle of 2 pi.
@@ -253,7 +254,7 @@ def test_area_integrator_full_sectors(integrmode):
     yy, xx = np.mgrid[0:121, 0:121]
     data = np.arctan2(yy - 60.0, xx - 60.0)
     sample = EllipseSample(data, 40.0, x0=60.0, y0=60.0, ellipticity=0.2,
-                           integration_mode=integrmode)
+                           integration_mode=integration_mode)
     angles, _, values = sample.extract()
     angles = np.angle(np.exp(1j * angles))  # wrap to (-pi, pi]
 

@@ -17,6 +17,9 @@ from photutils.utils.exceptions import PhotutilsDeprecationWarning
 DEFAULT_FIX = np.array([False, False, False, False])
 DEFAULT_FIX.flags.writeable = False
 
+# All the integration modes of the samples
+INTEGRATION_MODES = ('nearest_neighbor', 'bilinear', 'mean', 'median')
+
 
 def record_deprecation_warnings(func):
     """

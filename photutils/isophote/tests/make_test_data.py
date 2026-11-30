@@ -84,7 +84,7 @@ def make_fits_test_image(name, *, nx=512, ny=512, x0=None, y0=None,
     """
     Make a simulated image and write it to a FITS file.
 
-    Used for testing the isophot subpackage.
+    Used for testing the isophote subpackage.
 
     Parameters
     ----------
@@ -94,8 +94,9 @@ def make_fits_test_image(name, *, nx=512, ny=512, x0=None, y0=None,
     nx, ny : int, optional
         The image size.
 
-    x0, y0 : int, optional
-        The center position. If `None`, the default is the image center.
+    x0, y0 : float, optional
+        The center position. A coordinate that is `None` (the default)
+        is set to the image center.
 
     background : float, optional
         The constant background level to add to the image values.
@@ -148,6 +149,6 @@ def make_fits_test_image(name, *, nx=512, ny=512, x0=None, y0=None,
     header['I0'] = (i0, 'reference pixel value')
     header['SMA'] = (sma, 'reference semi major axis')
     header['EPS'] = (eps, 'ellipticity')
-    header['PA'] = (pa, 'position ange')
+    header['PA'] = (pa, 'position angle')
 
     hdulist.writeto(name)
