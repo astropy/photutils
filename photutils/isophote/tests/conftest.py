@@ -8,7 +8,7 @@ import copy
 import pytest
 
 from photutils.isophote.ellipse import Ellipse
-from photutils.isophote.tests.make_test_data import make_test_image
+from photutils.isophote.tests.helpers import make_test_image
 
 
 @pytest.fixture(name='galaxy_image', scope='session')

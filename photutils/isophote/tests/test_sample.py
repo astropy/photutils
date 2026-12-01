@@ -19,8 +19,8 @@ from photutils.isophote.isophote import Isophote
 from photutils.isophote.sample import EllipseSample
 from photutils.isophote.tests.helpers import (DEFAULT_FIX, INTEGRATION_MODES,
                                               make_outlier_image,
+                                              make_test_image,
                                               record_deprecation_warnings)
-from photutils.isophote.tests.make_test_data import make_test_image
 
 
 @pytest.fixture(name='noise_image', scope='module')

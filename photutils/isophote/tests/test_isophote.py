@@ -21,8 +21,8 @@ from photutils.isophote.geometry import EllipseGeometry
 from photutils.isophote.isophote import (_ISOPHOTE_PROPERTIES, Isophote,
                                          IsophoteList, _make_property)
 from photutils.isophote.sample import EllipseSample
-from photutils.isophote.tests.helpers import DEFAULT_FIX, make_geometry_table
-from photutils.isophote.tests.make_test_data import make_test_image
+from photutils.isophote.tests.helpers import (DEFAULT_FIX, make_geometry_table,
+                                              make_test_image)
 
 
 def _build_isophote_list(data, sma0, *, n_isophotes=5):

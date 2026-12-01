@@ -18,8 +18,8 @@ from scipy.integrate import quad
 from photutils.aperture import EllipticalAperture
 from photutils.datasets import make_noise_image
 from photutils.isophote.geometry import EllipseGeometry, _format_repr_value
-from photutils.isophote.tests.helpers import record_deprecation_warnings
-from photutils.isophote.tests.make_test_data import make_test_image
+from photutils.isophote.tests.helpers import (make_test_image,
+                                              record_deprecation_warnings)
 
 # Numbers without units, as Python and NumPy floats and integers
 NUMBERS = [0.5, 1, np.float32(0.5), np.float64(0.5), np.int64(1)]

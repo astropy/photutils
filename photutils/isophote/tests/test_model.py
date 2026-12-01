@@ -21,7 +21,7 @@ from photutils.isophote._ellipse_model import build_ellipse_model_c
 from photutils.isophote.ellipse import Ellipse
 from photutils.isophote.geometry import EllipseGeometry
 from photutils.isophote.isophote import IsophoteList
-from photutils.isophote.tests.make_test_data import make_test_image
+from photutils.isophote.tests.helpers import make_test_image
 
 
 @pytest.fixture(name='isolist_shared', scope='module')

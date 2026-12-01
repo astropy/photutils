@@ -19,7 +19,7 @@ from photutils.datasets import make_noise_image
 from photutils.isophote.ellipse import Ellipse
 from photutils.isophote.geometry import EllipseGeometry
 from photutils.isophote.isophote import Isophote, IsophoteList
-from photutils.isophote.tests.make_test_data import make_test_image
+from photutils.isophote.tests.helpers import make_test_image
 
 # The center of the off-center galaxy and the position angle of the
 # tilted galaxies

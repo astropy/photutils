@@ -25,7 +25,7 @@ import pytest
 from astropy.table import Table
 
 from photutils.isophote.ellipse import Ellipse
-from photutils.isophote.tests.make_test_data import make_test_image
+from photutils.isophote.tests.helpers import make_test_image
 
 # The standard deviation of the noise in each simulated image
 NOISE = {'synth_highsnr': 1.0e-12, 'synth': 1.0e-6}

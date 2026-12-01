@@ -27,8 +27,8 @@ from photutils.isophote.fitter import _EllipseFitter
 from photutils.isophote.isophote import Isophote, IsophoteList
 from photutils.isophote.tests.helpers import (DEFAULT_FIX, make_geometry_table,
                                               make_outlier_image,
+                                              make_test_image,
                                               record_deprecation_warnings)
-from photutils.isophote.tests.make_test_data import make_test_image
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 # The position angle of the tilted galaxy

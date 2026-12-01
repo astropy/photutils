@@ -15,8 +15,8 @@ from photutils.isophote.geometry import EllipseGeometry
 from photutils.isophote.harmonics import _fit_first_and_second_harmonics
 from photutils.isophote.isophote import Isophote
 from photutils.isophote.sample import EllipseSample
-from photutils.isophote.tests.helpers import DEFAULT_FIX, INTEGRATION_MODES
-from photutils.isophote.tests.make_test_data import make_test_image
+from photutils.isophote.tests.helpers import (DEFAULT_FIX, INTEGRATION_MODES,
+                                              make_test_image)
 
 # The center of the default simulated galaxy
 DEFAULT_POS = 256

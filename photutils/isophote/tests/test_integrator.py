@@ -16,8 +16,7 @@ from photutils.isophote.ellipse import Ellipse
 from photutils.isophote.geometry import EllipseGeometry
 from photutils.isophote.integrator import _INTEGRATORS
 from photutils.isophote.sample import EllipseSample
-from photutils.isophote.tests.helpers import INTEGRATION_MODES
-from photutils.isophote.tests.make_test_data import make_test_image
+from photutils.isophote.tests.helpers import INTEGRATION_MODES, make_test_image
 
 
 @pytest.fixture(name='tilted_galaxy_image', scope='module')

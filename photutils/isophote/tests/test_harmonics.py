@@ -16,7 +16,7 @@ from photutils.isophote.harmonics import (_first_and_second_harmonic_function,
                                           _fit_first_and_second_harmonics,
                                           _fit_upper_harmonic)
 from photutils.isophote.sample import EllipseSample
-from photutils.isophote.tests.make_test_data import make_test_image
+from photutils.isophote.tests.helpers import make_test_image
 
 
 @pytest.mark.parametrize('order', [None, 3, 4])
