@@ -175,18 +175,6 @@ def test_load_irac_psf_invalid_channel():
             load.load_irac_psf(channel)
 
 
-@pytest.mark.remote_data
-def test_load_star_image():
-    """
-    Test that load_star_image returns an HDU with the expected header
-    and data shape.
-    """
-    with pytest.warns(PhotutilsDeprecationWarning):
-        hdu = load.load_star_image()
-    assert len(hdu.header) == 106
-    assert hdu.data.shape == (1059, 1059)
-
-
 def test_load_fits_as_imagehdu(tmp_path):
     """
     Test the _load_fits_as_imagehdu helper function.
