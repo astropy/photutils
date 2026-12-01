@@ -24,7 +24,7 @@ from bench_helpers import (add_memory_argument, print_environment,
 
 from photutils.isophote import Ellipse, EllipseGeometry, EllipseSample
 from photutils.isophote._ellipse_model import build_ellipse_model_c
-from photutils.isophote.tests.make_test_data import make_test_image
+from photutils.isophote.tests.helpers import make_test_image
 
 FIT_MODES = ('bilinear', 'nearest_neighbor', 'mean', 'median')
 

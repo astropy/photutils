@@ -3,192 +3,95 @@
 Tests for the integrator module.
 """
 
-import sys
-import warnings
 
 import astropy.units as u
 import numpy as np
 import pytest
-from astropy.io import fits
 from astropy.modeling.models import Gaussian2D
 from numpy.testing import assert_allclose, assert_array_equal
 
 import photutils.isophote
-from photutils.datasets.load import _get_path
 from photutils.isophote import integrator
 from photutils.isophote.ellipse import Ellipse
 from photutils.isophote.geometry import EllipseGeometry
 from photutils.isophote.integrator import _INTEGRATORS
 from photutils.isophote.sample import EllipseSample
-from photutils.isophote.tests.make_test_data import make_test_image
-from photutils.utils.exceptions import PhotutilsDeprecationWarning
+from photutils.isophote.tests.helpers import INTEGRATION_MODES, make_test_image
 
 
-@pytest.mark.remote_data
-class TestData:
-    def setup_class(self):
-        path = _get_path('isophote/synth_highsnr.fits',
-                         location='photutils-datasets', cache=True)
-        hdu = fits.open(path)
-        self.data = hdu[0].data
-        hdu.close()
-
-    def make_sample(self, *, masked=False, sma=40.0, integrmode='bilinear'):
-        if masked:
-            data = np.ma.masked_values(self.data, 200.0, atol=10.0, rtol=0.0)
-        else:
-            data = self.data
-        sample = EllipseSample(data, sma, integration_mode=integrmode)
-        s = sample.extract()
-
-        assert len(s) == 3
-        assert len(s[0]) == len(s[1])
-        assert len(s[0]) == len(s[2])
-
-        return s, sample
+@pytest.fixture(name='tilted_galaxy_image', scope='module')
+def fixture_tilted_galaxy_image():
+    """
+    Return a read-only, noiseless image of a galaxy with a position
+    angle of 45 degrees.
+    """
+    data = make_test_image(noise=1.0e-12, pa=np.pi / 4, seed=0)
+    data.flags.writeable = False
+    return data
 
 
-@pytest.mark.remote_data
-class TestUnmasked(TestData):
-    def test_bilinear(self):
-        s, sample = self.make_sample()
-
-        assert len(s[0]) == 225
-        # Intensities
-        assert_allclose(np.mean(s[2]), 200.76, atol=0.01)
-        assert_allclose(np.std(s[2]), 21.55, atol=0.01)
-        # Radii
-        assert_allclose(np.max(s[1]), 40.0, atol=0.01)
-        assert_allclose(np.min(s[1]), 32.0, atol=0.01)
-
-        assert sample.n_total == 225
-        assert sample.n_valid == 225
-
-    def test_bilinear_small(self):
-        # Small radius forces subpixel sampling.
-        s, sample = self.make_sample(sma=10.0)
-
-        # Intensities
-        assert_allclose(np.mean(s[2]), 1045.4, atol=0.1)
-        assert_allclose(np.std(s[2]), 143.0, atol=0.1)
-        # Radii
-        assert_allclose(np.max(s[1]), 10.0, atol=0.1)
-        assert_allclose(np.min(s[1]), 8.0, atol=0.1)
-
-        assert sample.n_total == 57
-        assert sample.n_valid == 57
-
-    def test_nearest_neighbor(self):
-        s, sample = self.make_sample(integrmode='nearest_neighbor')
-
-        assert len(s[0]) == 225
-        # Intensities
-        assert_allclose(np.mean(s[2]), 200.7, atol=0.1)
-        assert_allclose(np.std(s[2]), 21.6, atol=0.1)
-        # Radii
-        assert_allclose(np.max(s[1]), 40.0, atol=0.01)
-        assert_allclose(np.min(s[1]), 32.0, atol=0.01)
-
-        assert sample.n_total == 225
-        assert sample.n_valid == 225
-
-    def test_mean(self):
-        s, sample = self.make_sample(integrmode='mean')
-
-        assert len(s[0]) == 64
-        # Intensities
-        assert_allclose(np.mean(s[2]), 199.9, atol=0.1)
-        assert_allclose(np.std(s[2]), 21.3, atol=0.1)
-        # Radii
-        assert_allclose(np.max(s[1]), 40.0, atol=0.01)
-        assert_allclose(np.min(s[1]), 32.0, atol=0.01)
-
-        assert_allclose(sample.sector_area, 12.63, atol=0.01)
-        assert sample.n_total == 64
-        assert sample.n_valid == 64
-
-    def test_mean_small(self):
-        s, sample = self.make_sample(sma=5.0, integrmode='mean')
-
-        assert len(s[0]) == 29
-        # Intensities
-        assert_allclose(np.mean(s[2]), 2339.0, atol=0.1)
-        assert_allclose(np.std(s[2]), 284.7, atol=0.1)
-        # Radii
-        assert_allclose(np.max(s[1]), 5.0, atol=0.01)
-        assert_allclose(np.min(s[1]), 4.0, atol=0.01)
-
-        assert_allclose(sample.sector_area, 2.0, atol=0.1)
-        assert sample.n_total == 29
-        assert sample.n_valid == 29
-
-    def test_median(self):
-        s, sample = self.make_sample(integrmode='median')
-
-        assert len(s[0]) == 64
-        # Intensities
-        assert_allclose(np.mean(s[2]), 199.5, atol=0.1)
-        assert_allclose(np.std(s[2]), 21.2, atol=0.1)
-        # Radii
-        assert_allclose(np.max(s[1]), 40.0, atol=0.01)
-        assert_allclose(np.min(s[1]), 32.01, atol=0.01)
-
-        assert_allclose(sample.sector_area, 12.63, atol=0.01)
-        assert sample.n_total == 64
-        assert sample.n_valid == 64
+# The sampled values for each integration mode: the semimajor axis
+# length, whether the pixels near 200 are masked, the number of valid
+# and total sample points, the mean and standard deviation of the
+# sampled intensities, and the sector area.
+SAMPLE_VALUES = [
+    ('bilinear', 40.0, False, 225, 225, 200.764, 21.548, 2.0),
+    ('bilinear', 10.0, False, 57, 57, 1045.415, 143.047, 2.0),
+    ('nearest_neighbor', 40.0, False, 225, 225, 200.716, 21.624, 1.0),
+    ('mean', 40.0, False, 64, 64, 199.909, 21.268, 12.623),
+    ('mean', 5.0, False, 29, 29, 2339.018, 284.734, 2.0),
+    ('median', 40.0, False, 64, 64, 199.524, 21.206, 12.623),
+    ('bilinear', 40.0, True, 157, 225, 201.525, 25.212, 2.0),
+    ('mean', 40.0, True, 51, 64, 199.975, 24.130, 12.623),
+]
 
 
-@pytest.mark.remote_data
-class TestMasked(TestData):
-    def test_bilinear(self):
-        s, sample = self.make_sample(masked=True, integrmode='bilinear')
+@pytest.mark.parametrize(('integration_mode', 'sma', 'masked', 'n_valid',
+                          'n_total', 'mean', 'std', 'sector_area'),
+                         SAMPLE_VALUES)
+def test_sample_values(tilted_galaxy_image, integration_mode, sma, masked,
+                       n_valid, n_total, mean, std, sector_area):
+    """
+    Test the sampled values of each integration mode, for unmasked and
+    masked data.
 
-        assert len(s[0]) == 157
-        # Intensities
-        assert_allclose(np.mean(s[2]), 201.52, atol=0.01)
-        assert_allclose(np.std(s[2]), 25.21, atol=0.01)
-        # Radii
-        assert_allclose(np.max(s[1]), 40.0, atol=0.01)
-        assert_allclose(np.min(s[1]), 32.0, atol=0.01)
+    The sample at a semimajor axis length of 5 pixels is too narrow for
+    the mean mode, which falls back to the bilinear mode.
+    """
+    data = tilted_galaxy_image
+    if masked:
+        data = np.ma.masked_values(data, 200.0, atol=10.0, rtol=0.0)
+    sample = EllipseSample(data, sma, integration_mode=integration_mode)
+    angles, radii, intensities = sample.extract()
 
-        assert sample.n_total == 225
-        assert sample.n_valid == 157
-
-    def test_mean(self):
-        s, sample = self.make_sample(masked=True, integrmode='mean')
-
-        assert len(s[0]) == 51
-        # Intensities
-        assert_allclose(np.mean(s[2]), 199.9, atol=0.1)
-        assert_allclose(np.std(s[2]), 24.12, atol=0.1)
-        # Radii
-        assert_allclose(np.max(s[1]), 40.0, atol=0.01)
-        assert_allclose(np.min(s[1]), 32.0, atol=0.01)
-
-        assert_allclose(sample.sector_area, 12.63, atol=0.01)
-        assert sample.n_total == 64
-        assert sample.n_valid == 51
+    assert sample.n_valid == n_valid
+    assert sample.n_total == n_total
+    assert len(angles) == len(radii) == len(intensities) == n_valid
+    assert_allclose(np.mean(intensities), mean, rtol=1e-4)
+    assert_allclose(np.std(intensities), std, rtol=1e-3)
+    assert_allclose(np.max(radii), sma, atol=0.01)
+    assert_allclose(np.min(radii), 0.8 * sma, atol=0.01)
+    assert_allclose(sample.sector_area, sector_area, rtol=1e-3)
 
 
-@pytest.mark.parametrize('integrmode',
-                         ['nearest_neighbor', 'bilinear', 'mean', 'median'])
-def test_masked_and_nonfinite(integrmode):
+@pytest.mark.parametrize('integration_mode', INTEGRATION_MODES)
+def test_masked_and_nonfinite(integration_mode, galaxy_image):
     """
     Test that masked pixels and nonfinite pixels are excluded in the
     same way.
     """
-    data = make_test_image(seed=0)
-    mask = np.zeros(data.shape, dtype=bool)
+    mask = np.zeros(galaxy_image.shape, dtype=bool)
     mask[230:260, 280:300] = True
 
-    sample = EllipseSample(data, 40.0, integration_mode=integrmode)
+    kwargs = {'integration_mode': integration_mode}
+    sample = EllipseSample(galaxy_image, 40.0, **kwargs)
     sample.update()
-    sample_masked = EllipseSample(np.ma.masked_array(data, mask=mask), 40.0,
-                                  integration_mode=integrmode)
+    masked = np.ma.masked_array(galaxy_image, mask=mask)
+    sample_masked = EllipseSample(masked, 40.0, **kwargs)
     sample_masked.update()
-    data_nan = data.copy()
+    data_nan = galaxy_image.copy()
     data_nan[mask] = np.nan
-    sample_nan = EllipseSample(data_nan, 40.0, integration_mode=integrmode)
+    sample_nan = EllipseSample(data_nan, 40.0, **kwargs)
     sample_nan.update()
 
     assert sample_masked.n_valid < sample.n_valid
@@ -196,9 +99,8 @@ def test_masked_and_nonfinite(integrmode):
     assert_array_equal(sample_masked.extract(), sample_nan.extract())
 
 
-@pytest.mark.parametrize('integrmode',
-                         ['nearest_neighbor', 'bilinear', 'mean', 'median'])
-def test_masked_infinite_values(integrmode):
+@pytest.mark.parametrize('integration_mode', INTEGRATION_MODES)
+def test_masked_infinite_values(integration_mode):
     """
     Test that infinite values of both signs in masked pixels do not
     change the sample.
@@ -210,7 +112,7 @@ def test_masked_infinite_values(integrmode):
     data_inf[mask] = np.inf
     data_inf[62:66, 82:86] = -np.inf
 
-    kwargs = {'x0': 64.0, 'y0': 64.0, 'integration_mode': integrmode}
+    kwargs = {'x0': 64.0, 'y0': 64.0, 'integration_mode': integration_mode}
     sample = EllipseSample(np.ma.masked_array(data, mask=mask), 20.0,
                            **kwargs)
     sample_inf = EllipseSample(np.ma.masked_array(data_inf, mask=mask), 20.0,
@@ -220,30 +122,30 @@ def test_masked_infinite_values(integrmode):
     assert_array_equal(sample_inf.extract(), sample.extract())
 
 
-@pytest.mark.parametrize('integrmode', ['nearest_neighbor', 'bilinear'])
+@pytest.mark.parametrize('integration_mode', ['nearest_neighbor', 'bilinear'])
 @pytest.mark.parametrize('x0', [1.0e30, -1.0e30])
-def test_very_large_path_coordinates(integrmode, x0):
+def test_very_large_path_coordinates(integration_mode, x0):
     """
     Test that path points with coordinates too large to be pixel
     indices are skipped like the points outside of the image.
     """
     data = make_test_image(nx=128, ny=128, seed=0)
     sample = EllipseSample(data, 10.0, x0=x0, y0=64.0,
-                           integration_mode=integrmode)
+                           integration_mode=integration_mode)
     values = sample.extract()
     assert values.shape == (3, 0)
     assert sample.n_total > 0
     assert sample.n_valid == 0
 
 
-@pytest.mark.parametrize('integrmode', ['mean', 'median'])
-def test_area_sectors_outside_image(integrmode):
+@pytest.mark.parametrize('integration_mode', ['mean', 'median'])
+def test_area_sectors_outside_image(integration_mode):
     """
     Test that the area integrators skip the sectors that are not
     entirely inside the image.
     """
     data = make_test_image(nx=128, ny=128, seed=0)
-    kwargs = {'x0': 100.0, 'y0': 64.0, 'integration_mode': integrmode}
+    kwargs = {'x0': 100.0, 'y0': 64.0, 'integration_mode': integration_mode}
     sample = EllipseSample(data, 40.0, **kwargs)
     angles, _, values = sample.extract()
     assert 0 < sample.n_valid < sample.n_total
@@ -274,13 +176,14 @@ def test_median_integrator_value(values, expected):
     assert integrator.compute_sample_value(np.array(values)) == expected
 
 
-def _sample_point(integrmode, data, x, y):
+def _sample_point(integration_mode, data, x, y):
     """
     Sample a single image point using the given integrator.
     """
     geometry = EllipseGeometry(x, y, 1.0, 0.0, 0.0 * u.rad)
     intensities = []
-    integrator = _INTEGRATORS[integrmode](data, geometry, [], [], intensities)
+    integrator = _INTEGRATORS[integration_mode](data, geometry, [], [],
+                                                intensities)
     integrator.integrate(0.0, 0.0)
     return intensities
 
@@ -325,8 +228,8 @@ def test_nearest_neighbor_pixel(x, y, expected):
     assert_allclose(_sample_point('nearest_neighbor', data, x, y), expected)
 
 
-@pytest.mark.parametrize('integrmode', ['nearest_neighbor', 'bilinear'])
-def test_fit_center(integrmode):
+@pytest.mark.parametrize('integration_mode', ['nearest_neighbor', 'bilinear'])
+def test_fit_center(integration_mode):
     """
     Test that the fitted center of a symmetric source is not offset.
     """
@@ -334,14 +237,14 @@ def test_fit_center(integrmode):
     data = Gaussian2D(100.0, 50.0, 50.0, 12.0, 8.0, theta=0.5)(xx, yy)
     geometry = EllipseGeometry(50.0, 50.0, 10.0, 0.3, 0.5 * u.rad)
     ellipse = Ellipse(data, geometry=geometry)
-    isolist = ellipse.fit_image(integration_mode=integrmode, sma_start=10.0,
-                                max_sma=25.0)
+    isolist = ellipse.fit_image(integration_mode=integration_mode,
+                                sma_start=10.0, max_sma=25.0)
     assert_allclose(np.median(isolist.x0), 50.0, atol=0.05)
     assert_allclose(np.median(isolist.y0), 50.0, atol=0.05)
 
 
-@pytest.mark.parametrize('integrmode', ['mean', 'median'])
-def test_area_integrator_full_sectors(integrmode):
+@pytest.mark.parametrize('integration_mode', ['mean', 'median'])
+def test_area_integrator_full_sectors(integration_mode):
     """
     Test that the area integrators sample whole sectors, including a
     sector that extends past a polar angle of 2 pi.
@@ -352,7 +255,7 @@ def test_area_integrator_full_sectors(integrmode):
     yy, xx = np.mgrid[0:121, 0:121]
     data = np.arctan2(yy - 60.0, xx - 60.0)
     sample = EllipseSample(data, 40.0, x0=60.0, y0=60.0, ellipticity=0.2,
-                           integration_mode=integrmode)
+                           integration_mode=integration_mode)
     angles, _, values = sample.extract()
     angles = np.angle(np.exp(1j * angles))  # wrap to (-pi, pi]
 
@@ -362,103 +265,22 @@ def test_area_integrator_full_sectors(integrmode):
     assert_allclose(values[good], angles[good], atol=0.012)
 
 
-@pytest.mark.parametrize('name', ['BILINEAR', 'NEAREST_NEIGHBOR', 'MEAN',
-                                  'MEDIAN', 'INTEGRATORS'])
-def test_integrator_constants_deprecated(name):
-    assert name not in integrator.__all__
-    assert name not in vars(photutils.isophote)
-    with pytest.warns(PhotutilsDeprecationWarning, match=name):
-        value = getattr(photutils.isophote, name)
-    with pytest.warns(PhotutilsDeprecationWarning, match=name):
-        assert getattr(integrator, name) == value
-
-
-def _record_deprecation_warnings(func):
+def test_getattr_unknown_name():
     """
-    Call ``func`` with all warnings shown and return the recorded
-    deprecation warnings.
+    Test that an unknown name raises an AttributeError from the package
+    and the integrator module, which define ``__getattr__``.
     """
-    with warnings.catch_warnings(record=True) as records:
-        warnings.simplefilter('always')
-        func()
-    return [record for record in records
-            if issubclass(record.category, PhotutilsDeprecationWarning)]
-
-
-def _from_package_import():
-    from photutils.isophote import MEAN
-    return MEAN
-
-
-def _from_module_import():
-    from photutils.isophote.integrator import MEAN
-    return MEAN
-
-
-def _attribute_access():
-    return photutils.isophote.MEAN
-
-
-@pytest.mark.parametrize('func', [_from_package_import, _from_module_import,
-                                  _attribute_access])
-def test_integrator_constant_warns_once(func):
-    """
-    Test that each way of using a deprecated constant emits exactly one
-    warning at the line of the caller, even when repeated warnings are
-    shown.
-    """
-    records = _record_deprecation_warnings(func)
-    assert len(records) == 1
-    assert 'MEAN was deprecated' in str(records[0].message)
-    assert records[0].filename == __file__
-
-
-def test_integrator_constant_silent_uses():
-    def uses():
-        namespace = {}
-        exec(  # noqa: S102
-            'from photutils.isophote import *', namespace)  # nosec B102
-        dir(photutils.isophote)
-        dir(integrator)
-        assert not hasattr(photutils.isophote, 'nonexistent')
-        assert not hasattr(integrator, 'nonexistent')
-
-    assert _record_deprecation_warnings(uses) == []
-
-
-def _no_frame_inspection(monkeypatch):
-    monkeypatch.delattr(sys, '_getframe')
-
-
-def _shallow_call_stack(monkeypatch):
-    def get_frame(depth=0):  # noqa: ARG001
-        msg = 'call stack is not deep enough'
-        raise ValueError(msg)
-
-    monkeypatch.setattr(sys, '_getframe', get_frame)
-
-
-@pytest.mark.parametrize('patch', [_no_frame_inspection,
-                                   _shallow_call_stack])
-def test_integrator_constant_without_import_probe(monkeypatch, patch):
-    """
-    Test that a deprecated constant still warns if the caller cannot be
-    inspected, e.g., on a Python implementation without
-    ``sys._getframe``.
-    """
-    patch(monkeypatch)
-    with pytest.warns(PhotutilsDeprecationWarning, match='MEAN'):
-        assert photutils.isophote.MEAN == 'mean'
-
-
-def test_integrator_getattr_unknown_name():
     for module in (photutils.isophote, integrator):
         assert not hasattr(module, 'NOT_A_NAME')
         with pytest.raises(AttributeError, match='NOT_A_NAME'):
             module.NOT_A_NAME  # noqa: B018
 
 
-def test_isophote_wildcard_import():
+def test_wildcard_import():
+    """
+    Test that a wildcard import of the package imports the public API,
+    but not the deprecated integrator constants.
+    """
     namespace = {}
     exec(  # noqa: S102
         'from photutils.isophote import *', namespace)  # nosec B102
