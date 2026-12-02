@@ -176,6 +176,26 @@ class TestIsophote:
             assert (isophote.total_flux_ellipse
                     == isophote.total_flux_circle)
 
+    def test_fluxes_no_valid_pixels(self):
+        """
+        Test that the fluxes are zero if the ellipse and the circle
+        contain no valid pixels.
+        """
+        y, x = np.mgrid[0:61, 0:61]
+        mask = np.hypot(x - 30, y - 30) <= 10.2
+        image = np.ma.MaskedArray(np.ones(mask.shape), mask=mask)
+        sample = EllipseSample(image, 10.0, x_center=30.0, y_center=30.0,
+                               ellipticity=0.0, step=1.0,
+                               integration_mode='mean')
+        sample.update()
+        isophote = Isophote(sample, 1, valid=True, stop_code=0)
+        assert sample.n_valid > 0
+        for name in ('total_flux_ellipse', 'total_flux_circle',
+                     'n_pixels_ellipse', 'n_pixels_circle'):
+            value = getattr(isophote, name)
+            assert value is not np.ma.masked
+            assert value == 0
+
     def test_fluxes_masked_nonfinite(self):
         """
         Test the fluxes inside the ellipse and the circle against a

@@ -333,6 +333,10 @@ Bug Fixes
     parameter is now halved, so fewer isophotes end at the maximum
     number of iterations. [#2571]
 
+  - The ``total_flux_ellipse`` and ``total_flux_circle`` attributes of
+    an isophote whose ellipse or circle contains no valid (unmasked
+    and finite) pixels are now 0 instead of a masked value. [#2585]
+
 - ``photutils.profiles``
 
   - Fixed a bug where ``copy.deepcopy`` of a ``RadialProfile``,
