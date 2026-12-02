@@ -108,6 +108,37 @@ class TestEllipseSample:
         assert_allclose(sample.geometry._initial_polar_radius,
                         expected_geometry._initial_polar_radius)
 
+    def test_geometry_sampling_settings(self, noise_image):
+        """
+        Test that the step and linear_growth keywords are applied to a
+        copy of an input geometry, and that the geometry values are kept
+        if they are not set.
+        """
+        geometry = make_geometry(25.0, 25.0, 10.0, 0.3,
+                                 (np.pi / 4.0) * u.rad, step=0.2)
+        sample = EllipseSample(noise_image, 20.0, geometry=geometry)
+        assert sample.geometry._step == 0.2
+        assert sample.geometry._linear_growth is False
+
+        sample = EllipseSample(noise_image, 20.0, geometry=geometry,
+                               step=3.0, linear_growth=np.True_)
+        expected_geometry = make_geometry(25.0, 25.0, 20.0, 0.3,
+                                          (np.pi / 4.0) * u.rad, step=3.0,
+                                          linear_growth=True)
+        assert sample.geometry._step == 3.0
+        assert sample.geometry._linear_growth is True
+        assert_allclose(sample.geometry._area_factor,
+                        expected_geometry._area_factor)
+        assert_allclose(sample.geometry._sector_angular_width,
+                        expected_geometry._sector_angular_width)
+        assert geometry._step == 0.2
+        assert geometry._linear_growth is False
+
+        # Without a geometry, the defaults are 0.1 and False.
+        sample = EllipseSample(noise_image, 20.0)
+        assert sample.geometry._step == 0.1
+        assert sample.geometry._linear_growth is False
+
     def test_update_keeps_fixed_parameters(self, galaxy_image):
         """
         Test that update without fixed_parameters keeps the fixed parameters

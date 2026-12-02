@@ -274,11 +274,14 @@ class EllipseSample:
             The ``x0`` and ``y0`` keywords are deprecated. Use
             ``x_center`` and ``y_center`` instead.
 
-    step : float, optional
+    step : float or `None`, optional
         The step value for growing/shrinking the semimajor axis. It can
         be expressed either in pixels (when ``linear_growth=True``) or
-        as a relative value (when ``linear_growth=False``). The default
-        is 0.1.
+        as a relative value (when ``linear_growth=False``). It sets
+        the width of the sampling annulus. If `None` (default), the
+        step of the input ``geometry`` is kept (e.g., the step of the
+        fit of an isophote geometry), or 0.1 is used if no geometry is
+        input.
 
         .. deprecated:: 3.2
             The ``astep`` keyword is deprecated. Use ``step`` instead.
@@ -318,9 +321,10 @@ class EllipseSample:
         .. deprecated:: 3.2
             Use ``sigma_clip`` instead.
 
-    linear_growth : bool, optional
-        The semimajor axis growing/shrinking mode. The default is
-        `False`.
+    linear_growth : bool or `None`, optional
+        The semimajor axis growing/shrinking mode. If `None` (default),
+        the value of the input ``geometry`` is kept, or `False` is used
+        if no geometry is input.
 
     integration_mode : {'bilinear', 'nearest_neighbor', 'mean', \
             'median'}, optional
@@ -337,9 +341,10 @@ class EllipseSample:
     geometry : `~photutils.isophote.EllipseGeometry` or `None`, optional
         The geometry that describes the ellipse. If input, a copy of it
         is used with its semimajor axis length set to ``sma``, and the
-        ``x_center``, ``y_center``, ``step``, ``ellipticity``,
-        ``orientation``, and ``linear_growth`` keywords are ignored. The
-        input geometry is not modified. The default is `None`.
+        ``x_center``, ``y_center``, ``ellipticity``, and
+        ``orientation`` keywords are ignored. The ``step`` and
+        ``linear_growth`` keywords, if set, are applied to the copy.
+        The input geometry is not modified. The default is `None`.
 
     sigma_clip : `~astropy.stats.SigmaClip` or `None`, optional
         A `~astropy.stats.SigmaClip` object that defines the sigma
@@ -495,8 +500,8 @@ class EllipseSample:
     @deprecated_positional_kwargs(since='3.0', until='4.0', stacklevel=3)
     @_orientation_argument('position_angle', warn_number=False)
     def __init__(self, image, sma, x_center=None, y_center=None,
-                 step=0.1, ellipticity=0.2, orientation=0 * u.deg, sclip=None,
-                 n_clip=None, linear_growth=False,
+                 step=None, ellipticity=0.2, orientation=0 * u.deg,
+                 sclip=None, n_clip=None, linear_growth=None,
                  integration_mode='bilinear', geometry=None, *,
                  sigma_clip=None, nclip=None):
         # The orientation is ignored if a geometry is input.
@@ -525,8 +530,8 @@ class EllipseSample:
         return sample
 
     def _initialize(self, image, sma, *, x_center=None, y_center=None,
-                    step=0.1, ellipticity=0.2, orientation=0.0,
-                    sigma_clip=None, linear_growth=False,
+                    step=None, ellipticity=0.2, orientation=0.0,
+                    sigma_clip=None, linear_growth=None,
                     integration_mode='bilinear', geometry=None):
         """
         Set the attributes of a new sample, with the orientation in
@@ -547,6 +552,10 @@ class EllipseSample:
             # passed to the constructor.
             self.geometry = copy.deepcopy(geometry)
             self.geometry.sma = sma
+            if step is not None:
+                self.geometry._step = step
+            if linear_growth is not None:
+                self.geometry._linear_growth = bool(linear_growth)
             self.geometry._reset_sma_dependent_attributes()
         else:
             # A center coordinate that was not specified is assumed to
@@ -555,8 +564,10 @@ class EllipseSample:
             _y0 = image.shape[0] / 2 if y_center is None else y_center
 
             self.geometry = EllipseGeometry._from_radians(
-                _x0, _y0, sma, ellipticity, orientation, step=step,
-                linear_growth=linear_growth)
+                _x0, _y0, sma, ellipticity, orientation,
+                step=0.1 if step is None else step,
+                linear_growth=(False if linear_growth is None
+                               else bool(linear_growth)))
 
         self.sigma_clip = sigma_clip
 

@@ -579,7 +579,10 @@ API Changes
     ``Ellipse.fit_isophote`` has new ``fix_center``,
     ``fix_orientation``, and ``fix_ellipticity`` keywords, and
     ``Ellipse.measure_isophotes`` has new ``step`` and
-    ``linear_growth`` keywords. [#2584]
+    ``linear_growth`` keywords. The ``step`` and ``linear_growth``
+    keywords of ``EllipseSample`` now default to `None` and also apply
+    when a ``geometry`` is input. Previously, they were ignored for an
+    input geometry. [#2584]
 
   - The ``initialize_sector_geometry``, ``polar_angle_sector_limits``,
     ``bounding_ellipses``, ``update_sma``, and ``reset_sma`` methods
