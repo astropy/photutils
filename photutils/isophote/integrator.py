@@ -391,7 +391,7 @@ class _AreaIntegrator(_Integrator):
             small = np.flatnonzero(~large)
             chunk = np.cumsum(sizes[small]) // _CHUNK_PIXELS
             parts = np.split(small, np.flatnonzero(np.diff(chunk)) + 1)
-            parts.extend(np.flatnonzero(large)[:, np.newaxis])
+            parts.extend(np.array([box]) for box in np.flatnonzero(large))
             for part in parts:
                 if part.size == 0:
                     continue
@@ -560,14 +560,16 @@ class _MedianIntegrator(_AreaIntegrator):
         rows.sort(axis=1)
 
         # As in the STSDAS ellipse task, the median of an even number
-        # of values is the average of the two middle values. As in
-        # np.median, the median of an odd number of values is the mean
-        # of the middle value alone, which gives its dtype and cannot
-        # overflow.
+        # of values is the average of the two middle values. The median
+        # of an odd number of values is the middle value, so it cannot
+        # overflow. As in np.median, the median of integer values is a
+        # float64 value.
         sector = np.arange(counts.size)
         lower = rows[sector, (counts - 1) // 2]
         upper = rows[sector, counts // 2]
-        result = np.mean(lower[np.newaxis], axis=0)
+        dtype = (values.dtype if np.issubdtype(values.dtype, np.inexact)
+                 else np.float64)
+        result = lower.astype(dtype, copy=False)
         even = counts % 2 == 0
         result[even] = np.mean((lower[even], upper[even]), axis=0)
         return result
