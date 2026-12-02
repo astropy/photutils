@@ -158,7 +158,15 @@ Benchmarks for the `photutils.isophote` subpackage, using a simulated
 galaxy image:
 
 - full isophote fitting with `Ellipse.fit_image` for each integration
-  mode (a mode whose fit raises an error is reported as failed)
+  mode on a nearly noiseless image (a mode whose fit raises an error is
+  reported as failed)
+- full fits that continue to the edge of the galaxy, starting from an
+  initial ellipse whose shape differs from the galaxy's: on a noisy
+  image for each integration mode, on a contaminated image with no
+  rejection, a mask, sigma clipping, or both, and on a large (2048x2048)
+  noisy image (each fit also reports its total number of iterations)
+- forced measurements with `Ellipse.measure_isophotes`, applying the
+  isophotes fit on one noisy image to a second image of the same galaxy
 - elliptical sample extraction (`EllipseSample.extract`) for each
   integration mode at several semimajor axis lengths
 - model-image reconstruction with `IsophoteList.make_model_image`, with
@@ -168,6 +176,7 @@ galaxy image:
 
 ```bash
 python benchmarks/bench_isophote.py
+python benchmarks/bench_isophote.py --which fit-masked --memory
 python benchmarks/bench_isophote.py --which kernel --sizes 256,512,1024
 ```
 
