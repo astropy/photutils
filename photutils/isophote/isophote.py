@@ -37,7 +37,7 @@ _DEPRECATED_ATTRIBUTES = {
     'grad_r_error': 'gradient_rel_err',
     'niter': 'n_iter',
     'ndata': 'n_data',
-    'nflag': 'n_flagged',
+    'nflag': 'n_discarded',
     'intens': 'intensity',
     'int_err': 'intensity_err',
     'eps': 'ellipticity',
@@ -45,7 +45,7 @@ _DEPRECATED_ATTRIBUTES = {
     'grad': 'gradient',
     'pix_stddev': 'pixel_stddev',
     'sarea': 'sector_area',
-    'n_flag': 'n_flagged',
+    'n_flag': 'n_discarded',
     'tflux_e': 'total_flux_ellipse',
     'tflux_c': 'total_flux_circle',
     'npix_e': 'n_pixels_ellipse',
@@ -306,7 +306,7 @@ class Isophote:
         .. deprecated:: 3.0
             Use ``n_data`` instead.
 
-    n_flagged : int
+    n_discarded : int
         The number of discarded data points. Data points can be
         discarded either because they are physically outside the image
         frame boundaries, because they were rejected by sigma clipping,
@@ -314,11 +314,11 @@ class Isophote:
 
     nflag : int
         .. deprecated:: 3.0
-            Use ``n_flagged`` instead.
+            Use ``n_discarded`` instead.
 
     n_flag : int
         .. deprecated:: 3.2
-            Use ``n_flagged`` instead.
+            Use ``n_discarded`` instead.
 
     niter : int
         .. deprecated:: 3.0
@@ -407,7 +407,7 @@ class Isophote:
         self.gradient_rel_err = _nan_if_none(sample.gradient_rel_err)
         self.sector_area = sample.sector_area
         self.n_data = sample.n_valid
-        self.n_flagged = sample.n_total - sample.n_valid
+        self.n_discarded = sample.n_total - sample.n_valid
 
         # Flux contained inside ellipse and circle
         (self.total_flux_ellipse, self.total_flux_circle,
@@ -438,7 +438,7 @@ class Isophote:
         self.gradient_rel_err = _nan_if_none(sample.gradient_rel_err)
         self.sector_area = sample.sector_area
         self.n_data = sample.n_valid
-        self.n_flagged = sample.n_total - sample.n_valid
+        self.n_discarded = sample.n_total - sample.n_valid
         self.total_flux_ellipse = self.total_flux_circle = 0.0
         self.n_pixels_ellipse = self.n_pixels_circle = 0
         self._clear_geometry_errors()
@@ -489,7 +489,7 @@ class Isophote:
         self.gradient_rel_err = np.nan
         self.sector_area = np.nan
         self.n_data = sample.n_valid
-        self.n_flagged = sample.n_total - sample.n_valid
+        self.n_discarded = sample.n_total - sample.n_valid
 
         self.total_flux_ellipse = self.total_flux_circle = np.nan
         self.n_pixels_ellipse = self.n_pixels_circle = np.nan
@@ -1278,7 +1278,7 @@ class IsophoteList:
             ``x_center``, and ``y_center`` columns are required.
             The other columns are the names in the ``properties``
             attribute. A missing float column is NaN, a missing
-            ``n_data``, ``n_flagged``, ``n_iter``, or ``stop_code``
+            ``n_data``, ``n_discarded``, ``n_iter``, or ``stop_code``
             column is 0, and a missing ``valid`` column is `True`.
             Columns that are not isophote properties are ignored.
             Deprecated column names are accepted and emit a deprecation
@@ -1462,7 +1462,7 @@ _ISOPHOTE_PROPERTIES = (
      'The average sector area on the isophote (pixel**2).'),
     ('n_data', int, None,
      'The number of extracted data points.'),
-    ('n_flagged', int, None,
+    ('n_discarded', int, None,
      ('The number of discarded data points.\n\n'
       'Data points can be discarded either because they are '
       'physically outside the image frame boundaries, because '
@@ -1556,7 +1556,7 @@ _DEFAULT_COLUMNS = ('sma', 'intensity', 'intensity_err', 'ellipticity',
                     'ellipticity_err', 'orientation', 'orientation_err',
                     'x_center', 'x_center_err', 'y_center', 'y_center_err',
                     'gradient', 'gradient_err', 'gradient_rel_err',
-                    'n_data', 'n_flagged', 'n_iter', 'stop_code')
+                    'n_data', 'n_discarded', 'n_iter', 'stop_code')
 
 
 def _as_column_list(columns):

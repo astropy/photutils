@@ -497,10 +497,10 @@ API Changes
     invalid ``integration_mode`` instead of a ``KeyError`` when the
     image is sampled. [#2564]
 
-  - The ``n_iter``, ``n_data``, ``n_flagged``, and ``stop_code``
+  - The ``n_iter``, ``n_data``, ``n_discarded``, and ``stop_code``
     properties of ``IsophoteList`` now return integer arrays, and
     ``valid`` returns a boolean array. Previously, they returned float
-    arrays. [#2550]
+    arrays. [#2550, #2587]
 
   - Failed isophote fits now emit an ``AstropyUserWarning`` instead of
     an ``astropy`` log warning. [#2550]
@@ -545,10 +545,10 @@ API Changes
     ``Isophote`` and ``IsophoteList`` were renamed to ``intensity``,
     ``intensity_err``, ``ellipticity``, ``ellipticity_err``,
     ``gradient``, ``pixel_stddev``, ``sector_area``, and
-    ``n_flagged``. The ``IsophoteList.to_table`` columns now have the
+    ``n_discarded``. The ``IsophoteList.to_table`` columns now have the
     same names as the attributes, so the ``intens_err`` column was
     renamed to ``intensity_err``. The old names are deprecated and
-    will be removed in version 4.0. [#2568]
+    will be removed in version 4.0. [#2568, #2587]
 
   - The internal ``CentralEllipseSample``, ``CentralEllipseFitter``,
     and ``CentralPixel`` classes were removed. The central pixel is

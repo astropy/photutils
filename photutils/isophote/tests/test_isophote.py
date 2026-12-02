@@ -588,7 +588,7 @@ class TestIsophoteList:
         assert isinstance(result.sector_area, np.ndarray)
         assert isinstance(result.n_iter, np.ndarray)
         assert isinstance(result.n_data, np.ndarray)
-        assert isinstance(result.n_flagged, np.ndarray)
+        assert isinstance(result.n_discarded, np.ndarray)
         assert isinstance(result.valid, np.ndarray)
         assert isinstance(result.stop_code, np.ndarray)
         assert isinstance(result.total_flux_circle, np.ndarray)
@@ -602,7 +602,7 @@ class TestIsophoteList:
 
         # The counts and stop codes are integers and the validity flags
         # are booleans.
-        for name in ('n_iter', 'n_data', 'n_flagged', 'stop_code'):
+        for name in ('n_iter', 'n_data', 'n_discarded', 'stop_code'):
             assert getattr(result, name).dtype.kind == 'i'
         assert result.valid.dtype == bool
 
@@ -1056,9 +1056,9 @@ class TestFromTable:
             IsophoteList.from_table(tbl)
 
         tbl = QTable(galaxy_isolist.to_table())
-        tbl['nflag'] = tbl['n_flagged']
-        tbl['n_flag'] = tbl['n_flagged']
-        tbl.remove_column('n_flagged')
+        tbl['nflag'] = tbl['n_discarded']
+        tbl['n_flag'] = tbl['n_discarded']
+        tbl.remove_column('n_discarded')
         with pytest.raises(ValueError, match=r"'nflag'.*'n_flag'"):
             IsophoteList.from_table(tbl)
 
@@ -1084,7 +1084,7 @@ class TestFromTable:
 
     def test_coerces_dtypes(self, galaxy_isolist):
         names = ['sma', 'x_center', 'y_center', 'ellipticity', 'orientation',
-                 'n_data', 'n_flagged', 'n_iter', 'stop_code', 'valid',
+                 'n_data', 'n_discarded', 'n_iter', 'stop_code', 'valid',
                  'n_pixels_ellipse']
         tbl = QTable(galaxy_isolist.to_table(columns=names))
         tbl['n_data'] = tbl['n_data'].astype(float)
@@ -1099,7 +1099,7 @@ class TestFromTable:
         assert_array_equal(result.n_data, galaxy_isolist.n_data)
         assert_array_equal(result.valid, galaxy_isolist.valid)
 
-    @pytest.mark.parametrize('name', ['n_data', 'n_flagged', 'n_iter',
+    @pytest.mark.parametrize('name', ['n_data', 'n_discarded', 'n_iter',
                                       'stop_code'])
     @pytest.mark.parametrize('value', [np.nan, 2.5])
     def test_integer_column_invalid(self, name, value, galaxy_isolist):

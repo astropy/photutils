@@ -126,7 +126,7 @@ def test_upper_harmonics_sign():
     # small compared to b4 and their signs are not meaningful. The
     # outermost isophotes can have part of the elliptical path outside
     # of the image, which breaks the symmetry.
-    complete = isolist.n_flagged[30:] == 0
+    complete = isolist.n_discarded[30:] == 0
     assert np.any(complete)
     for name in ('a3', 'b3', 'a4'):
         harmonic = getattr(isolist, name)[30:]
