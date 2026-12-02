@@ -266,8 +266,9 @@ Bug Fixes
     ``fix_orientation``, ``fix_ellipticity``, and ``linear_growth``
     keywords persisted in later calls, and it ignored a
     ``linear_growth`` value that is not a Python `bool`.
-    ``EllipseSample`` replaced an ``x0`` or ``y0`` of zero, or both
-    coordinates if only one was input, with the image center.
+    ``EllipseSample`` replaced an ``x_center`` or ``y_center`` of
+    zero, or both coordinates if only one was input, with the image
+    center.
     ``EllipseSample.update`` cleared the fixed parameters of the
     geometry when ``fixed_parameters`` is `None` and could change an
     unmeasurable gradient when called again. [#2549, #2553]
@@ -560,6 +561,15 @@ API Changes
     ``EllipseGeometry.pa``, still return floats in radians. They will
     be removed in version 4.0. [#2568]
 
+  - The ``x0`` and ``y0`` keywords and attributes of
+    ``EllipseGeometry``, the ``x0`` and ``y0`` keywords of
+    ``EllipseSample``, and the ``x0``, ``y0``, ``x0_err``, and
+    ``y0_err`` attributes of ``Isophote`` and ``IsophoteList`` and the
+    corresponding ``IsophoteList.to_table`` columns were renamed to
+    ``x_center``, ``y_center``, ``x_center_err``, and
+    ``y_center_err``. The old names are deprecated and will be removed
+    in version 4.0. [#2584]
+
   - The ``initialize_sector_geometry``, ``polar_angle_sector_limits``,
     ``bounding_ellipses``, ``update_sma``, and ``reset_sma`` methods
     and the ``sector_angular_width``, ``initial_polar_angle``,
@@ -648,7 +658,7 @@ API Changes
     ``linear_growth`` keyword. Previously, the default of 0.1 always
     replaced the ``step`` of the geometry. [#2577]
 
-  - The ``x0_err``, ``y0_err``, ``ellipticity_err``, and
+  - The ``x_center_err``, ``y_center_err``, ``ellipticity_err``, and
     ``orientation_err`` attributes of an ``Isophote`` are now NaN if
     its geometry was not fitted, as in the STSDAS ``ellipse`` task, or
     if they could not be computed. This includes the isophotes with a

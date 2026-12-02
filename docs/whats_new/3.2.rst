@@ -135,8 +135,8 @@ an image ``data`` of a galaxy centered near (256, 256)::
 
     >>> import astropy.units as u
     >>> from photutils.isophote import Ellipse, EllipseGeometry
-    >>> geometry = EllipseGeometry(x0=256, y0=256, sma=20, ellipticity=0.2,
-    ...                            orientation=0.2 * u.rad)
+    >>> geometry = EllipseGeometry(x_center=256, y_center=256, sma=20,
+    ...                            ellipticity=0.2, orientation=0.2 * u.rad)
     >>> ellipse = Ellipse(data, geometry=geometry)
     >>> isolist = ellipse.fit_image(max_center_shift=2.0)
 
@@ -156,8 +156,9 @@ The new :meth:`~photutils.isophote.IsophoteList.from_table` method
 creates an `~photutils.isophote.IsophoteList` from a table. It is
 the inverse of :meth:`~photutils.isophote.IsophoteList.to_table`,
 so a list of isophotes can be saved to a file and loaded again. The
-``sma``, ``x0``, ``y0``, ``ellipticity``, and ``orientation`` columns
-are required, and the angle columns must have an angular unit::
+``sma``, ``x_center``, ``y_center``, ``ellipticity``, and
+``orientation`` columns are required, and the angle columns must have
+an angular unit::
 
     >>> from astropy.table import QTable
     >>> from photutils.isophote import Ellipse, IsophoteList
@@ -221,8 +222,8 @@ initial ellipse or the fitted isophotes on an image::
 
     >>> import astropy.units as u
     >>> from photutils.isophote import Ellipse, EllipseGeometry
-    >>> geometry = EllipseGeometry(x0=75, y0=75, sma=20, ellipticity=0.5,
-    ...                            orientation=20.0 * u.deg)
+    >>> geometry = EllipseGeometry(x_center=75, y_center=75, sma=20,
+    ...                            ellipticity=0.5, orientation=20.0 * u.deg)
     >>> geometry.to_aperture().plot(color='white')
     >>> isolist = Ellipse(data, geometry=geometry).fit_image()
     >>> isolist.get_closest(40.0).to_aperture().plot(color='white')
@@ -348,7 +349,7 @@ from::
 to::
 
     # New
-    geometry = EllipseGeometry(x0, y0, 20.0, ellipticity=0.2,
+    geometry = EllipseGeometry(x_center, y_center, 20.0, ellipticity=0.2,
                                orientation=0.5 * u.rad)
     isolist = Ellipse(data, geometry=geometry).fit_image(
         max_sma=100.0, linear_growth=True)
@@ -380,7 +381,7 @@ Code that passes the orientation positionally changes from::
 to::
 
     # New
-    geometry = EllipseGeometry(x0, y0, 20.0, 0.2, 0.5 * u.rad)
+    geometry = EllipseGeometry(x_center, y_center, 20.0, 0.2, 0.5 * u.rad)
 
 The ``'main'`` and ``'all'`` values of the ``columns`` keyword of
 `~photutils.isophote.IsophoteList.to_table` are deprecated. Use
@@ -413,6 +414,14 @@ Isophote and IsophoteList attributes and table columns
      - ``orientation``
    * - ``pa_err``
      - ``orientation_err``
+   * - ``x0``
+     - ``x_center``
+   * - ``x0_err``
+     - ``x_center_err``
+   * - ``y0``
+     - ``y_center``
+   * - ``y0_err``
+     - ``y_center_err``
    * - ``grad``
      - ``gradient``
    * - ``grad_error``
@@ -453,6 +462,10 @@ attribute is a `~astropy.units.Quantity` in degrees. The deprecated
 
    * - Old name
      - New name
+   * - ``x0``
+     - ``x_center``
+   * - ``y0``
+     - ``y_center``
    * - ``eps``
      - ``ellipticity``
    * - ``pa``
@@ -473,6 +486,10 @@ EllipseSample
 
    * - Old name
      - New name
+   * - ``x0`` keyword
+     - ``x_center``
+   * - ``y0`` keyword
+     - ``y_center``
    * - ``astep`` keyword
      - ``step``
    * - ``eps`` keyword
