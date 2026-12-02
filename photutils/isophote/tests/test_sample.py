@@ -44,11 +44,12 @@ class TestEllipseSample:
         Test the repr and str of an EllipseSample.
         """
         sigma_clip = SigmaClip(sigma=3.0, maxiters=2)
-        sample = EllipseSample(noise_image, 40.0, x0=256.0, y0=255.5,
-                               ellipticity=0.25, orientation=40.0 * u.deg,
+        sample = EllipseSample(noise_image, 40.0, x_center=256.0,
+                               y_center=255.5, ellipticity=0.25,
+                               orientation=40.0 * u.deg,
                                integration_mode='median',
                                sigma_clip=sigma_clip)
-        expected = ('<EllipseSample(sma=40.0, x0=256.0, y0=255.5, '
+        expected = ('<EllipseSample(sma=40.0, x_center=256.0, y_center=255.5, '
                     'ellipticity=0.25, orientation=40.0 deg, step=0.1, '
                     "linear_growth=False, integration_mode='median', "
                     f'sigma_clip={sigma_clip!r})>')
@@ -56,8 +57,8 @@ class TestEllipseSample:
 
         expected = ('<photutils.isophote.sample.EllipseSample>\n'
                     'sma: 40.0\n'
-                    'x0: 256.0\n'
-                    'y0: 255.5\n'
+                    'x_center: 256.0\n'
+                    'y_center: 255.5\n'
                     'ellipticity: 0.25\n'
                     'orientation: 40.0 deg\n'
                     'step: 0.1\n'
@@ -137,30 +138,35 @@ class TestCenter:
 
     def test_default(self, noise_image):
         sample = EllipseSample(noise_image, 10.0)
-        assert sample.geometry.x0 == noise_image.shape[1] / 2
-        assert sample.geometry.y0 == noise_image.shape[0] / 2
+        assert sample.geometry.x_center == noise_image.shape[1] / 2
+        assert sample.geometry.y_center == noise_image.shape[0] / 2
 
-    @pytest.mark.parametrize(('x0', 'y0'), [(30.0, None), (None, 40.0)])
-    def test_partial(self, x0, y0, noise_image):
+    @pytest.mark.parametrize(('x_center', 'y_center'),
+                             [(30.0, None), (None, 40.0)])
+    def test_partial(self, x_center, y_center, noise_image):
         """
         Test that only the center coordinate that is not input is set to the
         image center.
         """
-        sample = EllipseSample(noise_image, 10.0, x0=x0, y0=y0)
+        sample = EllipseSample(noise_image, 10.0, x_center=x_center,
+                               y_center=y_center)
         ny, nx = noise_image.shape
-        assert sample.geometry.x0 == (nx / 2 if x0 is None else x0)
-        assert sample.geometry.y0 == (ny / 2 if y0 is None else y0)
+        expected_x = nx / 2 if x_center is None else x_center
+        expected_y = ny / 2 if y_center is None else y_center
+        assert sample.geometry.x_center == expected_x
+        assert sample.geometry.y_center == expected_y
 
-    @pytest.mark.parametrize(('x0', 'y0'), [(0.0, 40.0), (40.0, 0.0),
-                                            (0.0, 0.0)])
-    def test_zero(self, x0, y0, noise_image):
+    @pytest.mark.parametrize(('x_center', 'y_center'),
+                             [(0.0, 40.0), (40.0, 0.0), (0.0, 0.0)])
+    def test_zero(self, x_center, y_center, noise_image):
         """
         Test that a center coordinate of zero is not replaced by the image
         center.
         """
-        sample = EllipseSample(noise_image, 10.0, x0=x0, y0=y0)
-        assert sample.geometry.x0 == x0
-        assert sample.geometry.y0 == y0
+        sample = EllipseSample(noise_image, 10.0, x_center=x_center,
+                               y_center=y_center)
+        assert sample.geometry.x_center == x_center
+        assert sample.geometry.y_center == y_center
 
 
 class TestOrientation:
@@ -276,7 +282,8 @@ class TestSamplingPath:
         assert np.all(np.diff(angles) > 0)
 
     def test_sma_zero(self, galaxy_image):
-        sample = EllipseSample(galaxy_image, 0.0, x0=256.0, y0=256.0)
+        sample = EllipseSample(galaxy_image, 0.0, x_center=256.0,
+                               y_center=256.0)
         sample.update()
         assert sample.n_total == 1
         assert sample.n_valid == 1
@@ -551,12 +558,13 @@ class TestGradient:
         source = profiles[profile] * (1.0 + modulation * np.cos(6.0 * theta))
         data = np.where(xx < 140, galaxy, source)
 
-        sample = EllipseSample(data, 20.0, x0=60.0, y0=100.0, ellipticity=0.0)
+        sample = EllipseSample(data, 20.0, x_center=60.0, y_center=100.0,
+                               ellipticity=0.0)
         sample.update()
         reference = sample.gradient
         assert_allclose(reference, -12.27, atol=0.01)
 
-        sample.geometry.x0 = 220.0
+        sample.geometry.x_center = 220.0
         sample._values = None
         sample.update()
         if expected is None:
@@ -583,7 +591,7 @@ class TestGradient:
         """
         yy, xx = np.mgrid[0:201, 0:201]
         data = 10.0 + 0.5 * np.hypot(xx - 100, yy - 100)
-        sample = EllipseSample(data, 20.0, x0=100.0, y0=100.0)
+        sample = EllipseSample(data, 20.0, x_center=100.0, y_center=100.0)
         sample.update()
         gradient = sample.gradient
         assert gradient > 0
@@ -592,7 +600,7 @@ class TestGradient:
         assert sample.gradient == gradient
 
         # The gradient is computed again if the sample values change.
-        sample.geometry.x0 = 120.0
+        sample.geometry.x_center = 120.0
         sample._values = None
         sample.update()
         assert sample.gradient != gradient
@@ -619,7 +627,7 @@ class TestInvalidInputs:
             EllipseSample(noise_image, sma)
 
         # The sma replaces the semimajor axis length of an input geometry
-        geometry = EllipseGeometry(x0=256.0, y0=256.0, sma=10.0,
+        geometry = EllipseGeometry(x_center=256.0, y_center=256.0, sma=10.0,
                                    ellipticity=0.2, orientation=0.0 * u.rad)
         with pytest.raises(ValueError, match=match):
             EllipseSample(noise_image, sma, geometry=geometry)
@@ -654,13 +662,16 @@ class TestInvalidInputs:
             ellipse.fit_image(integration_mode=integration_mode)
 
     @pytest.mark.parametrize('integration_mode', INTEGRATION_MODES)
-    @pytest.mark.parametrize(('x0', 'y0'), [(np.nan, 256.0), (256.0, np.nan),
-                                            (np.inf, 256.0), (256.0, -np.inf)])
-    def test_nonfinite_center(self, integration_mode, x0, y0, noise_image):
+    @pytest.mark.parametrize(('x_center', 'y_center'),
+                             [(np.nan, 256.0), (256.0, np.nan),
+                              (np.inf, 256.0), (256.0, -np.inf)])
+    def test_nonfinite_center(self, integration_mode, x_center, y_center,
+                              noise_image):
         """
         Test that an ellipse with a nonfinite center cannot be sampled.
         """
-        sample = EllipseSample(noise_image, 10.0, x0=x0, y0=y0,
+        sample = EllipseSample(noise_image, 10.0, x_center=x_center,
+                               y_center=y_center,
                                integration_mode=integration_mode)
         match = 'center of the ellipse must be finite'
         with pytest.raises(ValueError, match=match):
@@ -668,7 +679,7 @@ class TestInvalidInputs:
         with pytest.raises(ValueError, match=match):
             sample.update()
 
-        geometry = EllipseGeometry(x0, y0, 10.0, 0.2, 0.0 * u.rad)
+        geometry = EllipseGeometry(x_center, y_center, 10.0, 0.2, 0.0 * u.rad)
         ellipse = Ellipse(noise_image, geometry=geometry)
         with pytest.raises(ValueError, match=match):
             ellipse.fit_image(integration_mode=integration_mode)

@@ -33,7 +33,8 @@ def fixture_offset_galaxy_image():
     Return a read-only image of a tilted galaxy that is centered far
     from the image center.
     """
-    data = make_test_image(x0=POS, y0=POS, pa=PA, noise=1.0e-12, seed=0)
+    data = make_test_image(x_center=POS, y_center=POS, pa=PA, noise=1.0e-12,
+                           seed=0)
     data.flags.writeable = False
     return data
 
@@ -75,14 +76,14 @@ def spiral_galaxy_isophotes(request):
     two logarithmic spiral arms, bright clumps, and noise that
     dominates its outskirts.
     """
-    x0, y0 = SPIRAL_CENTER
+    x_center, y_center = SPIRAL_CENTER
     yy, xx = np.mgrid[0:301, 0:301]
-    bulge = Sersic2D(amplitude=200.0, r_eff=5.0, n=4.0, x_0=x0, y_0=y0,
-                     ellip=0.15, theta=0.6)(xx, yy)
-    disk = Sersic2D(amplitude=20.0, r_eff=40.0, n=1.0, x_0=x0, y_0=y0,
-                    ellip=0.1, theta=0.6)(xx, yy)
-    radius = np.hypot(xx - x0, yy - y0) + 1.0e-3
-    angle = np.arctan2(yy - y0, xx - x0)
+    bulge = Sersic2D(amplitude=200.0, r_eff=5.0, n=4.0, x_0=x_center,
+                     y_0=y_center, ellip=0.15, theta=0.6)(xx, yy)
+    disk = Sersic2D(amplitude=20.0, r_eff=40.0, n=1.0, x_0=x_center,
+                    y_0=y_center, ellip=0.1, theta=0.6)(xx, yy)
+    radius = np.hypot(xx - x_center, yy - y_center) + 1.0e-3
+    angle = np.arctan2(yy - y_center, xx - x_center)
     pitch = np.deg2rad(20.0)
     arms = 1.0 + 0.5 * np.cos(2.0 * (angle - np.log(radius) / np.tan(pitch)))
     data = bulge + disk * arms
@@ -92,8 +93,8 @@ def spiral_galaxy_isophotes(request):
         clump_radius = rng.uniform(15.0, 110.0)
         clump_angle = rng.uniform(0.0, 2.0 * np.pi)
         data += Gaussian2D(rng.uniform(5.0, 30.0),
-                           x0 + clump_radius * np.cos(clump_angle),
-                           y0 + clump_radius * np.sin(clump_angle),
+                           x_center + clump_radius * np.cos(clump_angle),
+                           y_center + clump_radius * np.sin(clump_angle),
                            1.5, 1.5)(xx, yy)
     data += make_noise_image(data.shape, distribution='gaussian', mean=0.0,
                              stddev=1.0, seed=0)
@@ -129,7 +130,7 @@ def _assert_same_geometry(isophote1, isophote2):
     Assert that two isophotes have the same center, ellipticity, and
     orientation.
     """
-    for name in ('x0', 'y0', 'ellipticity', 'orientation'):
+    for name in ('x_center', 'y_center', 'ellipticity', 'orientation'):
         assert getattr(isophote1, name) == getattr(isophote2, name)
 
 
@@ -188,7 +189,8 @@ class TestFitImage:
         assert_allclose(isophote.intensity, 200.0, rtol=1e-3)
         assert_allclose(isophote.ellipticity, 0.2, atol=0.005)
         assert_allclose(isophote.orientation.to_value(u.rad), PA, atol=0.01)
-        assert_allclose((isophote.x0, isophote.y0), 256.0, atol=0.05)
+        assert_allclose((isophote.x_center, isophote.y_center), 256.0,
+                        atol=0.05)
 
     def test_default_geometry(self):
         """
@@ -196,8 +198,8 @@ class TestFitImage:
         """
         data = np.ones((50, 80))
         isophote = Ellipse(data).fit_isophote(10.0, noniterate=True)
-        assert isophote.x0 == 39.5
-        assert isophote.y0 == 24.5
+        assert isophote.x_center == 39.5
+        assert isophote.y_center == 24.5
         assert isophote.ellipticity == 0.2
         assert isophote.orientation == 0.0 * u.deg
 
@@ -221,8 +223,8 @@ class TestFitImage:
         # the noise-dominated outermost isophotes, which set where the
         # fit stops, depend on the platform.
         mask = (isolist.sma > 2) & (isolist.sma < 40)
-        assert_allclose(isolist.x0[mask], nx / 2.0, atol=1.0)
-        assert_allclose(isolist.y0[mask], ny / 2.0, atol=1.0)
+        assert_allclose(isolist.x_center[mask], nx / 2.0, atol=1.0)
+        assert_allclose(isolist.y_center[mask], ny / 2.0, atol=1.0)
         assert_allclose(np.median(isolist.ellipticity[mask]), 1.0 - 12 / 20,
                         atol=0.02)
         assert_allclose(np.median(isolist.orientation[mask]), 40.0 * u.deg,
@@ -304,8 +306,8 @@ class TestFitImage:
         expected = ellipse.fit_isophote(sma, isophote_list=[first])
         isophote = isolist.get_closest(sma)
         assert isophote.sma == expected.sma
-        assert isophote.x0 == expected.x0
-        assert isophote.y0 == expected.y0
+        assert isophote.x_center == expected.x_center
+        assert isophote.y_center == expected.y_center
         assert isophote.ellipticity == expected.ellipticity
         assert isophote.orientation == expected.orientation
 
@@ -411,8 +413,8 @@ class TestFitOptions:
         ellipse = Ellipse(self.data, geometry=geometry)
         isolist = ellipse.fit_image(max_sma=30.0, step=2.0, linear_growth=True,
                                     fix_center=True)
-        assert np.all(isolist.x0 == 256.0)
-        assert np.all(isolist.y0 == 256.0)
+        assert np.all(isolist.x_center == 256.0)
+        assert np.all(isolist.y_center == 256.0)
         assert_allclose(np.diff(isolist.sma[-3:]), 2.0)
 
         assert not np.any(geometry._fix)
@@ -421,8 +423,8 @@ class TestFitOptions:
         # A second call without these parameters fits the center and
         # uses geometric growth.
         isolist = ellipse.fit_image(max_sma=30.0)
-        x0 = isolist.x0[isolist.sma > 0]
-        assert np.any(x0 != 256.0)
+        x_center = isolist.x_center[isolist.sma > 0]
+        assert np.any(x_center != 256.0)
         assert_allclose(isolist.sma[-1] / isolist.sma[-2], 1.1)
 
     def test_geometry_step(self):
@@ -538,9 +540,9 @@ class TestSmaGrid:
 
         # The central pixel is at the center of the innermost fitted
         # isophote, not of the last fitted (outermost) one.
-        assert isolist[0].x0 == isolist[1].x0
-        assert isolist[0].y0 == isolist[1].y0
-        assert isolist[0].x0 != isolist[-1].x0
+        assert isolist[0].x_center == isolist[1].x_center
+        assert isolist[0].y_center == isolist[1].y_center
+        assert isolist[0].x_center != isolist[-1].x_center
 
         geometry = EllipseGeometry(256.0, 256.0, 10.0, 0.2, PA * u.rad)
         isolist = Ellipse(self.data, geometry=geometry).fit_image(
@@ -674,7 +676,7 @@ class TestStopCodes:
         too many flagged data points (stop code 1), including the second
         isophote.
         """
-        data = make_test_image(nx=200, ny=200, x0=12.0, y0=100.0,
+        data = make_test_image(nx=200, ny=200, x_center=12.0, y_center=100.0,
                                noise=0.5, seed=0)
         geometry = EllipseGeometry(12.0, 100.0, 20.0, 0.2, 0.0 * u.deg)
         isolist = Ellipse(data, geometry=geometry).fit_image(min_sma=20.0)
@@ -683,8 +685,8 @@ class TestStopCodes:
 
         # The failed isophote was extracted with the geometry of the
         # first one, so its geometry errors are not measured.
-        assert np.isfinite(isolist[0].x0_err)
-        assert np.isnan(isolist[1].x0_err)
+        assert np.isfinite(isolist[0].x_center_err)
+        assert np.isnan(isolist[1].x_center_err)
         assert np.isnan(isolist[1].ellipticity_err)
 
     def test_too_many_flagged_noniterative(self):
@@ -693,7 +695,7 @@ class TestStopCodes:
         first isophote with too many flagged data points (stop code 1)
         if ``max_sma`` is not set.
         """
-        data = make_test_image(nx=100, ny=100, x0=50.0, y0=50.0,
+        data = make_test_image(nx=100, ny=100, x_center=50.0, y_center=50.0,
                                noise=0.2, seed=0)
         geometry = EllipseGeometry(50.0, 50.0, 10.0, 0.2, 0.0 * u.deg)
         ellipse = Ellipse(data, geometry=geometry)
@@ -764,7 +766,7 @@ class TestStopCodes:
             _assert_same_geometry(isolist[idx], isolist[idx + 1])
 
             # The copied geometry was not fitted.
-            assert np.isnan(isolist[idx].x0_err)
+            assert np.isnan(isolist[idx].x_center_err)
             assert np.isnan(isolist[idx].orientation_err)
 
         # At least one failed isophote is next to a fitted isophote
@@ -855,11 +857,11 @@ class TestFixedParameters:
     """
 
     @pytest.mark.parametrize(('kwargs', 'fixed_names'),
-                             [({'fix_center': True}, ('x0', 'y0')),
+                             [({'fix_center': True}, ('x_center', 'y_center')),
                               ({'fix_orientation': True}, ('orientation',)),
                               ({'fix_ellipticity': True}, ('ellipticity',)),
                               ({'fix_center': True, 'fix_ellipticity': True},
-                               ('x0', 'y0', 'ellipticity'))])
+                               ('x_center', 'y_center', 'ellipticity'))])
     def test_fixed_parameters(self, kwargs, fixed_names):
         """
         Test that the fixed parameters keep their initial values and
@@ -870,7 +872,7 @@ class TestFixedParameters:
         isolist = Ellipse(self.data, geometry=geometry).fit_image(
             max_sma=40.0, **kwargs)
         sma_positive = isolist.sma > 0
-        for name in ('x0', 'y0', 'ellipticity', 'orientation'):
+        for name in ('x_center', 'y_center', 'ellipticity', 'orientation'):
             values = getattr(isolist, name)[sma_positive]
             if name in fixed_names:
                 assert np.all(values == getattr(geometry, name))
@@ -906,8 +908,8 @@ class TestFixedParameters:
         assert np.all(isolist.ellipticity == 0.0)
         mask = isolist.sma > 5
         assert np.all(isolist.orientation[mask] == 0.3 * u.rad)
-        assert_allclose(isolist.x0[mask], 256.0, atol=0.1)
-        assert_allclose(isolist.y0[mask], 256.0, atol=0.1)
+        assert_allclose(isolist.x_center[mask], 256.0, atol=0.1)
+        assert_allclose(isolist.y_center[mask], 256.0, atol=0.1)
 
     def test_fixed_pa_round_galaxy(self):
         """
@@ -998,14 +1000,15 @@ class TestOffCenter:
         geometry = EllipseGeometry(256, 256, 20.0, ellipticity=0.2,
                                    orientation=PA * u.rad)
         isolist = Ellipse(data, geometry=geometry).fit_image()
-        shift = np.hypot(isolist.x0 - 256, isolist.y0 - 256)
+        shift = np.hypot(isolist.x_center - 256, isolist.y_center - 256)
         assert np.max(shift) > 5.0
 
         geometry = EllipseGeometry(256, 256, 20.0, ellipticity=0.2,
                                    orientation=PA * u.rad)
         isolist_bound = Ellipse(data, geometry=geometry).fit_image(
             max_center_shift=1.0)
-        shift = np.hypot(isolist_bound.x0 - 256, isolist_bound.y0 - 256)
+        shift = np.hypot(isolist_bound.x_center - 256,
+                         isolist_bound.y_center - 256)
         assert np.all(shift <= 1.0 + 1.0e-10)
 
         # Isophotes with the center held on the bound are still fitted,
@@ -1026,15 +1029,16 @@ class TestOffCenter:
                         isolist_fixed.ellipticity[at_bound], atol=0.01)
 
     def test_max_center_shift_fit_isophote(self, offset_galaxy_image):
-        x0 = POS + 5
-        y0 = POS + 5
-        geometry = EllipseGeometry(x0, y0, 40.0, ellipticity=0.2,
+        x_center = POS + 5
+        y_center = POS + 5
+        geometry = EllipseGeometry(x_center, y_center, 40.0, ellipticity=0.2,
                                    orientation=PA * u.rad, step=0.1)
         ellipse = Ellipse(offset_galaxy_image, geometry=geometry)
         isophote = ellipse.fit_isophote(40.0, max_center_shift=2.0)
 
         geom = isophote.sample.geometry
-        assert_allclose(np.hypot(geom.x0 - x0, geom.y0 - y0), 2.0)
+        assert_allclose(np.hypot(geom.x_center - x_center,
+                                 geom.y_center - y_center), 2.0)
 
 
 @pytest.mark.usefixtures('tilted_galaxy')
@@ -1170,9 +1174,9 @@ class TestSpiralGalaxy:
         """
         sma = self.isolist.sma
         inner = (sma > 3) & (sma < 60)
-        x0, y0 = SPIRAL_CENTER
-        shift = np.hypot(self.isolist.x0[inner] - x0,
-                         self.isolist.y0[inner] - y0)
+        x_center, y_center = SPIRAL_CENTER
+        shift = np.hypot(self.isolist.x_center[inner] - x_center,
+                         self.isolist.y_center[inner] - y_center)
         assert np.all(shift < 1.0)
 
     def test_profile(self):
@@ -1230,8 +1234,8 @@ class TestThreads:
             results = [future.result() for future in futures]
 
         for result, isolist in zip(results, expected, strict=True):
-            for name in ('sma', 'intensity', 'x0', 'y0', 'ellipticity',
-                         'orientation'):
+            for name in ('sma', 'intensity', 'x_center', 'y_center',
+                         'ellipticity', 'orientation'):
                 assert_array_equal(getattr(result, name),
                                    getattr(isolist, name))
         assert not np.any(geometry._fix)
@@ -1290,7 +1294,8 @@ class TestMeasureIsophotes:
 
         assert isinstance(isolist, IsophoteList)
         assert len(isolist) == len(self.isolist)
-        for name in ('sma', 'x0', 'y0', 'ellipticity', 'orientation'):
+        for name in ('sma', 'x_center', 'y_center', 'ellipticity',
+                     'orientation'):
             assert_allclose(getattr(isolist, name),
                             getattr(self.isolist, name))
         assert_equal(isolist.n_iter, 0)
@@ -1320,7 +1325,7 @@ class TestMeasureIsophotes:
         """
         Test that the input isophotes and geometries are not modified.
         """
-        names = ('sma', 'x0', 'y0', 'ellipticity', 'orientation',
+        names = ('sma', 'x_center', 'y_center', 'ellipticity', 'orientation',
                  'intensity')
         values = {name: getattr(self.isolist, name).copy()
                   for name in names}
@@ -1346,8 +1351,8 @@ class TestMeasureIsophotes:
         isolist2 = ellipse.measure_isophotes(geometries[::-1])
 
         assert len(isolist2) == len(isolist1)
-        for name in ('sma', 'x0', 'y0', 'ellipticity', 'orientation',
-                     'intensity'):
+        for name in ('sma', 'x_center', 'y_center', 'ellipticity',
+                     'orientation', 'intensity'):
             assert_allclose(getattr(isolist2, name),
                             getattr(isolist1, name))
 
@@ -1366,7 +1371,7 @@ class TestMeasureIsophotes:
         assert_allclose(isolist.sma[:3], [0.0, 10.0, 20.0])
         assert_allclose(isolist.ellipticity[1:3], 0.2)
         assert_allclose(isolist.orientation[1:3].to_value(u.rad), PA)
-        assert_allclose(isolist.x0[:3], 256.0)
+        assert_allclose(isolist.x_center[:3], 256.0)
         assert isolist[-1].sma == self.isolist[-1].sma
         assert np.all(np.diff(isolist.intensity) < 0)
 

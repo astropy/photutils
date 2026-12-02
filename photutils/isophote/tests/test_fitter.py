@@ -31,7 +31,7 @@ def shifted_galaxy(request):
     """
     cls = request.cls
     cls.pos = DEFAULT_POS - 5
-    cls.data = make_test_image(x0=cls.pos, y0=cls.pos, seed=0)
+    cls.data = make_test_image(x_center=cls.pos, y_center=cls.pos, seed=0)
     cls.data.flags.writeable = False
 
 
@@ -80,13 +80,14 @@ class TestGradient:
         """
         yy, xx = np.mgrid[0:201, 0:201]
         data = 10.0 + 0.5 * np.hypot(xx - 100, yy - 100)
-        sample = EllipseSample(data, 20.0, x0=100.0, y0=100.0, ellipticity=0.2)
+        sample = EllipseSample(data, 20.0, x_center=100.0, y_center=100.0,
+                               ellipticity=0.2)
         isophote = _EllipseFitter(sample).fit()
         assert isophote.stop_code == 5
         assert isophote.gradient > 0
         assert isophote.ellipticity == 0.2
-        assert isophote.x0 == 100.0
-        assert isophote.y0 == 100.0
+        assert isophote.x_center == 100.0
+        assert isophote.y_center == 100.0
 
     @pytest.mark.parametrize('ring_radius', [21.0, 23.0])
     def test_nonmeaningful_uses_previous(self, ring_radius):
@@ -107,7 +108,8 @@ class TestGradient:
         radius = np.hypot(xx - 100, yy - 100)
         data = (1000.0 * np.exp(-radius / 10.0)
                 + 100.0 * np.exp(-0.5 * (radius - ring_radius)**2))
-        sample = EllipseSample(data, 20.0, x0=101.0, y0=100.0, ellipticity=0.1)
+        sample = EllipseSample(data, 20.0, x_center=101.0, y_center=100.0,
+                               ellipticity=0.1)
         isophote = _EllipseFitter(sample).fit()
         assert isophote.stop_code != 5
         assert isophote.n_iter > 4
@@ -123,12 +125,13 @@ class TestGradient:
         radius = np.hypot(xx - 100, yy - 100)
         data = (1000.0 * np.exp(-radius / 10.0)
                 + 100.0 * np.exp(-0.5 * (radius - 23.0)**2))
-        sample = EllipseSample(data, 20.0, x0=101.0, y0=100.0, ellipticity=0.1)
+        sample = EllipseSample(data, 20.0, x_center=101.0, y_center=100.0,
+                               ellipticity=0.1)
         isophote = _EllipseFitter(sample).fit(max_center_shift=0.5)
         assert isophote.stop_code != 5
         assert isophote.n_iter > 5
         assert isophote.gradient < 0
-        assert_allclose(isophote.x0, 100.5)
+        assert_allclose(isophote.x_center, 100.5)
 
 
 class TestCorrections:
@@ -187,15 +190,15 @@ class TestCorrections:
 
     def test_center(self):
         pos = DEFAULT_POS - 5
-        data = make_test_image(x0=pos, y0=pos, seed=0)
+        data = make_test_image(x_center=pos, y_center=pos, seed=0)
 
-        # Initial guess is off in the x0 and y0 parameters.
+        # Initial guess is off in the x_center and y_center parameters.
         sample = EllipseSample(data, 40)
         fitter = _EllipseFitter(sample)
         isophote = fitter.fit()
         geometry = isophote.sample.geometry
 
-        assert_allclose((geometry.x0, geometry.y0), pos, atol=1.0)
+        assert_allclose((geometry.x_center, geometry.y_center), pos, atol=1.0)
 
     def test_all_parameters(self):
         # Build test image that is off from the defaults assumed by the
@@ -203,7 +206,8 @@ class TestCorrections:
         pos = DEFAULT_POS - 5
         angle = np.pi / 4
         eps = 2 * 0.2
-        data = make_test_image(x0=pos, y0=pos, eps=eps, pa=angle, seed=0)
+        data = make_test_image(x_center=pos, y_center=pos, eps=eps, pa=angle,
+                               seed=0)
         sma = 60.0
 
         # Initial guess is off in all parameters. We find that the initial
@@ -216,7 +220,7 @@ class TestCorrections:
         assert isophote.stop_code == 0
 
         geometry = isophote.sample.geometry
-        assert_allclose((geometry.x0, geometry.y0), pos, atol=1.5)
+        assert_allclose((geometry.x_center, geometry.y_center), pos, atol=1.5)
         assert_allclose(geometry.ellipticity, eps, atol=0.01)
         # Within about 3 degrees
         assert_allclose(geometry.orientation.to_value(u.rad), angle, atol=0.05)
@@ -299,7 +303,7 @@ class TestCorrections:
             isophote = _EllipseFitter(sample).fit(convergence=0.0,
                                                   maxiters=maxiters)
             geometry = isophote.sample.geometry
-            return np.array([geometry.x0, geometry.y0,
+            return np.array([geometry.x_center, geometry.y_center,
                              geometry.orientation.to_value(u.rad),
                              geometry.ellipticity])
 
@@ -408,7 +412,7 @@ class TestFixedParameters:
         isophote = _EllipseFitter(sample).fit()
         assert isophote.stop_code == 4
         assert isophote.n_iter == 0
-        assert (isophote.x0, isophote.y0, isophote.ellipticity,
+        assert (isophote.x_center, isophote.y_center, isophote.ellipticity,
                 isophote.orientation) == (250.0, 260.0, 0.3, 1.0 * u.rad)
 
     def test_everything_fixed_no_data(self, galaxy_image):
@@ -440,10 +444,11 @@ class TestFixedParameters:
         assert isophote.orientation == 0.5 * u.rad
         if fix_center:
             assert isophote.stop_code == 4
-            assert (isophote.x0, isophote.y0) == (257.0, 255.0)
+            assert (isophote.x_center, isophote.y_center) == (257.0, 255.0)
         else:
             assert isophote.n_iter > 1
-            assert_allclose((isophote.x0, isophote.y0), DEFAULT_POS, atol=0.5)
+            assert_allclose((isophote.x_center, isophote.y_center),
+                            DEFAULT_POS, atol=0.5)
 
     @pytest.mark.parametrize(('fix_eps', 'fix_center'),
                              [(False, False), (True, False), (True, True)])
@@ -460,7 +465,8 @@ class TestFixedParameters:
         _EllipseFitter(sample).fit()
         assert sample.geometry.ellipticity == 0.0
         assert sample.geometry.orientation == 0.5 * u.rad
-        assert (sample.geometry.x0, sample.geometry.y0) == (257.0, 255.0)
+        assert sample.geometry.x_center == 257.0
+        assert sample.geometry.y_center == 255.0
         assert np.array_equal(sample.geometry._fix, fix)
 
 
@@ -538,7 +544,8 @@ class TestMaxCenterShift:
         isophote = _EllipseFitter(sample).fit(max_center_shift=2.0)
 
         geometry = isophote.sample.geometry
-        shift = np.hypot(geometry.x0 - DEFAULT_POS, geometry.y0 - DEFAULT_POS)
+        shift = np.hypot(geometry.x_center - DEFAULT_POS,
+                         geometry.y_center - DEFAULT_POS)
         assert_allclose(shift, 2.0)
 
         # The center is held fixed only within this fit
@@ -553,8 +560,8 @@ class TestMaxCenterShift:
 
         g1 = isophote1.sample.geometry
         g2 = isophote2.sample.geometry
-        assert g1.x0 == g2.x0
-        assert g1.y0 == g2.y0
+        assert g1.x_center == g2.x_center
+        assert g1.y_center == g2.y_center
         assert g1.ellipticity == g2.ellipticity
         assert g1.orientation == g2.orientation
 
@@ -565,8 +572,8 @@ class TestMaxCenterShift:
                                               reference_center=reference)
 
         geometry = isophote.sample.geometry
-        shift = np.hypot(geometry.x0 - reference[0],
-                         geometry.y0 - reference[1])
+        shift = np.hypot(geometry.x_center - reference[0],
+                         geometry.y_center - reference[1])
         assert_allclose(shift, 6.0)
 
     def test_all_parameters_fixed_at_bound(self):
@@ -577,7 +584,8 @@ class TestMaxCenterShift:
         isophote = _EllipseFitter(sample).fit(max_center_shift=1.0)
 
         geometry = isophote.sample.geometry
-        shift = np.hypot(geometry.x0 - DEFAULT_POS, geometry.y0 - DEFAULT_POS)
+        shift = np.hypot(geometry.x_center - DEFAULT_POS,
+                         geometry.y_center - DEFAULT_POS)
         assert_allclose(shift, 1.0)
         assert isophote.stop_code == 0
         assert np.array_equal(geometry._fix, [False, False, True, True])

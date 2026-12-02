@@ -178,8 +178,8 @@ class _NearestNeighborIntegrator(_PixelIntegrator):
         # centers are at integer coordinates, so the nearest pixel is
         # found by rounding.
         angle = phis + self._geometry._orientation_rad
-        x = np.floor(radii * np.cos(angle) + self._geometry.x0 + 0.5)
-        y = np.floor(radii * np.sin(angle) + self._geometry.y0 + 0.5)
+        x = np.floor(radii * np.cos(angle) + self._geometry.x_center + 0.5)
+        y = np.floor(radii * np.sin(angle) + self._geometry.y_center + 0.5)
 
         # Ignore data points outside image boundaries. The floating
         # point coordinates are checked before they are converted to
@@ -209,8 +209,8 @@ class _BiLinearIntegrator(_PixelIntegrator):
 
         # Get image coordinates of the (radius, phi) points.
         angle = phis + self._geometry._orientation_rad
-        x = radii * np.cos(angle) + self._geometry.x0
-        y = radii * np.sin(angle) + self._geometry.y0
+        x = radii * np.cos(angle) + self._geometry.x_center
+        y = radii * np.sin(angle) + self._geometry.y_center
 
         # Use floor so that points before the first pixel center are
         # skipped instead of extrapolated.
@@ -296,8 +296,8 @@ class _AreaIntegrator(_Integrator):
             # inside the angular limits and between the bounding
             # ellipses.
             geometry = self._geometry
-            dx = np.arange(i1, i2) - geometry.x0
-            dy = (np.arange(j1, j2) - geometry.y0)[:, np.newaxis]
+            dx = np.arange(i1, i2) - geometry.x_center
+            dy = (np.arange(j1, j2) - geometry.y_center)[:, np.newaxis]
             rp = np.hypot(dx, dy)
             phip = np.mod(np.arctan2(dy, dx) - geometry._orientation_rad,
                           2.0 * np.pi)

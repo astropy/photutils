@@ -277,8 +277,12 @@ class EllipseGeometry:
 
     Parameters
     ----------
-    x0, y0 : float
+    x_center, y_center : float
         The center pixel coordinate of the ellipse.
+
+        .. deprecated:: 3.2
+            The ``x0`` and ``y0`` keywords are deprecated. Use
+            ``x_center`` and ``y_center`` instead.
 
     sma : float
         The semimajor axis of the ellipse in pixels. It must be finite
@@ -363,8 +367,12 @@ class EllipseGeometry:
 
     Attributes
     ----------
-    x0, y0 : float
+    x_center, y_center : float
         The center pixel coordinate of the ellipse.
+
+    x0, y0 : float
+        .. deprecated:: 3.2
+            Use ``x_center`` and ``y_center`` instead.
 
     sma : float
         The semimajor axis of the ellipse in pixels.
@@ -436,15 +444,16 @@ class EllipseGeometry:
     """
 
     @deprecated_renamed_argument(
-        ['eps', 'astep', 'fix_pa', 'fix_eps'],
-        ['ellipticity', 'step', 'fix_orientation', 'fix_ellipticity'],
+        ['x0', 'y0', 'eps', 'astep', 'fix_pa', 'fix_eps'],
+        ['x_center', 'y_center', 'ellipticity', 'step', 'fix_orientation',
+         'fix_ellipticity'],
         '3.2', until='4.0')
     @deprecated_positional_kwargs(since='3.0', until='4.0', stacklevel=3)
     @_orientation_argument('pa', warn_number=True)
-    def __init__(self, x0, y0, sma, ellipticity, orientation, step=0.1,
-                 linear_growth=False, fix_center=False,
+    def __init__(self, x_center, y_center, sma, ellipticity, orientation,
+                 step=0.1, linear_growth=False, fix_center=False,
                  fix_orientation=False, fix_ellipticity=False):
-        self._initialize(x0, y0, sma, ellipticity,
+        self._initialize(x_center, y_center, sma, ellipticity,
                          _legacy_orientation_rad(orientation), step=step,
                          linear_growth=linear_growth, fix_center=fix_center,
                          fix_orientation=fix_orientation,
@@ -455,8 +464,8 @@ class EllipseGeometry:
         Return the (name, value) pairs of the parameters that are shown
         by the repr and str.
         """
-        names = ('x0', 'y0', 'sma', 'ellipticity', 'orientation', 'step',
-                 'linear_growth', 'fix_center', 'fix_orientation',
+        names = ('x_center', 'y_center', 'sma', 'ellipticity', 'orientation',
+                 'step', 'linear_growth', 'fix_center', 'fix_orientation',
                  'fix_ellipticity')
         return [(name, getattr(self, name)) for name in names]
 
@@ -467,8 +476,8 @@ class EllipseGeometry:
         return _make_str(self, self._repr_params())
 
     @classmethod
-    def _from_radians(cls, x0, y0, sma, ellipticity, orientation,
-                      **kwargs):
+    def _from_radians(cls, x_center, y_center, sma, ellipticity,
+                      orientation, **kwargs):
         """
         Make a geometry with the orientation given as a number in
         radians.
@@ -477,20 +486,21 @@ class EllipseGeometry:
         warning and does not convert the orientation.
         """
         geometry = cls.__new__(cls)
-        geometry._initialize(x0, y0, sma, ellipticity, orientation,
-                             **kwargs)
+        geometry._initialize(x_center, y_center, sma, ellipticity,
+                             orientation, **kwargs)
         return geometry
 
-    def _initialize(self, x0, y0, sma, ellipticity, orientation, *,
-                    step=0.1, linear_growth=False, fix_center=False,
-                    fix_orientation=False, fix_ellipticity=False):
+    def _initialize(self, x_center, y_center, sma, ellipticity,
+                    orientation, *, step=0.1, linear_growth=False,
+                    fix_center=False, fix_orientation=False,
+                    fix_ellipticity=False):
         """
         Set the attributes of a new geometry, with the orientation in
         radians.
         """
         _validate_sma(sma)
-        self.x0 = x0
-        self.y0 = y0
+        self.x_center = x_center
+        self.y_center = y_center
         self.sma = sma
         self.ellipticity = ellipticity
         self._orientation_rad = orientation
@@ -580,6 +590,8 @@ class EllipseGeometry:
         'The radius (pixels) of the ellipse at the initial polar angle.')
 
     # Remove in 4.0
+    x0 = deprecated_attribute('x0', 'x_center', '3.2', until='4.0')
+    y0 = deprecated_attribute('y0', 'y_center', '3.2', until='4.0')
     eps = deprecated_attribute('eps', 'ellipticity', '3.2', until='4.0')
     astep = deprecated_attribute('astep', 'step', '3.2', until='4.0')
 
@@ -630,8 +642,8 @@ class EllipseGeometry:
         Find the center of a galaxy.
 
         If the algorithm is successful, the (x, y) coordinates of this
-        `~photutils.isophote.EllipseGeometry` instance (i.e., the ``x0``
-        and ``y0`` attributes) will be modified.
+        `~photutils.isophote.EllipseGeometry` instance (i.e., the
+        ``x_center`` and ``y_center`` attributes) will be modified.
 
         The isophote fit algorithm requires an initial guess for the
         galaxy center (x, y) coordinates and these coordinates must be
@@ -658,9 +670,10 @@ class EllipseGeometry:
         Notes
         -----
         The centerer function scans an 11x11 window centered on the
-        ``x0`` and ``y0`` coordinates of this instance (truncated to
-        whole pixels). If any of the ``x0`` and ``y0`` coordinates are
-        `None` or outside of the image, the window is centered on the
+        ``x_center`` and ``y_center`` coordinates of this instance
+        (truncated to whole pixels). If any of the ``x_center`` and
+        ``y_center`` coordinates are `None` or outside of the image,
+        the window is centered on the
         center of the input image frame instead, at x = ``shape[1] / 2``
         and y = ``shape[0] / 2``, where ``shape`` is the image shape.
         If the center acquisition is successful, the
@@ -700,8 +713,8 @@ class EllipseGeometry:
         # Check if center coordinates point to somewhere inside the frame.
         # If not, set them to frame center.
         shape = image.shape
-        _x0 = self.x0
-        _y0 = self.y0
+        _x0 = self.x_center
+        _y0 = self.y_center
         if (_x0 is None or _x0 < 0 or _x0 >= shape[1] or _y0 is None
                 or _y0 < 0 or _y0 >= shape[0]):
             _x0 = shape[1] / 2
@@ -727,7 +740,7 @@ class EllipseGeometry:
                 stds = []
                 for radius in _CENTERER_RADII:
                     sample = EllipseSample._from_radians(
-                        image, radius, x0=float(i), y0=float(j),
+                        image, radius, x_center=float(i), y_center=float(j),
                         ellipticity=0.0, orientation=0.0)
                     intensities = sample.extract()[2]
                     if len(intensities) == 0:
@@ -754,12 +767,12 @@ class EllipseGeometry:
 
         # Figure of merit > threshold: update geometry with new coordinates.
         if max_fom > threshold:
-            self.x0 = float(max_i)
-            self.y0 = float(max_j)
+            self.x_center = float(max_i)
+            self.y_center = float(max_j)
 
             if verbose:
-                log.info(f'Found center at x0 = {self.x0:5.1f}, '
-                         f'y0 = {self.y0:5.1f}')
+                log.info(f'Found center at x_center = {self.x_center:5.1f}, '
+                         f'y_center = {self.y_center:5.1f}')
         elif verbose:
             log.info('Result is below the threshold. Keeping the '
                      'original coordinates.')
@@ -860,8 +873,8 @@ class EllipseGeometry:
         vertex_x[2:4] = np.array([r4, r3]) * math.cos(angle2)
         vertex_y[0:2] = np.array([r1, r2]) * math.sin(angle1)
         vertex_y[2:4] = np.array([r4, r3]) * math.sin(angle2)
-        vertex_x += self.x0
-        vertex_y += self.y0
+        vertex_x += self.x_center
+        vertex_y += self.y_center
 
         return vertex_x, vertex_y
 
@@ -931,7 +944,7 @@ class EllipseGeometry:
         --------
         >>> import astropy.units as u
         >>> from photutils.isophote import EllipseGeometry
-        >>> geometry = EllipseGeometry(x0=75, y0=75, sma=20,
+        >>> geometry = EllipseGeometry(x_center=75, y_center=75, sma=20,
         ...                            ellipticity=0.5,
         ...                            orientation=20.0 * u.deg)
         >>> geometry.to_aperture()
@@ -946,7 +959,7 @@ class EllipseGeometry:
                    'smaller than 1')
             raise ValueError(msg)
 
-        return EllipticalAperture((self.x0, self.y0), self.sma,
+        return EllipticalAperture((self.x_center, self.y_center), self.sma,
                                   self.sma * (1.0 - self.ellipticity),
                                   theta=self.orientation)
 
@@ -996,8 +1009,8 @@ class EllipseGeometry:
         return self._to_polar_vectorized(x, y)
 
     def _to_polar_scalar(self, x, y):
-        x1 = x - self.x0
-        y1 = y - self.y0
+        x1 = x - self.x_center
+        y1 = y - self.y_center
 
         radius = x1**2 + y1**2
         if radius > 0.0:
@@ -1025,8 +1038,8 @@ class EllipseGeometry:
 
     def _to_polar_vectorized(self, x, y):
         # Integer coordinates and centers would truncate the radii.
-        x1 = np.atleast_2d(x).astype(float) - self.x0
-        y1 = np.atleast_2d(y).astype(float) - self.y0
+        x1 = np.atleast_2d(x).astype(float) - self.x_center
+        y1 = np.atleast_2d(y).astype(float) - self.y_center
 
         radius = x1**2 + y1**2
         angle = np.ones(radius.shape)

@@ -61,15 +61,15 @@ class TestEllipseGeometry:
         geometry = EllipseGeometry(np.float64(256.0), 255.5, 20.0,
                                    0.25405541098942225, 40.0 * u.deg, step=0.2,
                                    fix_center=True)
-        expected = ('<EllipseGeometry(x0=256.0, y0=255.5, sma=20.0, '
-                    'ellipticity=0.254055, orientation=40.0 deg, step=0.2, '
-                    'linear_growth=False, fix_center=True, '
+        expected = ('<EllipseGeometry(x_center=256.0, y_center=255.5, '
+                    'sma=20.0, ellipticity=0.254055, orientation=40.0 deg, '
+                    'step=0.2, linear_growth=False, fix_center=True, '
                     'fix_orientation=False, fix_ellipticity=False)>')
         assert repr(geometry) == expected
 
         expected = ('<photutils.isophote.geometry.EllipseGeometry>\n'
-                    'x0: 256.0\n'
-                    'y0: 255.5\n'
+                    'x_center: 256.0\n'
+                    'y_center: 255.5\n'
                     'sma: 20.0\n'
                     'ellipticity: 0.254055\n'
                     'orientation: 40.0 deg\n'
@@ -96,7 +96,7 @@ class TestEllipseGeometry:
         assert geometry.fix_center is False
 
     def test_to_aperture(self):
-        geometry = EllipseGeometry(x0=75.0, y0=60.0, sma=20.0,
+        geometry = EllipseGeometry(x_center=75.0, y_center=60.0, sma=20.0,
                                    ellipticity=0.25,
                                    orientation=30.0 * u.deg)
         aperture = geometry.to_aperture()
@@ -108,7 +108,7 @@ class TestEllipseGeometry:
 
     @pytest.mark.parametrize(('sma', 'ellipticity'), [(0.0, 0.2), (20.0, 1.0)])
     def test_to_aperture_invalid(self, sma, ellipticity):
-        geometry = EllipseGeometry(x0=75.0, y0=60.0, sma=sma,
+        geometry = EllipseGeometry(x_center=75.0, y_center=60.0, sma=sma,
                                    ellipticity=ellipticity,
                                    orientation=30.0 * u.deg)
         match = 'positive semimajor axis length and an ellipticity smaller'
@@ -119,8 +119,8 @@ class TestEllipseGeometry:
     def test_invalid_sma(self, sma):
         match = 'sma must be finite and nonnegative'
         with pytest.raises(ValueError, match=match):
-            EllipseGeometry(x0=75.0, y0=60.0, sma=sma, ellipticity=0.2,
-                            orientation=30.0 * u.deg)
+            EllipseGeometry(x_center=75.0, y_center=60.0, sma=sma,
+                            ellipticity=0.2, orientation=30.0 * u.deg)
 
 
 class TestOrientation:
@@ -419,26 +419,27 @@ class TestFindCenter:
     Test ``EllipseGeometry.find_center``.
     """
 
-    @pytest.mark.parametrize(('x0', 'y0'), [(3.0, 50.0), (50.0, 96.0),
-                                            (6.0, 4.0), (96.0, 97.0)])
-    def test_near_edge(self, x0, y0):
+    @pytest.mark.parametrize(('x_center', 'y_center'),
+                             [(3.0, 50.0), (50.0, 96.0), (6.0, 4.0),
+                              (96.0, 97.0)])
+    def test_near_edge(self, x_center, y_center):
         """
         Test find_center for a galaxy near the image edges, where the
         centerer box extends beyond the image.
         """
-        data = make_test_image(nx=100, ny=100, x0=x0, y0=y0, sma=10.0,
-                               noise=1.0, seed=0)
-        geometry = EllipseGeometry(x0, y0, 10.0, 0.2, 0.1 * u.rad)
+        data = make_test_image(nx=100, ny=100, x_center=x_center,
+                               y_center=y_center, sma=10.0, noise=1.0, seed=0)
+        geometry = EllipseGeometry(x_center, y_center, 10.0, 0.2, 0.1 * u.rad)
         geometry.find_center(data, verbose=False)
-        assert abs(geometry.x0 - x0) <= 1
-        assert abs(geometry.y0 - y0) <= 1
+        assert abs(geometry.x_center - x_center) <= 1
+        assert abs(geometry.y_center - y_center) <= 1
 
     def test_nonfinite(self):
         """
         Test that nonfinite values are excluded by find_center.
         """
-        data = make_test_image(nx=100, ny=100, x0=50, y0=50, sma=10.0,
-                               noise=1.0, seed=0)
+        data = make_test_image(nx=100, ny=100, x_center=50, y_center=50,
+                               sma=10.0, noise=1.0, seed=0)
         geometry = EllipseGeometry(52.0, 48.0, 10.0, 0.2, 0.1 * u.rad)
         geometry.find_center(data, verbose=False)
 
@@ -446,71 +447,73 @@ class TestFindCenter:
         data[51, 53] = np.inf
         geometry_nan = EllipseGeometry(52.0, 48.0, 10.0, 0.2, 0.1 * u.rad)
         geometry_nan.find_center(data, verbose=False)
-        assert geometry_nan.x0 == geometry.x0
-        assert geometry_nan.y0 == geometry.y0
+        assert geometry_nan.x_center == geometry.x_center
+        assert geometry_nan.y_center == geometry.y_center
 
     def test_masked(self):
         """
         Test that masked pixels are excluded by find_center.
         """
-        data = make_test_image(nx=100, ny=100, x0=50, y0=50, sma=10.0,
-                               noise=1.0, seed=0)
+        data = make_test_image(nx=100, ny=100, x_center=50, y_center=50,
+                               sma=10.0, noise=1.0, seed=0)
         geometry = EllipseGeometry(52.0, 48.0, 10.0, 0.2, 0.1 * u.rad)
         geometry.find_center(data, verbose=False)
 
         data[46:49, 54:57] = 1.0e4
         geometry_bad = EllipseGeometry(52.0, 48.0, 10.0, 0.2, 0.1 * u.rad)
         geometry_bad.find_center(data, verbose=False)
-        assert (geometry_bad.x0, geometry_bad.y0) != (geometry.x0, geometry.y0)
+        center = (geometry.x_center, geometry.y_center)
+        assert (geometry_bad.x_center, geometry_bad.y_center) != center
 
         mask = np.zeros(data.shape, dtype=bool)
         mask[46:49, 54:57] = True
         geometry_masked = EllipseGeometry(52.0, 48.0, 10.0, 0.2, 0.1 * u.rad)
         geometry_masked.find_center(np.ma.masked_array(data, mask=mask),
                                     verbose=False)
-        assert geometry_masked.x0 == geometry.x0
-        assert geometry_masked.y0 == geometry.y0
+        assert geometry_masked.x_center == geometry.x_center
+        assert geometry_masked.y_center == geometry.y_center
 
     def test_outside_image(self):
         """
         Test that find_center starts from the image center if the initial
         center is outside of the image.
         """
-        data = make_test_image(nx=100, ny=100, x0=50, y0=50, sma=10.0,
-                               noise=1.0, seed=0)
+        data = make_test_image(nx=100, ny=100, x_center=50, y_center=50,
+                               sma=10.0, noise=1.0, seed=0)
         geometry = EllipseGeometry(-20.0, 150.0, 10.0, 0.2, 0.1 * u.rad)
         geometry.find_center(data, verbose=False)
-        assert abs(geometry.x0 - 50) <= 1
-        assert abs(geometry.y0 - 50) <= 1
+        assert abs(geometry.x_center - 50) <= 1
+        assert abs(geometry.y_center - 50) <= 1
 
     def test_below_threshold(self):
         """
         Test that the center is not changed if the figure of merit is below
         the threshold.
         """
-        data = make_test_image(nx=100, ny=100, x0=50, y0=50, sma=10.0,
-                               noise=1.0, seed=0)
+        data = make_test_image(nx=100, ny=100, x_center=50, y_center=50,
+                               sma=10.0, noise=1.0, seed=0)
         geometry = EllipseGeometry(52.0, 48.0, 10.0, 0.2, 0.1 * u.rad)
         with log.log_to_list() as log_list:
             geometry.find_center(data, threshold=1e10)
-        assert geometry.x0 == 52.0
-        assert geometry.y0 == 48.0
+        assert geometry.x_center == 52.0
+        assert geometry.y_center == 48.0
         assert 'below the threshold' in log_list[0].msg
 
-    @pytest.mark.parametrize(('x0', 'y0'), [(50.0, 50.0), (50.4, 50.4),
-                                            (49.6, 50.3), (50.3, 49.6),
-                                            (49.7, 49.8)])
-    def test_nearest_pixel(self, x0, y0):
+    @pytest.mark.parametrize(('x_center', 'y_center'),
+                             [(50.0, 50.0), (50.4, 50.4), (49.6, 50.3),
+                              (50.3, 49.6), (49.7, 49.8)])
+    def test_nearest_pixel(self, x_center, y_center):
         """
         Test that find_center returns the pixel nearest to the center of
         a symmetric source.
         """
         yy, xx = np.mgrid[0:101, 0:101]
-        data = Gaussian2D(100.0, x0, y0, 6.0, 5.0, theta=0.4)(xx, yy)
+        model = Gaussian2D(100.0, x_center, y_center, 6.0, 5.0, theta=0.4)
+        data = model(xx, yy)
         geometry = EllipseGeometry(53.0, 47.0, 10.0, 0.2, 0.1 * u.rad)
         geometry.find_center(data, verbose=False)
-        assert geometry.x0 == round(x0)
-        assert geometry.y0 == round(y0)
+        assert geometry.x_center == round(x_center)
+        assert geometry.y_center == round(y_center)
 
     def test_noise(self):
         """
@@ -522,8 +525,8 @@ class TestFindCenter:
         geometry = EllipseGeometry(50.0, 50.0, 10.0, 0.2, 0.1 * u.rad)
         with log.log_to_list() as log_list:
             geometry.find_center(data)
-        assert geometry.x0 == 50.0
-        assert geometry.y0 == 50.0
+        assert geometry.x_center == 50.0
+        assert geometry.y_center == 50.0
         assert 'below the threshold' in log_list[0].msg
 
     def test_no_valid_data(self):
@@ -535,8 +538,8 @@ class TestFindCenter:
         data = np.full((101, 101), np.nan)
         geometry = EllipseGeometry(52.0, 48.0, 10.0, 0.2, 0.1 * u.rad)
         geometry.find_center(data, verbose=False)
-        assert geometry.x0 == 52.0
-        assert geometry.y0 == 48.0
+        assert geometry.x_center == 52.0
+        assert geometry.y_center == 48.0
 
     def test_flipped(self):
         """
@@ -553,13 +556,13 @@ class TestFindCenter:
                                  stddev=20.0, seed=9)
         geometry = EllipseGeometry(50.0, 50.0, 10.0, 0.2, 0.1 * u.rad)
         geometry.find_center(data, verbose=False)
-        assert abs(geometry.x0 - 50) <= 2
-        assert abs(geometry.y0 - 50) <= 2
+        assert abs(geometry.x_center - 50) <= 2
+        assert abs(geometry.y_center - 50) <= 2
 
         geometry_flipped = EllipseGeometry(50.0, 50.0, 10.0, 0.2, 0.1 * u.rad)
         geometry_flipped.find_center(data[::-1, ::-1], verbose=False)
-        assert abs(geometry_flipped.x0 - (100 - geometry.x0)) <= 1
-        assert abs(geometry_flipped.y0 - (100 - geometry.y0)) <= 1
+        assert abs(geometry_flipped.x_center - (100 - geometry.x_center)) <= 1
+        assert abs(geometry_flipped.y_center - (100 - geometry.y_center)) <= 1
 
     def test_flat_image(self):
         """
@@ -568,8 +571,8 @@ class TestFindCenter:
         """
         geometry = EllipseGeometry(52.0, 48.0, 10.0, 0.2, 0.1 * u.rad)
         geometry.find_center(np.ones((101, 101)), verbose=False)
-        assert geometry.x0 == 52.0
-        assert geometry.y0 == 48.0
+        assert geometry.x_center == 52.0
+        assert geometry.y_center == 48.0
 
     def test_negative_threshold(self):
         """
@@ -579,5 +582,5 @@ class TestFindCenter:
         geometry = EllipseGeometry(52.0, 48.0, 10.0, 0.2, 0.1 * u.rad)
         geometry.find_center(np.ones((101, 101)), threshold=-1.0,
                              verbose=False)
-        assert geometry.x0 == 52.0
-        assert geometry.y0 == 48.0
+        assert geometry.x_center == 52.0
+        assert geometry.y_center == 48.0

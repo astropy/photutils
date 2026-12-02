@@ -60,14 +60,14 @@ def make_geometry_table():
         A table of four isophote geometries.
     """
     return QTable({'sma': [0.0, 2.0, 4.0, 8.0],
-                   'x0': [50.0, 50.1, 50.2, 50.3],
-                   'y0': [40.0, 40.1, 40.2, 40.3],
+                   'x_center': [50.0, 50.1, 50.2, 50.3],
+                   'y_center': [40.0, 40.1, 40.2, 40.3],
                    'ellipticity': [0.0, 0.1, 0.2, 0.3],
                    'orientation': [0.0, 10.0, 20.0, 30.0] * u.deg,
                    'orientation_err': [np.nan, 1.0, 1.0, 1.0] * u.deg})
 
 
-def make_test_image(*, nx=512, ny=512, x0=None, y0=None,
+def make_test_image(*, nx=512, ny=512, x_center=None, y_center=None,
                     background=100.0, noise=1.0e-6, i0=100.0, sma=40.0,
                     eps=0.2, pa=0.0, seed=None):
     """
@@ -78,7 +78,7 @@ def make_test_image(*, nx=512, ny=512, x0=None, y0=None,
     nx, ny : int, optional
         The image size.
 
-    x0, y0 : float, optional
+    x_center, y_center : float, optional
         The center position. A coordinate that is `None` (the default)
         is set to the image center.
 
@@ -109,8 +109,8 @@ def make_test_image(*, nx=512, ny=512, x0=None, y0=None,
     data : 2D `~numpy.ndarray`
         The resulting simulated image.
     """
-    xcen = nx / 2 if x0 is None else x0
-    ycen = ny / 2 if y0 is None else y0
+    xcen = nx / 2 if x_center is None else x_center
+    ycen = ny / 2 if y_center is None else y_center
 
     g = EllipseGeometry(xcen, ycen, sma, eps, pa * u.rad, step=0.1,
                         linear_growth=False)

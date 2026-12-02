@@ -82,9 +82,9 @@ class Ellipse:
         `~photutils.isophote.EllipseGeometry` instance is created
         with a semimajor axis length of 10 pixels, an ellipticity of
         0.2, and an orientation of 0 degrees. Its center is the
-        center of the image, ``x0 = (nx - 1) / 2`` and
-        ``y0 = (ny - 1) / 2``, where ``ny`` and ``nx`` are the image
-        dimensions.
+        center of the image, ``x_center = (nx - 1) / 2`` and
+        ``y_center = (ny - 1) / 2``, where ``ny`` and ``nx`` are the
+        image dimensions.
 
     threshold : float, optional
         This keyword has no effect.
@@ -1156,7 +1156,8 @@ class Ellipse:
 
         # The center shift is measured from the input geometry, which
         # fitting does not modify (each sample uses a copy).
-        reference_center = (self._geometry.x0, self._geometry.y0)
+        reference_center = (self._geometry.x_center,
+                            self._geometry.y_center)
         return fitter.fit(convergence=convergence, miniters=miniters,
                           maxiters=maxiters,
                           min_valid_fraction=min_valid_fraction,

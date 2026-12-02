@@ -170,8 +170,8 @@ class TestMakeModelImage:
         central = isolist[0]
         assert central.sma == 0
         model = isolist.make_model_image(data.shape)
-        yc = int(np.floor(central.y0 + 0.5))
-        xc = int(np.floor(central.x0 + 0.5))
+        yc = int(np.floor(central.y_center + 0.5))
+        xc = int(np.floor(central.x_center + 0.5))
         assert model[yc, xc] == central.intensity
 
         # Without the central pixel isophote, the model is interpolated.
@@ -276,16 +276,16 @@ class TestModelHarmonics:
         """
         Test that high harmonics are included in make_model_image.
         """
-        x0 = y0 = 50
+        x_center = y_center = 50
         xsig = 10
         ysig = 5
         eps = ysig / xsig
         theta = np.deg2rad(41)
-        m = Gaussian2D(100, x0, y0, xsig, ysig, theta)
+        m = Gaussian2D(100, x_center, y_center, xsig, ysig, theta)
         yy, xx = np.mgrid[:101, :101]
         data = m(xx, yy)
-        yy -= y0
-        xx -= x0
+        yy -= y_center
+        xx -= x_center
         dt = np.arctan2(yy, xx) - np.deg2rad(10)
         harm = (0.1 * np.sin(3 * dt)
                 + 0.1 * np.cos(3 * dt)
@@ -294,7 +294,8 @@ class TestModelHarmonics:
         harm -= np.min(harm)
         data += 5 * harm
 
-        geometry = EllipseGeometry(x0=x0, y0=y0, sma=30, ellipticity=eps,
+        geometry = EllipseGeometry(x_center=x_center, y_center=y_center,
+                                   sma=30, ellipticity=eps,
                                    orientation=theta * u.rad)
         ellipse = Ellipse(data, geometry=geometry)
         isolist = ellipse.fit_image(fix_center=True, fix_ellipticity=True)
@@ -363,8 +364,8 @@ class TestModelHarmonics:
         Test that the high harmonics require the gradients, which a table
         without a gradient column does not have.
         """
-        names = ['sma', 'x0', 'y0', 'ellipticity', 'orientation', 'intensity',
-                 'a3', 'b3', 'a4', 'b4']
+        names = ['sma', 'x_center', 'y_center', 'ellipticity', 'orientation',
+                 'intensity', 'a3', 'b3', 'a4', 'b4']
         loaded = IsophoteList.from_table(isolist.to_table(columns=names))
         assert_allclose(loaded.make_model_image(galaxy_image.shape),
                         isolist.make_model_image(galaxy_image.shape),
@@ -384,11 +385,11 @@ class TestBuildEllipseModelC:
         Test that build_ellipse_model_c is thread-safe by running it in
         multiple threads and checking that the results are consistent.
         """
-        sma, intens, eps, pa, x0, y0 = _model_arrays(64)
+        sma, intens, eps, pa, x_center, y_center = _model_arrays(64)
 
         def fn():
-            return build_ellipse_model_c(100, 100, sma, intens, eps, pa, x0,
-                                         y0)
+            return build_ellipse_model_c(100, 100, sma, intens, eps, pa,
+                                         x_center, y_center)
 
         expected = fn()
         n_threads = 8
@@ -408,19 +409,21 @@ class TestBuildEllipseModelC:
         Test that build_ellipse_model_c skips an isophote whose center
         coordinates are nonfinite or too large to be pixel indices.
         """
-        sma, intens, eps, pa, x0, y0 = _model_arrays(16)
+        sma, intens, eps, pa, x_center, y_center = _model_arrays(16)
 
         # The reference isophote lies outside of the image.
-        x0[8] = -1000.0
-        expected = build_ellipse_model_c(100, 100, sma, intens, eps, pa, x0,
-                                         y0)
+        x_center[8] = -1000.0
+        expected = build_ellipse_model_c(100, 100, sma, intens, eps, pa,
+                                         x_center, y_center)
 
-        x0[8] = value
-        result = build_ellipse_model_c(100, 100, sma, intens, eps, pa, x0, y0)
+        x_center[8] = value
+        result = build_ellipse_model_c(100, 100, sma, intens, eps, pa,
+                                       x_center, y_center)
         assert_array_equal(result[0], expected[0])
         assert_array_equal(result[1], expected[1])
 
-        result = build_ellipse_model_c(100, 100, sma, intens, eps, pa, y0, x0)
+        result = build_ellipse_model_c(100, 100, sma, intens, eps, pa,
+                                       y_center, x_center)
         assert np.all(np.isfinite(result[0]))
         assert np.all(np.isfinite(result[1]))
 

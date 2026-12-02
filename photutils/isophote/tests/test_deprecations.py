@@ -62,8 +62,8 @@ def _make_geometry():
     """
     Return a geometry centered on the galaxy of the small image.
     """
-    return EllipseGeometry(x0=64.0, y0=64.0, sma=10.0, ellipticity=0.2,
-                           orientation=(np.pi / 2) * u.rad)
+    return EllipseGeometry(x_center=64.0, y_center=64.0, sma=10.0,
+                           ellipticity=0.2, orientation=(np.pi / 2) * u.rad)
 
 
 def _assert_attributed(func, *, n_warnings, match=()):
@@ -90,18 +90,19 @@ FIXED_PARAMETERS_MESSAGE = "'fixed_parameters' was deprecated in version 3.2"
 
 # The renamed keywords of each callable, as {old name: new name}, and
 # base keywords that use the new names
-GEOMETRY_KWARGS = {'x0': 64.0, 'y0': 64.0, 'sma': 10.0,
+GEOMETRY_KWARGS = {'x_center': 64.0, 'y_center': 64.0, 'sma': 10.0,
                    'ellipticity': 0.2, 'orientation': 0.5 * u.rad,
                    'step': 0.1,
                    'fix_orientation': False, 'fix_ellipticity': False}
-GEOMETRY_RENAMES = {'eps': 'ellipticity', 'pa': 'orientation',
+GEOMETRY_RENAMES = {'x0': 'x_center', 'y0': 'y_center',
+                    'eps': 'ellipticity', 'pa': 'orientation',
                     'astep': 'step', 'fix_pa': 'fix_orientation',
                     'fix_eps': 'fix_ellipticity'}
 
-SAMPLE_KWARGS = {'x0': 64.0, 'y0': 64.0, 'step': 0.1, 'ellipticity': 0.2,
-                 'orientation': 0.5 * u.rad,
+SAMPLE_KWARGS = {'x_center': 64.0, 'y_center': 64.0, 'step': 0.1,
+                 'ellipticity': 0.2, 'orientation': 0.5 * u.rad,
                  'integration_mode': 'bilinear'}
-SAMPLE_RENAMES = {'astep': 'step',
+SAMPLE_RENAMES = {'x0': 'x_center', 'y0': 'y_center', 'astep': 'step',
                   'eps': 'ellipticity', 'position_angle': 'orientation',
                   'integrmode': 'integration_mode'}
 
@@ -179,7 +180,7 @@ def _isophote_list_values(isolist):
     Return the values that tell whether two isophote lists differ.
     """
     return [isolist.sma, isolist.intensity, isolist.ellipticity,
-            isolist.orientation.value, isolist.x0, isolist.y0,
+            isolist.orientation.value, isolist.x_center, isolist.y_center,
             isolist.n_iter, isolist.stop_code]
 
 
@@ -200,8 +201,8 @@ def _isophotes_equal(isophote1, isophote2):
     """
     values1, values2 = (
         np.array([isophote.sma, isophote.intensity, isophote.ellipticity,
-                  isophote.orientation.value, isophote.x0, isophote.y0,
-                  isophote.n_iter, isophote.stop_code])
+                  isophote.orientation.value, isophote.x_center,
+                  isophote.y_center, isophote.n_iter, isophote.stop_code])
         for isophote in (isophote1, isophote2))
     return np.array_equal(values1, values2, equal_nan=True)
 
@@ -223,7 +224,8 @@ RENAMED = {'intens': 'intensity', 'int_err': 'intensity_err',
            'eps': 'ellipticity', 'ellip_err': 'ellipticity_err',
            'grad': 'gradient', 'pix_stddev': 'pixel_stddev',
            'sarea': 'sector_area', 'n_flag': 'n_flagged',
-           'nflag': 'n_flagged'}
+           'nflag': 'n_flagged', 'x0': 'x_center', 'y0': 'y_center',
+           'x0_err': 'x_center_err', 'y0_err': 'y_center_err'}
 
 
 # The deprecated Isophote attribute names that were plain instance
@@ -236,6 +238,8 @@ SETTABLE_RENAMED = {
     'sarea': ('sector_area', '3.2'),
     'n_flag': ('n_flagged', '3.2'),
     'ellip_err': ('ellipticity_err', '3.2'),
+    'x0_err': ('x_center_err', '3.2'),
+    'y0_err': ('y_center_err', '3.2'),
     'tflux_e': ('total_flux_ellipse', '3.2'),
     'tflux_c': ('total_flux_circle', '3.2'),
     'npix_e': ('n_pixels_ellipse', '3.2'),
@@ -446,6 +450,18 @@ class TestEllipseGeometry:
             geometry.astep = 0.2
         assert geometry.step == 0.2
 
+    @pytest.mark.parametrize(('old', 'new'),
+                             [('x0', 'x_center'), ('y0', 'y_center')])
+    def test_center_attributes(self, old, new):
+        geometry = EllipseGeometry(50.0, 60.0, 10.0, 0.3, 0.5 * u.rad)
+        match = f"'{old}' attribute was deprecated in version 3.2"
+        with pytest.warns(PhotutilsDeprecationWarning, match=match):
+            assert getattr(geometry, old) == getattr(geometry, new)
+        with pytest.warns(PhotutilsDeprecationWarning, match=match):
+            setattr(geometry, old, 55.0)
+        assert getattr(geometry, new) == 55.0
+        assert old not in vars(geometry)
+
     @pytest.mark.parametrize(('old', 'new', 'value'),
                              [('astep', 'step', 0.2),
                               ('fix_pa', 'fix_orientation', True),
@@ -551,7 +567,8 @@ class TestEllipseSample:
     def test_positional(self, data):
         _assert_attributed(lambda: EllipseSample(data, 10.0, 64.0, 64.0),
                            n_warnings=1,
-                           match=["'x0' and 'y0' positionally to '__init__'"])
+                           match=[("'x_center' and 'y_center' "
+                                   "positionally to '__init__'")])
 
     def test_positional_and_old_keyword(self, data):
         _assert_attributed(
@@ -578,7 +595,8 @@ class TestEllipseSample:
 
     def test_keywords_no_warning(self, data):
         records, _ = record_deprecation_warnings(
-            lambda: EllipseSample(data, 10.0, x0=64.0, y0=64.0).update())
+            lambda: EllipseSample(data, 10.0, x_center=64.0,
+                                  y_center=64.0).update())
         assert records == []
 
     def test_values_attribute(self, galaxy_image):
@@ -594,7 +612,9 @@ class TestEllipseSample:
         assert_array_equal(sample.intensities, first)
 
     @pytest.mark.parametrize(('old', 'new', 'value'),
-                             [('astep', 'step', 0.2),
+                             [('x0', 'x_center', 250.0),
+                              ('y0', 'y_center', 250.0),
+                              ('astep', 'step', 0.2),
                               ('eps', 'ellipticity', 0.3),
                               ('position_angle', 'orientation', 0.5 * u.rad),
                               ('integrmode', 'integration_mode', 'mean')])
@@ -842,8 +862,8 @@ class TestEllipse:
             ellipse.set_threshold(0.1)
 
         # The object centerer is not run.
-        assert geometry.x0 == 250.0
-        assert geometry.y0 == 260.0
+        assert geometry.x_center == 250.0
+        assert geometry.y_center == 260.0
 
     @pytest.mark.parametrize(('old', 'new'), FIT_IMAGE_RENAMES.items())
     def test_fit_image_old_keyword_result(self, galaxy_image, old, new):
@@ -1220,6 +1240,23 @@ class TestIsophoteList:
         assert_allclose(result.orientation.to_value(u.deg),
                         galaxy_isolist.orientation.to_value(u.deg))
 
+    def test_center_table_columns(self, galaxy_isolist):
+        with pytest.warns(PhotutilsDeprecationWarning) as record:
+            tbl = galaxy_isolist.to_table(columns=['sma', 'x0', 'y0_err'])
+        assert len(record) == 2
+        assert "'x0' attribute" in str(record[0].message)
+        assert "'y0_err' attribute" in str(record[1].message)
+        assert tbl.colnames == ['sma', 'x_center', 'y_center_err']
+
+        tbl = QTable(galaxy_isolist.to_table())
+        tbl.rename_column('x_center', 'x0')
+        tbl.rename_column('y_center', 'y0')
+        with pytest.warns(PhotutilsDeprecationWarning) as record:
+            result = IsophoteList.from_table(tbl)
+        assert len(record) == 2
+        assert_array_equal(result.x_center, galaxy_isolist.x_center)
+        assert_array_equal(result.y_center, galaxy_isolist.y_center)
+
     def test_from_table_invalid_value_old_name(self):
         tbl = make_geometry_table()
         tbl.rename_column('ellipticity', 'eps')
@@ -1287,7 +1324,7 @@ class TestIsophote:
         assert_allclose(iso.orientation_err.to_value(u.deg), 45.0)
         assert 'pa_err' not in vars(iso)
 
-        for name in ('pa', 'eps'):
+        for name in ('pa', 'eps', 'x0', 'y0'):
             with pytest.raises(AttributeError):
                 setattr(iso, name, 0.5)
             assert name not in vars(iso)

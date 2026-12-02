@@ -261,13 +261,18 @@ class EllipseSample:
         The semimajor axis length in pixels. It must be finite and
         nonnegative.
 
-    x0, y0 : float, optional
+    x_center, y_center : float, optional
         The (x, y) coordinate of the ellipse center. The coordinates
         must be finite. A coordinate that is `None` (the default) is
         set to half the image size along that axis, i.e.,
-        ``image.shape[1] / 2`` for ``x0`` and ``image.shape[0] / 2``
-        for ``y0``. This is half a pixel larger than the image center
-        in the pixel-center convention, ``(n - 1) / 2``.
+        ``image.shape[1] / 2`` for ``x_center`` and
+        ``image.shape[0] / 2`` for ``y_center``. This is half a pixel
+        larger than the image center in the pixel-center convention,
+        ``(n - 1) / 2``.
+
+        .. deprecated:: 3.2
+            The ``x0`` and ``y0`` keywords are deprecated. Use
+            ``x_center`` and ``y_center`` instead.
 
     step : float, optional
         The step value for growing/shrinking the semimajor axis. It can
@@ -332,9 +337,9 @@ class EllipseSample:
     geometry : `~photutils.isophote.EllipseGeometry` or `None`, optional
         The geometry that describes the ellipse. If input, a copy of it
         is used with its semimajor axis length set to ``sma``, and the
-        ``x0``, ``y0``, ``step``, ``ellipticity``, ``orientation``, and
-        ``linear_growth`` keywords are ignored. The input geometry is
-        not modified. The default is `None`.
+        ``x_center``, ``y_center``, ``step``, ``ellipticity``,
+        ``orientation``, and ``linear_growth`` keywords are ignored. The
+        input geometry is not modified. The default is `None`.
 
     sigma_clip : `~astropy.stats.SigmaClip` or `None`, optional
         A `~astropy.stats.SigmaClip` object that defines the sigma
@@ -479,15 +484,18 @@ class EllipseSample:
     """
 
     @deprecated_renamed_argument(
-        ['astep', 'eps', 'integrmode', 'sclip', 'n_clip', 'nclip'],
-        ['step', 'ellipticity', 'integration_mode', None, None, None],
-        ['3.2', '3.2', '3.2', '3.2', '3.2', '3.0'], until='4.0',
-        alternative=[None, None, None, 'sigma_clip', 'sigma_clip',
-                     'sigma_clip'])
+        ['x0', 'y0', 'astep', 'eps', 'integrmode', 'sclip', 'n_clip',
+         'nclip'],
+        ['x_center', 'y_center', 'step', 'ellipticity', 'integration_mode',
+         None, None, None],
+        ['3.2', '3.2', '3.2', '3.2', '3.2', '3.2', '3.2', '3.0'],
+        until='4.0',
+        alternative=[None, None, None, None, None, 'sigma_clip',
+                     'sigma_clip', 'sigma_clip'])
     @deprecated_positional_kwargs(since='3.0', until='4.0', stacklevel=3)
     @_orientation_argument('position_angle', warn_number=False)
-    def __init__(self, image, sma, x0=None, y0=None, step=0.1,
-                 ellipticity=0.2, orientation=0 * u.deg, sclip=None,
+    def __init__(self, image, sma, x_center=None, y_center=None,
+                 step=0.1, ellipticity=0.2, orientation=0 * u.deg, sclip=None,
                  n_clip=None, linear_growth=False,
                  integration_mode='bilinear', geometry=None, *,
                  sigma_clip=None, nclip=None):
@@ -496,9 +504,9 @@ class EllipseSample:
             orientation = _legacy_orientation_rad(orientation)
         sigma_clip = _legacy_sigma_clip(sigma_clip, sclip=sclip,
                                         n_clip=n_clip, nclip=nclip)
-        self._initialize(image, sma, x0=x0, y0=y0, step=step,
-                         ellipticity=ellipticity, orientation=orientation,
-                         sigma_clip=sigma_clip,
+        self._initialize(image, sma, x_center=x_center, y_center=y_center,
+                         step=step, ellipticity=ellipticity,
+                         orientation=orientation, sigma_clip=sigma_clip,
                          linear_growth=linear_growth,
                          integration_mode=integration_mode,
                          geometry=geometry)
@@ -516,10 +524,10 @@ class EllipseSample:
         sample._initialize(image, sma, **kwargs)
         return sample
 
-    def _initialize(self, image, sma, *, x0=None, y0=None, step=0.1,
-                    ellipticity=0.2, orientation=0.0, sigma_clip=None,
-                    linear_growth=False, integration_mode='bilinear',
-                    geometry=None):
+    def _initialize(self, image, sma, *, x_center=None, y_center=None,
+                    step=0.1, ellipticity=0.2, orientation=0.0,
+                    sigma_clip=None, linear_growth=False,
+                    integration_mode='bilinear', geometry=None):
         """
         Set the attributes of a new sample, with the orientation in
         radians.
@@ -543,8 +551,8 @@ class EllipseSample:
         else:
             # A center coordinate that was not specified is assumed to
             # be roughly coincident with the image center.
-            _x0 = image.shape[1] / 2 if x0 is None else x0
-            _y0 = image.shape[0] / 2 if y0 is None else y0
+            _x0 = image.shape[1] / 2 if x_center is None else x_center
+            _y0 = image.shape[0] / 2 if y_center is None else y_center
 
             self.geometry = EllipseGeometry._from_radians(
                 _x0, _y0, sma, ellipticity, orientation, step=step,
@@ -646,8 +654,8 @@ class EllipseSample:
         by the repr and str.
         """
         geometry = self.geometry
-        names = ('sma', 'x0', 'y0', 'ellipticity', 'orientation', 'step',
-                 'linear_growth')
+        names = ('sma', 'x_center', 'y_center', 'ellipticity', 'orientation',
+                 'step', 'linear_growth')
         params = [(name, getattr(geometry, name)) for name in names]
         params.append(('integration_mode', self.integration_mode))
         params.append(('sigma_clip', self.sigma_clip))
@@ -703,9 +711,10 @@ class EllipseSample:
             msg = ('The ellipticity must be less than 1, got '
                    f'{geometry.ellipticity}')
             raise ValueError(msg)
-        if not (np.isfinite(geometry.x0) and np.isfinite(geometry.y0)):
+        if not (np.isfinite(geometry.x_center)
+                and np.isfinite(geometry.y_center)):
             msg = ('The center of the ellipse must be finite, got '
-                   f'({geometry.x0}, {geometry.y0})')
+                   f'({geometry.x_center}, {geometry.y_center})')
             raise ValueError(msg)
 
         s = self._extract()
@@ -823,7 +832,7 @@ class EllipseSample:
         return angles[keep], radii[keep], intensities[keep]
 
     def _extract_center(self):
-        # The central pixel is a single bilinear sample at (x0, y0).
+        # The central pixel is a single bilinear sample at the center.
         angles = []
         radii = []
         intensities = []
@@ -1001,8 +1010,8 @@ class EllipseSample:
         # are false. It is kept, and the fitter stops on it.
         return True
 
-    def _make_sample(self, *, sma=None, x0=None, y0=None, ellipticity=None,
-                     orientation=None):
+    def _make_sample(self, *, sma=None, x_center=None, y_center=None,
+                     ellipticity=None, orientation=None):
         """
         Make a new sample of the same image, with the same settings and
         with the given ellipse parameters changed.
@@ -1013,8 +1022,8 @@ class EllipseSample:
         geometry = self.geometry
         return EllipseSample._from_radians(
             self.image, geometry.sma if sma is None else sma,
-            x0=geometry.x0 if x0 is None else x0,
-            y0=geometry.y0 if y0 is None else y0,
+            x_center=geometry.x_center if x_center is None else x_center,
+            y_center=geometry.y_center if y_center is None else y_center,
             step=geometry.step, sigma_clip=self.sigma_clip,
             ellipticity=(geometry.ellipticity if ellipticity is None
                          else ellipticity),
@@ -1070,6 +1079,6 @@ class EllipseSample:
         angles = self.angles
         radii = self.radii
         orientation = self.geometry._orientation_rad
-        x = radii * np.cos(angles + orientation) + self.geometry.x0
-        y = radii * np.sin(angles + orientation) + self.geometry.y0
+        x = radii * np.cos(angles + orientation) + self.geometry.x_center
+        y = radii * np.sin(angles + orientation) + self.geometry.y_center
         return x, y

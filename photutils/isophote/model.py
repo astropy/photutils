@@ -73,9 +73,9 @@ def _make_model_image(isolist, shape, *, fill_value, high_harmonics,
     pa_array = LSQUnivariateSpline(
         isolist.sma, pa_unwrapped, nodes)(finely_spaced_sma)
     x0_array = LSQUnivariateSpline(
-        isolist.sma, isolist.x0, nodes)(finely_spaced_sma)
+        isolist.sma, isolist.x_center, nodes)(finely_spaced_sma)
     y0_array = LSQUnivariateSpline(
-        isolist.sma, isolist.y0, nodes)(finely_spaced_sma)
+        isolist.sma, isolist.y_center, nodes)(finely_spaced_sma)
     if high_harmonics:
         if not np.all(np.isfinite(isolist.gradient)):
             msg = ("The isophotes must have a finite 'gradient' to add the "
@@ -152,8 +152,8 @@ def _make_model_image(isolist, shape, *, fill_value, high_harmonics,
     # out a peaked center.
     central = isolist[0]
     if central.sma == 0:
-        xc = int(np.floor(central.x0 + 0.5))
-        yc = int(np.floor(central.y0 + 0.5))
+        xc = int(np.floor(central.x_center + 0.5))
+        yc = int(np.floor(central.y_center + 0.5))
         if 0 <= yc < shape[0] and 0 <= xc < shape[1]:
             result[yc, xc] = central.intensity
 

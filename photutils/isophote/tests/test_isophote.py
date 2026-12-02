@@ -51,7 +51,8 @@ def isophote_lists(request, galaxy_image):
     cls.isolist_sma200 = _build_isophote_list(galaxy_image, 200.0)
 
     # A small fitted image
-    data = make_test_image(nx=55, ny=55, x0=27, y0=27, sma=10.0, seed=1)
+    data = make_test_image(nx=55, ny=55, x_center=27, y_center=27, sma=10.0,
+                           seed=1)
     geometry = EllipseGeometry(27, 27, 5, 0.2, 0 * u.rad)
     cls.small_isolist = Ellipse(data, geometry=geometry).fit_image(
         max_sma=27)
@@ -132,7 +133,7 @@ class TestIsophote:
         Test the fluxes of an isophote whose enclosing box at the image
         corner is too small to integrate.
         """
-        sample = EllipseSample(galaxy_image, 0.2, x0=0.0, y0=0.0)
+        sample = EllipseSample(galaxy_image, 0.2, x_center=0.0, y_center=0.0)
         sample._update(fixed_parameters=DEFAULT_FIX)
         isophote = Isophote(sample, 0, valid=True, stop_code=0)
         assert sample.n_valid > 0
@@ -148,8 +149,9 @@ class TestIsophote:
         """
         data = np.ones((51, 51))
         npix = []
-        for x0 in (25, 25.0):
-            geometry = EllipseGeometry(x0, x0, 10.0, 0.3, 0.5 * u.rad)
+        for x_center in (25, 25.0):
+            geometry = EllipseGeometry(x_center, x_center, 10.0, 0.3,
+                                       0.5 * u.rad)
             sample = EllipseSample(data, 10.0, geometry=geometry)
             sample.update()
             isophote = Isophote(sample, 1, valid=True, stop_code=0)
@@ -170,9 +172,9 @@ class TestIsophote:
         assert iso.a3 == 0.0
 
         # The errors are not defined for a single pixel.
-        for name in ('intensity_err', 'x0_err', 'y0_err', 'ellipticity_err',
-                     'orientation_err', 'a3_err', 'b3_err', 'a4_err',
-                     'b4_err'):
+        for name in ('intensity_err', 'x_center_err', 'y_center_err',
+                     'ellipticity_err', 'orientation_err', 'a3_err', 'b3_err',
+                     'a4_err', 'b4_err'):
             assert np.isnan(getattr(iso, name))
 
     def test_repr(self, galaxy_image):
@@ -190,7 +192,8 @@ class TestIsophote:
                     f'intensity={iso.intensity:.6g}, '
                     f'ellipticity={iso.ellipticity:.6g}, '
                     f'orientation={iso.orientation.value:.6g} deg, '
-                    f'x0={iso.x0:.6g}, y0={iso.y0:.6g}, '
+                    f'x_center={iso.x_center:.6g}, '
+                    f'y_center={iso.y_center:.6g}, '
                     f'stop_code={iso.stop_code})>')
         assert repr(iso) == expected
         assert str(iso) == str(iso.to_table())
@@ -315,7 +318,7 @@ class TestIsophoteErrors:
         # The first and second harmonic fit has 5 coefficients. The third
         # and fourth harmonics are fit to its residuals.
         assert np.isnan(isophote.a3) == (n_data <= 5)
-        assert np.isnan(isophote.x0_err) == (n_data <= 5)
+        assert np.isnan(isophote.x_center_err) == (n_data <= 5)
 
     @pytest.mark.parametrize('width', [0.22, 0.3])
     def test_few_points(self, width, galaxy_image):
@@ -334,7 +337,7 @@ class TestIsophoteErrors:
         sample._update(fixed_parameters=DEFAULT_FIX)
         isophote = Isophote(sample, 1, valid=False, stop_code=3)
         assert 0 < isophote.n_data <= 5
-        assert np.isnan(isophote.x0_err)
+        assert np.isnan(isophote.x_center_err)
         assert np.isnan(isophote.ellipticity_err)
         assert np.isnan(isophote.a3)
         assert np.isnan(isophote.a4_err)
@@ -379,7 +382,7 @@ class TestIsophoteErrors:
         for name in ('a3', 'b3', 'a4', 'b4', 'a3_err', 'b3_err', 'a4_err',
                      'b4_err'):
             assert np.isnan(getattr(isophote, name))
-        assert np.isfinite(isophote.x0_err)
+        assert np.isfinite(isophote.x_center_err)
 
     def test_unfitted_geometry_errors(self, galaxy_image):
         """
@@ -393,7 +396,8 @@ class TestIsophoteErrors:
         assert np.any(fitted)
         assert np.any(unfitted)
 
-        for name in ('x0_err', 'y0_err', 'ellipticity_err', 'orientation_err'):
+        for name in ('x_center_err', 'y_center_err', 'ellipticity_err',
+                     'orientation_err'):
             values = getattr(isolist, name)
             assert np.all(np.isfinite(values[fitted]))
             assert np.all(np.isnan(values[unfitted]))
@@ -559,9 +563,10 @@ class TestIsophoteList:
         assert result[-1].sma > result[0].sma
 
     @pytest.mark.parametrize('name', ['intensity_err', 'ellipticity_err',
-                                      'orientation_err', 'x0_err', 'y0_err',
-                                      'gradient_err', 'gradient_rel_err',
-                                      'a3_err', 'b3_err', 'a4_err', 'b4_err'])
+                                      'orientation_err', 'x_center_err',
+                                      'y_center_err', 'gradient_err',
+                                      'gradient_rel_err', 'a3_err', 'b3_err',
+                                      'a4_err', 'b4_err'])
     def test_error_properties(self, name):
         isolist = self.isolist_sma10
         values = getattr(isolist, name)
@@ -583,7 +588,7 @@ class TestIsophoteList:
 
         x, y = isophote.sampled_coordinates()
         assert len(x) == len(y) == isophote.n_data
-        radius = np.hypot(x - isophote.x0, y - isophote.y0)
+        radius = np.hypot(x - isophote.x_center, y - isophote.y_center)
         assert_allclose(radius, isophote.sample.radii)
 
     def test_central_pixel(self):
@@ -591,18 +596,18 @@ class TestIsophoteList:
         geometry = EllipseGeometry(257.0, 258.0, 10.0, 0.2, 0.3 * u.rad)
         cenpix = _central_isophote(self.data, geometry)
         assert type(cenpix) is Isophote
-        assert cenpix.x0 == cenpix.sample.geometry.x0
-        assert cenpix.y0 == cenpix.sample.geometry.y0
+        assert cenpix.x_center == cenpix.sample.geometry.x_center
+        assert cenpix.y_center == cenpix.sample.geometry.y_center
         assert cenpix.ellipticity == 0.0
         assert cenpix.orientation == 0.0 * u.deg
 
         # The intensity is the bilinear interpolation of the image at a
         # fractional center.
-        x0, y0 = 256.3, 255.6
-        geometry = EllipseGeometry(x0, y0, 10.0, 0.2, 0.3 * u.rad)
+        x_center, y_center = 256.3, 255.6
+        geometry = EllipseGeometry(x_center, y_center, 10.0, 0.2, 0.3 * u.rad)
         cenpix = _central_isophote(self.data, geometry)
-        i, j = int(x0), int(y0)
-        dx, dy = x0 - i, y0 - j
+        i, j = int(x_center), int(y_center)
+        dx, dy = x_center - i, y_center - j
         expected = ((1 - dx) * (1 - dy) * self.data[j, i]
                     + dx * (1 - dy) * self.data[j, i + 1]
                     + (1 - dx) * dy * self.data[j + 1, i]
@@ -618,7 +623,8 @@ class TestIsophoteList:
         isophote = self.isolist_sma10[-1]
         aperture = isophote.to_aperture()
         assert isinstance(aperture, EllipticalAperture)
-        assert_allclose(aperture.positions, (isophote.x0, isophote.y0))
+        assert_allclose(aperture.positions, (isophote.x_center,
+                                             isophote.y_center))
         assert aperture.a == isophote.sma
         assert aperture.b == isophote.sma * (1.0 - isophote.ellipticity)
         assert_allclose(aperture.theta.to_value(u.deg),
@@ -748,12 +754,12 @@ class TestToTable:
         galaxy_isolist.default_columns = ['sma', 'intensity']
 
         sliced = galaxy_isolist[2:5]
-        sliced.default_columns.append('x0')
+        sliced.default_columns.append('x_center')
         assert galaxy_isolist.default_columns == ['sma', 'intensity']
 
         added = galaxy_isolist[:3] + galaxy_isolist[3:6]
         assert added.default_columns == ['sma', 'intensity']
-        added.default_columns.append('y0')
+        added.default_columns.append('y_center')
         assert galaxy_isolist.default_columns == ['sma', 'intensity']
 
         assert galaxy_isolist[0].to_table().colnames == list(
@@ -798,7 +804,7 @@ class TestFromTable:
         assert result.sample == [None] * len(result)
 
     def test_defaults_and_errors(self, galaxy_isolist):
-        names = ['sma', 'x0', 'y0', 'ellipticity', 'orientation']
+        names = ['sma', 'x_center', 'y_center', 'ellipticity', 'orientation']
         tbl = galaxy_isolist.to_table(columns=names)
         tbl['extra'] = 1.0
         result = IsophoteList.from_table(tbl, step=0.2)
@@ -845,7 +851,7 @@ class TestFromTable:
         assert measured[3].sample is not None
 
     def test_masked_columns(self, galaxy_isolist):
-        names = ['sma', 'x0', 'y0', 'ellipticity', 'orientation',
+        names = ['sma', 'x_center', 'y_center', 'ellipticity', 'orientation',
                  'intensity', 'n_data', 'stop_code', 'valid']
         tbl = Table(galaxy_isolist.to_table(columns=names))
 
@@ -868,7 +874,8 @@ class TestFromTable:
                 IsophoteList.from_table(bad)
 
     def test_csv_valid_column(self, tmp_path, galaxy_isolist):
-        columns = ['sma', 'x0', 'y0', 'ellipticity', 'orientation', 'valid']
+        columns = ['sma', 'x_center', 'y_center', 'ellipticity', 'orientation',
+                   'valid']
         tbl = galaxy_isolist.to_table(columns=columns)
         tbl['valid'][1] = False
         path = tmp_path / 'isophotes.csv'
@@ -927,8 +934,8 @@ class TestFromTable:
             IsophoteList.from_table(tbl)
 
     def test_coerces_dtypes(self, galaxy_isolist):
-        names = ['sma', 'x0', 'y0', 'ellipticity', 'orientation', 'n_data',
-                 'n_flagged', 'n_iter', 'stop_code', 'valid',
+        names = ['sma', 'x_center', 'y_center', 'ellipticity', 'orientation',
+                 'n_data', 'n_flagged', 'n_iter', 'stop_code', 'valid',
                  'n_pixels_ellipse']
         tbl = QTable(galaxy_isolist.to_table(columns=names))
         tbl['n_data'] = tbl['n_data'].astype(float)
@@ -947,7 +954,8 @@ class TestFromTable:
                                       'stop_code'])
     @pytest.mark.parametrize('value', [np.nan, 2.5])
     def test_integer_column_invalid(self, name, value, galaxy_isolist):
-        names = ['sma', 'x0', 'y0', 'ellipticity', 'orientation', name]
+        names = ['sma', 'x_center', 'y_center', 'ellipticity', 'orientation',
+                 name]
         tbl = QTable(galaxy_isolist.to_table(columns=names))
         tbl[name] = tbl[name].astype(float)
         tbl[name][2] = value
@@ -955,7 +963,8 @@ class TestFromTable:
             IsophoteList.from_table(tbl)
 
     def test_valid_integer_invalid(self, galaxy_isolist):
-        names = ['sma', 'x0', 'y0', 'ellipticity', 'orientation', 'valid']
+        names = ['sma', 'x_center', 'y_center', 'ellipticity', 'orientation',
+                 'valid']
         tbl = QTable(galaxy_isolist.to_table(columns=names))
         tbl['valid'] = np.full(len(tbl), 2)
         with pytest.raises(ValueError, match="'valid'"):
@@ -963,7 +972,8 @@ class TestFromTable:
 
     @pytest.mark.parametrize(('name', 'value'), [
         ('sma', -1.0), ('sma', np.nan), ('sma', np.inf),
-        ('x0', np.nan), ('x0', -np.inf), ('y0', np.nan), ('y0', np.inf),
+        ('x_center', np.nan), ('x_center', -np.inf),
+        ('y_center', np.nan), ('y_center', np.inf),
         ('ellipticity', -0.1), ('ellipticity', 1.0), ('ellipticity', 1.5),
         ('ellipticity', np.nan), ('ellipticity', np.inf),
         ('orientation', np.nan), ('orientation', np.inf),
@@ -1004,7 +1014,7 @@ class TestFromTable:
 
     def test_numeric_text_columns(self):
         tbl = make_geometry_table()
-        for name in ('sma', 'x0', 'ellipticity', 'orientation'):
+        for name in ('sma', 'x_center', 'ellipticity', 'orientation'):
             tbl[name] = np.asarray(tbl[name]).astype(str)
         tbl['orientation'].unit = u.deg
         result = IsophoteList.from_table(Table(tbl))
@@ -1022,7 +1032,8 @@ class TestFromTable:
             IsophoteList.from_table(tbl)
 
     @pytest.mark.parametrize('quantity', [False, True])
-    @pytest.mark.parametrize('name', ['sma', 'x0', 'y0', 'x0_err', 'y0_err',
+    @pytest.mark.parametrize('name', ['sma', 'x_center', 'y_center',
+                                      'x_center_err', 'y_center_err',
                                       'ellipticity', 'intensity'])
     def test_column_units(self, name, quantity):
         """
@@ -1036,7 +1047,8 @@ class TestFromTable:
         values = np.asarray(tbl[name])
         if not quantity:
             tbl = Table(tbl)
-        pixel_names = ('sma', 'x0', 'y0', 'x0_err', 'y0_err')
+        pixel_names = ('sma', 'x_center', 'y_center', 'x_center_err',
+                       'y_center_err')
 
         def set_unit(unit):
             if quantity:
