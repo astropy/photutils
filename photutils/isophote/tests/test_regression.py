@@ -81,8 +81,8 @@ def test_regression(name):
         pa_ref = ref['PA'] + 90.0
         pa_diff = ((isolist.orientation[idx].to_value(u.deg) - pa_ref
                     + 90.0) % 180.0 - 90.0)
-        center_diff = np.hypot(isolist.x0[idx] + 1 - ref['X0'],
-                               isolist.y0[idx] + 1 - ref['Y0'])
+        center_diff = np.hypot(isolist.x_center[idx] + 1 - ref['X0'],
+                               isolist.y_center[idx] + 1 - ref['Y0'])
 
         assert np.max(np.abs(intens_diff)) < limits[0], region
         assert np.max(np.abs(eps_diff)) < limits[1], region

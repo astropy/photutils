@@ -37,8 +37,7 @@ def _validate_step(step):
     Raise a ValueError if the step is not positive.
     """
     if not step > 0:  # also rejects NaN
-        msg = ('The step (the step keyword or the step of the input '
-               'geometry) must be positive')
+        msg = f'The step must be positive, got {step}'
         raise ValueError(msg)
 
 
@@ -82,9 +81,9 @@ class Ellipse:
         `~photutils.isophote.EllipseGeometry` instance is created
         with a semimajor axis length of 10 pixels, an ellipticity of
         0.2, and an orientation of 0 degrees. Its center is the
-        center of the image, ``x0 = (nx - 1) / 2`` and
-        ``y0 = (ny - 1) / 2``, where ``ny`` and ``nx`` are the image
-        dimensions.
+        center of the image, ``x_center = (nx - 1) / 2`` and
+        ``y_center = (ny - 1) / 2``, where ``ny`` and ``nx`` are the
+        image dimensions.
 
     threshold : float, optional
         This keyword has no effect.
@@ -309,23 +308,20 @@ class Ellipse:
         isophote at each sma. The entire set of isophotes is returned in
         an `~photutils.isophote.IsophoteList` instance.
 
-        Note that the ``fix_center``, ``fix_orientation``, and
-        ``fix_ellipticity`` parameters act in unison. If any of them
-        is set to `True` in this call, the others assume their default
-        (False) values, and together they override the fixed
-        parameters of the `~photutils.isophote.EllipseGeometry`
-        instance used by this class. If none of them is set, the
-        fixed parameters of that instance are used. Likewise, the
-        ``step`` and ``linear_growth`` parameters, if set, override the
-        ``step`` and ``linear_growth`` attributes of that instance.
-        These overrides apply only to this call. The
-        `~photutils.isophote.EllipseGeometry` instance is not modified.
-
-        If the center, orientation, and ellipticity are all fixed,
-        by these parameters or by the
-        `~photutils.isophote.EllipseGeometry` instance, there is
-        nothing to fit. A warning is emitted and an empty
+        If the center, orientation, and ellipticity are all fixed
+        (see the ``fix_center``, ``fix_orientation``, and
+        ``fix_ellipticity`` parameters), there is nothing to fit. A
+        warning is emitted and an empty
         `~photutils.isophote.IsophoteList` is returned.
+
+        Until version 4.0, the deprecated fit settings of the input
+        `~photutils.isophote.EllipseGeometry` (its ``astep``,
+        ``linear_growth``, ``fix_center``, ``fix_pa``, and ``fix_eps``
+        keywords) are used when the corresponding parameters of this
+        method are not set. The ``fix_center``, ``fix_orientation``,
+        and ``fix_ellipticity`` parameters act in unison. If any of
+        them is `True`, the fixed parameters of the geometry are
+        ignored.
 
         Parameters
         ----------
@@ -374,9 +370,7 @@ class Ellipse:
             the sampling algorithm, which sets the areas of the
             elliptical sectors for the area integration modes (see the
             ``integration_mode`` parameter). The step must be positive.
-            If `None` (default), the ``step`` attribute of the
-            `~photutils.isophote.EllipseGeometry` instance used by this
-            class is used (0.1 for the default geometry).
+            If `None` (default), 0.1 is used.
 
         convergence : float, optional
             The main convergence criterion. Iterations stop when the
@@ -478,8 +472,7 @@ class Ellipse:
             ``step`` in pixels. If ``max_sma`` is set to `None`, the
             semimajor axis will grow until a low signal-to-noise
             criterion is met. See ``max_gradient_rel_err``. If `None`
-            (default), the ``linear_growth`` attribute of the input
-            geometry is used (`False` for the default geometry).
+            (default), `False` is used.
 
         max_iterative_sma : float or `None`, optional
             The maximum value of semimajor axis to perform an actual
@@ -592,15 +585,15 @@ class Ellipse:
                    'and max_sma')
             raise ValueError(msg)
         if step is None:
-            step = self._geometry.step
+            step = self._geometry._step
         _validate_step(step)
 
         # Override the geometry parameters set in this call on a copy
         # so that they do not persist in the input geometry instance.
         geometry = copy.deepcopy(self._geometry)
-        geometry.step = step
+        geometry._step = step
         if linear_growth is not None:
-            geometry.linear_growth = bool(linear_growth)
+            geometry._linear_growth = bool(linear_growth)
         if fix_center or fix_orientation or fix_ellipticity:
             geometry._fix = _make_fix_array(fix_center=fix_center,
                                             fix_orientation=fix_orientation,
@@ -786,7 +779,8 @@ class Ellipse:
                      noniterate=False,
                      going_inwards=None,  # noqa: ARG002
                      isophote_list=None, *, max_center_shift=None,
-                     sigma_clip=None, nclip=None):
+                     fix_center=False, fix_orientation=False,
+                     fix_ellipticity=False, sigma_clip=None, nclip=None):
         """
         Fit a single isophote with a given semimajor axis length.
 
@@ -795,14 +789,21 @@ class Ellipse:
         semimajor axis length. Instead, they define the elliptical
         annulus used by the sampling algorithm, which sets the areas of
         the elliptical sectors for the area integration modes (see the
-        ``integration_mode`` parameter). The ``step`` and
-        ``linear_growth`` parameters, if set, set the ``step`` and
-        ``linear_growth`` attributes of the starting geometry.
+        ``integration_mode`` parameter).
 
-        If the center, orientation, and ellipticity are all fixed
-        by the `~photutils.isophote.EllipseGeometry` instance, there
-        is nothing to fit. The isophote is then extracted with that
-        geometry and its stop code is 4.
+        If the center, orientation, and ellipticity are all fixed (see
+        the ``fix_center``, ``fix_orientation``, and ``fix_ellipticity``
+        parameters), there is nothing to fit. The isophote is then
+        extracted with the starting geometry and its stop code is 4.
+
+        Until version 4.0, the deprecated fit settings of the input
+        `~photutils.isophote.EllipseGeometry` (its ``astep``,
+        ``linear_growth``, ``fix_center``, ``fix_pa``, and ``fix_eps``
+        keywords) are used when the corresponding parameters of this
+        method are not set. The ``fix_center``, ``fix_orientation``,
+        and ``fix_ellipticity`` parameters act in unison. If any of
+        them is `True`, the fixed parameters of the geometry are
+        ignored.
 
         Parameters
         ----------
@@ -815,8 +816,8 @@ class Ellipse:
             The step value that defines the sampling annulus (pixels
             if linear growth is used, otherwise a relative value). See
             the ``linear_growth`` parameter. The step must be positive.
-            If `None` (default), the ``step`` attribute of the starting
-            geometry is used.
+            If `None` (default), the step of the last isophote in
+            ``isophote_list`` is used, or 0.1 if there is none.
 
         convergence : float, optional
             The main convergence criterion. Iterations stop when the
@@ -888,8 +889,9 @@ class Ellipse:
             that defines the details of how elliptical arc segments
             ("sectors") are extracted from the image when using area
             extraction modes (see the ``integration_mode`` parameter).
-            If `None` (default), the ``linear_growth`` attribute of the
-            starting geometry is used.
+            If `None` (default), the ``linear_growth`` value of the
+            last isophote in ``isophote_list`` is used, or `False` if
+            there is none.
 
         max_iterative_sma : float or `None`, optional
             The maximum value of semimajor axis to perform an actual
@@ -941,6 +943,18 @@ class Ellipse:
             continue to be fitted. If `None` (default), the center is
             not limited.
 
+        fix_center : bool, optional
+            Whether to keep the center of the ellipse fixed during the
+            fit. The default is `False`.
+
+        fix_orientation : bool, optional
+            Whether to keep the orientation of the semimajor axis of the
+            ellipse fixed during the fit. The default is `False`.
+
+        fix_ellipticity : bool, optional
+            Whether to keep the ellipticity of the ellipse fixed during
+            the fit. The default is `False`.
+
         sigma_clip : `~astropy.stats.SigmaClip` or `None`, optional
             A `~astropy.stats.SigmaClip` object that defines the sigma
             clipping of the intensities sampled along the ellipse. The
@@ -991,14 +1005,19 @@ class Ellipse:
         if isophote_list:
             geometry = isophote_list[-1].geometry
 
-        # The step and linear values define the sampling annulus. They
-        # are set on a copy so that the input geometry is not modified.
+        # The fit settings are set on a copy so that the input geometry
+        # is not modified. The step and linear values define the
+        # sampling annulus.
         geometry = copy.deepcopy(geometry)
         if step is not None:
-            geometry.step = step
-        _validate_step(geometry.step)
+            geometry._step = step
+        _validate_step(geometry._step)
         if linear_growth is not None:
-            geometry.linear_growth = bool(linear_growth)
+            geometry._linear_growth = bool(linear_growth)
+        if fix_center or fix_orientation or fix_ellipticity:
+            geometry._fix = _make_fix_array(fix_center=fix_center,
+                                            fix_orientation=fix_orientation,
+                                            fix_ellipticity=fix_ellipticity)
 
         return self._fit_isophote(
             geometry, sma, convergence=convergence, miniters=miniters,
@@ -1048,7 +1067,8 @@ class Ellipse:
         return isophote
 
     def measure_isophotes(self, isophotes, *, sigma_clip=None,
-                          integration_mode='bilinear'):
+                          integration_mode='bilinear', step=None,
+                          linear_growth=None):
         """
         Measure the image along a set of ellipses without fitting.
 
@@ -1070,10 +1090,8 @@ class Ellipse:
             or an iterable of `~photutils.isophote.Isophote` and
             `~photutils.isophote.EllipseGeometry` instances. The center,
             semimajor axis length, ellipticity, and orientation of
-            each ellipse are used. The ``step`` and ``linear_growth``
-            values of each geometry define the sampling used to compute
-            the local radial gradient and the sector areas. The input
-            isophotes and geometries are not modified.
+            each ellipse are used. The input isophotes and geometries
+            are not modified.
 
         sigma_clip : `~astropy.stats.SigmaClip` or `None`, optional
             A `~astropy.stats.SigmaClip` object that defines the sigma
@@ -1090,6 +1108,21 @@ class Ellipse:
             sampling annulus is narrower than 2 pixels (below a
             semimajor axis length of 20 pixels with the default
             ``step``). The default is 'bilinear'.
+
+        step : float or `None`, optional
+            The step value that defines the sampling annulus used to
+            compute the local radial gradient and the sector areas
+            (pixels if ``linear_growth`` is `True`, otherwise a relative
+            value). The step must be positive. If `None` (default),
+            each `~photutils.isophote.Isophote` uses the step of its
+            fit, and each `~photutils.isophote.EllipseGeometry` uses
+            0.1.
+
+        linear_growth : bool or `None`, optional
+            Whether ``step`` is in pixels instead of a relative value.
+            If `None` (default), each `~photutils.isophote.Isophote`
+            uses the value of its fit, and each
+            `~photutils.isophote.EllipseGeometry` uses `False`.
 
         Returns
         -------
@@ -1112,10 +1145,12 @@ class Ellipse:
 
         ValueError
             If an ellipse has an ellipticity of 1 or larger or a
-            nonfinite center, or if ``integration_mode`` is not a valid
-            integration mode.
+            nonfinite center, if ``integration_mode`` is not a valid
+            integration mode, or if ``step`` is not positive.
         """
         sigma_clip = _copy_sigma_clip(sigma_clip)
+        if step is not None:
+            _validate_step(step)
         geometries = []
         for isophote in isophotes:
             if isinstance(isophote, Isophote):
@@ -1128,9 +1163,17 @@ class Ellipse:
                 raise TypeError(msg)
 
         # The samples make deep copies of the input geometries, so the
-        # inputs are not modified.
+        # inputs are not modified. The sampling settings are set on
+        # copies.
         isophote_list = []
         for geometry in geometries:
+            if step is not None or linear_growth is not None:
+                geometry = copy.deepcopy(geometry)
+                if step is not None:
+                    geometry._step = step
+                if linear_growth is not None:
+                    geometry._linear_growth = bool(linear_growth)
+                geometry._reset_sma_dependent_attributes()
             if geometry.sma == 0:
                 isophote = _central_isophote(self.image, geometry)
             else:
@@ -1156,7 +1199,8 @@ class Ellipse:
 
         # The center shift is measured from the input geometry, which
         # fitting does not modify (each sample uses a copy).
-        reference_center = (self._geometry.x0, self._geometry.y0)
+        reference_center = (self._geometry.x_center,
+                            self._geometry.y_center)
         return fitter.fit(convergence=convergence, miniters=miniters,
                           maxiters=maxiters,
                           min_valid_fraction=min_valid_fraction,

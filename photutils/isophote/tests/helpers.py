@@ -22,6 +22,49 @@ DEFAULT_FIX.flags.writeable = False
 INTEGRATION_MODES = ('nearest_neighbor', 'bilinear', 'mean', 'median')
 
 
+def make_geometry(x_center, y_center, sma, ellipticity, orientation, *,
+                  step=0.1, linear_growth=False, fix_center=False,
+                  fix_orientation=False, fix_ellipticity=False):
+    """
+    Make an `~photutils.isophote.EllipseGeometry` with the given fit
+    settings.
+
+    The fit settings of a geometry are private. They are set by the
+    `~photutils.isophote.Ellipse` fit methods. This helper sets them
+    for the tests of the sampling and fitting code that reads them.
+
+    Parameters
+    ----------
+    x_center, y_center, sma, ellipticity : float
+        The ellipse parameters (see
+        `~photutils.isophote.EllipseGeometry`).
+
+    orientation : `~astropy.units.Quantity`
+        The orientation of the semimajor axis.
+
+    step : float, optional
+        The step value (see `~photutils.isophote.Ellipse.fit_image`).
+
+    linear_growth, fix_center, fix_orientation, fix_ellipticity : bool, \
+            optional
+        The other fit settings (see
+        `~photutils.isophote.Ellipse.fit_image`).
+
+    Returns
+    -------
+    geometry : `~photutils.isophote.EllipseGeometry`
+        The geometry.
+    """
+    geometry = EllipseGeometry(x_center, y_center, sma, ellipticity,
+                               orientation)
+    geometry._set_fit_settings(step=step, linear_growth=linear_growth,
+                               fix_center=fix_center,
+                               fix_orientation=fix_orientation,
+                               fix_ellipticity=fix_ellipticity)
+    geometry._reset_sma_dependent_attributes()
+    return geometry
+
+
 def record_deprecation_warnings(func):
     """
     Call a function with all warnings shown and record its deprecation
@@ -60,14 +103,14 @@ def make_geometry_table():
         A table of four isophote geometries.
     """
     return QTable({'sma': [0.0, 2.0, 4.0, 8.0],
-                   'x0': [50.0, 50.1, 50.2, 50.3],
-                   'y0': [40.0, 40.1, 40.2, 40.3],
+                   'x_center': [50.0, 50.1, 50.2, 50.3],
+                   'y_center': [40.0, 40.1, 40.2, 40.3],
                    'ellipticity': [0.0, 0.1, 0.2, 0.3],
                    'orientation': [0.0, 10.0, 20.0, 30.0] * u.deg,
                    'orientation_err': [np.nan, 1.0, 1.0, 1.0] * u.deg})
 
 
-def make_test_image(*, nx=512, ny=512, x0=None, y0=None,
+def make_test_image(*, nx=512, ny=512, x_center=None, y_center=None,
                     background=100.0, noise=1.0e-6, i0=100.0, sma=40.0,
                     eps=0.2, pa=0.0, seed=None):
     """
@@ -78,7 +121,7 @@ def make_test_image(*, nx=512, ny=512, x0=None, y0=None,
     nx, ny : int, optional
         The image size.
 
-    x0, y0 : float, optional
+    x_center, y_center : float, optional
         The center position. A coordinate that is `None` (the default)
         is set to the image center.
 
@@ -109,11 +152,10 @@ def make_test_image(*, nx=512, ny=512, x0=None, y0=None,
     data : 2D `~numpy.ndarray`
         The resulting simulated image.
     """
-    xcen = nx / 2 if x0 is None else x0
-    ycen = ny / 2 if y0 is None else y0
+    xcen = nx / 2 if x_center is None else x_center
+    ycen = ny / 2 if y_center is None else y_center
 
-    g = EllipseGeometry(xcen, ycen, sma, eps, pa * u.rad, step=0.1,
-                        linear_growth=False)
+    g = EllipseGeometry(xcen, ycen, sma, eps, pa * u.rad)
 
     y, x = np.mgrid[0:ny, 0:nx]
     radius, angle = g.to_polar(x, y)

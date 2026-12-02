@@ -266,8 +266,9 @@ Bug Fixes
     ``fix_orientation``, ``fix_ellipticity``, and ``linear_growth``
     keywords persisted in later calls, and it ignored a
     ``linear_growth`` value that is not a Python `bool`.
-    ``EllipseSample`` replaced an ``x0`` or ``y0`` of zero, or both
-    coordinates if only one was input, with the image center.
+    ``EllipseSample`` replaced an ``x_center`` or ``y_center`` of
+    zero, or both coordinates if only one was input, with the image
+    center.
     ``EllipseSample.update`` cleared the fixed parameters of the
     geometry when ``fixed_parameters`` is `None` and could change an
     unmeasurable gradient when called again. [#2549, #2553]
@@ -533,13 +534,10 @@ API Changes
     tests these values with ``is None`` must use ``numpy.isnan``
     instead. [#2568]
 
-  - The ``eps``, ``pa``, ``astep``, ``fix_pa``, and ``fix_eps``
-    keywords of ``EllipseGeometry`` were renamed to ``ellipticity``,
-    ``orientation``, ``step``, ``fix_orientation``, and
-    ``fix_ellipticity``, and its ``eps``, ``pa``, and ``astep``
-    attributes were renamed to ``ellipticity``, ``orientation``, and
-    ``step``. The old names are deprecated and will be removed in
-    version 4.0. The ``orientation`` keyword and attribute of
+  - The ``eps`` and ``pa`` keywords and attributes of
+    ``EllipseGeometry`` were renamed to ``ellipticity`` and
+    ``orientation``. The old names are deprecated and will be removed
+    in version 4.0. The ``orientation`` keyword and attribute of
     ``EllipseGeometry`` and the ``orientation`` keyword of
     ``EllipseSample`` require an angular ``Quantity`` and raise a
     ``TypeError`` for a number without units. The deprecated ``pa``
@@ -560,14 +558,47 @@ API Changes
     ``EllipseGeometry.pa``, still return floats in radians. They will
     be removed in version 4.0. [#2568]
 
+  - The ``x0`` and ``y0`` keywords and attributes of
+    ``EllipseGeometry``, the ``x0`` and ``y0`` keywords of
+    ``EllipseSample``, and the ``x0``, ``y0``, ``x0_err``, and
+    ``y0_err`` attributes of ``Isophote`` and ``IsophoteList`` and the
+    corresponding ``IsophoteList.to_table`` columns were renamed to
+    ``x_center``, ``y_center``, ``x_center_err``, and
+    ``y_center_err``. The old names are deprecated and will be removed
+    in version 4.0. [#2584]
+
+  - ``EllipseGeometry`` now describes only the ellipse. Its fit
+    settings, the ``astep``, ``linear_growth``, ``fix_center``,
+    ``fix_pa``, and ``fix_eps`` keywords and the ``astep``,
+    ``linear_growth``, and ``fix`` attributes, are deprecated and will
+    be removed in version 4.0. Use the ``step``, ``linear_growth``,
+    ``fix_center``, ``fix_orientation``, and ``fix_ellipticity``
+    keywords of ``Ellipse.fit_image`` and ``Ellipse.fit_isophote``
+    instead. Until then, the fit methods use the deprecated settings
+    of the input geometry when the corresponding keywords are not set.
+    ``Ellipse.fit_isophote`` has new ``fix_center``,
+    ``fix_orientation``, and ``fix_ellipticity`` keywords, and
+    ``Ellipse.measure_isophotes`` has new ``step`` and
+    ``linear_growth`` keywords. The ``step`` and ``linear_growth``
+    keywords of ``EllipseSample`` now default to `None` and also apply
+    when a ``geometry`` is input. Previously, they were ignored for an
+    input geometry. ``Isophote`` has new read-only ``step`` and
+    ``linear_growth`` attributes, which give the sampling settings
+    used for the isophote. [#2584]
+
+  - The center columns of the default ``IsophoteList.to_table``
+    columns (``x_center``, ``x_center_err``, ``y_center``, and
+    ``y_center_err``) now come after the orientation columns and
+    before the gradient columns, as in the STSDAS ``ellipse`` task
+    and the ``properties`` attribute. Code that reads the table
+    columns by position must be updated. [#2584]
+
   - The ``initialize_sector_geometry``, ``polar_angle_sector_limits``,
     ``bounding_ellipses``, ``update_sma``, and ``reset_sma`` methods
     and the ``sector_angular_width``, ``initial_polar_angle``,
-    ``initial_polar_radius``, and ``fix`` attributes of
-    ``EllipseGeometry`` are deprecated and will be removed in version
-    4.0. They were internal to the fitter. The ``fix_center``,
-    ``fix_orientation``, and ``fix_ellipticity`` properties report
-    which parameters are fixed. [#2568]
+    and ``initial_polar_radius`` attributes of ``EllipseGeometry`` are
+    deprecated and will be removed in version 4.0. They were internal
+    to the fitter. [#2568]
 
   - The ``astep``, ``eps``, ``position_angle``, and ``integrmode``
     keywords of ``EllipseSample`` are deprecated and will be removed
@@ -642,13 +673,7 @@ API Changes
     ``((nx - 1) / 2, (ny - 1) / 2)``, instead of ``(nx / 2, ny / 2)``,
     which was half a pixel away. [#2577]
 
-  - The ``step`` keyword of ``Ellipse.fit_image`` and
-    ``Ellipse.fit_isophote`` now defaults to `None`, which uses the
-    ``step`` of the input ``EllipseGeometry``, like the
-    ``linear_growth`` keyword. Previously, the default of 0.1 always
-    replaced the ``step`` of the geometry. [#2577]
-
-  - The ``x0_err``, ``y0_err``, ``ellipticity_err``, and
+  - The ``x_center_err``, ``y_center_err``, ``ellipticity_err``, and
     ``orientation_err`` attributes of an ``Isophote`` are now NaN if
     its geometry was not fitted, as in the STSDAS ``ellipse`` task, or
     if they could not be computed. This includes the isophotes with a

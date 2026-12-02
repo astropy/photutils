@@ -112,7 +112,8 @@ def test_masked_infinite_values(integration_mode):
     data_inf[mask] = np.inf
     data_inf[62:66, 82:86] = -np.inf
 
-    kwargs = {'x0': 64.0, 'y0': 64.0, 'integration_mode': integration_mode}
+    kwargs = {'x_center': 64.0, 'y_center': 64.0,
+              'integration_mode': integration_mode}
     sample = EllipseSample(np.ma.masked_array(data, mask=mask), 20.0,
                            **kwargs)
     sample_inf = EllipseSample(np.ma.masked_array(data_inf, mask=mask), 20.0,
@@ -123,14 +124,14 @@ def test_masked_infinite_values(integration_mode):
 
 
 @pytest.mark.parametrize('integration_mode', ['nearest_neighbor', 'bilinear'])
-@pytest.mark.parametrize('x0', [1.0e30, -1.0e30])
-def test_very_large_path_coordinates(integration_mode, x0):
+@pytest.mark.parametrize('x_center', [1.0e30, -1.0e30])
+def test_very_large_path_coordinates(integration_mode, x_center):
     """
     Test that path points with coordinates too large to be pixel
     indices are skipped like the points outside of the image.
     """
     data = make_test_image(nx=128, ny=128, seed=0)
-    sample = EllipseSample(data, 10.0, x0=x0, y0=64.0,
+    sample = EllipseSample(data, 10.0, x_center=x_center, y_center=64.0,
                            integration_mode=integration_mode)
     values = sample.extract()
     assert values.shape == (3, 0)
@@ -145,7 +146,8 @@ def test_area_sectors_outside_image(integration_mode):
     entirely inside the image.
     """
     data = make_test_image(nx=128, ny=128, seed=0)
-    kwargs = {'x0': 100.0, 'y0': 64.0, 'integration_mode': integration_mode}
+    kwargs = {'x_center': 100.0, 'y_center': 64.0,
+              'integration_mode': integration_mode}
     sample = EllipseSample(data, 40.0, **kwargs)
     angles, _, values = sample.extract()
     assert 0 < sample.n_valid < sample.n_total
@@ -239,8 +241,8 @@ def test_fit_center(integration_mode):
     ellipse = Ellipse(data, geometry=geometry)
     isolist = ellipse.fit_image(integration_mode=integration_mode,
                                 sma_start=10.0, max_sma=25.0)
-    assert_allclose(np.median(isolist.x0), 50.0, atol=0.05)
-    assert_allclose(np.median(isolist.y0), 50.0, atol=0.05)
+    assert_allclose(np.median(isolist.x_center), 50.0, atol=0.05)
+    assert_allclose(np.median(isolist.y_center), 50.0, atol=0.05)
 
 
 @pytest.mark.parametrize('integration_mode', ['mean', 'median'])
@@ -254,8 +256,8 @@ def test_area_integrator_full_sectors(integration_mode):
     """
     yy, xx = np.mgrid[0:121, 0:121]
     data = np.arctan2(yy - 60.0, xx - 60.0)
-    sample = EllipseSample(data, 40.0, x0=60.0, y0=60.0, ellipticity=0.2,
-                           integration_mode=integration_mode)
+    sample = EllipseSample(data, 40.0, x_center=60.0, y_center=60.0,
+                           ellipticity=0.2, integration_mode=integration_mode)
     angles, _, values = sample.extract()
     angles = np.angle(np.exp(1j * angles))  # wrap to (-pi, pi]
 

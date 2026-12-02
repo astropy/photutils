@@ -48,6 +48,10 @@ _DEPRECATED_ATTRIBUTES = {
     'npix_c': 'n_pixels_circle',
     'pa': 'orientation',
     'pa_err': 'orientation_err',
+    'x0': 'x_center',
+    'y0': 'y_center',
+    'x0_err': 'x_center_err',
+    'y0_err': 'y_center_err',
 }
 
 # The version in which each attribute name was deprecated
@@ -56,7 +60,8 @@ _DEPRECATED_SINCE = {
                      'nflag'), '3.0'),
     **dict.fromkeys(('tflux_e', 'tflux_c', 'npix_e', 'npix_c', 'intens',
                      'int_err', 'eps', 'ellip_err', 'grad', 'pix_stddev',
-                     'sarea', 'n_flag', 'pa', 'pa_err'), '3.2'),
+                     'sarea', 'n_flag', 'pa', 'pa_err', 'x0', 'y0',
+                     'x0_err', 'y0_err'), '3.2'),
 }
 
 # Remove in 4.0
@@ -163,7 +168,7 @@ class Isophote:
           mode. If it is the first isophote, an empty list is returned
           instead.
 
-        The geometry errors (``x0_err``, ``y0_err``,
+        The geometry errors (``x_center_err``, ``y_center_err``,
         ``ellipticity_err``, and ``orientation_err``) are NaN for an
         isophote whose geometry was not fitted. This is an isophote
         with a stop code of 4, one with a stop code of 1 that was
@@ -184,12 +189,6 @@ class Isophote:
     intens : float
         .. deprecated:: 3.2
             Use ``intensity`` instead.
-
-    rms : float
-        The root-mean-square scatter (sample standard deviation with
-        ``ddof=1``) of the intensity values about their mean along the
-        elliptical path. It is NaN if there are fewer than two valid
-        data points.
 
     intensity_err : float
         The error of the mean (rms / sqrt(# data points)). It is NaN for
@@ -233,15 +232,29 @@ class Isophote:
             Use ``orientation_err`` instead. This attribute is the
             orientation error in radians.
 
-    x0_err : float
+    x_center_err : float
         The error associated with the center x coordinate. It is NaN if
         the geometry was not fitted (see ``stop_code``) or the error
         could not be computed.
 
-    y0_err : float
+    y_center_err : float
         The error associated with the center y coordinate. It is NaN if
         the geometry was not fitted (see ``stop_code``) or the error
         could not be computed.
+
+    x0, y0 : float
+        .. deprecated:: 3.2
+            Use ``x_center`` and ``y_center`` instead.
+
+    x0_err, y0_err : float
+        .. deprecated:: 3.2
+            Use ``x_center_err`` and ``y_center_err`` instead.
+
+    rms : float
+        The root-mean-square scatter (sample standard deviation with
+        ``ddof=1``) of the intensity values about their mean along the
+        elliptical path. It is NaN if there are fewer than two valid
+        data points.
 
     pixel_stddev : float
         The estimate of pixel standard deviation (rms * sqrt(average
@@ -259,53 +272,21 @@ class Isophote:
         .. deprecated:: 3.2
             Use ``gradient`` instead.
 
-    grad_error : float
-        .. deprecated:: 3.0
-            Use ``gradient_err`` instead.
-
     gradient_err : float
         The measurement error of the local radial intensity gradient.
         It is NaN if it could not be computed.
 
-    grad_r_error : float
+    grad_error : float
         .. deprecated:: 3.0
-            Use ``gradient_rel_err`` instead.
+            Use ``gradient_err`` instead.
 
     gradient_rel_err : float
         The relative error of the local radial intensity gradient. It
         is NaN if it could not be computed.
 
-    tflux_e : float
-        .. deprecated:: 3.2
-            Use ``total_flux_ellipse`` instead.
-
-    total_flux_ellipse : float
-        The sum of the valid (unmasked and finite) pixel values inside
-        the ellipse.
-
-    npix_e : int
-        .. deprecated:: 3.2
-            Use ``n_pixels_ellipse`` instead.
-
-    n_pixels_ellipse : int or float
-        The total number of valid pixels inside the ellipse. It is NaN
-        for the central pixel.
-
-    tflux_c : float
-        .. deprecated:: 3.2
-            Use ``total_flux_circle`` instead.
-
-    total_flux_circle : float
-        The sum of the valid (unmasked and finite) pixel values inside
-        a circle with the same ``sma`` as the ellipse.
-
-    npix_c : int
-        .. deprecated:: 3.2
-            Use ``n_pixels_circle`` instead.
-
-    n_pixels_circle : int or float
-        The total number of valid pixels inside a circle with the same
-        ``sma`` as the ellipse. It is NaN for the central pixel.
+    grad_r_error : float
+        .. deprecated:: 3.0
+            Use ``gradient_rel_err`` instead.
 
     sector_area : float
         The average sector area on the isophote (pixel**2).
@@ -314,16 +295,18 @@ class Isophote:
         .. deprecated:: 3.2
             Use ``sector_area`` instead.
 
-    niter : int
-        .. deprecated:: 3.0
-            Use ``n_iter`` instead.
+    n_data : int
+        The number of extracted data points.
 
     ndata : int
         .. deprecated:: 3.0
             Use ``n_data`` instead.
 
-    n_data : int
-        The number of extracted data points.
+    n_flagged : int
+        The number of discarded data points. Data points can be
+        discarded either because they are physically outside the image
+        frame boundaries, because they were rejected by sigma clipping,
+        or because they are masked or nonfinite.
 
     nflag : int
         .. deprecated:: 3.0
@@ -333,11 +316,41 @@ class Isophote:
         .. deprecated:: 3.2
             Use ``n_flagged`` instead.
 
-    n_flagged : int
-        The number of discarded data points. Data points can be
-        discarded either because they are physically outside the image
-        frame boundaries, because they were rejected by sigma clipping,
-        or because they are masked or nonfinite.
+    niter : int
+        .. deprecated:: 3.0
+            Use ``n_iter`` instead.
+
+    total_flux_ellipse : float
+        The sum of the valid (unmasked and finite) pixel values inside
+        the ellipse.
+
+    tflux_e : float
+        .. deprecated:: 3.2
+            Use ``total_flux_ellipse`` instead.
+
+    total_flux_circle : float
+        The sum of the valid (unmasked and finite) pixel values inside
+        a circle with the same ``sma`` as the ellipse.
+
+    tflux_c : float
+        .. deprecated:: 3.2
+            Use ``total_flux_circle`` instead.
+
+    n_pixels_ellipse : int or float
+        The total number of valid pixels inside the ellipse. It is NaN
+        for the central pixel.
+
+    npix_e : int
+        .. deprecated:: 3.2
+            Use ``n_pixels_ellipse`` instead.
+
+    n_pixels_circle : int or float
+        The total number of valid pixels inside a circle with the same
+        ``sma`` as the ellipse. It is NaN for the central pixel.
+
+    npix_c : int
+        .. deprecated:: 3.2
+            Use ``n_pixels_circle`` instead.
 
     a3, b3, a4, b4 : float
         The higher-order harmonics that measure the deviations from a
@@ -437,7 +450,8 @@ class Isophote:
         ----------
         geometry : `~photutils.isophote.EllipseGeometry`
             The geometry of the isophote. It supplies ``sma``,
-            ``x0``, ``y0``, ``ellipticity``, and ``orientation``.
+            ``x_center``, ``y_center``, ``ellipticity``, and
+            ``orientation``.
 
         values : dict
             The scalar values of the other isophote attributes, keyed
@@ -494,6 +508,32 @@ class Isophote:
         warn_deprecated_attribute('eps', 'ellipticity', since='3.2',
                                   until='4.0')
         return self.ellipticity
+
+    # Remove in 4.0
+    @property
+    def x0(self):
+        """
+        The center x coordinate (pixel).
+
+        .. deprecated:: 3.2
+            Use ``x_center`` instead.
+        """
+        warn_deprecated_attribute('x0', 'x_center', since='3.2',
+                                  until='4.0')
+        return self.x_center
+
+    # Remove in 4.0
+    @property
+    def y0(self):
+        """
+        The center y coordinate (pixel).
+
+        .. deprecated:: 3.2
+            Use ``y_center`` instead.
+        """
+        warn_deprecated_attribute('y0', 'y_center', since='3.2',
+                                  until='4.0')
+        return self.y_center
 
     # Remove in 4.0
     @property
@@ -577,8 +617,8 @@ class Isophote:
             return NotImplemented
 
     def __repr__(self):
-        names = ('sma', 'intensity', 'ellipticity', 'orientation', 'x0',
-                 'y0', 'stop_code')
+        names = ('sma', 'intensity', 'ellipticity', 'orientation', 'x_center',
+                 'y_center', 'stop_code')
         return _make_repr(self, [(name, getattr(self, name))
                                  for name in names])
 
@@ -621,18 +661,42 @@ class Isophote:
         return _to_degrees(self._orientation_err_rad)
 
     @property
-    def x0(self):
+    def x_center(self):
         """
         The center x coordinate (pixel).
         """
-        return self.geometry.x0
+        return self.geometry.x_center
 
     @property
-    def y0(self):
+    def y_center(self):
         """
         The center y coordinate (pixel).
         """
-        return self.geometry.y0
+        return self.geometry.y_center
+
+    @property
+    def step(self):
+        """
+        The step value of the semimajor axis length used for this
+        isophote.
+
+        It is in pixels if ``linear_growth`` is `True` and a relative
+        value otherwise. It sets the width of the sampling annulus
+        used for the local radial gradient and the area integration
+        modes. It is the ``step`` keyword of the method that fit or
+        measured the isophote, or the ``step`` keyword of
+        :meth:`~photutils.isophote.IsophoteList.from_table`.
+        :meth:`~photutils.isophote.Ellipse.measure_isophotes` uses it
+        by default.
+        """
+        return self.geometry._step
+
+    @property
+    def linear_growth(self):
+        """
+        Whether ``step`` is in pixels instead of a relative value.
+        """
+        return self.geometry._linear_growth
 
     def _compute_fluxes(self):
         """
@@ -648,15 +712,15 @@ class Isophote:
         """
         # Compute limits of square array that encloses circle.
         sma = self.sample.geometry.sma
-        x0 = self.sample.geometry.x0
-        y0 = self.sample.geometry.y0
+        x_center = self.sample.geometry.x_center
+        y_center = self.sample.geometry.y_center
         xsize = self.sample.image.shape[1]
         ysize = self.sample.image.shape[0]
 
-        imin = max(0, int(x0 - sma - 0.5) - 1)
-        jmin = max(0, int(y0 - sma - 0.5) - 1)
-        imax = min(xsize, int(x0 + sma + 0.5) + 1)
-        jmax = min(ysize, int(y0 + sma + 0.5) + 1)
+        imin = max(0, int(x_center - sma - 0.5) - 1)
+        jmin = max(0, int(y_center - sma - 0.5) - 1)
+        imax = min(xsize, int(x_center + sma + 0.5) + 1)
+        jmax = min(ysize, int(y_center + sma + 0.5) + 1)
 
         # Integrate.
         if (jmax - jmin > 1) and (imax - imin) > 1:
@@ -782,10 +846,10 @@ class Isophote:
             # experiments (see Busko 1996, ASPC 101, 139).
             ea = abs(errors[2] / self.gradient)
             eb = abs(errors[1] * (1.0 - eps) / self.gradient)
-            self.x0_err = np.sqrt((ea * np.cos(orientation_rad))**2
-                                  + (eb * np.sin(orientation_rad))**2)
-            self.y0_err = np.sqrt((ea * np.sin(orientation_rad))**2
-                                  + (eb * np.cos(orientation_rad))**2)
+            self.x_center_err = np.sqrt((ea * np.cos(orientation_rad))**2
+                                        + (eb * np.sin(orientation_rad))**2)
+            self.y_center_err = np.sqrt((ea * np.sin(orientation_rad))**2
+                                        + (eb * np.cos(orientation_rad))**2)
             self.ellipticity_err = (abs(2.0 * errors[4] * (1.0 - eps)
                                         / self.sma / self.gradient))
             if abs(eps) > np.finfo(float).resolution:
@@ -805,7 +869,9 @@ class Isophote:
         Set the geometry errors to NaN, for a geometry that was not
         fitted or whose errors cannot be computed.
         """
-        self.x0_err = self.y0_err = self._orientation_err_rad = np.nan
+        self.x_center_err = np.nan
+        self.y_center_err = np.nan
+        self._orientation_err_rad = np.nan
         self.ellipticity_err = np.nan
 
     def _fix_geometry(self, isophote):
@@ -815,8 +881,8 @@ class Isophote:
         """
         self.geometry.ellipticity = isophote.geometry.ellipticity
         self.geometry._orientation_rad = isophote.geometry._orientation_rad
-        self.geometry.x0 = isophote.geometry.x0
-        self.geometry.y0 = isophote.geometry.y0
+        self.geometry.x_center = isophote.geometry.x_center
+        self.geometry.y_center = isophote.geometry.y_center
 
         # The initial polar radius and sector width depend on the
         # ellipticity, so they must be recomputed for the new geometry.
@@ -916,7 +982,7 @@ class Isophote:
 # The other deprecated names were plain instance attributes, so they are
 # properties that read and write the new attributes.
 for _name, _new_name in _DEPRECATED_ATTRIBUTES.items():
-    if _name not in ('eps', 'pa', 'pa_err'):
+    if _name not in ('eps', 'pa', 'pa_err', 'x0', 'y0'):
         setattr(Isophote, _name,
                 deprecated_attribute(_name, _new_name,
                                      _DEPRECATED_SINCE[_name], until='4.0'))
@@ -1139,14 +1205,15 @@ class IsophoteList:
         Parameters
         ----------
         table : `~astropy.table.Table` or `~astropy.table.QTable`
-            The table. The ``sma``, ``x0``, ``y0``, ``ellipticity``,
-            and ``orientation`` columns are required. The other
-            columns are the names in the ``properties`` attribute. A
-            missing float column is NaN, a missing ``n_data``,
-            ``n_flagged``, ``n_iter``, or ``stop_code`` column is 0,
-            and a missing ``valid`` column is `True`. Columns that are
-            not isophote properties are ignored. Deprecated column
-            names are accepted and emit a deprecation warning.
+            The table. The ``sma``, ``ellipticity``, ``orientation``,
+            ``x_center``, and ``y_center`` columns are required.
+            The other columns are the names in the ``properties``
+            attribute. A missing float column is NaN, a missing
+            ``n_data``, ``n_flagged``, ``n_iter``, or ``stop_code``
+            column is 0, and a missing ``valid`` column is `True`.
+            Columns that are not isophote properties are ignored.
+            Deprecated column names are accepted and emit a deprecation
+            warning.
 
             The ``orientation`` and ``orientation_err`` columns must
             have an angular unit. Plain text formats such as CSV do
@@ -1154,26 +1221,28 @@ class IsophoteList:
             (e.g., ``table['orientation'].unit = 'deg'``). Any other
             column that has a unit, either a `~astropy.units.Quantity`
             column or a column with its ``unit`` attribute set, must
-            be dimensionless, or in pixels for the ``sma``, ``x0``,
-            ``x0_err``, ``y0``, and ``y0_err`` columns.
+            be dimensionless, or in pixels for the ``sma``,
+            ``x_center``, ``x_center_err``, ``y_center``, and
+            ``y_center_err`` columns.
 
             The ``sma`` values must be finite and nonnegative, the
-            ``x0``, ``y0``, and ``orientation`` values must be finite,
-            and the ``ellipticity`` values must be at least 0 and less
-            than 1. The ``orientation_err`` values may be NaN but not
-            infinite.
+            ``ellipticity`` values must be at least 0 and less than 1,
+            and the ``orientation``, ``x_center``, and ``y_center``
+            values must be finite. The ``orientation_err`` values may
+            be NaN but not infinite.
 
         step : float, optional
-            The positive step value of the geometry of each isophote,
-            which sets the sampling annulus used by
-            `Ellipse.measure_isophotes
-            <photutils.isophote.Ellipse.measure_isophotes>`. See
-            `~photutils.isophote.EllipseGeometry`.
+            The positive step value of each isophote, which sets the
+            sampling annulus used by `Ellipse.measure_isophotes
+            <photutils.isophote.Ellipse.measure_isophotes>` unless its
+            ``step`` keyword is set. See the ``step`` keyword of
+            :meth:`~photutils.isophote.Ellipse.fit_image`.
 
         linear_growth : bool, optional
             Whether ``step`` is a linear increment of the semimajor
-            axis length instead of a relative one. See
-            `~photutils.isophote.EllipseGeometry`.
+            axis length instead of a relative one. See the
+            ``linear_growth`` keyword of
+            :meth:`~photutils.isophote.Ellipse.fit_image`.
 
         Returns
         -------
@@ -1298,13 +1367,13 @@ _ISOPHOTE_PROPERTIES = (
       'counterclockwise from the positive x axis.')),
     ('orientation_err', float, u.deg,
      'The orientation error (degrees).'),
-    ('x0', float, None,
+    ('x_center', float, None,
      'The center x coordinate (pixel).'),
-    ('x0_err', float, None,
+    ('x_center_err', float, None,
      'The error associated with the center x coordinate.'),
-    ('y0', float, None,
+    ('y_center', float, None,
      'The center y coordinate (pixel).'),
-    ('y0_err', float, None,
+    ('y_center_err', float, None,
      'The error associated with the center y coordinate.'),
     ('rms', float, None,
      ('The root-mean-square scatter (standard deviation) of the '
@@ -1416,9 +1485,9 @@ _PROPERTY_NAMES = tuple(entry[0] for entry in _ISOPHOTE_PROPERTIES)
 # The isophote_list properties included in to_table() by default.
 _DEFAULT_COLUMNS = ('sma', 'intensity', 'intensity_err', 'ellipticity',
                     'ellipticity_err', 'orientation', 'orientation_err',
-                    'gradient', 'gradient_err', 'gradient_rel_err', 'x0',
-                    'x0_err', 'y0', 'y0_err', 'n_data', 'n_flagged',
-                    'n_iter', 'stop_code')
+                    'x_center', 'x_center_err', 'y_center', 'y_center_err',
+                    'gradient', 'gradient_err', 'gradient_rel_err',
+                    'n_data', 'n_flagged', 'n_iter', 'stop_code')
 
 
 def _as_column_list(columns):
@@ -1531,11 +1600,13 @@ def _isophote_list_to_table(isophote_list, *, columns=None):
     return isotable
 
 
-_REQUIRED_COLUMNS = ('sma', 'x0', 'y0', 'ellipticity', 'orientation')
+_REQUIRED_COLUMNS = ('sma', 'ellipticity', 'orientation', 'x_center',
+                     'y_center')
 
 # The columns that may be a Quantity in pixels. The other columns of
 # properties without a unit may be a dimensionless Quantity.
-_PIXEL_COLUMNS = ('sma', 'x0', 'x0_err', 'y0', 'y0_err')
+_PIXEL_COLUMNS = ('sma', 'x_center', 'x_center_err', 'y_center',
+                  'y_center_err')
 
 # The checks of the column values, as (test, requirement) pairs. The
 # test returns a boolean array that is True for the valid values. The
@@ -1543,14 +1614,14 @@ _PIXEL_COLUMNS = ('sma', 'x0', 'x0_err', 'y0', 'y0_err')
 _VALUE_CHECKS = {
     'sma': (lambda value: np.isfinite(value) & (value >= 0),
             'finite, nonnegative values'),
-    'x0': (np.isfinite, 'finite values'),
-    'y0': (np.isfinite, 'finite values'),
     'ellipticity': (lambda value: (np.isfinite(value) & (value >= 0)
                                    & (value < 1)),
                     'finite values that are at least 0 and less than 1'),
     'orientation': (np.isfinite, 'finite values'),
     'orientation_err': (lambda value: ~np.isinf(value),
                         'finite or NaN values'),
+    'x_center': (np.isfinite, 'finite values'),
+    'y_center': (np.isfinite, 'finite values'),
 }
 
 # The values of the properties that are not in a table.
@@ -1710,7 +1781,7 @@ def _isophote_list_from_table(cls, table, *, step, linear_growth):
     isophotes = []
     for i in range(n_rows):
         geometry = EllipseGeometry._from_radians(
-            values['x0'][i], values['y0'][i], values['sma'][i],
+            values['x_center'][i], values['y_center'][i], values['sma'][i],
             values['ellipticity'][i], values['orientation'][i],
             step=step, linear_growth=linear_growth)
         row = {}

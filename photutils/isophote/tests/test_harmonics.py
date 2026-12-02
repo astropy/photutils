@@ -52,7 +52,7 @@ SAMPLE_HARMONICS = {
                  (200.019, -0.000148, -0.000229, -7.7e-05, -0.00959)),
     'rounder': (0.0, {'ellipticity': 0.1},
                 (188.686, 0.000633, 0.00692, -0.000215, 10.153)),
-    'offset_center': (0.0, {'x0': 220.0, 'y0': 210.0},
+    'offset_center': (0.0, {'x_center': 220.0, 'y_center': 210.0},
                       (152.660, 55.338, 33.091, 33.036, -14.306)),
     'tilted_flatter': (np.pi / 4, {'ellipticity': 0.4},
                        (245.119, -0.000755, -0.0179, 28.786, -63.144)),
@@ -112,8 +112,8 @@ def test_upper_harmonics_sign():
     ny = nx = 150
     y, x = np.mgrid[0:ny, 0:nx]
     data = g1(x, y) + g2(x, y)
-    geometry = EllipseGeometry(x0=75, y0=75, sma=20, ellipticity=0.9,
-                               orientation=angle * u.rad)
+    geometry = EllipseGeometry(x_center=75, y_center=75, sma=20,
+                               ellipticity=0.9, orientation=angle * u.rad)
     ellipse = Ellipse(data, geometry=geometry)
     isolist = ellipse.fit_image()
 
@@ -158,8 +158,8 @@ def test_upper_harmonics_values(sign):
     sma = radius / ellipse_radius / (1.0 + deviation)
     data = 1000.0 * np.exp(-sma / 15.0)
 
-    geometry = EllipseGeometry(x0=100, y0=100, sma=20, ellipticity=eps,
-                               orientation=pa * u.rad)
+    geometry = EllipseGeometry(x_center=100, y_center=100, sma=20,
+                               ellipticity=eps, orientation=pa * u.rad)
     isolist = Ellipse(data, geometry=geometry).fit_image(max_sma=50.0)
     mask = (isolist.sma > 10) & (isolist.sma < 45)
     assert np.count_nonzero(mask) > 10
@@ -248,13 +248,14 @@ def test_short_arc_isophote_errors():
     yy, xx = np.mgrid[0:data.shape[0], 0:data.shape[1]]
     theta = np.arctan2(yy - 256.0, xx - 256.0)
     mask = (theta < 0.5) | (theta > 0.56)
-    geometry = EllipseGeometry(x0=256.0, y0=256.0, sma=220.0,
+    geometry = EllipseGeometry(x_center=256.0, y_center=256.0, sma=220.0,
                                ellipticity=0.2, orientation=0.0 * u.rad)
     ellipse = Ellipse(np.ma.masked_array(data, mask=mask), geometry=geometry)
     isophote = ellipse.fit_isophote(220.0)
 
     assert isophote.n_data >= 6
-    for name in ('x0_err', 'y0_err', 'ellipticity_err', 'orientation_err'):
+    for name in ('x_center_err', 'y_center_err', 'ellipticity_err',
+                 'orientation_err'):
         value = getattr(isophote, name)
         assert np.isfinite(value)
         assert value > 0

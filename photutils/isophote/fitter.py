@@ -164,7 +164,7 @@ class _EllipseFitter:
         >>> y, x = np.mgrid[0:150, 0:150]
         >>> data = model(x, y) + make_noise_image((150, 150), mean=0.0,
         ...                                       stddev=2.0, seed=0)
-        >>> geometry = EllipseGeometry(x0=75, y0=75, sma=20,
+        >>> geometry = EllipseGeometry(x_center=75, y_center=75, sma=20,
         ...                            ellipticity=0.5,
         ...                            orientation=30 * u.deg)
         >>> ellipse = Ellipse(data, geometry=geometry)
@@ -183,7 +183,8 @@ class _EllipseFitter:
         sample = copy.copy(self._sample)
         sample.geometry = copy.deepcopy(self._sample.geometry)
         if reference_center is None:
-            reference_center = (sample.geometry.x0, sample.geometry.y0)
+            reference_center = (sample.geometry.x_center,
+                                sample.geometry.y_center)
 
         # Here we keep track of the sample that caused the minimum harmonic
         # amplitude(in absolute value). This will eventually be used to
@@ -444,16 +445,16 @@ class _EllipseFitter:
         geometry = sample.geometry
         ny, nx = sample.image.shape
         return (abs(geometry.ellipticity) > MAX_EPS
-                or not 0.0 <= geometry.x0 <= nx - 1
-                or not 0.0 <= geometry.y0 <= ny - 1)
+                or not 0.0 <= geometry.x_center <= nx - 1
+                or not 0.0 <= geometry.y_center <= ny - 1)
 
 
 def _shift_center(sample, dx, dy):
     """
     Return a new sample with the center shifted by ``(dx, dy)``.
     """
-    return sample._make_sample(x0=sample.geometry.x0 + dx,
-                               y0=sample.geometry.y0 + dy)
+    return sample._make_sample(x_center=sample.geometry.x_center + dx,
+                               y_center=sample.geometry.y_center + dy)
 
 
 def _limit_center_shift(sample, reference_center, max_shift):
@@ -483,8 +484,8 @@ def _limit_center_shift(sample, reference_center, max_shift):
     at_bound : bool
         Whether the center was moved onto the boundary.
     """
-    dx = sample.geometry.x0 - reference_center[0]
-    dy = sample.geometry.y0 - reference_center[1]
+    dx = sample.geometry.x_center - reference_center[0]
+    dy = sample.geometry.y_center - reference_center[1]
     shift = math.hypot(dx, dy)
     if shift <= max_shift:
         return sample, False

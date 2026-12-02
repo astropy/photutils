@@ -30,6 +30,23 @@ The main classes are:
   of `~photutils.isophote.Isophote` objects, one for each semimajor
   axis length.
 
+`~photutils.isophote.Ellipse` and
+`~photutils.isophote.EllipseGeometry` have different roles, despite
+their similar names. An `~photutils.isophote.EllipseGeometry`
+describes a single ellipse by its center, semimajor axis length,
+ellipticity, and orientation. It does not hold an image. An
+`~photutils.isophote.Ellipse` is the fitter. It holds the image and
+the initial ellipse, and its methods fit or measure the isophotes.
+A fit makes many ellipses. Each `~photutils.isophote.Isophote` has
+its own `~photutils.isophote.EllipseGeometry` in its ``geometry``
+attribute, and
+:meth:`~photutils.isophote.Ellipse.measure_isophotes` accepts a list
+of them. The settings of a fit, such as the step of the semimajor
+axis length and the fixed parameters, are keywords of the
+`~photutils.isophote.Ellipse` methods, not attributes of the
+geometry. The class name `~photutils.isophote.Ellipse` comes from the
+STSDAS ``ellipse`` task, which this package is based on.
+
 The shape of an ellipse is described by its ellipticity, defined as
 
 .. math::
@@ -99,8 +116,8 @@ those of the galaxy::
 
     >>> import astropy.units as u
     >>> from photutils.isophote import EllipseGeometry
-    >>> geometry = EllipseGeometry(x0=160, y0=140, sma=20, ellipticity=0.3,
-    ...                            orientation=20.0 * u.deg)
+    >>> geometry = EllipseGeometry(x_center=160, y_center=140, sma=20,
+    ...                            ellipticity=0.3, orientation=20.0 * u.deg)
 
 Let's show this initial ellipse. The
 :meth:`~photutils.isophote.EllipseGeometry.to_aperture` method returns
@@ -135,8 +152,8 @@ be plotted:
                              stddev=0.5, seed=0)
     data = galaxy(xx, yy) + noise
 
-    geometry = EllipseGeometry(x0=160, y0=140, sma=20, ellipticity=0.3,
-                               orientation=20.0 * u.deg)
+    geometry = EllipseGeometry(x_center=160, y_center=140, sma=20,
+                               ellipticity=0.3, orientation=20.0 * u.deg)
     aper = geometry.to_aperture()
     norm = simple_norm(data, 'sqrt', percent=99.0)
     fig, ax = plt.subplots()
@@ -209,8 +226,8 @@ position as a function of the semimajor axis length:
                              stddev=0.5, seed=0)
     data = galaxy(xx, yy) + noise
 
-    geometry = EllipseGeometry(x0=160, y0=140, sma=20, ellipticity=0.3,
-                               orientation=20.0 * u.deg)
+    geometry = EllipseGeometry(x_center=160, y_center=140, sma=20,
+                               ellipticity=0.3, orientation=20.0 * u.deg)
     ellipse = Ellipse(data, geometry=geometry)
     isolist = ellipse.fit_image()
 
@@ -229,15 +246,15 @@ position as a function of the semimajor axis length:
     ax2.set_xlabel('Semimajor Axis Length (pix)')
     ax2.set_ylabel('Orientation (deg)')
 
-    ax3.errorbar(isolist.sma, isolist.x0, yerr=isolist.x0_err, fmt='o',
-                 markersize=4)
+    ax3.errorbar(isolist.sma, isolist.x_center, yerr=isolist.x_center_err,
+                 fmt='o', markersize=4)
     ax3.set_xlabel('Semimajor Axis Length (pix)')
-    ax3.set_ylabel('x0')
+    ax3.set_ylabel('x_center')
 
-    ax4.errorbar(isolist.sma, isolist.y0, yerr=isolist.y0_err, fmt='o',
-                 markersize=4)
+    ax4.errorbar(isolist.sma, isolist.y_center, yerr=isolist.y_center_err,
+                 fmt='o', markersize=4)
     ax4.set_xlabel('Semimajor Axis Length (pix)')
-    ax4.set_ylabel('y0')
+    ax4.set_ylabel('y_center')
 
 The geometry is poorly constrained for the innermost isophotes, which
 cover only a few pixels, and for the outermost isophotes, where the
@@ -263,8 +280,8 @@ Let's plot it to show the surface brightness profile of the galaxy:
                              stddev=0.5, seed=0)
     data = galaxy(xx, yy) + noise
 
-    geometry = EllipseGeometry(x0=160, y0=140, sma=20, ellipticity=0.3,
-                               orientation=20.0 * u.deg)
+    geometry = EllipseGeometry(x_center=160, y_center=140, sma=20,
+                               ellipticity=0.3, orientation=20.0 * u.deg)
     ellipse = Ellipse(data, geometry=geometry)
     isolist = ellipse.fit_image()
 
@@ -317,10 +334,11 @@ finds the galaxy, it modifies the center of the
 `~photutils.isophote.EllipseGeometry` object in place. Here the input
 center is about 7 pixels from the galaxy center::
 
-    >>> geometry2 = EllipseGeometry(x0=165, y0=135, sma=20, ellipticity=0.3,
+    >>> geometry2 = EllipseGeometry(x_center=165, y_center=135, sma=20,
+    ...                             ellipticity=0.3,
     ...                             orientation=20.0 * u.deg)
     >>> geometry2.find_center(data, verbose=False)
-    >>> print(geometry2.x0, geometry2.y0)
+    >>> print(geometry2.x_center, geometry2.y_center)
     160.0 140.0
 
 The object centerer scans an 11x11 pixel window centered on the
@@ -426,9 +444,9 @@ Use the ``columns`` keyword to select the columns of the table::
 The table can be saved to a file and loaded back into an
 `~photutils.isophote.IsophoteList` with the
 :meth:`~photutils.isophote.IsophoteList.from_table` method. The
-``sma``, ``x0``, ``y0``, ``ellipticity``, and ``orientation`` columns
-are required. Use ``columns=isolist.properties`` to save every
-property::
+``sma``, ``ellipticity``, ``orientation``, ``x_center``, and
+``y_center`` columns are required. Use
+``columns=isolist.properties`` to save every property::
 
     >>> from astropy.table import QTable
     >>> from photutils.isophote import IsophoteList
@@ -442,7 +460,8 @@ angular unit. The ECSV and FITS formats keep the units. Plain text
 formats such as CSV do not, so set the unit after reading the table
 (e.g., ``tbl['orientation'].unit = 'deg'``). Any other column that
 has a unit must be dimensionless, or in pixels for the ``sma``,
-``x0``, ``x0_err``, ``y0``, and ``y0_err`` columns.
+``x_center``, ``x_center_err``, ``y_center``, and ``y_center_err``
+columns.
 ``from_table`` raises an error, naming the column and the first
 invalid row, if a ``sma`` value is negative, if an ``ellipticity``
 value is not in the range from 0 up to (but not including) 1, or if a
@@ -458,7 +477,9 @@ image along them, pass the list to
     >>> measured = ellipse.measure_isophotes(loaded)
 
 The ``step`` and ``linear_growth`` keywords of ``from_table`` set the
-sampling annulus of each isophote for this measurement.
+sampling annulus of each isophote for this measurement, unless the
+``step`` and ``linear_growth`` keywords of
+:meth:`~photutils.isophote.Ellipse.measure_isophotes` are set.
 
 Sampled Data
 ^^^^^^^^^^^^
@@ -495,8 +516,8 @@ intensities should show no systematic variation with the angle:
                              stddev=0.5, seed=0)
     data = galaxy(xx, yy) + noise
 
-    geometry = EllipseGeometry(x0=160, y0=140, sma=20, ellipticity=0.3,
-                               orientation=20.0 * u.deg)
+    geometry = EllipseGeometry(x_center=160, y_center=140, sma=20,
+                               ellipticity=0.3, orientation=20.0 * u.deg)
     ellipse = Ellipse(data, geometry=geometry)
     isolist = ellipse.fit_image()
 
@@ -593,7 +614,8 @@ axis lengths from 10 to 90 pixels::
     >>> max_shifts = []
     >>> for iso in (isolist1, isolist2):
     ...     idx = (iso.sma > 10) & (iso.sma < 90)
-    ...     shift = np.hypot(iso.x0[idx] - 160.0, iso.y0[idx] - 140.0)
+    ...     shift = np.hypot(iso.x_center[idx] - 160.0,
+    ...                      iso.y_center[idx] - 140.0)
     ...     max_shifts.append(shift.max())
     >>> print(np.round(max_shifts, 1))  # doctest: +SKIP
     [5.6 1.5]
@@ -648,8 +670,8 @@ model images of the two fits (see :ref:`isophote-model-image`):
                            x_stddev=7.0, y_stddev=7.0)
     contaminated = data + star(xx, yy) + companion(xx, yy)
 
-    geometry = EllipseGeometry(x0=160, y0=140, sma=20, ellipticity=0.3,
-                               orientation=20.0 * u.deg)
+    geometry = EllipseGeometry(x_center=160, y_center=140, sma=20,
+                               ellipticity=0.3, orientation=20.0 * u.deg)
     isolist1 = Ellipse(contaminated, geometry=geometry).fit_image()
 
     mask = np.hypot(xx - 110.0, yy - 190.0) < 25.0
@@ -722,11 +744,9 @@ or at its faint outskirts.
 
 By default, the semimajor axis length grows and shrinks by a factor of
 (1 + ``step``). With ``linear_growth=True``, ``step`` is instead an
-increment in pixels. If these keywords are not set, the ``step`` and
-``linear_growth`` attributes of the input
-`~photutils.isophote.EllipseGeometry` are used, which are 0.1 and
-`False` by default. The ``min_sma`` and ``max_sma`` keywords limit the range of the
-semimajor axis lengths. Both limits are inclusive, so an isophote
+increment in pixels. The defaults are ``step=0.1`` and
+``linear_growth=False``. The ``min_sma`` and ``max_sma`` keywords
+limit the range of the semimajor axis lengths. Both limits are inclusive, so an isophote
 whose semimajor axis length equals a limit is included::
 
     >>> isolist_linear = ellipse.fit_image(step=5.0, linear_growth=True,
@@ -825,7 +845,7 @@ to 6 pixels without rejection, a limit of 2 pixels gives::
 
     >>> ellipse3 = Ellipse(contaminated, geometry=geometry)
     >>> isolist3 = ellipse3.fit_image(max_center_shift=2.0)
-    >>> shift = np.hypot(isolist3.x0 - 160.0, isolist3.y0 - 140.0)
+    >>> shift = np.hypot(isolist3.x_center - 160.0, isolist3.y_center - 140.0)
     >>> print(np.round(shift.max(), 2))
     2.0
 
@@ -857,7 +877,7 @@ combined. Here the outer region is fitted with a larger step and the
 ellipse::
 
     >>> inner = ellipse.fit_image(max_sma=40.0)
-    >>> geometry_outer = EllipseGeometry(x0=160, y0=140, sma=50,
+    >>> geometry_outer = EllipseGeometry(x_center=160, y_center=140, sma=50,
     ...                                  ellipticity=0.4,
     ...                                  orientation=40.0 * u.deg)
     >>> ellipse_outer = Ellipse(data, geometry=geometry_outer)
@@ -941,8 +961,8 @@ pointed along the major axis, while the fitted ellipses are not:
                                    theta=np.deg2rad(40.0), c=-0.5)
     disky = disky_galaxy(xx, yy) + noise
 
-    geometry = EllipseGeometry(x0=160, y0=140, sma=20, ellipticity=0.3,
-                               orientation=20.0 * u.deg)
+    geometry = EllipseGeometry(x_center=160, y_center=140, sma=20,
+                               ellipticity=0.3, orientation=20.0 * u.deg)
     isolist = Ellipse(data, geometry=geometry).fit_image()
     isolist_disky = Ellipse(disky, geometry=geometry).fit_image()
 
@@ -987,8 +1007,8 @@ original galaxy for comparison:
                                    theta=np.deg2rad(40.0), c=-0.5)
     disky = disky_galaxy(xx, yy) + noise
 
-    geometry = EllipseGeometry(x0=160, y0=140, sma=20, ellipticity=0.3,
-                               orientation=20.0 * u.deg)
+    geometry = EllipseGeometry(x_center=160, y_center=140, sma=20,
+                               ellipticity=0.3, orientation=20.0 * u.deg)
     isolist = Ellipse(data, geometry=geometry).fit_image()
     isolist_disky = Ellipse(disky, geometry=geometry).fit_image()
 
@@ -1054,8 +1074,8 @@ residual image:
                              stddev=0.5, seed=0)
     data = galaxy(xx, yy) + noise
 
-    geometry = EllipseGeometry(x0=160, y0=140, sma=20, ellipticity=0.3,
-                               orientation=20.0 * u.deg)
+    geometry = EllipseGeometry(x_center=160, y_center=140, sma=20,
+                               ellipticity=0.3, orientation=20.0 * u.deg)
     ellipse = Ellipse(data, geometry=geometry)
     isolist = ellipse.fit_image()
 
@@ -1114,8 +1134,8 @@ residuals of the two models of the disky galaxy::
                                    theta=np.deg2rad(40.0), c=-0.5)
     disky = disky_galaxy(xx, yy) + noise
 
-    geometry = EllipseGeometry(x0=160, y0=140, sma=20, ellipticity=0.3,
-                               orientation=20.0 * u.deg)
+    geometry = EllipseGeometry(x_center=160, y_center=140, sma=20,
+                               ellipticity=0.3, orientation=20.0 * u.deg)
     isolist_disky = Ellipse(disky, geometry=geometry).fit_image()
 
     residual_ellipse = disky - isolist_disky.make_model_image(disky.shape)
@@ -1172,11 +1192,19 @@ the color is calculated only where both intensities are positive::
     >>> color = -2.5 * np.log10(ratio)
 
 The returned `~photutils.isophote.IsophoteList` has one isophote for
-each input ellipse, with the same geometry. The input can also be a
-sequence of `~photutils.isophote.EllipseGeometry` objects, which is
-useful for measuring an image along user-defined ellipses::
+each input ellipse, with the same geometry. Each isophote is sampled
+with the ``step`` and ``linear_growth`` values of its fit (its
+``step`` and ``linear_growth`` attributes), which set the width of
+the sampling annulus used for the local radial gradient and the area
+integration modes. The ``step`` and ``linear_growth``
+keywords of :meth:`~photutils.isophote.Ellipse.measure_isophotes`
+override them for all the ellipses. The input can also be a sequence
+of `~photutils.isophote.EllipseGeometry` objects, which is useful for
+measuring an image along user-defined ellipses. They are sampled with
+``step=0.1`` and ``linear_growth=False`` by default::
 
-    >>> geometries = [EllipseGeometry(x0=160, y0=140, sma=sma, ellipticity=0.4,
+    >>> geometries = [EllipseGeometry(x_center=160, y_center=140, sma=sma,
+    ...                               ellipticity=0.4,
     ...                               orientation=40.0 * u.deg)
     ...               for sma in (5.0, 10.0, 20.0)]
     >>> isolist_user = Ellipse(data).measure_isophotes(geometries)
@@ -1255,7 +1283,7 @@ gradient error exceeds ``max_gradient_rel_err``:
 
 .. doctest-skip::
 
-    >>> geometry_known = EllipseGeometry(x0=160, y0=140, sma=20,
+    >>> geometry_known = EllipseGeometry(x_center=160, y_center=140, sma=20,
     ...                                  ellipticity=0.4,
     ...                                  orientation=40.0 * u.deg)
     >>> ellipse = Ellipse(data, geometry=geometry_known)
