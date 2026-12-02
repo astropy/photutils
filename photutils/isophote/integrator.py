@@ -17,6 +17,15 @@ from photutils.utils.exceptions import PhotutilsDeprecationWarning
 __all__ = []
 
 
+# The area integrators process the sector bounding boxes in chunks of
+# about this many pixels.
+_CHUNK_PIXELS = 2**16
+
+# The area integrators process a sector bounding box with more than this
+# many pixels alone.
+_LARGE_BOX_PIXELS = 4096
+
+
 class _Integrator(abc.ABC):
     """
     Base class that supports different kinds of pixel integration
@@ -368,9 +377,70 @@ class _AreaIntegrator(_Integrator):
         sample_values = np.zeros(phis.shape)
 
         if boxes:
-            index, i1, j1, i2, j2, phi1, phi2 = (np.array(column) for column
-                                                 in zip(*boxes, strict=True))
+            columns = [np.array(column) for column in zip(*boxes,
+                                                          strict=True)]
+            _, i1, j1, i2, j2, _, _ = columns
 
+            # A large box is processed alone, because its pixel
+            # offsets can be broadcast to the box shape, which is
+            # faster. The other boxes are processed in chunks of about
+            # _CHUNK_PIXELS pixels, because the pixel arrays of all of
+            # the boxes of a large ellipse use too much memory.
+            sizes = (i2 - i1) * (j2 - j1)
+            large = sizes > _LARGE_BOX_PIXELS
+            small = np.flatnonzero(~large)
+            chunk = np.cumsum(sizes[small]) // _CHUNK_PIXELS
+            parts = np.split(small, np.flatnonzero(np.diff(chunk)) + 1)
+            parts.extend(np.flatnonzero(large)[:, np.newaxis])
+            for part in parts:
+                if part.size == 0:
+                    continue
+                sampled_index, values = self._sample_boxes(
+                    *(column[part] for column in columns), phis, radii)
+                sample_values[sampled_index] = values
+                sampled[sampled_index] = True
+
+        return (phis[sampled], radii[sampled], sample_values[sampled],
+                sector_areas)
+
+    def _sample_boxes(self, index, i1, j1, i2, j2, phi1, phi2, phis,
+                      radii):
+        """
+        Sample the sectors whose bounding boxes are inside the image.
+
+        Parameters
+        ----------
+        index : 1D `~numpy.ndarray`
+            The indices of the sectors in ``phis`` and ``radii``.
+
+        i1, j1, i2, j2 : 1D `~numpy.ndarray`
+            The pixel limits of the sector bounding boxes. The upper
+            limits are exclusive.
+
+        phi1, phi2 : 1D `~numpy.ndarray`
+            The polar angle limits (radians) of the sectors.
+
+        phis, radii : 1D `~numpy.ndarray`
+            The polar angles and radii of the centers of all of the
+            sectors.
+
+        Returns
+        -------
+        sampled_index : 1D `~numpy.ndarray`
+            The indices of the sectors that could be sampled.
+
+        values : 1D `~numpy.ndarray`
+            The sample values of those sectors.
+        """
+        geometry = self._geometry
+
+        if index.size == 1:
+            # The pixel coordinates of a single box are broadcast to
+            # the box shape.
+            box = 0
+            x = np.arange(i1[0], i2[0])
+            y = np.arange(j1[0], j2[0])[:, np.newaxis]
+        else:
             # The pixel coordinates of all of the boxes, box by box and
             # in row-major order within each box.
             widths = i2 - i1
@@ -382,53 +452,56 @@ class _AreaIntegrator(_Integrator):
             x = i1[box] + col
             y = j1[box] + row
 
-            # Find the pixels whose polar coordinates put them inside
-            # their elliptical sector, i.e., inside the angular limits
-            # and between the bounding ellipses.
-            dx = x - geometry.x_center
-            dy = y - geometry.y_center
-            rp = np.hypot(dx, dy)
-            phip = np.mod(np.arctan2(dy, dx) - geometry._orientation_rad,
-                          2.0 * np.pi)
-            sma1, sma2 = geometry._bounding_ellipses()
-            eps_ = 1.0 - geometry.ellipticity
-            aux = eps_ / np.sqrt((eps_ * np.cos(phip))**2
-                                 + np.sin(phip)**2)
-            # A sector can extend past a polar angle of 2 pi, so the
-            # pixel angles are measured from the start of the sector.
-            dphi = np.mod(phip - phi1[box], 2.0 * np.pi)
-            inside = ((dphi < (phi2 - phi1)[box])
-                      & (rp < sma2 * aux) & (rp >= sma1 * aux))
+        # Find the pixels whose polar coordinates put them inside
+        # their elliptical sector, i.e., inside the angular limits and
+        # between the bounding ellipses.
+        dx = x - geometry.x_center
+        dy = y - geometry.y_center
+        rp = np.hypot(dx, dy)
+        phip = np.mod(np.arctan2(dy, dx) - geometry._orientation_rad,
+                      2.0 * np.pi)
+        sma1, sma2 = geometry._bounding_ellipses()
+        eps_ = 1.0 - geometry.ellipticity
+        aux = eps_ / np.sqrt((eps_ * np.cos(phip))**2 + np.sin(phip)**2)
+        # A sector can extend past a polar angle of 2 pi, so the pixel
+        # angles are measured from the start of the sector.
+        dphi = np.mod(phip - phi1[box], 2.0 * np.pi)
+        inside = ((dphi < (phi2 - phi1)[box])
+                  & (rp < sma2 * aux) & (rp >= sma1 * aux))
+        if index.size == 1:
+            pixels = (slice(j1[0], j2[0]), slice(i1[0], i2[0]))
+            values = self._data[pixels][inside]
+            masked = (None if self._mask is None
+                      else self._mask[pixels][inside])
+            box = np.zeros(values.size, dtype=int)
+        else:
+            pixels = (y[inside], x[inside])
+            values = self._data[pixels]
+            masked = None if self._mask is None else self._mask[pixels]
             box = box[inside]
-            x = x[inside]
-            y = y[inside]
 
-            # Skip masked and nonfinite pixels.
-            values = self._data[y, x]
-            good = np.isfinite(values)
-            if self._mask is not None:
-                good &= ~self._mask[y, x]
-            box = box[good]
-            values = values[good]
+        # Skip masked and nonfinite pixels.
+        good = np.isfinite(values)
+        if masked is not None:
+            good &= ~masked
+        box = box[good]
+        values = values[good]
 
-            # Sectors with more than 6 pixels get the sample value of
-            # their pixels. The pixels of each sector are contiguous.
-            counts = np.bincount(box, minlength=index.size)
-            is_area = counts > 6
-            sample_values[index[is_area]] = self.compute_sample_values(
-                values[is_area[box]], counts[is_area])
-            sampled[index[is_area]] = True
+        # Sectors with more than 6 pixels get the sample value of their
+        # pixels. The pixels of each sector are contiguous.
+        counts = np.bincount(box, minlength=index.size)
+        is_area = counts > 6
+        area_values = self.compute_sample_values(values[is_area[box]],
+                                                 counts[is_area])
 
-            # If 6 or fewer pixels were sampled, get the bilinear
-            # interpolated value at the sector center instead.
-            fallback = index[~is_area]
-            good, values = self._bilinear_integrator._interpolate(
-                radii[fallback], phis[fallback])
-            sample_values[fallback[good]] = values
-            sampled[fallback[good]] = True
+        # If 6 or fewer pixels were sampled, get the bilinear
+        # interpolated value at the sector center instead.
+        fallback = index[~is_area]
+        good, fallback_values = self._bilinear_integrator._interpolate(
+            radii[fallback], phis[fallback])
 
-        return (phis[sampled], radii[sampled], sample_values[sampled],
-                sector_areas)
+        return (np.concatenate((index[is_area], fallback[good])),
+                np.concatenate((area_values, fallback_values)))
 
     def get_sector_area(self):
         return self._sector_area
