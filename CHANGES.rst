@@ -586,6 +586,13 @@ API Changes
     ``linear_growth`` attributes, which give the sampling settings
     used for the isophote. [#2584]
 
+  - The center columns of the default ``IsophoteList.to_table``
+    columns (``x_center``, ``x_center_err``, ``y_center``, and
+    ``y_center_err``) now come after the orientation columns and
+    before the gradient columns, as in the STSDAS ``ellipse`` task
+    and the ``properties`` attribute. Code that reads the table
+    columns by position must be updated. [#2584]
+
   - The ``initialize_sector_geometry``, ``polar_angle_sector_limits``,
     ``bounding_ellipses``, ``update_sma``, and ``reset_sma`` methods
     and the ``sector_angular_width``, ``initial_polar_angle``,

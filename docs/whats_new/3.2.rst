@@ -384,7 +384,10 @@ The ``'main'`` and ``'all'`` values of the ``columns`` keyword of
 ``columns=None`` for the default columns and
 ``columns=isolist.properties`` for all of them. The
 ``IsophoteList.get_names`` method is deprecated in favor of the
-``properties`` attribute.
+``properties`` attribute. The center columns of the default table
+now come after the orientation columns and before the gradient
+columns, in the order of the ``properties`` attribute and the STSDAS
+``ellipse`` task.
 
 The following tables list the renamed names, grouped by where they
 are used.

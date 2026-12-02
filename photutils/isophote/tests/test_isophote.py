@@ -707,6 +707,13 @@ class TestToTable:
         tbl = isolist.to_table()
         assert len(tbl.colnames) == 18
 
+        # The default columns are in the order of the properties, with
+        # the center columns before the gradient columns.
+        assert tbl.colnames == [name for name in isolist.properties
+                                if name in tbl.colnames]
+        assert (tbl.colnames.index('y_center_err')
+                < tbl.colnames.index('gradient'))
+
         tbl = isolist.to_table(columns=isolist.properties)
         assert len(tbl.colnames) >= 30
 

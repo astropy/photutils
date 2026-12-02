@@ -1485,8 +1485,8 @@ _PROPERTY_NAMES = tuple(entry[0] for entry in _ISOPHOTE_PROPERTIES)
 # The isophote_list properties included in to_table() by default.
 _DEFAULT_COLUMNS = ('sma', 'intensity', 'intensity_err', 'ellipticity',
                     'ellipticity_err', 'orientation', 'orientation_err',
-                    'gradient', 'gradient_err', 'gradient_rel_err',
                     'x_center', 'x_center_err', 'y_center', 'y_center_err',
+                    'gradient', 'gradient_err', 'gradient_rel_err',
                     'n_data', 'n_flagged', 'n_iter', 'stop_code')
 
 
