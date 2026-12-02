@@ -30,6 +30,20 @@ The main classes are:
   of `~photutils.isophote.Isophote` objects, one for each semimajor
   axis length.
 
+`~photutils.isophote.Ellipse` and
+`~photutils.isophote.EllipseGeometry` have different roles, despite
+their similar names. An `~photutils.isophote.EllipseGeometry`
+describes a single ellipse by its center, semimajor axis length,
+ellipticity, and orientation. It does not hold an image. An
+`~photutils.isophote.Ellipse` is the fitter. It holds the image and
+the initial ellipse, and its methods fit or measure the isophotes.
+A fit makes many ellipses. Each `~photutils.isophote.Isophote` has
+its own `~photutils.isophote.EllipseGeometry` in its ``geometry``
+attribute, and
+:meth:`~photutils.isophote.Ellipse.measure_isophotes` accepts a list
+of them. The class name `~photutils.isophote.Ellipse` comes from the
+STSDAS ``ellipse`` task, which this package is based on.
+
 The shape of an ellipse is described by its ellipticity, defined as
 
 .. math::
