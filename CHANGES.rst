@@ -337,6 +337,12 @@ Bug Fixes
     an isophote whose ellipse or circle contains no valid (unmasked
     and finite) pixels are now 0 instead of a masked value. [#2585]
 
+  - Pixels whose centers are exactly on the ellipse of an isophote are
+    now always included in the ``total_flux_ellipse`` and
+    ``n_pixels_ellipse`` attributes. Rounding errors in the polar
+    coordinates previously excluded some of them, depending on the
+    orientation. [#2585]
+
 - ``photutils.profiles``
 
   - Fixed a bug where ``copy.deepcopy`` of a ``RadialProfile``,

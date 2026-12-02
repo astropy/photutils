@@ -741,14 +741,17 @@ class Isophote:
             else:
                 # The pixel offsets along the semimajor and semiminor
                 # axes are compared with the ellipse equation, written
-                # without division by the semiminor axis length.
+                # without division by the semiminor axis length. The
+                # rotation adds rounding errors (e.g., sin(pi) is not
+                # zero), so a small relative tolerance keeps the pixels
+                # that are exactly on the boundary for any orientation.
                 cos_pa = np.cos(geometry._orientation_rad)
                 sin_pa = np.sin(geometry._orientation_rad)
                 smb = sma * (1.0 - geometry.ellipticity)
                 x_major = dx * cos_pa + dy * sin_pa
                 y_minor = dy * cos_pa - dx * sin_pa
                 in_ellipse = ((x_major * smb)**2 + (y_minor * sma)**2
-                              <= (sma * smb)**2)
+                              <= (sma * smb)**2 * (1.0 + 1e-14))
 
             # Exclude masked and nonfinite pixels.
             data = np.ma.getdata(image)[jmin:jmax, imin:imax]

@@ -176,6 +176,35 @@ class TestIsophote:
             assert (isophote.total_flux_ellipse
                     == isophote.total_flux_circle)
 
+    @pytest.mark.parametrize('orientation', [0.0, 90.0, 180.0, 270.0])
+    @pytest.mark.parametrize('sma', [5.0, 8.0])
+    def test_fluxes_boundary_pixels(self, sma, orientation):
+        """
+        Test that the pixels exactly on the ellipse are inside it for
+        any orientation.
+
+        The semiminor axis is half the semimajor axis and the center is
+        at a pixel, so several pixels are exactly on the ellipse.
+        """
+        data = make_test_image(seed=1)
+        sample = EllipseSample(data, sma, x_center=256.0, y_center=256.0,
+                               ellipticity=0.5,
+                               orientation=orientation * u.deg)
+        sample.update()
+        isophote = Isophote(sample, 1, valid=True, stop_code=0)
+
+        # The ellipse equation in integer arithmetic.
+        y, x = np.mgrid[0:data.shape[0], 0:data.shape[1]]
+        dx = x - 256
+        dy = y - 256
+        if orientation in (0.0, 180.0):
+            in_ellipse = dx**2 + 4 * dy**2 <= sma**2
+        else:
+            in_ellipse = 4 * dx**2 + dy**2 <= sma**2
+
+        assert isophote.n_pixels_ellipse == np.count_nonzero(in_ellipse)
+        assert_allclose(isophote.total_flux_ellipse, data[in_ellipse].sum())
+
     def test_fluxes_no_valid_pixels(self):
         """
         Test that the fluxes are zero if the ellipse and the circle
