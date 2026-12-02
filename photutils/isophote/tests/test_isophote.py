@@ -15,6 +15,7 @@ from astropy.utils.masked import Masked
 from numpy.testing import assert_allclose, assert_array_equal, assert_equal
 
 from photutils.aperture import EllipticalAperture
+from photutils.isophote import isophote as isophote_module
 from photutils.isophote.ellipse import Ellipse, _central_isophote
 from photutils.isophote.fitter import _EllipseFitter
 from photutils.isophote.geometry import EllipseGeometry
@@ -158,6 +159,123 @@ class TestIsophote:
             npix.append((isophote.n_pixels_circle, isophote.n_pixels_ellipse))
         assert npix[0] == npix[1]
         assert_allclose(npix[1][0], np.pi * 10.0**2, rtol=0.02)
+
+    @pytest.mark.parametrize('orientation', [0.0, 30.0, 90.0])
+    def test_fluxes_round_ellipse(self, orientation):
+        """
+        Test that a round ellipse has the same fluxes as the circle for
+        any orientation.
+        """
+        data = make_test_image(seed=1)
+        for sma in np.arange(5.0, 100.0, 2.5):
+            sample = EllipseSample(data, sma, x_center=256.0, y_center=256.0,
+                                   ellipticity=0.0,
+                                   orientation=orientation * u.deg)
+            sample.update()
+            isophote = Isophote(sample, 1, valid=True, stop_code=0)
+            assert isophote.n_pixels_ellipse == isophote.n_pixels_circle
+            assert (isophote.total_flux_ellipse
+                    == isophote.total_flux_circle)
+
+    @pytest.mark.parametrize('orientation', [0.0, 90.0, 180.0, 270.0])
+    @pytest.mark.parametrize('sma', [5.0, 8.0])
+    def test_fluxes_boundary_pixels(self, sma, orientation):
+        """
+        Test that the pixels exactly on the ellipse are inside it for
+        any orientation.
+
+        The semiminor axis is half the semimajor axis and the center is
+        at a pixel, so several pixels are exactly on the ellipse.
+        """
+        data = make_test_image(seed=1)
+        sample = EllipseSample(data, sma, x_center=256.0, y_center=256.0,
+                               ellipticity=0.5,
+                               orientation=orientation * u.deg)
+        sample.update()
+        isophote = Isophote(sample, 1, valid=True, stop_code=0)
+
+        # The ellipse equation in integer arithmetic.
+        y, x = np.mgrid[0:data.shape[0], 0:data.shape[1]]
+        dx = x - 256
+        dy = y - 256
+        if orientation in (0.0, 180.0):
+            in_ellipse = dx**2 + 4 * dy**2 <= sma**2
+        else:
+            in_ellipse = 4 * dx**2 + dy**2 <= sma**2
+
+        assert isophote.n_pixels_ellipse == np.count_nonzero(in_ellipse)
+        assert_allclose(isophote.total_flux_ellipse, data[in_ellipse].sum())
+
+    def test_fluxes_no_valid_pixels(self):
+        """
+        Test that the fluxes are zero if the ellipse and the circle
+        contain no valid pixels.
+        """
+        y, x = np.mgrid[0:61, 0:61]
+        mask = np.hypot(x - 30, y - 30) <= 10.2
+        image = np.ma.MaskedArray(np.ones(mask.shape), mask=mask)
+        sample = EllipseSample(image, 10.0, x_center=30.0, y_center=30.0,
+                               ellipticity=0.0, step=1.0,
+                               integration_mode='mean')
+        sample.update()
+        isophote = Isophote(sample, 1, valid=True, stop_code=0)
+        assert sample.n_valid > 0
+        for name in ('total_flux_ellipse', 'total_flux_circle',
+                     'n_pixels_ellipse', 'n_pixels_circle'):
+            value = getattr(isophote, name)
+            assert value is not np.ma.masked
+            assert value == 0
+
+    @pytest.mark.parametrize('block_pixels', [None, 100, 1])
+    def test_fluxes_masked_nonfinite(self, block_pixels, monkeypatch):
+        """
+        Test the fluxes inside the ellipse and the circle against a
+        direct sum over the pixels, excluding masked and nonfinite
+        pixels.
+
+        The pixels are summed in one block of rows, in several blocks,
+        or one row at a time.
+        """
+        if block_pixels is not None:
+            monkeypatch.setattr(isophote_module, '_FLUX_BLOCK_PIXELS',
+                                block_pixels)
+        rng = np.random.default_rng(0)
+        data = rng.uniform(1.0, 2.0, (61, 71))
+        data[30, 35] = np.nan
+        data[25, 40] = np.inf
+        mask = np.zeros(data.shape, dtype=bool)
+        mask[33:36, 28:31] = True
+        image = np.ma.MaskedArray(data, mask=mask)
+
+        x_center = 35.3
+        y_center = 29.6
+        sma = 15.0
+        ellipticity = 0.4
+        orientation = 0.7
+        geometry = EllipseGeometry(x_center, y_center, sma, ellipticity,
+                                   orientation * u.rad)
+        sample = EllipseSample(image, sma, geometry=geometry)
+        sample.update()
+        isophote = Isophote(sample, 1, valid=True, stop_code=0)
+
+        y, x = np.mgrid[0:data.shape[0], 0:data.shape[1]]
+        dx = x - x_center
+        dy = y - y_center
+        xr = dx * np.cos(orientation) + dy * np.sin(orientation)
+        yr = -dx * np.sin(orientation) + dy * np.cos(orientation)
+        smb = sma * (1.0 - ellipticity)
+        good = np.isfinite(data) & ~mask
+        in_circle = (dx**2 + dy**2 <= sma**2) & good
+        ellipse = (xr / sma)**2 + (yr / smb)**2 <= 1.0
+        in_ellipse = ellipse & good
+
+        # The masked and nonfinite pixels are inside the ellipse.
+        assert np.count_nonzero(ellipse & ~good) == 11
+
+        assert isophote.n_pixels_circle == np.count_nonzero(in_circle)
+        assert isophote.n_pixels_ellipse == np.count_nonzero(in_ellipse)
+        assert_allclose(isophote.total_flux_circle, data[in_circle].sum())
+        assert_allclose(isophote.total_flux_ellipse, data[in_ellipse].sum())
 
     def test_central_pixel_isophote(self, galaxy_isolist):
         iso = galaxy_isolist[0]

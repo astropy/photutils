@@ -31,6 +31,24 @@ New Features
     and about 70x faster for masked images with the ``'bilinear'``
     mode. [#2551, #2553]
 
+  - Improved the performance and reduced the memory use of
+    the fluxes and pixel counts inside the ellipse and the
+    circle of each isophote (``total_flux_ellipse``,
+    ``total_flux_circle``, ``n_pixels_ellipse``, and
+    ``n_pixels_circle``). The pixels are no longer converted to polar
+    coordinates, and they are summed in blocks of image rows. For large
+    isophotes, the flux computation is about 8x faster and its memory
+    use no longer grows with the isophote size. ``Ellipse.fit_image``
+    is about 2x faster, and its peak memory for a fit to a semimajor
+    axis length of 1900 pixels drops from about 780 MB to 5 MB.
+    [#2585]
+
+  - Improved the performance of the ``'mean'`` and ``'median'``
+    integration modes. The pixels of all of the sectors along the
+    elliptical path are now selected at once instead of sector by
+    sector. ``Ellipse.fit_image`` is about 2x faster with these
+    modes, and the results are unchanged. [#2585]
+
   - The harmonic fits of the isophote fitter now use linear least
     squares instead of an iterative nonlinear fitter. The fitted
     harmonic coefficients and their covariance matrices are now
@@ -317,6 +335,16 @@ Bug Fixes
     A correction that reverses the previous correction of the same
     parameter is now halved, so fewer isophotes end at the maximum
     number of iterations. [#2571]
+
+  - The ``total_flux_ellipse`` and ``total_flux_circle`` attributes of
+    an isophote whose ellipse or circle contains no valid (unmasked
+    and finite) pixels are now 0 instead of a masked value. [#2585]
+
+  - Pixels whose centers are exactly on the ellipse of an isophote are
+    now always included in the ``total_flux_ellipse`` and
+    ``n_pixels_ellipse`` attributes. Rounding errors in the polar
+    coordinates previously excluded some of them, depending on the
+    orientation. [#2585]
 
 - ``photutils.profiles``
 

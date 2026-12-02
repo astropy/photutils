@@ -3,6 +3,8 @@
 Tests for the integrator module.
 """
 
+import copy
+import itertools
 
 import astropy.units as u
 import numpy as np
@@ -175,7 +177,201 @@ def test_median_integrator_value(values, expected):
     geometry = EllipseGeometry(10.0, 10.0, 5.0, 0.2, 0.0 * u.rad)
     integrator = _INTEGRATORS['median'](np.zeros((20, 20)), geometry, [], [],
                                         [])
-    assert integrator.compute_sample_value(np.array(values)) == expected
+    result = integrator.compute_sample_values(np.array(values),
+                                              np.array([len(values)]))
+    assert_array_equal(result, [expected])
+
+
+@pytest.mark.parametrize('dtype', [np.float64, np.float32, np.int32])
+@pytest.mark.parametrize(('integration_mode', 'func'),
+                         [('mean', lambda values: values.mean(dtype=float)),
+                          ('median', np.median)])
+def test_area_integrator_sector_values(integration_mode, func, dtype):
+    """
+    Test that the sample values of several sectors computed at once
+    are those of each sector computed separately.
+
+    The mean is computed in double precision for any input dtype.
+    """
+    rng = np.random.default_rng(0)
+    counts = np.array([7, 12, 8, 31, 7])
+    values = rng.uniform(0.0, 100.0, counts.sum()).astype(dtype)
+    geometry = EllipseGeometry(10.0, 10.0, 5.0, 0.2, 0.0 * u.rad)
+    integrator = _INTEGRATORS[integration_mode](np.zeros((20, 20)),
+                                                geometry, [], [], [])
+    result = integrator.compute_sample_values(values, counts)
+    sectors = np.split(values, np.cumsum(counts)[:-1])
+    assert_array_equal(result, [func(sector) for sector in sectors])
+
+
+@pytest.mark.parametrize('value', [np.float32(3.0e38), 1.0e308])
+def test_median_integrator_large_values(value):
+    """
+    Test that the median of an odd number of values near the largest
+    float does not overflow.
+    """
+    values = np.full(7, value)
+    geometry = EllipseGeometry(10.0, 10.0, 5.0, 0.2, 0.0 * u.rad)
+    integrator = _INTEGRATORS['median'](np.zeros((20, 20)), geometry, [], [],
+                                        [])
+    result = integrator.compute_sample_values(values, np.array([7]))
+    assert_array_equal(result, [value])
+
+
+def _reference_area_sample(image, geometry, integration_mode):
+    """
+    Sample an image along an elliptical path one sector at a time.
+
+    This is a direct implementation of the area integration, used as a
+    reference. The input geometry is modified.
+    """
+    data = np.ma.getdata(image)
+    mask = np.ma.getmaskarray(image)
+    ny, nx = data.shape
+    sma1, sma2 = geometry._bounding_ellipses()
+    eps_ = 1.0 - geometry.ellipticity
+    bilinear = _INTEGRATORS['bilinear'](image, geometry, [], [], [])
+
+    angles = []
+    radii = []
+    values = []
+    sector_areas = []
+    n_outside = 0
+    n_fallback = 0
+    phi = geometry._initial_polar_angle
+    radius = geometry._initial_polar_radius
+    while phi <= 2.0 * np.pi:
+        vertex_x, vertex_y = geometry._initialize_sector_geometry(phi)
+        phi1, phi2 = geometry._polar_angle_sector_limits()
+        sector_areas.append(geometry.sector_area)
+        i1 = int(min(vertex_x)) - 1
+        j1 = int(min(vertex_y)) - 1
+        i2 = int(max(vertex_x)) + 1
+        j2 = int(max(vertex_y)) + 1
+        if i1 < 0 or j1 < 0 or i2 >= nx - 1 or j2 >= ny - 1:
+            n_outside += 1
+        else:
+            dx = np.arange(i1, i2) - geometry.x_center
+            dy = (np.arange(j1, j2) - geometry.y_center)[:, np.newaxis]
+            rp = np.hypot(dx, dy)
+            phip = np.mod(np.arctan2(dy, dx) - geometry._orientation_rad,
+                          2.0 * np.pi)
+            aux = eps_ / np.sqrt((eps_ * np.cos(phip))**2
+                                 + np.sin(phip)**2)
+            dphi = np.mod(phip - phi1, 2.0 * np.pi)
+            inside = ((dphi < phi2 - phi1) & (rp < sma2 * aux)
+                      & (rp >= sma1 * aux))
+            box_values = data[j1:j2, i1:i2][inside]
+            good = (np.isfinite(box_values)
+                    & ~mask[j1:j2, i1:i2][inside])
+            box_values = box_values[good]
+            if box_values.size > 6:
+                angles.append(phi)
+                radii.append(radius)
+                if integration_mode == 'mean':
+                    values.append(box_values.mean(dtype=float))
+                else:
+                    values.append(np.median(box_values))
+            else:
+                n_fallback += 1
+                _, _, point = bilinear.integrate_path(np.array([radius]),
+                                                      np.array([phi]))
+                if point.size > 0:
+                    angles.append(phi)
+                    radii.append(radius)
+                    values.append(point[0])
+
+        step = geometry._sector_angular_width / 2.0 + phi2 - phi
+        phi += min(step, 0.5)
+        radius = geometry.radius(phi)
+
+    return angles, radii, values, sector_areas, n_outside, n_fallback
+
+
+@pytest.mark.parametrize('box_limits', [{}, {'_LARGE_BOX_PIXELS': 0},
+                                        {'_CHUNK_PIXELS': 64}])
+@pytest.mark.parametrize('integration_mode', ['mean', 'median'])
+def test_area_integrator_reference(integration_mode, box_limits,
+                                   monkeypatch):
+    """
+    Test the area integrators against a direct implementation that
+    samples one sector at a time.
+
+    The ellipses cross the image edges, and the image has masked and
+    nonfinite pixels, so that some sectors are outside of the image and
+    some sectors have too few valid pixels and are sampled with bilinear
+    interpolation. The sector boxes are processed together, one at a
+    time, or in many chunks.
+    """
+    for name, value in box_limits.items():
+        monkeypatch.setattr(integrator, name, value)
+
+    rng = np.random.default_rng(0)
+    data = rng.normal(100.0, 10.0, (80, 90))
+    data[30:36, 5:12] = np.nan
+    mask = np.zeros(data.shape, dtype=bool)
+    mask[42:50, 18:30] = True
+    image = np.ma.MaskedArray(data, mask=mask)
+
+    n_outside = 0
+    n_fallback = 0
+    for (x_center, y_center), sma in itertools.product(
+            [(15.3, 40.6), (74.7, 66.2)], [4.0, 12.0, 21.0, 30.0]):
+        sample = EllipseSample(image, sma, x_center=x_center,
+                               y_center=y_center, ellipticity=0.3,
+                               orientation=0.4 * u.rad, step=0.5,
+                               integration_mode=integration_mode)
+        geometry = copy.deepcopy(sample.geometry)
+        sample.extract()
+        (angles, radii, values, sector_areas, n_outside_,
+         n_fallback_) = _reference_area_sample(image, geometry,
+                                               integration_mode)
+        n_outside += n_outside_
+        n_fallback += n_fallback_
+
+        assert_array_equal(sample.angles, angles)
+        assert_array_equal(sample.radii, radii)
+        assert_array_equal(sample.intensities, values)
+        assert sample.n_total == len(sector_areas)
+        assert sample.sector_area == np.mean(sector_areas)
+
+    assert n_outside > 0
+    assert n_fallback > 0
+
+
+@pytest.mark.parametrize(('x_center', 'expected_n_values'),
+                         [(40.0, 1), (5.0, 0)])
+@pytest.mark.parametrize('integration_mode', ['mean', 'median'])
+def test_area_integrator_integrate(integration_mode, x_center,
+                                   expected_n_values):
+    """
+    Test that the area integrators sample a single sector like the
+    first sector of the elliptical path.
+
+    A sector outside of the image is not sampled, but its area is
+    stored. The sector width depends on the previous sector of the
+    geometry, so each integrator gets its own copy of the geometry.
+    """
+    data = make_test_image(nx=80, ny=80, seed=0)
+    geometry = EllipseGeometry(x_center, 40.0, 20.0, 0.3, 0.4 * u.rad)
+    radius = geometry.radius(2.5)
+    angles = []
+    radii = []
+    intensities = []
+    integrator = _INTEGRATORS[integration_mode](data, geometry, angles,
+                                                radii, intensities)
+    reference = _INTEGRATORS[integration_mode](data, copy.deepcopy(geometry),
+                                               [], [], [])
+    integrator.integrate(radius, 2.5)
+    expected_angles, expected_radii, expected_values, sector_areas = (
+        reference.integrate_sectors(radius, 2.5, 2.5))
+
+    assert len(intensities) == expected_n_values
+    assert_array_equal(angles, expected_angles)
+    assert_array_equal(radii, expected_radii)
+    assert_array_equal(intensities, expected_values)
+    assert integrator.get_sector_area() == sector_areas[0]
+    assert integrator.get_sector_area() == geometry.sector_area
 
 
 def _sample_point(integration_mode, data, x, y):
