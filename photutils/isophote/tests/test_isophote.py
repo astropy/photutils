@@ -812,7 +812,7 @@ class TestFromTable:
         assert np.all(result.n_data == 0)
         assert np.all(result.stop_code == 0)
         assert np.all(result.valid)
-        assert result[3].geometry.step == 0.2
+        assert result[3].geometry._step == 0.2
         match = 'has no sample'
         with pytest.raises(ValueError, match=match):
             result[3].sampled_coordinates()
@@ -1010,7 +1010,7 @@ class TestFromTable:
     def test_numeric_step_string(self):
         tbl = make_geometry_table()
         result = IsophoteList.from_table(tbl, step='0.2')
-        assert result[1].geometry.step == 0.2
+        assert result[1].geometry._step == 0.2
 
     def test_numeric_text_columns(self):
         tbl = make_geometry_table()

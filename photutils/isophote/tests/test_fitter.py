@@ -11,12 +11,11 @@ from astropy.utils.exceptions import AstropyUserWarning
 from numpy.testing import assert_allclose
 
 from photutils.isophote.fitter import _EllipseFitter
-from photutils.isophote.geometry import EllipseGeometry
 from photutils.isophote.harmonics import _fit_first_and_second_harmonics
 from photutils.isophote.isophote import Isophote
 from photutils.isophote.sample import EllipseSample
 from photutils.isophote.tests.helpers import (DEFAULT_FIX, INTEGRATION_MODES,
-                                              make_test_image)
+                                              make_geometry, make_test_image)
 
 # The center of the default simulated galaxy
 DEFAULT_POS = 256
@@ -391,8 +390,8 @@ class TestCorrections:
         assert fitted_sample.sigma_clip is sample.sigma_clip
         assert fitted_sample.integration_mode == 'mean'
         assert fitted_sample.geometry.sma == 60.0
-        assert fitted_sample.geometry.step == 0.2
-        assert not fitted_sample.geometry.linear_growth
+        assert fitted_sample.geometry._step == 0.2
+        assert not fitted_sample.geometry._linear_growth
 
 
 class TestFixedParameters:
@@ -405,9 +404,9 @@ class TestFixedParameters:
         Test that the isophote is extracted with the input geometry,
         without fitting, if all the ellipse parameters are fixed.
         """
-        geometry = EllipseGeometry(250.0, 260.0, 40.0, 0.3, 1.0 * u.rad,
-                                   fix_center=True, fix_orientation=True,
-                                   fix_ellipticity=True)
+        geometry = make_geometry(250.0, 260.0, 40.0, 0.3, 1.0 * u.rad,
+                                 fix_center=True, fix_orientation=True,
+                                 fix_ellipticity=True)
         sample = EllipseSample(galaxy_image, 40.0, geometry=geometry)
         isophote = _EllipseFitter(sample).fit()
         assert isophote.stop_code == 4
@@ -420,9 +419,9 @@ class TestFixedParameters:
         Test that an isophote extracted without fitting is invalid if it has
         no valid data points.
         """
-        geometry = EllipseGeometry(250.0, 260.0, 2000.0, 0.3, 1.0 * u.rad,
-                                   fix_center=True, fix_orientation=True,
-                                   fix_ellipticity=True)
+        geometry = make_geometry(250.0, 260.0, 2000.0, 0.3, 1.0 * u.rad,
+                                 fix_center=True, fix_orientation=True,
+                                 fix_ellipticity=True)
         sample = EllipseSample(galaxy_image, 2000.0, geometry=geometry)
         isophote = _EllipseFitter(sample).fit()
         assert not isophote.valid
@@ -436,8 +435,8 @@ class TestFixedParameters:
 
         The position angle of a circle is undefined, so it is not fit.
         """
-        geometry = EllipseGeometry(257.0, 255.0, 40.0, 0.0, 0.5 * u.rad,
-                                   fix_ellipticity=True, fix_center=fix_center)
+        geometry = make_geometry(257.0, 255.0, 40.0, 0.0, 0.5 * u.rad,
+                                 fix_ellipticity=True, fix_center=fix_center)
         sample = EllipseSample(galaxy_image, 40.0, geometry=geometry)
         isophote = _EllipseFitter(sample).fit()
         assert isophote.ellipticity == 0.0
@@ -457,9 +456,9 @@ class TestFixedParameters:
         Test that fitting a round starting ellipse does not modify the
         geometry of the input sample.
         """
-        geometry = EllipseGeometry(257.0, 255.0, 40.0, 0.0, 0.5 * u.rad,
-                                   fix_ellipticity=fix_eps,
-                                   fix_center=fix_center)
+        geometry = make_geometry(257.0, 255.0, 40.0, 0.0, 0.5 * u.rad,
+                                 fix_ellipticity=fix_eps,
+                                 fix_center=fix_center)
         sample = EllipseSample(galaxy_image, 40.0, geometry=geometry)
         fix = sample.geometry._fix.copy()
         _EllipseFitter(sample).fit()

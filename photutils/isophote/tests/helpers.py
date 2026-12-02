@@ -22,6 +22,49 @@ DEFAULT_FIX.flags.writeable = False
 INTEGRATION_MODES = ('nearest_neighbor', 'bilinear', 'mean', 'median')
 
 
+def make_geometry(x_center, y_center, sma, ellipticity, orientation, *,
+                  step=0.1, linear_growth=False, fix_center=False,
+                  fix_orientation=False, fix_ellipticity=False):
+    """
+    Make an `~photutils.isophote.EllipseGeometry` with the given fit
+    settings.
+
+    The fit settings of a geometry are private. They are set by the
+    `~photutils.isophote.Ellipse` fit methods. This helper sets them
+    for the tests of the sampling and fitting code that reads them.
+
+    Parameters
+    ----------
+    x_center, y_center, sma, ellipticity : float
+        The ellipse parameters (see
+        `~photutils.isophote.EllipseGeometry`).
+
+    orientation : `~astropy.units.Quantity`
+        The orientation of the semimajor axis.
+
+    step : float, optional
+        The step value (see `~photutils.isophote.Ellipse.fit_image`).
+
+    linear_growth, fix_center, fix_orientation, fix_ellipticity : bool, \
+            optional
+        The other fit settings (see
+        `~photutils.isophote.Ellipse.fit_image`).
+
+    Returns
+    -------
+    geometry : `~photutils.isophote.EllipseGeometry`
+        The geometry.
+    """
+    geometry = EllipseGeometry(x_center, y_center, sma, ellipticity,
+                               orientation)
+    geometry._set_fit_settings(step=step, linear_growth=linear_growth,
+                               fix_center=fix_center,
+                               fix_orientation=fix_orientation,
+                               fix_ellipticity=fix_ellipticity)
+    geometry._reset_sma_dependent_attributes()
+    return geometry
+
+
 def record_deprecation_warnings(func):
     """
     Call a function with all warnings shown and record its deprecation
@@ -112,8 +155,7 @@ def make_test_image(*, nx=512, ny=512, x_center=None, y_center=None,
     xcen = nx / 2 if x_center is None else x_center
     ycen = ny / 2 if y_center is None else y_center
 
-    g = EllipseGeometry(xcen, ycen, sma, eps, pa * u.rad, step=0.1,
-                        linear_growth=False)
+    g = EllipseGeometry(xcen, ycen, sma, eps, pa * u.rad)
 
     y, x = np.mgrid[0:ny, 0:nx]
     radius, angle = g.to_polar(x, y)

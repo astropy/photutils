@@ -18,6 +18,7 @@ from photutils.isophote.geometry import EllipseGeometry
 from photutils.isophote.isophote import Isophote
 from photutils.isophote.sample import EllipseSample
 from photutils.isophote.tests.helpers import (DEFAULT_FIX, INTEGRATION_MODES,
+                                              make_geometry,
                                               make_outlier_image,
                                               make_test_image,
                                               record_deprecation_warnings)
@@ -90,11 +91,11 @@ class TestEllipseSample:
         assert_array_equal(sample.extract(), expected.extract())
 
     def test_sma_override_resets_cached_attributes(self, noise_image):
-        geometry = EllipseGeometry(25.0, 25.0, 10.0, 0.3,
-                                   (np.pi / 4.0) * u.rad, step=0.2)
+        geometry = make_geometry(25.0, 25.0, 10.0, 0.3,
+                                 (np.pi / 4.0) * u.rad, step=0.2)
         sample = EllipseSample(noise_image, 20.0, geometry=geometry)
-        expected_geometry = EllipseGeometry(25.0, 25.0, 20.0, 0.3,
-                                            (np.pi / 4.0) * u.rad, step=0.2)
+        expected_geometry = make_geometry(25.0, 25.0, 20.0, 0.3,
+                                          (np.pi / 4.0) * u.rad, step=0.2)
 
         assert sample.geometry.sma == 20.0
         assert geometry.sma == 10.0
@@ -112,8 +113,8 @@ class TestEllipseSample:
         Test that update without fixed_parameters keeps the fixed parameters
         of the geometry.
         """
-        geometry = EllipseGeometry(256.0, 256.0, 20.0, 0.2, 0.0 * u.rad,
-                                   fix_center=True, fix_ellipticity=True)
+        geometry = make_geometry(256.0, 256.0, 20.0, 0.2, 0.0 * u.rad,
+                                 fix_center=True, fix_ellipticity=True)
         sample = EllipseSample(galaxy_image, 20.0, geometry=geometry)
         sample.update()
         assert list(sample.geometry._fix) == [True, True, False, True]

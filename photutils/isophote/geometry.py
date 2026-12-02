@@ -15,7 +15,6 @@ from astropy import log
 
 from photutils.utils._deprecation import (deprecated, deprecated_attribute,
                                           deprecated_positional_kwargs,
-                                          deprecated_renamed_argument,
                                           renamed_argument_message,
                                           warn_deprecated_attribute)
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
@@ -83,7 +82,6 @@ def _make_str(instance, params):
 # follow this order.
 _HARMONIC_PARAMETERS = {'a1': 'center', 'b1': 'center',
                         'a2': 'orientation', 'b2': 'ellipticity'}
-
 
 # The indices of the center, orientation, and ellipticity flags in the
 # ``fix`` array.
@@ -159,7 +157,7 @@ def _legacy_orientation_rad(value):
 
 
 # Remove in 4.0
-def _orientation_argument(old_name, *, warn_number):
+def _orientation_argument(old_name, *, warn_number, stacklevel=4):
     """
     Make a decorator that handles the ``orientation`` argument of a
     constructor.
@@ -174,9 +172,10 @@ def _orientation_argument(old_name, *, warn_number):
     renamed-argument decorator, because that decorator passes it on
     as the ``orientation`` keyword, which can then no longer be told
     apart from a number given with the ``orientation`` keyword. This
-    decorator must be placed inside both the renamed-argument and the
-    positional-argument decorators so that its warnings point to the
-    caller.
+    decorator must be placed inside the other argument decorators. The
+    ``stacklevel`` of its warnings must count those decorators so that
+    the warnings point to the caller. The default of 4 is for two outer
+    decorators.
     """
     rename_msg = renamed_argument_message(old_name, 'orientation', '3.2',
                                           '4.0')
@@ -193,7 +192,7 @@ def _orientation_argument(old_name, *, warn_number):
         def wrapper(*args, **kwargs):
             if old_name in kwargs:
                 warnings.warn(rename_msg, PhotutilsDeprecationWarning,
-                              stacklevel=4)
+                              stacklevel=stacklevel)
                 if 'orientation' in kwargs or len(args) > position:
                     msg = (f'cannot specify both "{old_name}" and '
                            '"orientation".')
@@ -204,7 +203,7 @@ def _orientation_argument(old_name, *, warn_number):
             elif (warn_number and len(args) > position
                   and not isinstance(args[position], u.Quantity)):
                 warnings.warn(number_msg, PhotutilsDeprecationWarning,
-                              stacklevel=4)
+                              stacklevel=stacklevel)
             return func(*args, **kwargs)
 
         return wrapper
@@ -213,10 +212,146 @@ def _orientation_argument(old_name, *, warn_number):
 
 
 # Remove in 4.0
+# The renamed keywords of EllipseGeometry, as {old name: new name}
+_RENAMED_KEYWORDS = {'x0': 'x_center', 'y0': 'y_center',
+                     'eps': 'ellipticity'}
+
+# The removed fit-setting keywords of EllipseGeometry, in their
+# positional order, with the replacement keywords of the Ellipse fit
+# methods
+_FIT_SETTING_KEYWORDS = {'astep': 'step', 'linear_growth': 'linear_growth',
+                         'fix_center': 'fix_center',
+                         'fix_pa': 'fix_orientation',
+                         'fix_eps': 'fix_ellipticity'}
+
+# The number of positional parameters of EllipseGeometry.__init__,
+# including self
+_N_GEOMETRY_PARAMETERS = 6
+
+
+def _fit_setting_message(name, kind):
+    """
+    Return the deprecation message for a fit setting of
+    `~photutils.isophote.EllipseGeometry`.
+
+    Parameters
+    ----------
+    name : str
+        The deprecated keyword or attribute name.
+
+    kind : {'keyword', 'attribute'}
+        The kind of the deprecated name.
+
+    Returns
+    -------
+    message : str
+        The warning message.
+    """
+    new_name = _FIT_SETTING_KEYWORDS[name]
+    return (f'The {name!r} {kind} of EllipseGeometry was deprecated in '
+            'version 3.2 and will be removed in version 4.0. An '
+            'EllipseGeometry describes only the ellipse. Use the '
+            f'{new_name!r} keyword of Ellipse.fit_image or '
+            'Ellipse.fit_isophote instead.')
+
+
+# Remove in 4.0
+def _geometry_arguments(func):
+    """
+    Decorate ``EllipseGeometry.__init__`` to handle its deprecated
+    arguments.
+
+    The renamed keywords are passed on with their new names. The
+    removed fit-setting keywords, given by keyword or positionally
+    after the orientation, are set on the new geometry after it is
+    initialized. Each deprecated argument issues one deprecation
+    warning that points to the caller. This decorator must be the
+    outermost one.
+    """
+    setting_names = list(_FIT_SETTING_KEYWORDS)
+    max_positional = _N_GEOMETRY_PARAMETERS + len(setting_names)
+
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        for old_name, new_name in _RENAMED_KEYWORDS.items():
+            if old_name in kwargs:
+                msg = renamed_argument_message(old_name, new_name, '3.2',
+                                               '4.0')
+                warnings.warn(msg, PhotutilsDeprecationWarning,
+                              stacklevel=2)
+                if new_name in kwargs:
+                    msg = (f'cannot specify both "{old_name}" and '
+                           f'"{new_name}".')
+                    raise TypeError(msg)
+                kwargs[new_name] = kwargs.pop(old_name)
+
+        if len(args) > max_positional:
+            msg = (f'EllipseGeometry() takes at most {max_positional - 1} '
+                   f'positional arguments but {len(args) - 1} were given')
+            raise TypeError(msg)
+        positional = args[_N_GEOMETRY_PARAMETERS:]
+        fit_settings = dict(zip(setting_names, positional, strict=False))
+        for name in fit_settings:
+            if name in kwargs:
+                msg = (f"EllipseGeometry() got multiple values for argument "
+                       f"'{name}'")
+                raise TypeError(msg)
+        for name in setting_names:
+            if name in kwargs:
+                fit_settings[name] = kwargs.pop(name)
+        for name in setting_names:
+            if name in fit_settings:
+                warnings.warn(_fit_setting_message(name, 'keyword'),
+                              PhotutilsDeprecationWarning, stacklevel=2)
+
+        func(*args[:_N_GEOMETRY_PARAMETERS], **kwargs)
+        if fit_settings:
+            geometry = args[0]
+            geometry._set_fit_settings(
+                **{_FIT_SETTING_KEYWORDS[name]: value
+                   for name, value in fit_settings.items()})
+            geometry._reset_sma_dependent_attributes()
+
+    return wrapper
+
+
+# Remove in 4.0
+def _deprecated_fit_setting(name, private_name):
+    """
+    Make a property for a deprecated fit-setting attribute of
+    `~photutils.isophote.EllipseGeometry`.
+
+    Getting or setting the property issues a deprecation warning and
+    forwards to the private attribute.
+    """
+    msg = _fit_setting_message(name, 'attribute')
+
+    def getter(self):
+        warnings.warn(msg, PhotutilsDeprecationWarning, stacklevel=2)
+        return getattr(self, private_name)
+
+    def setter(self, value):
+        warnings.warn(msg, PhotutilsDeprecationWarning, stacklevel=2)
+        setattr(self, private_name, value)
+
+    new_name = _FIT_SETTING_KEYWORDS[name]
+    doc = f"""
+    .. deprecated:: 3.2
+        Use the ``{new_name}`` keyword of
+        `~photutils.isophote.Ellipse.fit_image` or
+        `~photutils.isophote.Ellipse.fit_isophote` instead.
+    """
+    return property(getter, setter, doc=doc)
+
+
+# Remove in 4.0
 def _warn_deprecated_fix():
-    msg = ("The 'fix' attribute was deprecated in version 3.2. Use "
+    msg = ("The 'fix' attribute of EllipseGeometry was deprecated in "
+           'version 3.2 and will be removed in version 4.0. An '
+           'EllipseGeometry describes only the ellipse. Use the '
            "'fix_center', 'fix_orientation', and 'fix_ellipticity' "
-           'instead. It will be removed in version 4.0.')
+           'keywords of Ellipse.fit_image or Ellipse.fit_isophote '
+           'instead.')
     warnings.warn(msg, PhotutilsDeprecationWarning, stacklevel=3)
 
 
@@ -260,20 +395,25 @@ def _deprecated_internal_attribute(name, description):
 
 class EllipseGeometry:
     r"""
-    Container class to store parameters for the geometry of an ellipse.
+    Class to describe the geometry of an ellipse.
 
-    Parameters that describe the relationship of a given ellipse with
-    other associated ellipses are also encapsulated in this container.
-    These associated ellipses may include, e.g., the two (inner and
-    outer) bounding ellipses that are used to build sectors along the
-    elliptical path. These sectors are used as areas for integrating
-    pixel values, when the area integration mode (mean or median) is
-    used.
+    An `~photutils.isophote.EllipseGeometry` describes a single ellipse
+    by its center, semimajor axis length, ellipticity, and orientation.
+    It defines where an isophote fit starts, and each fitted
+    `~photutils.isophote.Isophote` has one in its ``geometry``
+    attribute. The fit settings, such as the step of the semimajor
+    axis length and the fixed parameters, are keywords of
+    :meth:`~photutils.isophote.Ellipse.fit_image` and
+    :meth:`~photutils.isophote.Ellipse.fit_isophote`.
 
-    This class also keeps track of where in the ellipse we are when
-    performing an 'extract' operation. This is mostly relevant when
-    using an area integration mode (as opposed to a pixel integration
-    mode).
+    The fit-setting keywords of this class (``astep``,
+    ``linear_growth``, ``fix_center``, ``fix_pa``, and ``fix_eps``),
+    given by keyword or positionally after ``orientation``, were
+    deprecated in version 3.2 and will be removed in version 4.0. Use
+    the ``step``, ``linear_growth``, ``fix_center``,
+    ``fix_orientation``, and ``fix_ellipticity`` keywords of
+    :meth:`~photutils.isophote.Ellipse.fit_image` or
+    :meth:`~photutils.isophote.Ellipse.fit_isophote` instead.
 
     Parameters
     ----------
@@ -326,45 +466,6 @@ class EllipseGeometry:
             A number without units given with the ``orientation``
             keyword raises a `TypeError`.
 
-    step : float, optional
-        The step value for growing/shrinking the semimajor axis. It can
-        be expressed either in pixels (when ``linear_growth=True``) or
-        as a relative value (when ``linear_growth=False``). The default
-        is 0.1. When the geometry is input to
-        `~photutils.isophote.Ellipse`, this value is replaced by the
-        ``step`` keyword of its ``fit_image`` and ``fit_isophote``
-        methods.
-
-        .. deprecated:: 3.2
-            The ``astep`` keyword is deprecated. Use ``step`` instead.
-
-    linear_growth : bool, optional
-        The semimajor axis growing/shrinking mode. The default is
-        `False`. When the geometry is input to
-        `~photutils.isophote.Ellipse`, this value is used unless the
-        ``linear_growth`` keyword of its ``fit_image`` and
-        ``fit_isophote`` methods is set.
-
-    fix_center : bool, optional
-        Whether to keep the center of the ellipse fixed during the fit.
-        The default is `False`.
-
-    fix_orientation : bool, optional
-        Whether to keep the orientation of the semimajor axis of the
-        ellipse fixed during the fit. The default is `False`.
-
-        .. deprecated:: 3.2
-            The ``fix_pa`` keyword is deprecated. Use
-            ``fix_orientation`` instead.
-
-    fix_ellipticity : bool, optional
-        Whether to keep the ellipticity of the ellipse fixed during the
-        fit. The default is `False`.
-
-        .. deprecated:: 3.2
-            The ``fix_eps`` keyword is deprecated. Use
-            ``fix_ellipticity`` instead.
-
     Attributes
     ----------
     x_center, y_center : float
@@ -393,29 +494,24 @@ class EllipseGeometry:
         .. deprecated:: 3.2
             Use ``orientation`` instead. It is a float in radians.
 
-    step : float
-        The step value for growing/shrinking the semimajor axis.
-
     astep : float
         .. deprecated:: 3.2
-            Use ``step`` instead.
+            Use the ``step`` keyword of
+            `~photutils.isophote.Ellipse.fit_image` or
+            `~photutils.isophote.Ellipse.fit_isophote` instead.
 
     linear_growth : bool
-        The semimajor axis growing/shrinking mode.
-
-    fix_center : bool
-        Whether the center is kept fixed during the fit.
-
-    fix_orientation : bool
-        Whether the orientation is kept fixed during the fit.
-
-    fix_ellipticity : bool
-        Whether the ellipticity is kept fixed during the fit.
+        .. deprecated:: 3.2
+            Use the ``linear_growth`` keyword of
+            `~photutils.isophote.Ellipse.fit_image` or
+            `~photutils.isophote.Ellipse.fit_isophote` instead.
 
     fix : 1D `~numpy.ndarray`
         .. deprecated:: 3.2
-            Use ``fix_center``, ``fix_orientation``, and
-            ``fix_ellipticity`` instead.
+            Use the ``fix_center``, ``fix_orientation``, and
+            ``fix_ellipticity`` keywords of
+            `~photutils.isophote.Ellipse.fit_image` or
+            `~photutils.isophote.Ellipse.fit_isophote` instead.
 
     sector_angular_width : float
         .. deprecated:: 3.2
@@ -443,30 +539,18 @@ class EllipseGeometry:
         If ``sma`` is negative or not finite.
     """
 
-    @deprecated_renamed_argument(
-        ['x0', 'y0', 'eps', 'astep', 'fix_pa', 'fix_eps'],
-        ['x_center', 'y_center', 'ellipticity', 'step', 'fix_orientation',
-         'fix_ellipticity'],
-        '3.2', until='4.0')
-    @deprecated_positional_kwargs(since='3.0', until='4.0', stacklevel=3)
-    @_orientation_argument('pa', warn_number=True)
-    def __init__(self, x_center, y_center, sma, ellipticity, orientation,
-                 step=0.1, linear_growth=False, fix_center=False,
-                 fix_orientation=False, fix_ellipticity=False):
+    @_geometry_arguments
+    @_orientation_argument('pa', warn_number=True, stacklevel=3)
+    def __init__(self, x_center, y_center, sma, ellipticity, orientation):
         self._initialize(x_center, y_center, sma, ellipticity,
-                         _legacy_orientation_rad(orientation), step=step,
-                         linear_growth=linear_growth, fix_center=fix_center,
-                         fix_orientation=fix_orientation,
-                         fix_ellipticity=fix_ellipticity)
+                         _legacy_orientation_rad(orientation))
 
     def _repr_params(self):
         """
         Return the (name, value) pairs of the parameters that are shown
         by the repr and str.
         """
-        names = ('x_center', 'y_center', 'sma', 'ellipticity', 'orientation',
-                 'step', 'linear_growth', 'fix_center', 'fix_orientation',
-                 'fix_ellipticity')
+        names = ('x_center', 'y_center', 'sma', 'ellipticity', 'orientation')
         return [(name, getattr(self, name)) for name in names]
 
     def __repr__(self):
@@ -505,20 +589,36 @@ class EllipseGeometry:
         self.ellipticity = ellipticity
         self._orientation_rad = orientation
 
-        self.step = step
-        self.linear_growth = linear_growth
-
-        # Fixed parameters are flagged in here, in the order of the
-        # harmonic coefficients that correct them.
-        self._fix = _make_fix_array(fix_center=fix_center,
-                                    fix_orientation=fix_orientation,
-                                    fix_ellipticity=fix_ellipticity)
+        self._set_fit_settings(step=step, linear_growth=linear_growth,
+                               fix_center=fix_center,
+                               fix_orientation=fix_orientation,
+                               fix_ellipticity=fix_ellipticity)
 
         # Limits for sector angular width
         self._phi_min = 0.05
         self._phi_max = 0.2
 
         self._reset_sma_dependent_attributes()
+
+    def _set_fit_settings(self, *, step=0.1, linear_growth=False,
+                          fix_center=False, fix_orientation=False,
+                          fix_ellipticity=False):
+        """
+        Set the fit settings.
+
+        The fit settings are private. The Ellipse fit methods set them,
+        and they are kept with the geometry of each fitted isophote.
+        The attributes that depend on the semimajor axis length are not
+        reset.
+        """
+        self._step = step
+        self._linear_growth = linear_growth
+
+        # Fixed parameters are flagged in here, in the order of the
+        # harmonic coefficients that correct them.
+        self._fix = _make_fix_array(fix_center=fix_center,
+                                    fix_orientation=fix_orientation,
+                                    fix_ellipticity=fix_ellipticity)
 
     @property
     def orientation(self):
@@ -538,27 +638,6 @@ class EllipseGeometry:
         _validate_orientation(value)
         self._orientation_rad = value.to_value(u.rad)
 
-    @property
-    def fix_center(self):
-        """
-        Whether the center is kept fixed during the fit.
-        """
-        return all(self._fix[index] for index in _CENTER_INDICES)
-
-    @property
-    def fix_orientation(self):
-        """
-        Whether the orientation is kept fixed during the fit.
-        """
-        return bool(self._fix[_ORIENTATION_INDEX])
-
-    @property
-    def fix_ellipticity(self):
-        """
-        Whether the ellipticity is kept fixed during the fit.
-        """
-        return bool(self._fix[_ELLIPTICITY_INDEX])
-
     # Remove in 4.0
     @property
     def fix(self):
@@ -567,8 +646,10 @@ class EllipseGeometry:
         two elements), the orientation, and the ellipticity.
 
         .. deprecated:: 3.2
-            Use ``fix_center``, ``fix_orientation``, and
-            ``fix_ellipticity`` instead.
+            Use the ``fix_center``, ``fix_orientation``, and
+            ``fix_ellipticity`` keywords of
+            `~photutils.isophote.Ellipse.fit_image` or
+            `~photutils.isophote.Ellipse.fit_isophote` instead.
         """
         _warn_deprecated_fix()
         return self._fix
@@ -593,7 +674,9 @@ class EllipseGeometry:
     x0 = deprecated_attribute('x0', 'x_center', '3.2', until='4.0')
     y0 = deprecated_attribute('y0', 'y_center', '3.2', until='4.0')
     eps = deprecated_attribute('eps', 'ellipticity', '3.2', until='4.0')
-    astep = deprecated_attribute('astep', 'step', '3.2', until='4.0')
+    astep = _deprecated_fit_setting('astep', '_step')
+    linear_growth = _deprecated_fit_setting('linear_growth',
+                                            '_linear_growth')
 
     # Remove in 4.0
     @property
@@ -894,12 +977,12 @@ class EllipseGeometry:
             define the annulus bounding ellipses. The smaller value is
             never negative.
         """
-        if self.linear_growth:
-            a1 = self.sma - self.step / 2.0
-            a2 = self.sma + self.step / 2.0
+        if self._linear_growth:
+            a1 = self.sma - self._step / 2.0
+            a2 = self.sma + self._step / 2.0
         else:
-            a1 = self.sma * (1.0 - self.step / 2.0)
-            a2 = self.sma * (1.0 + self.step / 2.0)
+            a1 = self.sma * (1.0 - self._step / 2.0)
+            a2 = self.sma * (1.0 + self._step / 2.0)
 
         # The annulus extends to the center if the step is larger than
         # twice the semimajor axis length.
@@ -1087,7 +1170,7 @@ class EllipseGeometry:
         sma : float
             The new semimajor axis length.
         """
-        if self.linear_growth:
+        if self._linear_growth:
             sma = self.sma + step
         else:
             sma = self.sma * (1.0 + step)
@@ -1115,7 +1198,7 @@ class EllipseGeometry:
             the step value that should be used when calling the
             ``_update_sma`` method.
         """
-        if self.linear_growth:
+        if self._linear_growth:
             sma = self.sma - step
             step = -step
         else:

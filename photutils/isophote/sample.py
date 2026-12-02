@@ -654,9 +654,10 @@ class EllipseSample:
         by the repr and str.
         """
         geometry = self.geometry
-        names = ('sma', 'x_center', 'y_center', 'ellipticity', 'orientation',
-                 'step', 'linear_growth')
+        names = ('sma', 'x_center', 'y_center', 'ellipticity', 'orientation')
         params = [(name, getattr(geometry, name)) for name in names]
+        params.append(('step', geometry._step))
+        params.append(('linear_growth', geometry._linear_growth))
         params.append(('integration_mode', self.integration_mode))
         params.append(('sigma_clip', self.sigma_clip))
         return params
@@ -1024,12 +1025,12 @@ class EllipseSample:
             self.image, geometry.sma if sma is None else sma,
             x_center=geometry.x_center if x_center is None else x_center,
             y_center=geometry.y_center if y_center is None else y_center,
-            step=geometry.step, sigma_clip=self.sigma_clip,
+            step=geometry._step, sigma_clip=self.sigma_clip,
             ellipticity=(geometry.ellipticity if ellipticity is None
                          else ellipticity),
             orientation=(geometry._orientation_rad if orientation is None
                          else orientation),
-            linear_growth=geometry.linear_growth,
+            linear_growth=geometry._linear_growth,
             integration_mode=self.integration_mode)
 
     def _get_gradient(self, radius):

@@ -1208,16 +1208,17 @@ class IsophoteList:
             NaN but not infinite.
 
         step : float, optional
-            The positive step value of the geometry of each isophote,
-            which sets the sampling annulus used by
-            `Ellipse.measure_isophotes
-            <photutils.isophote.Ellipse.measure_isophotes>`. See
-            `~photutils.isophote.EllipseGeometry`.
+            The positive step value of each isophote, which sets the
+            sampling annulus used by `Ellipse.measure_isophotes
+            <photutils.isophote.Ellipse.measure_isophotes>` unless its
+            ``step`` keyword is set. See the ``step`` keyword of
+            :meth:`~photutils.isophote.Ellipse.fit_image`.
 
         linear_growth : bool, optional
             Whether ``step`` is a linear increment of the semimajor
-            axis length instead of a relative one. See
-            `~photutils.isophote.EllipseGeometry`.
+            axis length instead of a relative one. See the
+            ``linear_growth`` keyword of
+            :meth:`~photutils.isophote.Ellipse.fit_image`.
 
         Returns
         -------

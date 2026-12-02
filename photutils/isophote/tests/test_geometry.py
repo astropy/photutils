@@ -12,13 +12,13 @@ import pytest
 from astropy import log
 from astropy.coordinates import Angle
 from astropy.modeling.models import Gaussian2D
-from numpy.testing import assert_allclose
+from numpy.testing import assert_allclose, assert_array_equal
 from scipy.integrate import quad
 
 from photutils.aperture import EllipticalAperture
 from photutils.datasets import make_noise_image
 from photutils.isophote.geometry import EllipseGeometry, _format_repr_value
-from photutils.isophote.tests.helpers import (make_test_image,
+from photutils.isophote.tests.helpers import (make_geometry, make_test_image,
                                               record_deprecation_warnings)
 
 # Numbers without units, as Python and NumPy floats and integers
@@ -58,13 +58,12 @@ class TestEllipseGeometry:
         """
         Test the repr and str of an EllipseGeometry.
         """
-        geometry = EllipseGeometry(np.float64(256.0), 255.5, 20.0,
-                                   0.25405541098942225, 40.0 * u.deg, step=0.2,
-                                   fix_center=True)
+        geometry = make_geometry(np.float64(256.0), 255.5, 20.0,
+                                 0.25405541098942225, 40.0 * u.deg, step=0.2,
+                                 fix_center=True)
         expected = ('<EllipseGeometry(x_center=256.0, y_center=255.5, '
-                    'sma=20.0, ellipticity=0.254055, orientation=40.0 deg, '
-                    'step=0.2, linear_growth=False, fix_center=True, '
-                    'fix_orientation=False, fix_ellipticity=False)>')
+                    'sma=20.0, ellipticity=0.254055, '
+                    'orientation=40.0 deg)>')
         assert repr(geometry) == expected
 
         expected = ('<photutils.isophote.geometry.EllipseGeometry>\n'
@@ -72,28 +71,22 @@ class TestEllipseGeometry:
                     'y_center: 255.5\n'
                     'sma: 20.0\n'
                     'ellipticity: 0.254055\n'
-                    'orientation: 40.0 deg\n'
-                    'step: 0.2\n'
-                    'linear_growth: False\n'
-                    'fix_center: True\n'
-                    'fix_orientation: False\n'
-                    'fix_ellipticity: False')
+                    'orientation: 40.0 deg')
         assert str(geometry) == expected
 
-    def test_fix_flags(self):
-        geometry = EllipseGeometry(50.0, 50.0, 10.0, 0.3, 0.5 * u.rad,
-                                   fix_orientation=True)
-        assert geometry.fix_center is False
-        assert geometry.fix_orientation is True
-        assert geometry.fix_ellipticity is False
-        geometry._fix = np.array([True, True, False, True])
-        assert geometry.fix_center is True
-        assert geometry.fix_orientation is False
-        assert geometry.fix_ellipticity is True
-
-        # The center is fixed only if both of its coordinates are fixed.
-        geometry._fix = np.array([True, False, False, False])
-        assert geometry.fix_center is False
+    def test_describes_only_the_ellipse(self):
+        """
+        Test that the fit settings are not keywords or public attributes
+        of an EllipseGeometry.
+        """
+        for name in ('step', 'fix_orientation', 'fix_ellipticity'):
+            with pytest.raises(TypeError, match=f"'{name}'"):
+                EllipseGeometry(50.0, 50.0, 10.0, 0.3, 0.5 * u.rad,
+                                **{name: 0.2})
+        geometry = EllipseGeometry(50.0, 50.0, 10.0, 0.3, 0.5 * u.rad)
+        for name in ('step', 'fix_center', 'fix_orientation',
+                     'fix_ellipticity'):
+            assert not hasattr(geometry, name)
 
     def test_to_aperture(self):
         geometry = EllipseGeometry(x_center=75.0, y_center=60.0, sma=20.0,
@@ -192,8 +185,8 @@ class TestOrientation:
         assert_allclose(geometry.orientation.value, 30.0)
 
     def test_copy_and_pickle(self):
-        geometry = EllipseGeometry(50.0, 50.0, 10.0, 0.3, 0.5 * u.rad,
-                                   step=0.2, fix_center=True)
+        geometry = make_geometry(50.0, 50.0, 10.0, 0.3, 0.5 * u.rad,
+                                 step=0.2, fix_center=True)
 
         def clones():
             return (copy.copy(geometry), copy.deepcopy(geometry),
@@ -205,8 +198,8 @@ class TestOrientation:
         for clone in result:
             assert clone._orientation_rad == 0.5
             assert clone.ellipticity == 0.3
-            assert clone.step == 0.2
-            assert clone.fix_center
+            assert clone._step == 0.2
+            assert_array_equal(clone._fix, [True, True, False, False])
 
 
 class TestPolarCoordinates:
@@ -216,8 +209,8 @@ class TestPolarCoordinates:
 
     def test_to_polar(self):
         # Trivial case of a circle centered in (0.0, 0.0)
-        geometry = EllipseGeometry(0.0, 0.0, 100.0, 0.0, 0.0 * u.rad, step=0.2,
-                                   linear_growth=False)
+        geometry = make_geometry(0.0, 0.0, 100.0, 0.0, 0.0 * u.rad, step=0.2,
+                                 linear_growth=False)
 
         r, p = geometry.to_polar(100.0, 0.0)
         assert_allclose(r, 100.0, atol=0.1)
@@ -233,8 +226,8 @@ class TestPolarCoordinates:
         assert_allclose(p, np.pi / 4.0, atol=0.0001)
 
         # Position angle tilted 45 deg from X-axis
-        geometry = EllipseGeometry(0.0, 0.0, 100.0, 0.0, (np.pi / 4.0) * u.rad,
-                                   step=0.2, linear_growth=False)
+        geometry = make_geometry(0.0, 0.0, 100.0, 0.0, (np.pi / 4.0) * u.rad,
+                                 step=0.2, linear_growth=False)
 
         r, p = geometry.to_polar(100.0, 0.0)
         assert_allclose(r, 100.0, atol=0.1)
@@ -287,8 +280,8 @@ class TestPolarCoordinates:
         assert np.all((angle >= 0) & (angle < 2 * np.pi))
 
     def test_radius(self):
-        geometry = EllipseGeometry(0.0, 0.0, 100.0, 0.3, (np.pi / 4) * u.rad,
-                                   step=0.2, linear_growth=False)
+        geometry = make_geometry(0.0, 0.0, 100.0, 0.3, (np.pi / 4) * u.rad,
+                                 step=0.2, linear_growth=False)
         r = geometry.radius(0.0)
         assert_allclose(r, 100.0, atol=0.01)
 
@@ -305,9 +298,9 @@ class TestSectorGeometry:
     @pytest.mark.parametrize(('step', 'linear_growth'),
                              [(0.2, False), (20.0, True)])
     def test_sector(self, step, linear_growth):
-        geometry = EllipseGeometry(255.0, 255.0, 100.0, 0.4,
-                                   (np.pi / 2) * u.rad, step=step,
-                                   linear_growth=linear_growth)
+        geometry = make_geometry(255.0, 255.0, 100.0, 0.4,
+                                 (np.pi / 2) * u.rad, step=step,
+                                 linear_growth=linear_growth)
 
         sma1, sma2 = geometry._bounding_ellipses()
         assert_allclose((sma1, sma2), (90.0, 110.0), atol=0.01)
@@ -333,8 +326,8 @@ class TestSectorGeometry:
         """
         Test the vertices of sectors of a circle with a radius of 100.
         """
-        geometry = EllipseGeometry(center, center, 100.0, 0.0, 0.0 * u.rad,
-                                   step=0.2, linear_growth=False)
+        geometry = make_geometry(center, center, 100.0, 0.0, 0.0 * u.rad,
+                                 step=0.2, linear_growth=False)
         vertices = geometry._initialize_sector_geometry(np.deg2rad(angle))
         assert_allclose(vertices[0], vertex_x, atol=0.01)
         assert_allclose(vertices[1], vertex_y, atol=0.01)
@@ -347,8 +340,8 @@ class TestSectorGeometry:
         including sectors that straddle a polar angle of 0, pi, or 2 pi.
         """
         eps = 0.4
-        geometry = EllipseGeometry(100.0, 100.0, 20.0, eps, 0.3 * u.rad,
-                                   step=0.1)
+        geometry = make_geometry(100.0, 100.0, 20.0, eps, 0.3 * u.rad,
+                                 step=0.1)
         geometry._initialize_sector_geometry(phi)
         sma1, sma2 = geometry._bounding_ellipses()
         phi1, phi2 = geometry._polar_angle_sector_limits()
@@ -363,16 +356,16 @@ class TestSectorGeometry:
         assert_allclose(geometry.sector_area, expected, rtol=1e-10)
 
     def test_polar_angle_sector_limits(self):
-        geometry = EllipseGeometry(0.0, 0.0, 100.0, 0.3, (np.pi / 4) * u.rad,
-                                   step=0.2, linear_growth=False)
+        geometry = make_geometry(0.0, 0.0, 100.0, 0.3, (np.pi / 4) * u.rad,
+                                 step=0.2, linear_growth=False)
         geometry._initialize_sector_geometry(np.pi / 3)
         phi1, phi2 = geometry._polar_angle_sector_limits()
         assert_allclose(phi1, 1.022198, atol=0.0001)
         assert_allclose(phi2, 1.072198, atol=0.0001)
 
     def test_bounding_ellipses(self):
-        geometry = EllipseGeometry(0.0, 0.0, 100.0, 0.3, (np.pi / 4) * u.rad,
-                                   step=0.2, linear_growth=False)
+        geometry = make_geometry(0.0, 0.0, 100.0, 0.3, (np.pi / 4) * u.rad,
+                                 step=0.2, linear_growth=False)
         sma1, sma2 = geometry._bounding_ellipses()
         assert_allclose((sma1, sma2), (90.0, 110.0), atol=0.01)
 
@@ -383,33 +376,33 @@ class TestSectorGeometry:
         Test that the inner bounding ellipse is not negative if the step is
         larger than twice the semimajor axis length.
         """
-        geometry = EllipseGeometry(10.0, 10.0, 2.0, 0.2, 0.0 * u.rad,
-                                   step=step, linear_growth=linear_growth)
+        geometry = make_geometry(10.0, 10.0, 2.0, 0.2, 0.0 * u.rad,
+                                 step=step, linear_growth=linear_growth)
         sma1, sma2 = geometry._bounding_ellipses()
         assert sma1 == 0.0
         assert_allclose(sma2, 4.5)
 
     def test_reset_sma(self):
-        geometry = EllipseGeometry(0.0, 0.0, 100.0, 0.0, 0.0 * u.rad, step=0.2,
-                                   linear_growth=False)
+        geometry = make_geometry(0.0, 0.0, 100.0, 0.0, 0.0 * u.rad, step=0.2,
+                                 linear_growth=False)
         sma, step = geometry._reset_sma(0.2)
         assert_allclose(sma, 83.33, atol=0.01)
         assert_allclose(step, -0.1666, atol=0.001)
 
-        geometry = EllipseGeometry(0.0, 0.0, 100.0, 0.0, 0.0 * u.rad,
-                                   step=20.0, linear_growth=True)
+        geometry = make_geometry(0.0, 0.0, 100.0, 0.0, 0.0 * u.rad,
+                                 step=20.0, linear_growth=True)
         sma, step = geometry._reset_sma(20.0)
         assert_allclose(sma, 80.0, atol=0.01)
         assert_allclose(step, -20.0, atol=0.01)
 
     def test_update_sma(self):
-        geometry = EllipseGeometry(0.0, 0.0, 100.0, 0.0, 0.0 * u.rad, step=0.2,
-                                   linear_growth=False)
+        geometry = make_geometry(0.0, 0.0, 100.0, 0.0, 0.0 * u.rad, step=0.2,
+                                 linear_growth=False)
         sma = geometry._update_sma(0.2)
         assert_allclose(sma, 120.0, atol=0.01)
 
-        geometry = EllipseGeometry(0.0, 0.0, 100.0, 0.0, 0.0 * u.rad,
-                                   step=20.0, linear_growth=True)
+        geometry = make_geometry(0.0, 0.0, 100.0, 0.0, 0.0 * u.rad,
+                                 step=20.0, linear_growth=True)
         sma = geometry._update_sma(20.0)
         assert_allclose(sma, 120.0, atol=0.01)
 

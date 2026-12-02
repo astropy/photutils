@@ -418,7 +418,7 @@ class TestFitOptions:
         assert_allclose(np.diff(isolist.sma[-3:]), 2.0)
 
         assert not np.any(geometry._fix)
-        assert not geometry.linear_growth
+        assert not geometry._linear_growth
 
         # A second call without these parameters fits the center and
         # uses geometric growth.
@@ -426,25 +426,6 @@ class TestFitOptions:
         x_center = isolist.x_center[isolist.sma > 0]
         assert np.any(x_center != 256.0)
         assert_allclose(isolist.sma[-1] / isolist.sma[-2], 1.1)
-
-    def test_geometry_step(self):
-        """
-        Test that fit_image and fit_isophote use the step of the input
-        geometry unless the step keyword is set.
-        """
-        geometry = EllipseGeometry(256.0, 256.0, 20.0, 0.2, PA * u.rad,
-                                   step=3.0, linear_growth=True)
-        ellipse = Ellipse(self.data, geometry=geometry)
-        isolist = ellipse.fit_image(max_sma=30.0)
-        assert_allclose(np.diff(isolist.sma[-3:]), 3.0)
-        isophote = ellipse.fit_isophote(20.0)
-        assert isophote.sample.geometry.step == 3.0
-
-        isolist = ellipse.fit_image(max_sma=30.0, step=2.0)
-        assert_allclose(np.diff(isolist.sma[-3:]), 2.0)
-        isophote = ellipse.fit_isophote(20.0, step=2.0)
-        assert isophote.sample.geometry.step == 2.0
-        assert geometry.step == 3.0
 
     def test_step_sampling_annulus(self):
         """
@@ -458,36 +439,36 @@ class TestFitOptions:
             isolist = ellipse.fit_image(sma_start=20.0, max_sma=40.0,
                                         min_sma=15.0, step=step,
                                         integration_mode='mean')
-            assert np.all([iso.sample.geometry.step == step
+            assert np.all([iso.sample.geometry._step == step
                            for iso in isolist])
             sarea[step] = isolist.get_closest(20.0).sector_area
             isophote = ellipse.fit_isophote(20.0, step=step,
                                             integration_mode='mean')
-            assert isophote.sample.geometry.step == step
+            assert isophote.sample.geometry._step == step
         assert sarea[0.3] > 2 * sarea[0.1]
 
         isolist = ellipse.fit_image(sma_start=20.0, max_sma=40.0,
                                     min_sma=15.0, step=5.0,
                                     linear_growth=True)
-        assert np.all([iso.sample.geometry.step == 5.0 for iso in isolist])
+        assert np.all([iso.sample.geometry._step == 5.0 for iso in isolist])
 
-    def test_fit_isophote_linear(self):
+    def test_fit_isophote_settings(self):
         """
-        Test that fit_isophote uses the linear_growth attribute of the
-        geometry unless the linear keyword is set.
+        Test the defaults of the step and linear_growth keywords of
+        fit_isophote, and that they do not modify the input geometry.
         """
-        geometry = EllipseGeometry(256.0, 256.0, 20.0, 0.2, PA * u.rad,
-                                   linear_growth=True)
+        geometry = EllipseGeometry(256.0, 256.0, 20.0, 0.2, PA * u.rad)
         ellipse = Ellipse(self.data, geometry=geometry)
-        isophote = ellipse.fit_isophote(20.0, step=2.0)
-        assert isophote.sample.geometry.linear_growth
-        assert isophote.sample.geometry.step == 2.0
+        isophote = ellipse.fit_isophote(20.0, step=2.0, linear_growth=True)
+        assert isophote.sample.geometry._linear_growth
+        assert isophote.sample.geometry._step == 2.0
 
-        isophote = ellipse.fit_isophote(20.0, linear_growth=False)
-        assert not isophote.sample.geometry.linear_growth
+        isophote = ellipse.fit_isophote(20.0)
+        assert not isophote.sample.geometry._linear_growth
+        assert isophote.sample.geometry._step == 0.1
 
-        assert geometry.linear_growth
-        assert geometry.step == 0.1
+        assert not geometry._linear_growth
+        assert geometry._step == 0.1
 
     def test_linear_numpy_bool(self):
         """
@@ -500,7 +481,7 @@ class TestFitOptions:
                                     linear_growth=np.True_)
         assert_allclose(isolist.sma, np.arange(10.0, 41.0, 5.0))
         isophote = ellipse.fit_isophote(20.0, linear_growth=np.True_)
-        assert isophote.sample.geometry.linear_growth is True
+        assert isophote.sample.geometry._linear_growth is True
 
 
 @pytest.mark.usefixtures('tilted_galaxy')
@@ -879,31 +860,47 @@ class TestFixedParameters:
             else:
                 assert np.any(values != getattr(geometry, name))
 
-    @pytest.mark.parametrize('use_geometry', [False, True])
-    def test_everything_fixed(self, use_geometry):
-        kwargs = {'fix_center': True, 'fix_orientation': True,
-                  'fix_ellipticity': True}
-        if use_geometry:
-            geometry = EllipseGeometry(256.0, 256.0, 20.0, 0.2, PA * u.rad,
-                                       fix_center=True, fix_orientation=True,
-                                       fix_ellipticity=True)
-            ellipse = Ellipse(self.data, geometry=geometry)
-            kwargs = {}
-        else:
-            ellipse = Ellipse(self.data)
+    def test_everything_fixed(self):
+        ellipse = Ellipse(self.data)
         match = 'Everything is fixed'
         with pytest.warns(AstropyUserWarning, match=match):
-            isolist = ellipse.fit_image(**kwargs)
+            isolist = ellipse.fit_image(fix_center=True, fix_orientation=True,
+                                        fix_ellipticity=True)
         assert len(isolist) == 0
+
+    def test_fit_isophote_fixed_parameters(self):
+        """
+        Test the fix_center, fix_orientation, and fix_ellipticity
+        keywords of fit_isophote.
+        """
+        geometry = EllipseGeometry(256.5, 255.5, 20.0, 0.25,
+                                   (PA + 0.1) * u.rad)
+        ellipse = Ellipse(self.data, geometry=geometry)
+        isophote = ellipse.fit_isophote(20.0, fix_center=True,
+                                        fix_ellipticity=True)
+        assert isophote.x_center == 256.5
+        assert isophote.y_center == 255.5
+        assert isophote.ellipticity == 0.25
+        assert isophote.orientation != geometry.orientation
+        assert not np.any(geometry._fix)
+
+        isophote = ellipse.fit_isophote(20.0)
+        assert isophote.x_center != 256.5
+
+        isophote = ellipse.fit_isophote(20.0, fix_center=True,
+                                        fix_orientation=True,
+                                        fix_ellipticity=True)
+        assert isophote.stop_code == 4
+        assert isophote.x_center == 256.5
+        assert isophote.orientation == geometry.orientation
 
     def test_fixed_round_ellipse(self):
         """
         Test that a fixed ellipticity of zero is not changed.
         """
-        geometry = EllipseGeometry(256.5, 255.5, 20.0, 0.0, 0.3 * u.rad,
-                                   fix_ellipticity=True)
+        geometry = EllipseGeometry(256.5, 255.5, 20.0, 0.0, 0.3 * u.rad)
         isolist = Ellipse(self.data, geometry=geometry).fit_image(
-            max_sma=40.0)
+            max_sma=40.0, fix_ellipticity=True)
         assert len(isolist) > 10
         assert np.all(isolist.ellipticity == 0.0)
         mask = isolist.sma > 5
@@ -918,9 +915,9 @@ class TestFixedParameters:
         """
         data = make_test_image(eps=0.0, noise=1.0, seed=0)
         pa = 0.3
-        geometry = EllipseGeometry(256.0, 256.0, 20.0, 0.05, pa * u.rad,
-                                   fix_orientation=True)
-        isolist = Ellipse(data, geometry=geometry).fit_image(max_sma=60.0)
+        geometry = EllipseGeometry(256.0, 256.0, 20.0, 0.05, pa * u.rad)
+        isolist = Ellipse(data, geometry=geometry).fit_image(
+            max_sma=60.0, fix_orientation=True)
         mask = isolist.sma > 0
         assert np.count_nonzero(mask) > 40
         assert np.all(isolist.orientation[mask] == pa * u.rad)
@@ -955,7 +952,7 @@ class TestOffCenter:
         # A first guess ellipse that is roughly centered on the offset
         # galaxy image.
         geometry = EllipseGeometry(POS + 5, POS + 5, 10.0, ellipticity=0.2,
-                                   orientation=PA * u.rad, step=0.1)
+                                   orientation=PA * u.rad)
         ellipse = Ellipse(offset_galaxy_image, geometry=geometry)
         isophote_list = ellipse.fit_image()
 
@@ -968,7 +965,7 @@ class TestOffCenter:
         # Same as before, but now force the fit to go beyond the image
         # frame limits.
         geometry = EllipseGeometry(POS + 5, POS + 5, 10.0, ellipticity=0.2,
-                                   orientation=PA * u.rad, step=0.1)
+                                   orientation=PA * u.rad)
         ellipse = Ellipse(offset_galaxy_image, geometry=geometry)
         isophote_list = ellipse.fit_image(max_sma=400.0)
 
@@ -1032,7 +1029,7 @@ class TestOffCenter:
         x_center = POS + 5
         y_center = POS + 5
         geometry = EllipseGeometry(x_center, y_center, 40.0, ellipticity=0.2,
-                                   orientation=PA * u.rad, step=0.1)
+                                   orientation=PA * u.rad)
         ellipse = Ellipse(offset_galaxy_image, geometry=geometry)
         isophote = ellipse.fit_isophote(40.0, max_center_shift=2.0)
 
@@ -1103,13 +1100,9 @@ class TestInvalidInputs:
         with pytest.raises(ValueError, match=match):
             ellipse.fit_isophote(20.0, step=step)
 
-        geometry = EllipseGeometry(256.0, 256.0, 20.0, 0.2, PA * u.rad,
-                                   step=step)
-        ellipse = Ellipse(self.data, geometry=geometry)
+        geometry = EllipseGeometry(256.0, 256.0, 20.0, 0.2, PA * u.rad)
         with pytest.raises(ValueError, match=match):
-            ellipse.fit_image()
-        with pytest.raises(ValueError, match=match):
-            ellipse.fit_isophote(20.0)
+            ellipse.measure_isophotes([geometry], step=step)
 
     @pytest.mark.parametrize('sma', [-1.0, np.nan, np.inf])
     @pytest.mark.parametrize('noniterate', [False, True])
@@ -1239,7 +1232,7 @@ class TestThreads:
                 assert_array_equal(getattr(result, name),
                                    getattr(isolist, name))
         assert not np.any(geometry._fix)
-        assert not geometry.linear_growth
+        assert not geometry._linear_growth
 
     def test_fit_image_threads_shared_sigma_clip(self):
         """
@@ -1388,6 +1381,39 @@ class TestMeasureIsophotes:
             assert iso.sample.integration_mode == 'median'
             assert iso.sample.sigma_clip.sigma == 2.5
             assert iso.sample.sigma_clip.maxiters == 3
+
+    def test_sampling_annulus(self):
+        """
+        Test the step and linear_growth keywords, which set the
+        sampling annulus of every input ellipse.
+        """
+        ellipse = Ellipse(self.data)
+        isophote = ellipse.fit_isophote(20.0, step=0.3)
+        geometry = EllipseGeometry(256.0, 256.0, 30.0, 0.2, PA * u.rad)
+        inputs = [isophote, geometry]
+
+        # By default, an isophote keeps the step of its fit and a
+        # geometry uses 0.1.
+        isolist = ellipse.measure_isophotes(inputs)
+        assert [iso.sample.geometry._step for iso in isolist] == [0.3, 0.1]
+
+        isolist = ellipse.measure_isophotes(inputs, step=2.0,
+                                            linear_growth=True)
+        for iso in isolist:
+            assert iso.sample.geometry._step == 2.0
+            assert iso.sample.geometry._linear_growth
+
+        sector_area = {}
+        for step in (0.1, 0.3):
+            isolist = ellipse.measure_isophotes([geometry], step=step,
+                                                integration_mode='mean')
+            sector_area[step] = isolist[0].sector_area
+        assert sector_area[0.3] > 2 * sector_area[0.1]
+
+        # The inputs are not modified.
+        assert geometry._step == 0.1
+        assert isophote.geometry._step == 0.3
+        assert not isophote.geometry._linear_growth
 
     def test_outside_image(self):
         """
