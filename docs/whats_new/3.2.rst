@@ -152,8 +152,8 @@ The new :meth:`~photutils.isophote.IsophoteList.from_table` method
 creates an `~photutils.isophote.IsophoteList` from a table. It is
 the inverse of :meth:`~photutils.isophote.IsophoteList.to_table`,
 so a list of isophotes can be saved to a file and loaded again. The
-``sma``, ``x_center``, ``y_center``, ``ellipticity``, and
-``orientation`` columns are required, and the angle columns must have
+``sma``, ``ellipticity``, ``orientation``, ``x_center``, and
+``y_center`` columns are required, and the angle columns must have
 an angular unit::
 
     >>> from astropy.table import QTable

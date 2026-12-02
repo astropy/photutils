@@ -190,12 +190,6 @@ class Isophote:
         .. deprecated:: 3.2
             Use ``intensity`` instead.
 
-    rms : float
-        The root-mean-square scatter (sample standard deviation with
-        ``ddof=1``) of the intensity values about their mean along the
-        elliptical path. It is NaN if there are fewer than two valid
-        data points.
-
     intensity_err : float
         The error of the mean (rms / sqrt(# data points)). It is NaN for
         the central pixel.
@@ -256,6 +250,12 @@ class Isophote:
         .. deprecated:: 3.2
             Use ``x_center_err`` and ``y_center_err`` instead.
 
+    rms : float
+        The root-mean-square scatter (sample standard deviation with
+        ``ddof=1``) of the intensity values about their mean along the
+        elliptical path. It is NaN if there are fewer than two valid
+        data points.
+
     pixel_stddev : float
         The estimate of pixel standard deviation (rms * sqrt(average
         sector integration area)).
@@ -272,53 +272,21 @@ class Isophote:
         .. deprecated:: 3.2
             Use ``gradient`` instead.
 
-    grad_error : float
-        .. deprecated:: 3.0
-            Use ``gradient_err`` instead.
-
     gradient_err : float
         The measurement error of the local radial intensity gradient.
         It is NaN if it could not be computed.
 
-    grad_r_error : float
+    grad_error : float
         .. deprecated:: 3.0
-            Use ``gradient_rel_err`` instead.
+            Use ``gradient_err`` instead.
 
     gradient_rel_err : float
         The relative error of the local radial intensity gradient. It
         is NaN if it could not be computed.
 
-    tflux_e : float
-        .. deprecated:: 3.2
-            Use ``total_flux_ellipse`` instead.
-
-    total_flux_ellipse : float
-        The sum of the valid (unmasked and finite) pixel values inside
-        the ellipse.
-
-    npix_e : int
-        .. deprecated:: 3.2
-            Use ``n_pixels_ellipse`` instead.
-
-    n_pixels_ellipse : int or float
-        The total number of valid pixels inside the ellipse. It is NaN
-        for the central pixel.
-
-    tflux_c : float
-        .. deprecated:: 3.2
-            Use ``total_flux_circle`` instead.
-
-    total_flux_circle : float
-        The sum of the valid (unmasked and finite) pixel values inside
-        a circle with the same ``sma`` as the ellipse.
-
-    npix_c : int
-        .. deprecated:: 3.2
-            Use ``n_pixels_circle`` instead.
-
-    n_pixels_circle : int or float
-        The total number of valid pixels inside a circle with the same
-        ``sma`` as the ellipse. It is NaN for the central pixel.
+    grad_r_error : float
+        .. deprecated:: 3.0
+            Use ``gradient_rel_err`` instead.
 
     sector_area : float
         The average sector area on the isophote (pixel**2).
@@ -327,16 +295,18 @@ class Isophote:
         .. deprecated:: 3.2
             Use ``sector_area`` instead.
 
-    niter : int
-        .. deprecated:: 3.0
-            Use ``n_iter`` instead.
+    n_data : int
+        The number of extracted data points.
 
     ndata : int
         .. deprecated:: 3.0
             Use ``n_data`` instead.
 
-    n_data : int
-        The number of extracted data points.
+    n_flagged : int
+        The number of discarded data points. Data points can be
+        discarded either because they are physically outside the image
+        frame boundaries, because they were rejected by sigma clipping,
+        or because they are masked or nonfinite.
 
     nflag : int
         .. deprecated:: 3.0
@@ -346,11 +316,41 @@ class Isophote:
         .. deprecated:: 3.2
             Use ``n_flagged`` instead.
 
-    n_flagged : int
-        The number of discarded data points. Data points can be
-        discarded either because they are physically outside the image
-        frame boundaries, because they were rejected by sigma clipping,
-        or because they are masked or nonfinite.
+    niter : int
+        .. deprecated:: 3.0
+            Use ``n_iter`` instead.
+
+    total_flux_ellipse : float
+        The sum of the valid (unmasked and finite) pixel values inside
+        the ellipse.
+
+    tflux_e : float
+        .. deprecated:: 3.2
+            Use ``total_flux_ellipse`` instead.
+
+    total_flux_circle : float
+        The sum of the valid (unmasked and finite) pixel values inside
+        a circle with the same ``sma`` as the ellipse.
+
+    tflux_c : float
+        .. deprecated:: 3.2
+            Use ``total_flux_circle`` instead.
+
+    n_pixels_ellipse : int or float
+        The total number of valid pixels inside the ellipse. It is NaN
+        for the central pixel.
+
+    npix_e : int
+        .. deprecated:: 3.2
+            Use ``n_pixels_ellipse`` instead.
+
+    n_pixels_circle : int or float
+        The total number of valid pixels inside a circle with the same
+        ``sma`` as the ellipse. It is NaN for the central pixel.
+
+    npix_c : int
+        .. deprecated:: 3.2
+            Use ``n_pixels_circle`` instead.
 
     a3, b3, a4, b4 : float
         The higher-order harmonics that measure the deviations from a
@@ -1205,8 +1205,8 @@ class IsophoteList:
         Parameters
         ----------
         table : `~astropy.table.Table` or `~astropy.table.QTable`
-            The table. The ``sma``, ``x_center``, ``y_center``,
-            ``ellipticity``, and ``orientation`` columns are required.
+            The table. The ``sma``, ``ellipticity``, ``orientation``,
+            ``x_center``, and ``y_center`` columns are required.
             The other columns are the names in the ``properties``
             attribute. A missing float column is NaN, a missing
             ``n_data``, ``n_flagged``, ``n_iter``, or ``stop_code``
@@ -1226,10 +1226,10 @@ class IsophoteList:
             ``y_center_err`` columns.
 
             The ``sma`` values must be finite and nonnegative, the
-            ``x_center``, ``y_center``, and ``orientation`` values must
-            be finite, and the ``ellipticity`` values must be at least
-            0 and less than 1. The ``orientation_err`` values may be
-            NaN but not infinite.
+            ``ellipticity`` values must be at least 0 and less than 1,
+            and the ``orientation``, ``x_center``, and ``y_center``
+            values must be finite. The ``orientation_err`` values may
+            be NaN but not infinite.
 
         step : float, optional
             The positive step value of each isophote, which sets the
@@ -1600,8 +1600,8 @@ def _isophote_list_to_table(isophote_list, *, columns=None):
     return isotable
 
 
-_REQUIRED_COLUMNS = ('sma', 'x_center', 'y_center', 'ellipticity',
-                     'orientation')
+_REQUIRED_COLUMNS = ('sma', 'ellipticity', 'orientation', 'x_center',
+                     'y_center')
 
 # The columns that may be a Quantity in pixels. The other columns of
 # properties without a unit may be a dimensionless Quantity.
@@ -1614,14 +1614,14 @@ _PIXEL_COLUMNS = ('sma', 'x_center', 'x_center_err', 'y_center',
 _VALUE_CHECKS = {
     'sma': (lambda value: np.isfinite(value) & (value >= 0),
             'finite, nonnegative values'),
-    'x_center': (np.isfinite, 'finite values'),
-    'y_center': (np.isfinite, 'finite values'),
     'ellipticity': (lambda value: (np.isfinite(value) & (value >= 0)
                                    & (value < 1)),
                     'finite values that are at least 0 and less than 1'),
     'orientation': (np.isfinite, 'finite values'),
     'orientation_err': (lambda value: ~np.isinf(value),
                         'finite or NaN values'),
+    'x_center': (np.isfinite, 'finite values'),
+    'y_center': (np.isfinite, 'finite values'),
 }
 
 # The values of the properties that are not in a table.

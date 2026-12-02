@@ -444,8 +444,8 @@ Use the ``columns`` keyword to select the columns of the table::
 The table can be saved to a file and loaded back into an
 `~photutils.isophote.IsophoteList` with the
 :meth:`~photutils.isophote.IsophoteList.from_table` method. The
-``sma``, ``x_center``, ``y_center``, ``ellipticity``, and
-``orientation`` columns are required. Use
+``sma``, ``ellipticity``, ``orientation``, ``x_center``, and
+``y_center`` columns are required. Use
 ``columns=isolist.properties`` to save every property::
 
     >>> from astropy.table import QTable
