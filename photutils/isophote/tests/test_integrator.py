@@ -202,6 +202,20 @@ def test_area_integrator_sector_values(integration_mode, func, dtype):
     assert_array_equal(result, [func(sector) for sector in sectors])
 
 
+@pytest.mark.parametrize('value', [np.float32(3.0e38), 1.0e308])
+def test_median_integrator_large_values(value):
+    """
+    Test that the median of an odd number of values near the largest
+    float does not overflow.
+    """
+    values = np.full(7, value)
+    geometry = EllipseGeometry(10.0, 10.0, 5.0, 0.2, 0.0 * u.rad)
+    integrator = _INTEGRATORS['median'](np.zeros((20, 20)), geometry, [], [],
+                                        [])
+    result = integrator.compute_sample_values(values, np.array([7]))
+    assert_array_equal(result, [value])
+
+
 def _sample_point(integration_mode, data, x, y):
     """
     Sample a single image point using the given integrator.

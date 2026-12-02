@@ -560,11 +560,17 @@ class _MedianIntegrator(_AreaIntegrator):
         rows.sort(axis=1)
 
         # As in the STSDAS ellipse task, the median of an even number
-        # of values is the average of the two middle values. The
-        # average is computed as in np.median, including its dtype.
+        # of values is the average of the two middle values. As in
+        # np.median, the median of an odd number of values is the mean
+        # of the middle value alone, which gives its dtype and cannot
+        # overflow.
         sector = np.arange(counts.size)
-        middle = (rows[sector, (counts - 1) // 2], rows[sector, counts // 2])
-        return np.mean(middle, axis=0)
+        lower = rows[sector, (counts - 1) // 2]
+        upper = rows[sector, counts // 2]
+        result = np.mean(lower[np.newaxis], axis=0)
+        even = counts % 2 == 0
+        result[even] = np.mean((lower[even], upper[even]), axis=0)
+        return result
 
 
 # Specific integrator subclasses can be instantiated from here.
