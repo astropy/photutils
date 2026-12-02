@@ -3,11 +3,14 @@
 """
 Benchmarks for the photutils.isophote subpackage.
 
-The benchmarks cover full isophote fitting with Ellipse.fit_image,
-elliptical sample extraction with EllipseSample.extract for each
-integration mode, model-image reconstruction with
-IsophoteList.make_model_image, and the scaling of the private
-build_ellipse_model_c Cython kernel with image size.
+The benchmarks cover full isophote fitting with Ellipse.fit_image
+on a nearly noiseless image, on a noisy image, on a contaminated
+image with masking and sigma clipping, and on a large image, forced
+measurements with Ellipse.measure_isophotes, elliptical sample
+extraction with EllipseSample.extract for each integration mode,
+model-image reconstruction with IsophoteList.make_model_image, and
+the scaling of the private build_ellipse_model_c Cython kernel with
+image size.
 
 Run ``python benchmarks/bench_isophote.py --help`` to see the
 available options.
@@ -19,6 +22,7 @@ from functools import partial
 
 import astropy.units as u
 import numpy as np
+from astropy.stats import SigmaClip
 from bench_helpers import (add_memory_argument, print_environment,
                            set_memory_mode, time_best)
 
@@ -36,10 +40,21 @@ SMA_START = 20.0
 ELLIPTICITY = 0.2
 ORIENTATION = 0.0 * u.rad
 
+# Shape and noise of the galaxy in the noisy images. The shape differs
+# from the initial ellipse above, so the fits must correct it, as in
+# typical use.
+NOISY_ELLIPTICITY = 0.3
+NOISY_PA = 0.6  # radians
+NOISE = 1.0
+
+SIGMA_CLIP = SigmaClip(sigma=3.0, maxiters=3)
+
 
 def make_galaxy_image(*, seed=0):
     """
     Return the simulated galaxy image used by the benchmarks.
+
+    The image is nearly noiseless.
 
     Parameters
     ----------
@@ -54,7 +69,67 @@ def make_galaxy_image(*, seed=0):
     return make_test_image(seed=seed)
 
 
-def run_fit_image(data, *, integration_mode='bilinear', max_sma=200.0):
+def make_noisy_galaxy_image(*, size=512, i0=100.0, seed=0):
+    """
+    Return a simulated galaxy image with Gaussian noise.
+
+    The galaxy is centered in the image, and its size scales with the
+    image size.
+
+    Parameters
+    ----------
+    size : int, optional
+        The image size. The image is ``(size, size)``.
+
+    i0 : float, optional
+        The galaxy surface brightness at its effective radius.
+
+    seed : int, optional
+        The random number generator seed.
+
+    Returns
+    -------
+    result : 2D `~numpy.ndarray`
+        The simulated galaxy image.
+    """
+    return make_test_image(nx=size, ny=size, sma=40.0 * size / 512,
+                           i0=i0, noise=NOISE, eps=NOISY_ELLIPTICITY,
+                           pa=NOISY_PA, seed=seed)
+
+
+def make_contaminated_image(*, seed=0):
+    """
+    Return a noisy galaxy image with a star, a companion, and hot pixels.
+
+    Parameters
+    ----------
+    seed : int, optional
+        The random number generator seed.
+
+    Returns
+    -------
+    data : 2D `~numpy.ndarray`
+        The contaminated galaxy image.
+
+    mask : 2D bool `~numpy.ndarray`
+        The mask that covers the companion galaxy.
+    """
+    data = make_noisy_galaxy_image(seed=seed)
+    yy, xx = np.mgrid[0:data.shape[0], 0:data.shape[1]]
+    star_r2 = (xx - 300.0)**2 + (yy - 270.0)**2
+    companion_r2 = (xx - 170.0)**2 + (yy - 330.0)**2
+    data += 500.0 * np.exp(-star_r2 / 8.0)
+    data += 30.0 * np.exp(-companion_r2 / 200.0)
+    rng = np.random.default_rng(seed)
+    hot_y, hot_x = rng.integers(0, data.shape[0], size=(2, 300))
+    data[hot_y, hot_x] += 200.0
+    mask = companion_r2 < 25.0**2
+    return data, mask
+
+
+def run_fit_image(data, *, integration_mode='bilinear', max_sma=200.0,
+                  x_center=X0, y_center=Y0, sma_start=SMA_START,
+                  sigma_clip=None):
     """
     Run a full isophote fit on the data.
 
@@ -69,21 +144,62 @@ def run_fit_image(data, *, integration_mode='bilinear', max_sma=200.0):
     integration_mode : str, optional
         The integration mode.
 
-    max_sma : float, optional
-        The maximum semimajor axis length.
+    max_sma : float or `None`, optional
+        The maximum semimajor axis length. If `None`, the fit
+        continues to the edge of the galaxy or the image.
+
+    x_center, y_center : float, optional
+        The center of the initial ellipse.
+
+    sma_start : float, optional
+        The semimajor axis length of the initial ellipse.
+
+    sigma_clip : `~astropy.stats.SigmaClip` or `None`, optional
+        The sigma clipping applied to the sampled values.
 
     Returns
     -------
     result : `~photutils.isophote.IsophoteList`
         The fitted isophotes.
     """
-    geometry = EllipseGeometry(X0, Y0, SMA_START, ELLIPTICITY,
+    geometry = EllipseGeometry(x_center, y_center, sma_start, ELLIPTICITY,
                                ORIENTATION)
     ellipse = Ellipse(data, geometry=geometry)
     with warnings.catch_warnings():
         warnings.simplefilter('ignore', RuntimeWarning)
         return ellipse.fit_image(integration_mode=integration_mode,
-                                 max_sma=max_sma)
+                                 max_sma=max_sma, sigma_clip=sigma_clip)
+
+
+def print_fit_header(label):
+    """
+    Print the column header of a fit benchmark table.
+
+    Parameters
+    ----------
+    label : str
+        The label of the first column.
+    """
+    print(f'{label:>18}{"time":>12}{"isophotes":>12}{"iterations":>12}')
+
+
+def time_fit(label, bench):
+    """
+    Time a fit once and print its table row.
+
+    Parameters
+    ----------
+    label : str
+        The row label.
+
+    bench : callable
+        The function that runs the fit and returns an
+        `~photutils.isophote.IsophoteList`.
+    """
+    t_run = time_best(bench, repeats=1)
+    isolist = bench()
+    print(f'{label:>18}{f"{t_run:.3f}s":>12}{len(isolist):>12}'
+          f'{int(np.sum(isolist.n_iter)):>12}')
 
 
 def bench_fit_image(*, max_sma=200.0, seed=0):
@@ -117,6 +233,114 @@ def bench_fit_image(*, max_sma=200.0, seed=0):
         print(f'{mode:>18}{f"{t_run:.3f}s":>12}{len(isolist):>12}')
 
 
+def bench_fit_noisy(*, seed=0):
+    """
+    Benchmark Ellipse.fit_image on a noisy image.
+
+    Each integration mode is timed. The galaxy shape differs from the
+    initial ellipse, and each fit continues to the edge of the galaxy
+    or the image. Each fit is timed once.
+
+    Parameters
+    ----------
+    seed : int, optional
+        The random number generator seed.
+    """
+    data = make_noisy_galaxy_image(seed=seed)
+    print(f'\n== Ellipse.fit_image, noisy image ({data.shape[1]}x'
+          f'{data.shape[0]} image, noise={NOISE:g}) ==')
+    print_fit_header('mode')
+    for mode in FIT_MODES:
+        time_fit(mode, partial(run_fit_image, data, integration_mode=mode,
+                               max_sma=None))
+
+
+def bench_fit_masked(*, seed=0):
+    """
+    Benchmark Ellipse.fit_image with masking and sigma clipping.
+
+    The noisy galaxy image has a bright star, a companion galaxy,
+    and hot pixels. The mask covers the companion, and sigma clipping
+    rejects the star and the hot pixels. Each fit uses bilinear
+    integration, continues to the edge of the galaxy or the image, and
+    is timed once.
+
+    Parameters
+    ----------
+    seed : int, optional
+        The random number generator seed.
+    """
+    data, mask = make_contaminated_image(seed=seed)
+    masked_data = np.ma.masked_array(data, mask=mask)
+    print('\n== Ellipse.fit_image, contaminated image '
+          f'({data.shape[1]}x{data.shape[0]} image) ==')
+    print_fit_header('rejection')
+    variants = (('none', data, None),
+                ('mask', masked_data, None),
+                ('sigma clip', data, SIGMA_CLIP),
+                ('mask + sigma clip', masked_data, SIGMA_CLIP))
+    for label, image, sigma_clip in variants:
+        time_fit(label, partial(run_fit_image, image, max_sma=None,
+                                sigma_clip=sigma_clip))
+
+
+def bench_fit_large(*, size=2048, seed=0):
+    """
+    Benchmark Ellipse.fit_image on a large noisy image.
+
+    The fit uses bilinear integration, continues to the edge of the
+    galaxy or the image, and is timed once. The galaxy and the
+    initial ellipse scale with the image size.
+
+    Parameters
+    ----------
+    size : int, optional
+        The image size. The image is ``(size, size)``.
+
+    seed : int, optional
+        The random number generator seed.
+    """
+    data = make_noisy_galaxy_image(size=size, seed=seed)
+    print(f'\n== Ellipse.fit_image, large noisy image ({size}x{size} '
+          'image) ==')
+    print_fit_header('mode')
+    time_fit('bilinear', partial(run_fit_image, data, max_sma=None,
+                                 x_center=size / 2, y_center=size / 2,
+                                 sma_start=SMA_START * size / 512))
+
+
+def bench_measure(*, repeats=3, seed=0):
+    """
+    Benchmark Ellipse.measure_isophotes for each integration mode.
+
+    The isophotes are fit once on a noisy image (not included in the
+    timings) and then measured on a second noisy image of the same
+    galaxy with a different brightness and noise, as for a second
+    band.
+
+    Parameters
+    ----------
+    repeats : int, optional
+        The number of repeats for each timing (best time is kept).
+
+    seed : int, optional
+        The random number generator seed.
+    """
+    data = make_noisy_galaxy_image(seed=seed)
+    isolist = run_fit_image(data, max_sma=None)
+    band2 = make_noisy_galaxy_image(i0=50.0, seed=seed + 1)
+    ellipse = Ellipse(band2)
+    print('\n== Ellipse.measure_isophotes '
+          f'({band2.shape[1]}x{band2.shape[0]} image, {len(isolist)} '
+          'isophotes) ==')
+    print(f'{"mode":>18}{"time":>12}')
+    for mode in FIT_MODES:
+        bench = partial(ellipse.measure_isophotes, isolist,
+                        integration_mode=mode)
+        t_run = time_best(bench, repeats=repeats)
+        print(f'{mode:>18}{f"{t_run * 1e3:.1f}ms":>12}')
+
+
 def run_extract(data, sma, n_iter, *, integration_mode='bilinear'):
     """
     Extract an elliptical sample repeatedly from fresh samples.
@@ -139,7 +363,7 @@ def run_extract(data, sma, n_iter, *, integration_mode='bilinear'):
         The integration mode.
     """
     for _ in range(n_iter):
-        sample = EllipseSample(data, sma, x0=X0, y0=Y0,
+        sample = EllipseSample(data, sma, x_center=X0, y_center=Y0,
                                ellipticity=ELLIPTICITY,
                                orientation=ORIENTATION,
                                integration_mode=integration_mode)
@@ -338,8 +562,9 @@ def main():
                         help='random number generator seed '
                              '(default: %(default)s)')
     parser.add_argument('--which', default='all',
-                        choices=['all', 'fit-image', 'sample', 'model',
-                                 'kernel'],
+                        choices=['all', 'fit-image', 'fit-noisy',
+                                 'fit-masked', 'fit-large', 'measure',
+                                 'sample', 'model', 'kernel'],
                         help='which benchmark to run '
                              '(default: %(default)s)')
     add_memory_argument(parser)
@@ -350,6 +575,14 @@ def main():
 
     if args.which in ('all', 'fit-image'):
         bench_fit_image(max_sma=args.max_sma, seed=args.seed)
+    if args.which in ('all', 'fit-noisy'):
+        bench_fit_noisy(seed=args.seed)
+    if args.which in ('all', 'fit-masked'):
+        bench_fit_masked(seed=args.seed)
+    if args.which in ('all', 'fit-large'):
+        bench_fit_large(seed=args.seed)
+    if args.which in ('all', 'measure'):
+        bench_measure(repeats=args.repeats, seed=args.seed)
     if args.which in ('all', 'sample'):
         bench_sample(sma_list=args.sma_list, n_iter=args.n_iter,
                      repeats=args.repeats, seed=args.seed)

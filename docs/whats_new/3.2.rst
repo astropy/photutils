@@ -52,9 +52,14 @@ Fitting Improvements
 --------------------
 
 The elliptical isophote fits of `~photutils.isophote.Ellipse` are now
-about 5 times faster, and about 70 times faster for masked images with
-the ``'bilinear'`` integration mode. Nonfinite (NaN or infinity) image
-values are now excluded from the fits, like masked pixels.
+about 10 to 20 times faster with the ``'bilinear'``, ``'mean'``, and
+``'median'`` integration modes and about 6 to 8 times faster with the
+``'nearest_neighbor'`` mode. Fits of masked images are about 15 to 90
+times faster. The fits of large images also use much less memory.
+For example, the peak memory of a fit to a semimajor axis length of
+1900 pixels drops from about 780 MB to 5 MB. Nonfinite (NaN or
+infinity) image values are now excluded from the fits, like masked
+pixels.
 
 Several differences from the STSDAS ``ellipse`` task that
 `photutils.isophote` is based on were also fixed. They include the

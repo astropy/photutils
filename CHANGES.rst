@@ -27,9 +27,9 @@ New Features
     images are no longer indexed pixel by pixel. The elliptical path
     is computed by a compiled function, and the sample used to measure
     the local gradient is no longer extracted twice.
-    ``Ellipse.fit_image`` is about 5x faster for all integration modes
-    and about 70x faster for masked images with the ``'bilinear'``
-    mode. [#2551, #2553]
+    ``Ellipse.fit_image`` is about 5x to 9x faster, depending on the
+    integration mode, and about 80x faster for masked images with the
+    ``'bilinear'`` mode. [#2551, #2553]
 
   - Improved the performance and reduced the memory use of
     the fluxes and pixel counts inside the ellipse and the
@@ -37,11 +37,11 @@ New Features
     ``total_flux_circle``, ``n_pixels_ellipse``, and
     ``n_pixels_circle``). The pixels are no longer converted to polar
     coordinates, and they are summed in blocks of image rows. For large
-    isophotes, the flux computation is about 8x faster and its memory
+    isophotes, the flux computation is about 9x faster and its memory
     use no longer grows with the isophote size. ``Ellipse.fit_image``
-    is about 2x faster, and its peak memory for a fit to a semimajor
-    axis length of 1900 pixels drops from about 780 MB to 5 MB.
-    [#2585]
+    is about 1.2x faster for typical images and about 3.5x faster for
+    a fit to a semimajor axis length of 1900 pixels, where its peak
+    memory drops from about 780 MB to 5 MB. [#2585]
 
   - Improved the performance of the ``'mean'`` and ``'median'``
     integration modes. The pixels of all of the sectors along the
