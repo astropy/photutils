@@ -473,26 +473,29 @@ class _AreaIntegrator(_Integrator):
             values = self._data[pixels][inside]
             masked = (None if self._mask is None
                       else self._mask[pixels][inside])
-            box = np.zeros(values.size, dtype=int)
         else:
             pixels = (y[inside], x[inside])
             values = self._data[pixels]
             masked = None if self._mask is None else self._mask[pixels]
-            box = box[inside]
 
         # Skip masked and nonfinite pixels.
         good = np.isfinite(values)
         if masked is not None:
             good &= ~masked
-        box = box[good]
         values = values[good]
+        if index.size == 1:
+            counts = np.array([values.size])
+        else:
+            counts = np.bincount(box[inside][good], minlength=index.size)
 
         # Sectors with more than 6 pixels get the sample value of their
         # pixels. The pixels of each sector are contiguous.
-        counts = np.bincount(box, minlength=index.size)
         is_area = counts > 6
-        area_values = self.compute_sample_values(values[is_area[box]],
-                                                 counts[is_area])
+        if not is_area.all():
+            values = values[np.repeat(is_area, counts)]
+        area_values = self.compute_sample_values(values, counts[is_area])
+        if is_area.all():
+            return index, area_values
 
         # If 6 or fewer pixels were sampled, get the bilinear
         # interpolated value at the sector center instead.
@@ -547,6 +550,11 @@ class _MedianIntegrator(_AreaIntegrator):
     def compute_sample_values(self, values, counts):
         if counts.size == 0:
             return np.zeros(0)
+
+        # A single sector, typically a large one, is faster with a
+        # partition than with a sort.
+        if counts.size == 1:
+            return np.array([np.median(values)])
 
         # Put the values of each sector in its own row of a 2D array,
         # padded at the end with the largest value, and sort the rows.
