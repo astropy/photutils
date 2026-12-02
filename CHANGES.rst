@@ -582,7 +582,9 @@ API Changes
     ``linear_growth`` keywords. The ``step`` and ``linear_growth``
     keywords of ``EllipseSample`` now default to `None` and also apply
     when a ``geometry`` is input. Previously, they were ignored for an
-    input geometry. [#2584]
+    input geometry. ``Isophote`` has new read-only ``step`` and
+    ``linear_growth`` attributes, which give the sampling settings
+    used for the isophote. [#2584]
 
   - The ``initialize_sector_geometry``, ``polar_angle_sector_limits``,
     ``bounding_ellipses``, ``update_sma``, and ``reset_sma`` methods

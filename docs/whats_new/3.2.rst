@@ -621,7 +621,9 @@ keywords, and :meth:`~photutils.isophote.Ellipse.measure_isophotes`
 has new ``step`` and ``linear_growth`` keywords that set the sampling
 annulus. The ``step`` and ``linear_growth`` keywords of
 `~photutils.isophote.EllipseSample` now also apply when a ``geometry``
-is input. Until the deprecated settings are removed, the fit methods
+is input. The new read-only ``step`` and ``linear_growth``
+attributes of `~photutils.isophote.Isophote` give the settings used
+for each isophote. Until the deprecated settings are removed, the fit methods
 use the settings of the input geometry when the corresponding keywords
 are not set. Code that sets the fit settings on the geometry changes
 from::

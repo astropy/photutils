@@ -1193,9 +1193,10 @@ the color is calculated only where both intensities are positive::
 
 The returned `~photutils.isophote.IsophoteList` has one isophote for
 each input ellipse, with the same geometry. Each isophote is sampled
-with the ``step`` and ``linear_growth`` values of its fit, which set
-the width of the sampling annulus used for the local radial gradient
-and the area integration modes. The ``step`` and ``linear_growth``
+with the ``step`` and ``linear_growth`` values of its fit (its
+``step`` and ``linear_growth`` attributes), which set the width of
+the sampling annulus used for the local radial gradient and the area
+integration modes. The ``step`` and ``linear_growth``
 keywords of :meth:`~photutils.isophote.Ellipse.measure_isophotes`
 override them for all the ellipses. The input can also be a sequence
 of `~photutils.isophote.EllipseGeometry` objects, which is useful for

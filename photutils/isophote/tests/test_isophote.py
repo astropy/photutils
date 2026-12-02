@@ -205,6 +205,29 @@ class TestIsophote:
 
         assert repr(IsophoteList([])) == '<IsophoteList(n_isophotes=0)>'
 
+    def test_step_attributes(self, galaxy_image):
+        """
+        Test the read-only step and linear_growth attributes, which are
+        the sampling settings used for each isophote.
+        """
+        geometry = EllipseGeometry(256.0, 256.0, 20.0, 0.2, 0.0 * u.deg)
+        ellipse = Ellipse(galaxy_image, geometry=geometry)
+        isolist = ellipse.fit_image(max_sma=30.0, step=0.2)
+        assert all(iso.step == 0.2 for iso in isolist)
+        assert not any(iso.linear_growth for iso in isolist)
+
+        isophote = ellipse.fit_isophote(20.0, step=5.0, linear_growth=True)
+        assert isophote.step == 5.0
+        assert isophote.linear_growth is True
+
+        isolist = ellipse.measure_isophotes([isophote, geometry])
+        assert [iso.step for iso in isolist] == [5.0, 0.1]
+        assert [iso.linear_growth for iso in isolist] == [True, False]
+
+        for name in ('step', 'linear_growth'):
+            with pytest.raises(AttributeError):
+                setattr(isophote, name, 1.0)
+
     def test_copy_and_pickle_no_warnings(self, galaxy_isolist):
         tbl = galaxy_isolist.to_table(columns=galaxy_isolist.properties)
         table_isolist = IsophoteList.from_table(tbl)
@@ -812,7 +835,8 @@ class TestFromTable:
         assert np.all(result.n_data == 0)
         assert np.all(result.stop_code == 0)
         assert np.all(result.valid)
-        assert result[3].geometry._step == 0.2
+        assert result[3].step == 0.2
+        assert result[3].linear_growth is False
         match = 'has no sample'
         with pytest.raises(ValueError, match=match):
             result[3].sampled_coordinates()

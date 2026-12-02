@@ -674,6 +674,30 @@ class Isophote:
         """
         return self.geometry.y_center
 
+    @property
+    def step(self):
+        """
+        The step value of the semimajor axis length used for this
+        isophote.
+
+        It is in pixels if ``linear_growth`` is `True` and a relative
+        value otherwise. It sets the width of the sampling annulus
+        used for the local radial gradient and the area integration
+        modes. It is the ``step`` keyword of the method that fit or
+        measured the isophote, or the ``step`` keyword of
+        :meth:`~photutils.isophote.IsophoteList.from_table`.
+        :meth:`~photutils.isophote.Ellipse.measure_isophotes` uses it
+        by default.
+        """
+        return self.geometry._step
+
+    @property
+    def linear_growth(self):
+        """
+        Whether ``step`` is in pixels instead of a relative value.
+        """
+        return self.geometry._linear_growth
+
     def _compute_fluxes(self):
         """
         Compute integrated flux inside ellipse, as well as inside a
