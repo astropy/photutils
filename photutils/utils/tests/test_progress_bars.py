@@ -5,6 +5,8 @@ Tests for the _progress_bars module.
 
 import builtins
 import importlib
+import sys
+import types
 from unittest.mock import patch
 
 import pytest
@@ -41,11 +43,18 @@ def test_add_progress_bar_text():
 
 
 @pytest.mark.skipif(not HAS_TQDM, reason='tqdm is required')
-def test_add_progress_bar_no_text():
+def test_add_progress_bar_no_text(monkeypatch):
     """
-    Test add_progress_bar with text=False (default) when tqdm is
-    available. This exercises the ipywidgets try/except branch.
+    Test add_progress_bar with text=False (default) when tqdm and
+    ipywidgets are available.
+
+    A stub ipywidgets module is injected so that the ipywidgets branch
+    is exercised even when ipywidgets is not installed.
     """
+    ipywidgets = types.ModuleType('ipywidgets')
+    ipywidgets.FloatProgress = object
+    monkeypatch.setitem(sys.modules, 'ipywidgets', ipywidgets)
+
     items = range(5)
     result = add_progress_bar(items, desc='test', text=False)
     assert hasattr(result, '__iter__')
