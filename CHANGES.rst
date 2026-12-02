@@ -40,6 +40,12 @@ New Features
     8x faster and ``Ellipse.fit_image`` is about 2x faster with about
     half the peak memory. [#2585]
 
+  - Improved the performance of the ``'mean'`` and ``'median'``
+    integration modes. The pixels of all of the sectors along the
+    elliptical path are now selected at once instead of sector by
+    sector. ``Ellipse.fit_image`` is about 2x faster with these
+    modes, and the results are unchanged. [#2585]
+
   - The harmonic fits of the isophote fitter now use linear least
     squares instead of an iterative nonlinear fitter. The fitted
     harmonic coefficients and their covariance matrices are now

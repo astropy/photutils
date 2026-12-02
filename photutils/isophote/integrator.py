@@ -59,10 +59,6 @@ class _Integrator(abc.ABC):
         self._radii = radii
         self._intensities = intensities
 
-        # For bounds checking
-        self._i_range = range(self._image.shape[1] - 1)
-        self._j_range = range(self._image.shape[0] - 1)
-
     @abc.abstractmethod
     def integrate(self, radius, phi):
         """
@@ -205,6 +201,29 @@ class _NearestNeighborIntegrator(_PixelIntegrator):
 
 class _BiLinearIntegrator(_PixelIntegrator):
     def integrate_path(self, radii, phis):
+        index, values = self._interpolate(radii, phis)
+        return phis[index], radii[index], values
+
+    def _interpolate(self, radii, phis):
+        """
+        Interpolate the image at the input polar coordinates.
+
+        Parameters
+        ----------
+        radii : 1D `~numpy.ndarray`
+            The polar radii (pixels).
+
+        phis : 1D `~numpy.ndarray`
+            The polar angles (radians).
+
+        Returns
+        -------
+        index : 1D `~numpy.ndarray`
+            The indices of the input points that could be sampled.
+
+        values : 1D `~numpy.ndarray`
+            The interpolated values at those points.
+        """
         ny, nx = self._data.shape
 
         # Get image coordinates of the (radius, phi) points.
@@ -223,12 +242,11 @@ class _BiLinearIntegrator(_PixelIntegrator):
         # have a defined integer value.
         good = ((x_floor >= 0) & (x_floor < nx - 1)
                 & (y_floor >= 0) & (y_floor < ny - 1))
+        index = np.flatnonzero(good)
         i = x_floor[good].astype(int)
         j = y_floor[good].astype(int)
         fx = x[good] - i
         fy = y[good] - j
-        radii = radii[good]
-        phis = phis[good]
 
         # Nonfinite pixels can give invalid operations (e.g., inf - inf).
         # The resulting nonfinite samples are skipped below.
@@ -248,7 +266,7 @@ class _BiLinearIntegrator(_PixelIntegrator):
             good &= ~(mask[j, i] | mask[j + 1, i] | mask[j, i + 1]
                       | mask[j + 1, i + 1])
 
-        return phis[good], radii[good], values[good]
+        return index[good], values[good]
 
     def get_sector_area(self):
         return 2.0
@@ -265,39 +283,110 @@ class _AreaIntegrator(_Integrator):
                                                              intensities)
 
     def integrate(self, radius, phi):
-        self._phi = phi
+        angles, radii, values, sector_areas = self.integrate_sectors(
+            phi, radius, phi)
+        self._sector_area = sector_areas[0]
+        for angle, radius_, value in zip(angles, radii, values, strict=True):
+            self._store_results(angle, radius_, value)
 
-        # Get image coordinates of the four vertices of the elliptical sector.
-        vertex_x, vertex_y = self._geometry._initialize_sector_geometry(phi)
+    def integrate_sectors(self, phi, radius, phi_end):
+        """
+        Sample the image in consecutive elliptical sectors along the
+        elliptical path.
 
-        self._sector_area = self._geometry.sector_area
+        The first sector is centered at the polar angle ``phi``. Each
+        following sector starts where the previous one ends, and the
+        walk stops when the center of the next sector would be past
+        ``phi_end``. The angular width of each sector is set from
+        the previous one so that the sectors have roughly constant
+        area. The geometry is left with the attributes of the last
+        sector.
 
-        # Step in polar angle to be used by caller next time
-        # when updating the current polar angle `phi` to point
-        # to the next sector.
-        self._phistep = self._geometry._sector_angular_width
+        The sectors are first laid out along the path, and then the
+        pixels of all of the sectors are selected at once, because
+        selecting them sector by sector is slow.
 
-        # Define rectangular image area that encompasses the elliptical
-        # sector. We have to account for rounding of pixel indices.
-        i1 = int(min(vertex_x)) - 1
-        j1 = int(min(vertex_y)) - 1
-        i2 = int(max(vertex_x)) + 1
-        j2 = int(max(vertex_y)) + 1
+        A sector that lies partially or totally outside of the image
+        is not sampled. A sector with 6 or fewer valid pixels is
+        sampled with bilinear interpolation at its center instead.
 
-        # Polar angle limits for this sector
-        phi1, phi2 = self._geometry._polar_angle_sector_limits()
+        Parameters
+        ----------
+        phi : float
+            The polar angle (radians) of the center of the first sector.
 
-        # Ignore data point if the elliptical sector lies
-        # partially, or totally, outside image boundaries.
-        if ((i1 in self._i_range) and (j1 in self._j_range)
-                and (i2 in self._i_range) and (j2 in self._j_range)):
-            # Scan rectangular image area. Find the pixels whose polar
-            # coordinates put them inside the elliptical sector, i.e.,
-            # inside the angular limits and between the bounding
-            # ellipses.
-            geometry = self._geometry
-            dx = np.arange(i1, i2) - geometry.x_center
-            dy = (np.arange(j1, j2) - geometry.y_center)[:, np.newaxis]
+        radius : float
+            The polar radius (pixels) of the center of the first sector.
+
+        phi_end : float
+            The largest polar angle (radians) of a sector center.
+
+        Returns
+        -------
+        angles, radii, values : 1D `~numpy.ndarray`
+            The polar angles, polar radii, and sampled values of the
+            sector centers that could be sampled.
+
+        sector_areas : 1D `~numpy.ndarray`
+            The areas of all of the sectors, including those that could
+            not be sampled.
+        """
+        geometry = self._geometry
+        ny, nx = self._data.shape
+
+        # Walk along the path. The center and area of every sector are
+        # kept. The index, bounding box, and polar angle limits are kept
+        # only for the sectors inside the image.
+        phis = []
+        radii = []
+        sector_areas = []
+        boxes = []
+        while phi <= phi_end:
+            vertex_x, vertex_y = geometry._initialize_sector_geometry(phi)
+            phi1, phi2 = geometry._polar_angle_sector_limits()
+            phis.append(phi)
+            radii.append(radius)
+            sector_areas.append(geometry.sector_area)
+
+            # Define the rectangular image area that encloses the
+            # sector. We have to account for rounding of pixel indices.
+            i1 = int(min(vertex_x)) - 1
+            j1 = int(min(vertex_y)) - 1
+            i2 = int(max(vertex_x)) + 1
+            j2 = int(max(vertex_y)) + 1
+            if i1 >= 0 and j1 >= 0 and i2 < nx - 1 and j2 < ny - 1:
+                boxes.append((len(phis) - 1, i1, j1, i2, j2, phi1, phi2))
+
+            phi_step = geometry._sector_angular_width / 2.0 + phi2 - phi
+            phi += min(phi_step, 0.5)
+            radius = geometry.radius(phi)
+
+        phis = np.array(phis)
+        radii = np.array(radii)
+        sector_areas = np.array(sector_areas)
+        sampled = np.zeros(phis.shape, dtype=bool)
+        sample_values = np.zeros(phis.shape)
+
+        if boxes:
+            index, i1, j1, i2, j2, phi1, phi2 = (np.array(column) for column
+                                                 in zip(*boxes, strict=True))
+
+            # The pixel coordinates of all of the boxes, box by box and
+            # in row-major order within each box.
+            widths = i2 - i1
+            sizes = widths * (j2 - j1)
+            box = np.repeat(np.arange(index.size), sizes)
+            offset = np.arange(sizes.sum()) - np.repeat(np.cumsum(sizes)
+                                                        - sizes, sizes)
+            row, col = np.divmod(offset, widths[box])
+            x = i1[box] + col
+            y = j1[box] + row
+
+            # Find the pixels whose polar coordinates put them inside
+            # their elliptical sector, i.e., inside the angular limits
+            # and between the bounding ellipses.
+            dx = x - geometry.x_center
+            dy = y - geometry.y_center
             rp = np.hypot(dx, dy)
             phip = np.mod(np.arctan2(dy, dx) - geometry._orientation_rad,
                           2.0 * np.pi)
@@ -307,40 +396,39 @@ class _AreaIntegrator(_Integrator):
                                  + np.sin(phip)**2)
             # A sector can extend past a polar angle of 2 pi, so the
             # pixel angles are measured from the start of the sector.
-            dphi = np.mod(phip - phi1, 2.0 * np.pi)
-            inside = ((dphi < phi2 - phi1)
+            dphi = np.mod(phip - phi1[box], 2.0 * np.pi)
+            inside = ((dphi < (phi2 - phi1)[box])
                       & (rp < sma2 * aux) & (rp >= sma1 * aux))
+            box = box[inside]
+            x = x[inside]
+            y = y[inside]
 
             # Skip masked and nonfinite pixels.
-            values = self._data[j1:j2, i1:i2][inside]
+            values = self._data[y, x]
             good = np.isfinite(values)
             if self._mask is not None:
-                good &= ~self._mask[j1:j2, i1:i2][inside]
+                good &= ~self._mask[y, x]
+            box = box[good]
             values = values[good]
 
-            # If 6 or less pixels were sampled, get the bilinear
-            # interpolated value instead.
-            if values.size <= 6:
-                _, _, values = self._bilinear_integrator.integrate_path(
-                    np.array([radius]), np.array([phi]))
-                if values.size > 0:
-                    self._store_results(phi, radius, values[0])
-            else:
-                sample_value = self.compute_sample_value(values)
-                self._store_results(phi, radius, sample_value)
+            # Sectors with more than 6 pixels get the sample value of
+            # their pixels. The pixels of each sector are contiguous.
+            counts = np.bincount(box, minlength=index.size)
+            is_area = counts > 6
+            sample_values[index[is_area]] = self.compute_sample_values(
+                values[is_area[box]], counts[is_area])
+            sampled[index[is_area]] = True
 
-    def get_polar_angle_step(self):
-        """
-        Return the polar angle step used to walk over the elliptical
-        path.
+            # If 6 or fewer pixels were sampled, get the bilinear
+            # interpolated value at the sector center instead.
+            fallback = index[~is_area]
+            good, values = self._bilinear_integrator._interpolate(
+                radii[fallback], phis[fallback])
+            sample_values[fallback[good]] = values
+            sampled[fallback[good]] = True
 
-        Returns
-        -------
-        result : float
-            The polar angle step.
-        """
-        _, phi2 = self._geometry._polar_angle_sector_limits()
-        return self._geometry._sector_angular_width / 2.0 + phi2 - self._phi
+        return (phis[sampled], radii[sampled], sample_values[sampled],
+                sector_areas)
 
     def get_sector_area(self):
         return self._sector_area
@@ -349,33 +437,61 @@ class _AreaIntegrator(_Integrator):
         return True
 
     @abc.abstractmethod
-    def compute_sample_value(self, values):
+    def compute_sample_values(self, values, counts):
         """
-        Compute the sample value from the values of the pixels inside
-        the elliptical sector.
+        Compute the sample values of sectors from the values of the
+        pixels inside them.
 
         Parameters
         ----------
         values : 1D `~numpy.ndarray`
-            The pixel values, in row-major order.
+            The pixel values. The values of each sector are contiguous
+            and in row-major order, and the sectors follow each other.
+
+        counts : 1D `~numpy.ndarray`
+            The number of pixel values of each sector.
 
         Returns
         -------
-        result : float
-            The sample value.
+        result : 1D `~numpy.ndarray`
+            The sample value of each sector.
         """
 
 
 class _MeanIntegrator(_AreaIntegrator):
-    def compute_sample_value(self, values):
-        return values.mean(dtype=float)
+    def compute_sample_values(self, values, counts):
+        # The mean of each sector is computed separately, because a
+        # batched sum (e.g., np.add.reduceat) adds the values in a
+        # different order and can differ in the last bit.
+        ends = np.cumsum(counts)
+        return np.array([values[end - count:end].mean(dtype=float)
+                         for end, count in zip(ends.tolist(),
+                                               counts.tolist(),
+                                               strict=True)])
 
 
 class _MedianIntegrator(_AreaIntegrator):
-    def compute_sample_value(self, values):
-        # As in the STSDAS ellipse task, the median of an even number of
-        # values is the average of the two middle values.
-        return np.median(values)
+    def compute_sample_values(self, values, counts):
+        if counts.size == 0:
+            return np.zeros(0)
+
+        # Put the values of each sector in its own row of a 2D array,
+        # padded at the end with the largest value, and sort the rows.
+        # This is much faster than sorting by sector and value.
+        starts = np.cumsum(counts) - counts
+        sector = np.repeat(np.arange(counts.size), counts)
+        column = np.arange(values.size) - starts[sector]
+        rows = np.full((counts.size, counts.max()), values.max(),
+                       dtype=values.dtype)
+        rows[sector, column] = values
+        rows.sort(axis=1)
+
+        # As in the STSDAS ellipse task, the median of an even number
+        # of values is the average of the two middle values. The
+        # average is computed as in np.median, including its dtype.
+        sector = np.arange(counts.size)
+        middle = (rows[sector, (counts - 1) // 2], rows[sector, counts // 2])
+        return np.mean(middle, axis=0)
 
 
 # Specific integrator subclasses can be instantiated from here.

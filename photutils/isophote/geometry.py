@@ -904,8 +904,8 @@ class EllipseGeometry:
 
         Returns
         -------
-        x, y : 1D `~numpy.ndarray`
-            The x and y coordinates of each vertex as 1D arrays.
+        x, y : tuple of 4 floats
+            The x and y coordinates of each vertex.
         """
         # These polar radii bound the region between the inner
         # and outer ellipses that define the sector.
@@ -945,19 +945,22 @@ class EllipseGeometry:
                 min((self._area_factor / (r3 - r4) / r4), self._phi_max),
                 self._phi_min)
 
-        # Compute the 4 vertices that define the elliptical sector.
-        vertex_x = np.zeros(shape=4, dtype=float)
-        vertex_y = np.zeros(shape=4, dtype=float)
-
-        # Vertices are labeled in counterclockwise sequence.
+        # Compute the 4 vertices that define the elliptical sector. The
+        # vertices are labeled in counterclockwise sequence. They are
+        # computed with scalar math because this method is called for
+        # every sector of every sample.
         angle1 = self._phi1 + self._orientation_rad
         angle2 = self._phi2 + self._orientation_rad
-        vertex_x[0:2] = np.array([r1, r2]) * math.cos(angle1)
-        vertex_x[2:4] = np.array([r4, r3]) * math.cos(angle2)
-        vertex_y[0:2] = np.array([r1, r2]) * math.sin(angle1)
-        vertex_y[2:4] = np.array([r4, r3]) * math.sin(angle2)
-        vertex_x += self.x_center
-        vertex_y += self.y_center
+        cos1 = math.cos(angle1)
+        sin1 = math.sin(angle1)
+        cos2 = math.cos(angle2)
+        sin2 = math.sin(angle2)
+        x_center = self.x_center
+        y_center = self.y_center
+        vertex_x = (r1 * cos1 + x_center, r2 * cos1 + x_center,
+                    r4 * cos2 + x_center, r3 * cos2 + x_center)
+        vertex_y = (r1 * sin1 + y_center, r2 * sin1 + y_center,
+                    r4 * sin2 + y_center, r3 * sin2 + y_center)
 
         return vertex_x, vertex_y
 
@@ -1224,7 +1227,8 @@ class EllipseGeometry:
         x, y : 1D `~numpy.ndarray`
             The x and y coordinates of each vertex as 1D arrays.
         """
-        return self._initialize_sector_geometry(phi)
+        vertex_x, vertex_y = self._initialize_sector_geometry(phi)
+        return np.array(vertex_x), np.array(vertex_y)
 
     # Remove in 4.0
     @deprecated('3.2', until='4.0')

@@ -747,7 +747,6 @@ class EllipseSample:
         angles = []
         radii = []
         intensities = []
-        sector_areas = []
 
         # Reset counters.
         self.n_total = 0
@@ -772,29 +771,14 @@ class EllipseSample:
                 integrator = _INTEGRATORS['bilinear'](
                     self.image, self.geometry, angles, radii, intensities)
 
-        # Walk once along the elliptical path, integrating at specified
-        # places defined by polar vector.
+        # Walk once along the elliptical path.
         if integrator.is_area():
             # As in the STSDAS ellipse task, the sectors end at a polar
             # angle of 2 pi. The first sector starts at an angle of 0,
             # so a later end would sample the start of the path again.
-            phi_max = np.pi * 2.0
-            while phi <= phi_max:
-                # Do the integration at phi-radius position, and append
-                # results to the angles, radii, and intensities lists.
-                integrator.integrate(radius, phi)
-
-                # Store sector area locally.
-                sector_areas.append(integrator.get_sector_area())
-
-                # Update total number of points.
-                self.n_total += 1
-
-                # Update angle and radius to be used to define next
-                # polar vector along the elliptical path.
-                phistep_ = integrator.get_polar_angle_step()
-                phi += min(phistep_, 0.5)
-                radius = self.geometry.radius(phi)
+            angles, radii, intensities, sector_areas = (
+                integrator.integrate_sectors(phi, radius, np.pi * 2.0))
+            self.n_total = len(sector_areas)
         else:
             # The pixel integrators step along the path by about one
             # pixel (an angle step of 1 / radius, but at most 0.5
@@ -809,7 +793,7 @@ class EllipseSample:
                 self.geometry.ellipticity)
             angles, radii, intensities = integrator.integrate_path(
                 path_radii, phis)
-            sector_areas.append(integrator.get_sector_area())
+            sector_areas = [integrator.get_sector_area()]
             self.n_total = len(phis)
 
         # Average sector area is calculated after the integrator had

@@ -175,7 +175,31 @@ def test_median_integrator_value(values, expected):
     geometry = EllipseGeometry(10.0, 10.0, 5.0, 0.2, 0.0 * u.rad)
     integrator = _INTEGRATORS['median'](np.zeros((20, 20)), geometry, [], [],
                                         [])
-    assert integrator.compute_sample_value(np.array(values)) == expected
+    result = integrator.compute_sample_values(np.array(values),
+                                              np.array([len(values)]))
+    assert_array_equal(result, [expected])
+
+
+@pytest.mark.parametrize('dtype', [np.float64, np.float32, np.int32])
+@pytest.mark.parametrize(('integration_mode', 'func'),
+                         [('mean', lambda values: values.mean(dtype=float)),
+                          ('median', np.median)])
+def test_area_integrator_sector_values(integration_mode, func, dtype):
+    """
+    Test that the sample values of several sectors computed at once
+    are those of each sector computed separately.
+
+    The mean is computed in double precision for any input dtype.
+    """
+    rng = np.random.default_rng(0)
+    counts = np.array([7, 12, 8, 31, 7])
+    values = rng.uniform(0.0, 100.0, counts.sum()).astype(dtype)
+    geometry = EllipseGeometry(10.0, 10.0, 5.0, 0.2, 0.0 * u.rad)
+    integrator = _INTEGRATORS[integration_mode](np.zeros((20, 20)),
+                                                geometry, [], [], [])
+    result = integrator.compute_sample_values(values, counts)
+    sectors = np.split(values, np.cumsum(counts)[:-1])
+    assert_array_equal(result, [func(sector) for sector in sectors])
 
 
 def _sample_point(integration_mode, data, x, y):
