@@ -41,7 +41,10 @@ A fit makes many ellipses. Each `~photutils.isophote.Isophote` has
 its own `~photutils.isophote.EllipseGeometry` in its ``geometry``
 attribute, and
 :meth:`~photutils.isophote.Ellipse.measure_isophotes` accepts a list
-of them. The class name `~photutils.isophote.Ellipse` comes from the
+of them. The settings of a fit, such as the step of the semimajor
+axis length and the fixed parameters, are keywords of the
+`~photutils.isophote.Ellipse` methods, not attributes of the
+geometry. The class name `~photutils.isophote.Ellipse` comes from the
 STSDAS ``ellipse`` task, which this package is based on.
 
 The shape of an ellipse is described by its ellipticity, defined as
@@ -474,7 +477,9 @@ image along them, pass the list to
     >>> measured = ellipse.measure_isophotes(loaded)
 
 The ``step`` and ``linear_growth`` keywords of ``from_table`` set the
-sampling annulus of each isophote for this measurement.
+sampling annulus of each isophote for this measurement, unless the
+``step`` and ``linear_growth`` keywords of
+:meth:`~photutils.isophote.Ellipse.measure_isophotes` are set.
 
 Sampled Data
 ^^^^^^^^^^^^
@@ -739,11 +744,9 @@ or at its faint outskirts.
 
 By default, the semimajor axis length grows and shrinks by a factor of
 (1 + ``step``). With ``linear_growth=True``, ``step`` is instead an
-increment in pixels. If these keywords are not set, the ``step`` and
-``linear_growth`` attributes of the input
-`~photutils.isophote.EllipseGeometry` are used, which are 0.1 and
-`False` by default. The ``min_sma`` and ``max_sma`` keywords limit the range of the
-semimajor axis lengths. Both limits are inclusive, so an isophote
+increment in pixels. The defaults are ``step=0.1`` and
+``linear_growth=False``. The ``min_sma`` and ``max_sma`` keywords
+limit the range of the semimajor axis lengths. Both limits are inclusive, so an isophote
 whose semimajor axis length equals a limit is included::
 
     >>> isolist_linear = ellipse.fit_image(step=5.0, linear_growth=True,
@@ -1189,9 +1192,15 @@ the color is calculated only where both intensities are positive::
     >>> color = -2.5 * np.log10(ratio)
 
 The returned `~photutils.isophote.IsophoteList` has one isophote for
-each input ellipse, with the same geometry. The input can also be a
-sequence of `~photutils.isophote.EllipseGeometry` objects, which is
-useful for measuring an image along user-defined ellipses::
+each input ellipse, with the same geometry. Each isophote is sampled
+with the ``step`` and ``linear_growth`` values of its fit, which set
+the width of the sampling annulus used for the local radial gradient
+and the area integration modes. The ``step`` and ``linear_growth``
+keywords of :meth:`~photutils.isophote.Ellipse.measure_isophotes`
+override them for all the ellipses. The input can also be a sequence
+of `~photutils.isophote.EllipseGeometry` objects, which is useful for
+measuring an image along user-defined ellipses. They are sampled with
+``step=0.1`` and ``linear_growth=False`` by default::
 
     >>> geometries = [EllipseGeometry(x_center=160, y_center=140, sma=sma,
     ...                               ellipticity=0.4,

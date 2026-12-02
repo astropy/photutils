@@ -69,11 +69,7 @@ The default geometry of `~photutils.isophote.Ellipse`, used when
 no ``geometry`` is input, now has an orientation of 0 degrees (the
 semimajor axis along the x axis) instead of 90 degrees, and its
 center is the center of the image instead of half a pixel away. The
-``step`` keyword of :meth:`~photutils.isophote.Ellipse.fit_image`
-and :meth:`~photutils.isophote.Ellipse.fit_isophote` now defaults
-to the ``step`` of the input `~photutils.isophote.EllipseGeometry`,
-like the ``linear_growth`` keyword, instead of
-always replacing it with 0.1. The object centerer of
+object centerer of
 :meth:`~photutils.isophote.EllipseGeometry.find_center` now samples two
 circles, as in the STSDAS task, and its default ``threshold`` is 1.0
 instead of 0.1, so that it no longer finds an object in an image of pure
@@ -470,12 +466,11 @@ attribute is a `~astropy.units.Quantity` in degrees. The deprecated
      - ``ellipticity``
    * - ``pa``
      - ``orientation``
-   * - ``astep``
-     - ``step``
-   * - ``fix_pa``
-     - ``fix_orientation``
-   * - ``fix_eps``
-     - ``fix_ellipticity``
+
+The fit-setting keywords and attributes of
+`~photutils.isophote.EllipseGeometry` (e.g., ``astep`` and
+``fix_pa``) are deprecated. See
+:ref:`whatsnew-3.2-isophote-fit-settings`.
 
 EllipseSample
 """""""""""""
@@ -576,16 +571,71 @@ have no replacement unless one is listed.
      - Pass the integration mode as a string, such as ``'bilinear'``
    * - ``initialize_sector_geometry``, ``polar_angle_sector_limits``,
        ``bounding_ellipses``, ``update_sma``, ``reset_sma``, and the
-       ``sector_angular_width``, ``initial_polar_angle``,
-       ``initial_polar_radius``, and ``fix`` attributes of
+       ``sector_angular_width``, ``initial_polar_angle``, and
+       ``initial_polar_radius`` attributes of
        `~photutils.isophote.EllipseGeometry`
-     - None. Use the ``fix_center``, ``fix_orientation``, and
-       ``fix_ellipticity`` attributes to see which parameters are fixed.
+     - None
    * - ``fixed_parameters`` keyword of ``EllipseSample.update``
      - None
 
 The integrator constants are no longer in ``__all__``, so
 ``from photutils.isophote import *`` no longer provides them.
+
+.. _whatsnew-3.2-isophote-fit-settings:
+
+EllipseGeometry Fit Settings
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+An `~photutils.isophote.EllipseGeometry` now describes only an
+ellipse, by its center, semimajor axis length, ellipticity, and
+orientation. The fit settings it used to hold are now set only with
+the keywords of the `~photutils.isophote.Ellipse` methods. Its fit
+settings are deprecated and will be removed in version 4.0:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 50 50
+
+   * - Deprecated keyword or attribute
+     - Replacement
+   * - ``astep`` keyword and attribute
+     - ``step`` keyword
+   * - ``linear_growth`` keyword and attribute
+     - ``linear_growth`` keyword
+   * - ``fix_center`` keyword
+     - ``fix_center`` keyword
+   * - ``fix_pa`` keyword
+     - ``fix_orientation`` keyword
+   * - ``fix_eps`` keyword
+     - ``fix_ellipticity`` keyword
+   * - ``fix`` attribute
+     - ``fix_center``, ``fix_orientation``, and ``fix_ellipticity``
+       keywords
+
+The replacement keywords are those of
+:meth:`~photutils.isophote.Ellipse.fit_image` and
+:meth:`~photutils.isophote.Ellipse.fit_isophote`.
+:meth:`~photutils.isophote.Ellipse.fit_isophote` has new
+``fix_center``, ``fix_orientation``, and ``fix_ellipticity``
+keywords, and :meth:`~photutils.isophote.Ellipse.measure_isophotes`
+has new ``step`` and ``linear_growth`` keywords that set the sampling
+annulus. Until the deprecated settings are removed, the fit methods
+use the settings of the input geometry when the corresponding keywords
+are not set. Code that sets the fit settings on the geometry changes
+from::
+
+    # Old (deprecated)
+    geometry = EllipseGeometry(x_center, y_center, 20.0, 0.2,
+                               0.5 * u.rad, astep=0.2, fix_center=True)
+    isolist = Ellipse(data, geometry=geometry).fit_image()
+
+to::
+
+    # New
+    geometry = EllipseGeometry(x_center, y_center, 20.0, 0.2,
+                               0.5 * u.rad)
+    isolist = Ellipse(data, geometry=geometry).fit_image(
+        step=0.2, fix_center=True)
 
 .. _whatsnew-3.2-isophote-sigma-clip:
 
