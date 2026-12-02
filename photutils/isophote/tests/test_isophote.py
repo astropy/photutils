@@ -159,6 +159,23 @@ class TestIsophote:
         assert npix[0] == npix[1]
         assert_allclose(npix[1][0], np.pi * 10.0**2, rtol=0.02)
 
+    @pytest.mark.parametrize('orientation', [0.0, 30.0, 90.0])
+    def test_fluxes_round_ellipse(self, orientation):
+        """
+        Test that a round ellipse has the same fluxes as the circle for
+        any orientation.
+        """
+        data = make_test_image(seed=1)
+        for sma in np.arange(5.0, 100.0, 2.5):
+            sample = EllipseSample(data, sma, x_center=256.0, y_center=256.0,
+                                   ellipticity=0.0,
+                                   orientation=orientation * u.deg)
+            sample.update()
+            isophote = Isophote(sample, 1, valid=True, stop_code=0)
+            assert isophote.n_pixels_ellipse == isophote.n_pixels_circle
+            assert (isophote.total_flux_ellipse
+                    == isophote.total_flux_circle)
+
     def test_fluxes_masked_nonfinite(self):
         """
         Test the fluxes inside the ellipse and the circle against a

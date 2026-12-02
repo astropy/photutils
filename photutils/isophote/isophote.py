@@ -732,8 +732,11 @@ class Isophote:
             dy = (np.arange(jmin, jmax) - y_center)[:, np.newaxis]
             in_circle = dx**2 + dy**2 <= sma**2
 
-            if sma == 0:
-                # Only a pixel at the center is inside both shapes.
+            if sma == 0 or geometry.ellipticity == 0:
+                # The ellipse is the circle. Its equation below would
+                # give a slightly different boundary, because the pixel
+                # offsets are rotated. Only a pixel at the center is
+                # inside both shapes if the sma is zero.
                 in_ellipse = in_circle
             else:
                 # The pixel offsets along the semimajor and semiminor
