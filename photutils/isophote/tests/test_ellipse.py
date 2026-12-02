@@ -117,12 +117,12 @@ def _assert_sma_grid(isolist, *, step=0.1):
 def _assert_fflag_stop(isolist, *, fflag=0.7):
     """
     Assert that the outward growth stopped because more than a fraction
-    1 - fflag of the sample points of the last isophote were flagged.
+    1 - fflag of the sample points of the last isophote were discarded.
     """
-    flagged = isolist.n_flagged / (isolist.n_flagged + isolist.n_data)
+    discarded = isolist.n_discarded / (isolist.n_discarded + isolist.n_data)
     assert isolist[-1].stop_code == 1
-    assert flagged[-1] > 1.0 - fflag
-    assert flagged[-2] <= 1.0 - fflag
+    assert discarded[-1] > 1.0 - fflag
+    assert discarded[-2] <= 1.0 - fflag
 
 
 def _assert_same_geometry(isophote1, isophote2):
@@ -576,7 +576,7 @@ class TestSmaGrid:
         Test that the outward growth in noniterative mode stops at an
         isophote that lies entirely outside of the image.
 
-        The isophotes extracted beyond the image have too many flagged
+        The isophotes extracted beyond the image have too many discarded
         data points (stop code 1).
         """
         data = make_test_image(nx=200, ny=200, pa=PA, noise=1.0, seed=0)
@@ -651,10 +651,10 @@ class TestStopCodes:
         first = isolist.get_closest(10.0)
         assert isolist[-3].ellipticity != first.ellipticity
 
-    def test_too_many_flagged_second_isophote(self):
+    def test_too_many_discarded_second_isophote(self):
         """
         Test that the outward growth stops at the first isophote with
-        too many flagged data points (stop code 1), including the second
+        too many discarded data points (stop code 1), including the second
         isophote.
         """
         data = make_test_image(nx=200, ny=200, x_center=12.0, y_center=100.0,
@@ -670,10 +670,10 @@ class TestStopCodes:
         assert np.isnan(isolist[1].x_center_err)
         assert np.isnan(isolist[1].ellipticity_err)
 
-    def test_too_many_flagged_noniterative(self):
+    def test_too_many_discarded_noniterative(self):
         """
         Test that the outward growth in noniterative mode stops at the
-        first isophote with too many flagged data points (stop code 1)
+        first isophote with too many discarded data points (stop code 1)
         if ``max_sma`` is not set.
         """
         data = make_test_image(nx=100, ny=100, x_center=50.0, y_center=50.0,
@@ -682,7 +682,7 @@ class TestStopCodes:
         ellipse = Ellipse(data, geometry=geometry)
         isolist = ellipse.fit_image(max_iterative_sma=12.0)
         valid_fraction = isolist.n_data / (isolist.n_data
-                                           + isolist.n_flagged)
+                                           + isolist.n_discarded)
         assert isolist[-1].stop_code == 1
         assert isolist[-1].n_iter == 0
         assert valid_fraction[-1] < 0.7
@@ -694,9 +694,9 @@ class TestStopCodes:
         measured = ellipse.measure_isophotes([isolist[-1]])
         assert measured[0].stop_code == 4
 
-    def test_too_many_flagged_converged(self):
+    def test_too_many_discarded_converged(self):
         """
-        Test that an isophote with too many flagged data points has a
+        Test that an isophote with too many discarded data points has a
         stop code of 1 even if its fit converged in the same iteration.
         """
         data = make_test_image(noise=1.0, seed=0)
@@ -706,7 +706,8 @@ class TestStopCodes:
         ellipse = Ellipse(np.ma.masked_array(data, mask=mask),
                           geometry=geometry)
         isophote = ellipse.fit_isophote(40.0, miniters=1, convergence=10.0)
-        assert isophote.n_data < 0.7 * (isophote.n_data + isophote.n_flagged)
+        n_sampled = isophote.n_data + isophote.n_discarded
+        assert isophote.n_data < 0.7 * n_sampled
         assert isophote.stop_code == 1
 
     def test_inward_isophote_without_valid_data(self):
@@ -777,10 +778,10 @@ class TestStopCodes:
             isolist = ellipse.fit_image(step=0.3, max_sma=80.0)
         assert_allclose(isolist.sma[-1], 26.0)
 
-    def test_first_isophote_flagged_fail(self):
+    def test_first_isophote_discarded_fail(self):
         """
         Test the warning emitted when too many data points of the first
-        isophote are flagged.
+        isophote are discarded.
 
         A large part of the starting ellipse is outside of the image.
         """
@@ -971,7 +972,7 @@ class TestOffCenter:
 
         # The fit should go to max_sma, but with fixed geometry
         # (noniterative mode) after too many sample points fall outside
-        # the image frame. The isophotes with too many flagged points
+        # the image frame. The isophotes with too many discarded points
         # have a stop code of 1, also in noniterative mode.
         sma = isophote_list.sma
         stop_code = isophote_list.stop_code
@@ -1271,7 +1272,7 @@ class TestThreads:
             sys.setswitchinterval(interval)
 
         for result, isolist in zip(results, expected, strict=True):
-            assert_array_equal(result.n_flagged, isolist.n_flagged)
+            assert_array_equal(result.n_discarded, isolist.n_discarded)
             assert_array_equal(result.intensity, isolist.intensity)
 
 

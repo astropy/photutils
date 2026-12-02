@@ -434,7 +434,7 @@ Isophote and IsophoteList attributes and table columns
    * - ``ndata``
      - ``n_data``
    * - ``nflag``, ``n_flag``
-     - ``n_flagged``
+     - ``n_discarded``
    * - ``niter``
      - ``n_iter``
    * - ``tflux_e``

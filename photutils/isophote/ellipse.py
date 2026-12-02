@@ -152,7 +152,7 @@ class Ellipse:
 
     3. more than a given fraction of the elliptical sample points have no
        valid data in them, either because they lie outside the image
-       boundaries or because they were flagged out from the fit by
+       boundaries or because they were discarded from the fit by
        sigma clipping.
 
     Criterion 1 is applied only after a minimum number of iterations.
@@ -175,7 +175,7 @@ class Ellipse:
     `~photutils.isophote.Isophote` instance).
 
     The algorithm then measures the integrated intensity and the number
-    of nonflagged pixels inside the elliptical isophote, and also
+    of valid pixels inside the elliptical isophote, and also
     inside the corresponding circle with same center and radius equal
     to the semimajor axis length. These parameters, their errors, other
     associated parameters, and auxiliary information, are stored in the
@@ -395,11 +395,11 @@ class Ellipse:
             50.
 
         min_valid_fraction : float, optional
-            The minimum acceptable fraction of valid (nonflagged)
+            The minimum acceptable fraction of valid (not discarded)
             data points in the sample. If the fraction of valid data
             points is smaller than this, the iterations stop and the
             isophote with the smallest harmonic amplitude found so far
-            is returned with a stop code of 1. Flagged data points are
+            is returned with a stop code of 1. Discarded data points are
             those that lie outside the image, are masked or nonfinite,
             or were rejected by sigma clipping. The default is 0.7.
 
@@ -463,7 +463,7 @@ class Ellipse:
             + ``step``), and the process is repeated until either
             the semimajor axis value exceeds the value of parameter
             ``max_sma``, or the last fitted ellipse has more than a
-            given fraction of its sampled points flagged out (see
+            given fraction of its sampled points discarded (see
             ``min_valid_fraction``). The process then resumes from the
             first fitted ellipse (at ``sma_start``) inwards, in steps
             of (1./(1. + ``step``)), until the semimajor axis length
@@ -485,7 +485,7 @@ class Ellipse:
             information. If ``max_sma`` is set, noniterative mode
             is also entered when two consecutive isophotes fail to
             fit (e.g., the ellipticity exceeds 0.95 or the center
-            leaves the image), when an isophote has too many flagged
+            leaves the image), when an isophote has too many discarded
             data points (see ``min_valid_fraction``), or when the
             ``max_gradient_rel_err`` criterion is met. If `None`
             (default), then no maximum value is used.
@@ -517,8 +517,8 @@ class Ellipse:
         sigma_clip : `~astropy.stats.SigmaClip` or `None`, optional
             A `~astropy.stats.SigmaClip` object that defines the sigma
             clipping of the intensities sampled along each ellipse. The
-            clipped data points are flagged and excluded from the fit.
-            If `None` (default), no sigma clipping is performed.
+            clipped data points are excluded from the fit. If `None`
+            (default), no sigma clipping is performed.
 
         nclip : int, optional
             The number of sigma-clip iterations.
@@ -663,13 +663,13 @@ class Ellipse:
                 # `isophote` instance in this context may no longer be OK.
                 isophote = isophote_list[-1]
 
-                # If too many data points were flagged, or if two
+                # If too many data points were discarded, or if two
                 # consecutive isophotes failed to fit, shut off
                 # iterative mode. Or, bail out and change to go inwards.
-                too_many_flagged = isophote.stop_code == 1
+                too_many_discarded = isophote.stop_code == 1
                 failed_twice = (isophote.stop_code == 5
                                 and isophote_list[-2].stop_code == 5)
-                if too_many_flagged or failed_twice:
+                if too_many_discarded or failed_twice:
                     if max_sma is not None and max_sma > isophote.sma:
                         # If a maximum sma value was provided by
                         # user, and the current sma is smaller than
@@ -839,11 +839,11 @@ class Ellipse:
             50.
 
         min_valid_fraction : float, optional
-            The minimum acceptable fraction of valid (nonflagged)
+            The minimum acceptable fraction of valid (not discarded)
             data points in the sample. If the fraction of valid data
             points is smaller than this, the iterations stop and the
             isophote with the smallest harmonic amplitude found so far
-            is returned with a stop code of 1. Flagged data points are
+            is returned with a stop code of 1. Discarded data points are
             those that lie outside the image, are masked or nonfinite,
             or were rejected by sigma clipping. The default is 0.7.
 
@@ -958,8 +958,8 @@ class Ellipse:
         sigma_clip : `~astropy.stats.SigmaClip` or `None`, optional
             A `~astropy.stats.SigmaClip` object that defines the sigma
             clipping of the intensities sampled along the ellipse. The
-            clipped data points are flagged and excluded from the
-            fit. If `None` (default), no sigma clipping is performed.
+            clipped data points are excluded from the fit. If `None`
+            (default), no sigma clipping is performed.
 
         nclip : int, optional
             The number of sigma-clip iterations.
@@ -1048,7 +1048,7 @@ class Ellipse:
 
             # As in the STSDAS ellipse task, an isophote extracted
             # without fitting also has a stop code of 1 if too many of
-            # its data points were flagged.
+            # its data points were discarded.
             sample = isophote.sample
             if (isophote.stop_code == 4
                     and sample.n_valid < sample.n_total * min_valid_fraction):
@@ -1096,9 +1096,8 @@ class Ellipse:
         sigma_clip : `~astropy.stats.SigmaClip` or `None`, optional
             A `~astropy.stats.SigmaClip` object that defines the sigma
             clipping of the intensities sampled along each ellipse.
-            The clipped data points are flagged and excluded from the
-            measurements. If `None` (default), no sigma clipping is
-            performed.
+            The clipped data points are excluded from the measurements.
+            If `None` (default), no sigma clipping is performed.
 
         integration_mode : {'bilinear', 'nearest_neighbor', 'mean', \
                 'median'}, optional

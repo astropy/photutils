@@ -89,11 +89,11 @@ class _EllipseFitter:
             50.
 
         min_valid_fraction : float, optional
-            The minimum acceptable fraction of valid (nonflagged)
+            The minimum acceptable fraction of valid (not discarded)
             data points in the sample. If the fraction of valid data
             points is smaller than this, the iterations stop and the
             isophote with the smallest harmonic amplitude found so far
-            is returned with a stop code of 1. Flagged data points are
+            is returned with a stop code of 1. Discarded data points are
             those that lie outside the image, are masked or nonfinite,
             or were rejected by sigma clipping. The default is 0.7.
 
@@ -190,7 +190,7 @@ class _EllipseFitter:
         # amplitude(in absolute value). This will eventually be used to
         # build the resulting Isophote in cases where iterations run to
         # the maximum allowed (maxiters), or the maximum number of
-        # flagged data points (min_valid_fraction) is reached.
+        # discarded data points (min_valid_fraction) is reached.
         minimum_amplitude_value = np.inf
         minimum_amplitude_sample = None
 

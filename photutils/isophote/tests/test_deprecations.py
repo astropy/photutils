@@ -229,8 +229,8 @@ def _legacy_sigma_clip():
 RENAMED = {'intens': 'intensity', 'int_err': 'intensity_err',
            'eps': 'ellipticity', 'ellip_err': 'ellipticity_err',
            'grad': 'gradient', 'pix_stddev': 'pixel_stddev',
-           'sarea': 'sector_area', 'n_flag': 'n_flagged',
-           'nflag': 'n_flagged', 'x0': 'x_center', 'y0': 'y_center',
+           'sarea': 'sector_area', 'n_flag': 'n_discarded',
+           'nflag': 'n_discarded', 'x0': 'x_center', 'y0': 'y_center',
            'x0_err': 'x_center_err', 'y0_err': 'y_center_err'}
 
 
@@ -242,7 +242,7 @@ SETTABLE_RENAMED = {
     'grad': ('gradient', '3.2'),
     'pix_stddev': ('pixel_stddev', '3.2'),
     'sarea': ('sector_area', '3.2'),
-    'n_flag': ('n_flagged', '3.2'),
+    'n_flag': ('n_discarded', '3.2'),
     'ellip_err': ('ellipticity_err', '3.2'),
     'x0_err': ('x_center_err', '3.2'),
     'y0_err': ('y_center_err', '3.2'),
@@ -254,7 +254,7 @@ SETTABLE_RENAMED = {
     'grad_r_error': ('gradient_rel_err', '3.0'),
     'niter': ('n_iter', '3.0'),
     'ndata': ('n_data', '3.0'),
-    'nflag': ('n_flagged', '3.0'),
+    'nflag': ('n_discarded', '3.0'),
 }
 
 
@@ -977,7 +977,7 @@ class TestEllipse:
         geometry = EllipseGeometry(256.0, 256.0, 10.0, 0.2, 0.0 * u.deg)
         ellipse = Ellipse(galaxy_image, geometry=geometry)
         # The minimum valid fraction has an effect only when data points
-        # are flagged. Linear growth with the default step narrows the
+        # are discarded. Linear growth with the default step narrows the
         # sampling annulus. In the 'bilinear' mode, this only shifts the
         # starting angle of the path slightly. The 'mean' mode falls back to
         # the 'bilinear' mode for the narrow annulus, which changes the

@@ -701,8 +701,8 @@ The star and the companion remain in both residual images, because
 they are not part of the elliptical model. Without rejection, the
 model is distorted around them, and it ends where the fit stopped.
 
-The ``n_flagged`` attribute gives the number of sampled points of
-each isophote that were flagged, i.e., points that are outside of the
+The ``n_discarded`` attribute gives the number of sampled points of
+each isophote that were discarded, i.e., points that are outside of the
 image, masked, nonfinite, or rejected by sigma clipping. If the
 fraction of valid points of an isophote is smaller than the
 ``min_valid_fraction`` keyword (the default is 0.7), its fit stops
@@ -711,10 +711,10 @@ isophotes that cross large masked regions, or that extend past the
 edge of the image.
 
 The ``fflag`` parameter of the STSDAS ``ellipse`` task is instead the
-largest acceptable fraction of flagged points. The equivalent value
+largest acceptable fraction of discarded points. The equivalent value
 here is ``min_valid_fraction = 1 - fflag``. The STSDAS default of
 ``fflag = 0.5`` corresponds to ``min_valid_fraction=0.5``, which
-accepts more flagged points than the default used here.
+accepts more discarded points than the default used here.
 
 Tests with artificial images showed that cosmic rays and defective
 pixels are removed very effectively by combining sigma clipping with
@@ -765,7 +765,7 @@ extracted up to ``max_sma`` with a fixed geometry, without fitting.
 The ``max_iterative_sma`` keyword sets where this noniterative mode
 starts. Isophotes with larger semimajor axis lengths are extracted
 with the geometry of the last fitted isophote and have a stop code of
-4 (or 1, if too many of their data points are flagged). This is
+4 (or 1, if too many of their data points are discarded). This is
 useful for regions of very low surface brightness, where
 the fits are unstable::
 
