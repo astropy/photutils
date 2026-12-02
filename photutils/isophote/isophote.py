@@ -26,6 +26,10 @@ from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 __all__ = ['Isophote', 'IsophoteList']
 
+# The fluxes inside the ellipse and the circle of an isophote are summed
+# in blocks of image rows with about this many pixels.
+_FLUX_BLOCK_PIXELS = 2**16
+
 
 # Remove in 4.0
 _DEPRECATED_ATTRIBUTES = {
@@ -723,49 +727,37 @@ class Isophote:
 
         # Integrate.
         if (jmax - jmin > 1) and (imax - imin) > 1:
-            # The pixel offsets from the center broadcast to the box
-            # shape, so that no coordinate grids are made. The pixel
-            # membership is tested in Cartesian coordinates, which
-            # is much faster than converting the pixels to polar
-            # coordinates.
-            dx = np.arange(imin, imax) - x_center
-            dy = (np.arange(jmin, jmax) - y_center)[:, np.newaxis]
-            in_circle = dx**2 + dy**2 <= sma**2
-
-            if sma == 0 or geometry.ellipticity == 0:
-                # The ellipse is the circle. Its equation below would
-                # give a slightly different boundary, because the pixel
-                # offsets are rotated. Only a pixel at the center is
-                # inside both shapes if the sma is zero.
-                in_ellipse = in_circle
-            else:
-                # The pixel offsets along the semimajor and semiminor
-                # axes are compared with the ellipse equation, written
-                # without division by the semiminor axis length. The
-                # rotation adds rounding errors (e.g., sin(pi) is not
-                # zero), so a small relative tolerance keeps the pixels
-                # that are exactly on the boundary for any orientation.
-                cos_pa = np.cos(geometry._orientation_rad)
-                sin_pa = np.sin(geometry._orientation_rad)
-                smb = sma * (1.0 - geometry.ellipticity)
-                x_major = dx * cos_pa + dy * sin_pa
-                y_minor = dy * cos_pa - dx * sin_pa
-                in_ellipse = ((x_major * smb)**2 + (y_minor * sma)**2
-                              <= (sma * smb)**2 * (1.0 + 1e-14))
-
-            # Exclude masked and nonfinite pixels.
-            data = np.ma.getdata(image)[jmin:jmax, imin:imax]
-            good = np.isfinite(data)
+            # The box is scanned in blocks of rows, so that the memory
+            # use does not grow with the box size. The block sums are
+            # added at the end.
+            data = np.ma.getdata(image)
             mask = np.ma.getmask(image)
-            if mask is not np.ma.nomask:
-                good &= ~mask[jmin:jmax, imin:imax]
-            in_circle &= good
-            in_ellipse &= good
+            dx = np.arange(imin, imax) - x_center
+            n_rows = max(1, _FLUX_BLOCK_PIXELS // (imax - imin))
+            fluxes_c = []
+            fluxes_e = []
+            npix_c = 0
+            npix_e = 0
+            for row in range(jmin, jmax, n_rows):
+                rows = slice(row, min(row + n_rows, jmax))
+                dy = (np.arange(rows.start, rows.stop)
+                      - y_center)[:, np.newaxis]
+                in_circle, in_ellipse = self._pixels_in_shapes(dx, dy)
 
-            tflux_c = data[in_circle].sum()
-            npix_c = np.count_nonzero(in_circle)
-            tflux_e = data[in_ellipse].sum()
-            npix_e = np.count_nonzero(in_ellipse)
+                # Exclude masked and nonfinite pixels.
+                block = data[rows, imin:imax]
+                good = np.isfinite(block)
+                if mask is not np.ma.nomask:
+                    good &= ~mask[rows, imin:imax]
+                in_circle &= good
+                in_ellipse &= good
+                fluxes_c.append(block[in_circle].sum())
+                npix_c += np.count_nonzero(in_circle)
+                fluxes_e.append(block[in_ellipse].sum())
+                npix_e += np.count_nonzero(in_ellipse)
+
+            tflux_c = np.sum(fluxes_c)
+            tflux_e = np.sum(fluxes_e)
         else:
             tflux_e = 0.0
             tflux_c = 0.0
@@ -773,6 +765,56 @@ class Isophote:
             npix_c = 0
 
         return tflux_e, tflux_c, npix_e, npix_c
+
+    def _pixels_in_shapes(self, dx, dy):
+        """
+        Return whether pixels are inside the circle and the ellipse of
+        the isophote.
+
+        A pixel is inside a shape if its center is inside or on the
+        boundary.
+
+        Parameters
+        ----------
+        dx : 1D `~numpy.ndarray`
+            The x offsets of the pixel columns from the center.
+
+        dy : 2D `~numpy.ndarray`
+            The y offsets of the pixel rows from the center, as a
+            column vector.
+
+        Returns
+        -------
+        in_circle, in_ellipse : 2D bool `~numpy.ndarray`
+            Whether each pixel is inside the circle and the ellipse.
+            They are the same array if the ellipse is a circle.
+        """
+        # The pixel membership is tested in Cartesian coordinates, which
+        # is much faster than converting the pixels to polar coordinates.
+        geometry = self.sample.geometry
+        sma = geometry.sma
+        in_circle = dx**2 + dy**2 <= sma**2
+        if sma == 0 or geometry.ellipticity == 0:
+            # The ellipse is the circle. Its equation below would give
+            # a slightly different boundary, because the pixel offsets
+            # are rotated. Only a pixel at the center is inside both
+            # shapes if the sma is zero.
+            return in_circle, in_circle
+
+        # The pixel offsets along the semimajor and semiminor axes are
+        # compared with the ellipse equation, written without division
+        # by the semiminor axis length. The rotation adds rounding
+        # errors (e.g., sin(pi) is not zero), so a small relative
+        # tolerance keeps the pixels that are exactly on the boundary
+        # for any orientation.
+        cos_pa = np.cos(geometry._orientation_rad)
+        sin_pa = np.sin(geometry._orientation_rad)
+        smb = sma * (1.0 - geometry.ellipticity)
+        x_major = dx * cos_pa + dy * sin_pa
+        y_minor = dy * cos_pa - dx * sin_pa
+        in_ellipse = ((x_major * smb)**2 + (y_minor * sma)**2
+                      <= (sma * smb)**2 * (1.0 + 1e-14))
+        return in_circle, in_ellipse
 
     def _compute_deviations(self, sample, residual, n):
         """

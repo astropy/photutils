@@ -36,9 +36,12 @@ New Features
     circle of each isophote (``total_flux_ellipse``,
     ``total_flux_circle``, ``n_pixels_ellipse``, and
     ``n_pixels_circle``). The pixels are no longer converted to polar
-    coordinates. For large isophotes, the flux computation is about
-    8x faster and ``Ellipse.fit_image`` is about 2x faster with about
-    half the peak memory. [#2585]
+    coordinates, and they are summed in blocks of image rows. For large
+    isophotes, the flux computation is about 8x faster and its memory
+    use no longer grows with the isophote size. ``Ellipse.fit_image``
+    is about 2x faster, and its peak memory for a fit to a semimajor
+    axis length of 1900 pixels drops from about 780 MB to 5 MB.
+    [#2585]
 
   - Improved the performance of the ``'mean'`` and ``'median'``
     integration modes. The pixels of all of the sectors along the

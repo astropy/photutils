@@ -15,6 +15,7 @@ from astropy.utils.masked import Masked
 from numpy.testing import assert_allclose, assert_array_equal, assert_equal
 
 from photutils.aperture import EllipticalAperture
+from photutils.isophote import isophote as isophote_module
 from photutils.isophote.ellipse import Ellipse, _central_isophote
 from photutils.isophote.fitter import _EllipseFitter
 from photutils.isophote.geometry import EllipseGeometry
@@ -225,12 +226,19 @@ class TestIsophote:
             assert value is not np.ma.masked
             assert value == 0
 
-    def test_fluxes_masked_nonfinite(self):
+    @pytest.mark.parametrize('block_pixels', [None, 100, 1])
+    def test_fluxes_masked_nonfinite(self, block_pixels, monkeypatch):
         """
         Test the fluxes inside the ellipse and the circle against a
         direct sum over the pixels, excluding masked and nonfinite
         pixels.
+
+        The pixels are summed in one block of rows, in several blocks,
+        or one row at a time.
         """
+        if block_pixels is not None:
+            monkeypatch.setattr(isophote_module, '_FLUX_BLOCK_PIXELS',
+                                block_pixels)
         rng = np.random.default_rng(0)
         data = rng.uniform(1.0, 2.0, (61, 71))
         data[30, 35] = np.nan
