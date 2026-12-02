@@ -339,6 +339,41 @@ def test_area_integrator_reference(integration_mode, box_limits,
     assert n_fallback > 0
 
 
+@pytest.mark.parametrize(('x_center', 'expected_n_values'),
+                         [(40.0, 1), (5.0, 0)])
+@pytest.mark.parametrize('integration_mode', ['mean', 'median'])
+def test_area_integrator_integrate(integration_mode, x_center,
+                                   expected_n_values):
+    """
+    Test that the area integrators sample a single sector like the
+    first sector of the elliptical path.
+
+    A sector outside of the image is not sampled, but its area is
+    stored. The sector width depends on the previous sector of the
+    geometry, so each integrator gets its own copy of the geometry.
+    """
+    data = make_test_image(nx=80, ny=80, seed=0)
+    geometry = EllipseGeometry(x_center, 40.0, 20.0, 0.3, 0.4 * u.rad)
+    radius = geometry.radius(2.5)
+    angles = []
+    radii = []
+    intensities = []
+    integrator = _INTEGRATORS[integration_mode](data, geometry, angles,
+                                                radii, intensities)
+    reference = _INTEGRATORS[integration_mode](data, copy.deepcopy(geometry),
+                                               [], [], [])
+    integrator.integrate(radius, 2.5)
+    expected_angles, expected_radii, expected_values, sector_areas = (
+        reference.integrate_sectors(radius, 2.5, 2.5))
+
+    assert len(intensities) == expected_n_values
+    assert_array_equal(angles, expected_angles)
+    assert_array_equal(radii, expected_radii)
+    assert_array_equal(intensities, expected_values)
+    assert integrator.get_sector_area() == sector_areas[0]
+    assert integrator.get_sector_area() == geometry.sector_area
+
+
 def _sample_point(integration_mode, data, x, y):
     """
     Sample a single image point using the given integrator.
