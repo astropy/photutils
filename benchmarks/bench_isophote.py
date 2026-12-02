@@ -139,7 +139,7 @@ def run_extract(data, sma, n_iter, *, integration_mode='bilinear'):
         The integration mode.
     """
     for _ in range(n_iter):
-        sample = EllipseSample(data, sma, x0=X0, y0=Y0,
+        sample = EllipseSample(data, sma, x_center=X0, y_center=Y0,
                                ellipticity=ELLIPTICITY,
                                orientation=ORIENTATION,
                                integration_mode=integration_mode)
