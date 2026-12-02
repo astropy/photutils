@@ -159,6 +159,50 @@ class TestIsophote:
         assert npix[0] == npix[1]
         assert_allclose(npix[1][0], np.pi * 10.0**2, rtol=0.02)
 
+    def test_fluxes_masked_nonfinite(self):
+        """
+        Test the fluxes inside the ellipse and the circle against a
+        direct sum over the pixels, excluding masked and nonfinite
+        pixels.
+        """
+        rng = np.random.default_rng(0)
+        data = rng.uniform(1.0, 2.0, (61, 71))
+        data[30, 35] = np.nan
+        data[25, 40] = np.inf
+        mask = np.zeros(data.shape, dtype=bool)
+        mask[33:36, 28:31] = True
+        image = np.ma.MaskedArray(data, mask=mask)
+
+        x_center = 35.3
+        y_center = 29.6
+        sma = 15.0
+        ellipticity = 0.4
+        orientation = 0.7
+        geometry = EllipseGeometry(x_center, y_center, sma, ellipticity,
+                                   orientation * u.rad)
+        sample = EllipseSample(image, sma, geometry=geometry)
+        sample.update()
+        isophote = Isophote(sample, 1, valid=True, stop_code=0)
+
+        y, x = np.mgrid[0:data.shape[0], 0:data.shape[1]]
+        dx = x - x_center
+        dy = y - y_center
+        xr = dx * np.cos(orientation) + dy * np.sin(orientation)
+        yr = -dx * np.sin(orientation) + dy * np.cos(orientation)
+        smb = sma * (1.0 - ellipticity)
+        good = np.isfinite(data) & ~mask
+        in_circle = (dx**2 + dy**2 <= sma**2) & good
+        ellipse = (xr / sma)**2 + (yr / smb)**2 <= 1.0
+        in_ellipse = ellipse & good
+
+        # The masked and nonfinite pixels are inside the ellipse.
+        assert np.count_nonzero(ellipse & ~good) == 11
+
+        assert isophote.n_pixels_circle == np.count_nonzero(in_circle)
+        assert isophote.n_pixels_ellipse == np.count_nonzero(in_ellipse)
+        assert_allclose(isophote.total_flux_circle, data[in_circle].sum())
+        assert_allclose(isophote.total_flux_ellipse, data[in_ellipse].sum())
+
     def test_central_pixel_isophote(self, galaxy_isolist):
         iso = galaxy_isolist[0]
         assert type(iso) is Isophote

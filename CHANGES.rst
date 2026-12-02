@@ -31,6 +31,15 @@ New Features
     and about 70x faster for masked images with the ``'bilinear'``
     mode. [#2551, #2553]
 
+  - Improved the performance and reduced the memory use of
+    the fluxes and pixel counts inside the ellipse and the
+    circle of each isophote (``total_flux_ellipse``,
+    ``total_flux_circle``, ``n_pixels_ellipse``, and
+    ``n_pixels_circle``). The pixels are no longer converted to polar
+    coordinates. For large isophotes, the flux computation is about
+    8x faster and ``Ellipse.fit_image`` is about 2x faster with about
+    half the peak memory. [#2585]
+
   - The harmonic fits of the isophote fitter now use linear least
     squares instead of an iterative nonlinear fitter. The fitted
     harmonic coefficients and their covariance matrices are now

@@ -703,19 +703,18 @@ class Isophote:
         Compute integrated flux inside ellipse, as well as inside a
         circle defined with the same semimajor axis.
 
-        Pixels in a square section enclosing the circle are scanned. The
-        distance of each pixel to the isophote center is compared both
-        with the semimajor axis length and with the length of the
-        ellipse radius vector, and integrals are updated if the pixel
-        distance is not larger. Masked and nonfinite pixels are
+        Pixels in a square section enclosing the circle are scanned.
+        A pixel is inside the circle or the ellipse if its center is
+        inside or on the boundary. Masked and nonfinite pixels are
         excluded.
         """
         # Compute limits of square array that encloses circle.
-        sma = self.sample.geometry.sma
-        x_center = self.sample.geometry.x_center
-        y_center = self.sample.geometry.y_center
-        xsize = self.sample.image.shape[1]
-        ysize = self.sample.image.shape[0]
+        geometry = self.sample.geometry
+        sma = geometry.sma
+        x_center = geometry.x_center
+        y_center = geometry.y_center
+        image = self.sample.image
+        ysize, xsize = image.shape
 
         imin = max(0, int(x_center - sma - 0.5) - 1)
         jmin = max(0, int(y_center - sma - 0.5) - 1)
@@ -724,21 +723,43 @@ class Isophote:
 
         # Integrate.
         if (jmax - jmin > 1) and (imax - imin) > 1:
-            y, x = np.mgrid[jmin:jmax, imin:imax]
-            radius, angle = self.sample.geometry.to_polar(x, y)
-            radius_e = self.sample.geometry.radius(angle)
+            # The pixel offsets from the center broadcast to the box
+            # shape, so that no coordinate grids are made. The pixel
+            # membership is tested in Cartesian coordinates, which
+            # is much faster than converting the pixels to polar
+            # coordinates.
+            dx = np.arange(imin, imax) - x_center
+            dy = (np.arange(jmin, jmax) - y_center)[:, np.newaxis]
+            in_circle = dx**2 + dy**2 <= sma**2
 
-            midx = (radius <= sma)
+            if sma == 0:
+                # Only a pixel at the center is inside both shapes.
+                in_ellipse = in_circle
+            else:
+                # The pixel offsets along the semimajor and semiminor
+                # axes are compared with the ellipse equation, written
+                # without division by the semiminor axis length.
+                cos_pa = np.cos(geometry._orientation_rad)
+                sin_pa = np.sin(geometry._orientation_rad)
+                smb = sma * (1.0 - geometry.ellipticity)
+                x_major = dx * cos_pa + dy * sin_pa
+                y_minor = dy * cos_pa - dx * sin_pa
+                in_ellipse = ((x_major * smb)**2 + (y_minor * sma)**2
+                              <= (sma * smb)**2)
+
             # Exclude masked and nonfinite pixels.
-            values = np.ma.masked_invalid(self.sample.image[y[midx], x[midx]])
-            tflux_c = np.ma.sum(values)
-            npix_c = np.ma.count(values)
+            data = np.ma.getdata(image)[jmin:jmax, imin:imax]
+            good = np.isfinite(data)
+            mask = np.ma.getmask(image)
+            if mask is not np.ma.nomask:
+                good &= ~mask[jmin:jmax, imin:imax]
+            in_circle &= good
+            in_ellipse &= good
 
-            midx2 = (radius <= radius_e)
-            values = np.ma.masked_invalid(
-                self.sample.image[y[midx2], x[midx2]])
-            tflux_e = np.ma.sum(values)
-            npix_e = np.ma.count(values)
+            tflux_c = data[in_circle].sum()
+            npix_c = np.count_nonzero(in_circle)
+            tflux_e = data[in_ellipse].sum()
+            npix_e = np.count_nonzero(in_ellipse)
         else:
             tflux_e = 0.0
             tflux_c = 0.0
