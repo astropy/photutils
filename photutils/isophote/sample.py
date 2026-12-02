@@ -777,7 +777,7 @@ class EllipseSample:
             # angle of 2 pi. The first sector starts at an angle of 0,
             # so a later end would sample the start of the path again.
             angles, radii, intensities, sector_areas = (
-                integrator.integrate_sectors(phi, radius, np.pi * 2.0))
+                integrator.integrate_sectors(radius, phi, np.pi * 2.0))
             self.n_total = len(sector_areas)
         else:
             # The pixel integrators step along the path by about one

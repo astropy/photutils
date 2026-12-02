@@ -293,12 +293,12 @@ class _AreaIntegrator(_Integrator):
 
     def integrate(self, radius, phi):
         angles, radii, values, sector_areas = self.integrate_sectors(
-            phi, radius, phi)
+            radius, phi, phi)
         self._sector_area = sector_areas[0]
         for angle, radius_, value in zip(angles, radii, values, strict=True):
             self._store_results(angle, radius_, value)
 
-    def integrate_sectors(self, phi, radius, phi_end):
+    def integrate_sectors(self, radius, phi, phi_end):
         """
         Sample the image in consecutive elliptical sectors along the
         elliptical path.
@@ -321,11 +321,11 @@ class _AreaIntegrator(_Integrator):
 
         Parameters
         ----------
-        phi : float
-            The polar angle (radians) of the center of the first sector.
-
         radius : float
             The polar radius (pixels) of the center of the first sector.
+
+        phi : float
+            The polar angle (radians) of the center of the first sector.
 
         phi_end : float
             The largest polar angle (radians) of a sector center.
