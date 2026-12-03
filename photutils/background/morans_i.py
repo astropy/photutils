@@ -586,9 +586,33 @@ def make_morans_i_map(data, *, patch_size=21, mask=None, weights=None):
                      weights=weights)[0]
 
 
+def _sorted_median(values, start, stop):
+    """
+    Calculate the median of a slice of a sorted 1D array.
+
+    Parameters
+    ----------
+    values : 1D `~numpy.ndarray`
+        The sorted values.
+
+    start, stop : int
+        The limits of the slice ``values[start:stop]``, which must not
+        be empty.
+
+    Returns
+    -------
+    median : float
+        The median of the slice.
+    """
+    middle = (start + stop) // 2
+    if (stop - start) % 2 == 1:
+        return float(values[middle])
+    return 0.5 * (float(values[middle - 1]) + float(values[middle]))
+
+
 def _half_sample_mode(values):
     """
-    Calculate the half-sample mode of a 1D array.
+    Calculate the half-sample mode of a sorted 1D array.
 
     The mode is found by repeatedly keeping the shortest interval that
     contains half of the values (Bickel & Fruhwirth 2006).
@@ -596,20 +620,19 @@ def _half_sample_mode(values):
     Parameters
     ----------
     values : 1D `~numpy.ndarray`
-        The values. Must not be empty.
+        The sorted values. Must not be empty.
 
     Returns
     -------
     mode : float
         The half-sample mode.
     """
-    values = np.sort(values)
     while values.size > 3:
         n_half = (values.size + 1) // 2
         widths = values[n_half - 1:] - values[:values.size - n_half + 1]
         start = int(np.argmin(widths))
         values = values[start:start + n_half]
-    return float(np.median(values))
+    return _sorted_median(values, 0, values.size)
 
 
 def _lower_std(values, center):
@@ -627,7 +650,8 @@ def _lower_std(values, center):
     Parameters
     ----------
     values : 1D `~numpy.ndarray`
-        The values. At least one value must not be above ``center``.
+        The sorted values. At least one value must not be above
+        ``center``.
 
     center : float
         The center value.
@@ -637,8 +661,8 @@ def _lower_std(values, center):
     std : float
         The estimated standard deviation.
     """
-    lower = values[values <= center]
-    return _MAD_TO_STD * float(np.median(center - lower))
+    stop = int(np.searchsorted(values, center, side='right'))
+    return _MAD_TO_STD * (center - _sorted_median(values, 0, stop))
 
 
 def _calc_threshold(stat, has_stat, count, *, n_sigma, percent, patch_size):
@@ -692,12 +716,17 @@ def _calc_threshold(stat, has_stat, count, *, n_sigma, percent, patch_size):
     # below the background value, because those values also include
     # the extreme negative values next to any unmasked hot pixels. The
     # center is a median of some of the values, so at least one value
-    # is not above it.
-    center = _half_sample_mode(sample[sample <= np.median(sample)])
+    # is not above it. The sample is sorted once, so that each median
+    # and each selection of values is a binary search.
+    sample = np.sort(sample).astype(float)
+    median = _sorted_median(sample, 0, sample.size)
+    stop = int(np.searchsorted(sample, median, side='right'))
+    center = _half_sample_mode(sample[:stop])
     std = _lower_std(sample, center)
     for _ in range(2):
-        center = float(np.median(sample[np.abs(sample - center)
-                                        <= 3.0 * std]))
+        start = int(np.searchsorted(sample, center - 3.0 * std, side='left'))
+        stop = int(np.searchsorted(sample, center + 3.0 * std, side='right'))
+        center = _sorted_median(sample, start, stop)
         std = _lower_std(sample, center)
 
     if std > _MAX_STD_RATIO * 0.5 / patch_size:
