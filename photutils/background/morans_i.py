@@ -242,8 +242,9 @@ def _neighbor_sum(array):
     return result
 
 
-def _morans_i_strip(data, valid, weights, *, pedestal, max_abs, min_weight,
-                    max_weight, image_mean_sq, patch_size, count_dtype=None):
+def _morans_i_strip(data, valid, weights, *, pedestal, max_abs,
+                    typical_weight, image_mean_sq, patch_size,
+                    count_dtype=None):
     """
     Calculate the Moran's I map of a strip of rows.
 
@@ -266,9 +267,10 @@ def _morans_i_strip(data, valid, weights, *, pedestal, max_abs, min_weight,
         The largest absolute value that is kept in the data after
         ``pedestal`` is subtracted. Larger values are limited to it.
 
-    min_weight, max_weight : float
-        The smallest and largest weights of the valid pixels. Weights
-        outside of this range are limited to it.
+    typical_weight : float
+        The typical weight of the valid pixels. The weights are limited
+        to within a factor of ``_MAX_WEIGHT_RATIO`` of it. It is not
+        used if ``weights`` is `None`.
 
     image_mean_sq : float
         The mean squared value of the whole image after ``pedestal`` is
@@ -298,11 +300,23 @@ def _morans_i_strip(data, valid, weights, *, pedestal, max_abs, min_weight,
     if weights is None:
         wts = valid.astype(float)
     else:
-        wts = np.clip(weights, min_weight, max_weight, dtype=float)
+        wts = np.clip(weights, typical_weight / _MAX_WEIGHT_RATIO,
+                      typical_weight * _MAX_WEIGHT_RATIO, dtype=float)
         wts[~valid] = 0.0
     values = np.zeros(data.shape)
     values[valid] = data[valid] - pedestal
     np.clip(values, -max_abs, max_abs, out=values)
+
+    if weights is not None and math.isfinite(max_abs):
+        # The patch sums include the product of the weight and the
+        # squared value. The weights of the extreme values are limited
+        # so that this product is not larger than that of the largest
+        # value that is kept with the typical weight. Only the values
+        # above this limit can have a larger product.
+        extreme = np.abs(values) > max_abs / math.sqrt(_MAX_WEIGHT_RATIO)
+        if np.any(extreme):
+            max_wts = typical_weight * (max_abs / values[extreme])**2
+            wts[extreme] = np.minimum(wts[extreme], max_wts)
 
     # The weighted mean of the valid pixels among the eight nearest
     # neighbors
@@ -412,8 +426,7 @@ def _make_map(data, *, patch_size, mask, weights, with_count=False):
             raise ValueError(msg)
         valid &= ~mask
 
-    min_weight = 0.0
-    max_weight = math.inf
+    typical_weight = 1.0
     if weights is not None:
         weights, weights_mask = split_masked_array(weights, None)
         weights = _as_real_array(weights, 'weights')
@@ -429,9 +442,8 @@ def _make_map(data, *, patch_size, mask, weights, with_count=False):
         # have any value (e.g., a placeholder value) and must not
         # change the typical weight
         sample = _sample_valid(weights, valid)
-        typical_weight = float(np.median(sample)) if sample.size > 0 else 1.0
-        min_weight = typical_weight / _MAX_WEIGHT_RATIO
-        max_weight = typical_weight * _MAX_WEIGHT_RATIO
+        if sample.size > 0:
+            typical_weight = float(np.median(sample))
 
     result = np.empty(data.shape, dtype=np.float32)
     count = None
@@ -469,7 +481,7 @@ def _make_map(data, *, patch_size, mask, weights, with_count=False):
         strip_weights = None if weights is None else weights[rows]
         strip, strip_count = _morans_i_strip(
             data[rows], valid[rows], strip_weights, pedestal=pedestal,
-            max_abs=max_abs, min_weight=min_weight, max_weight=max_weight,
+            max_abs=max_abs, typical_weight=typical_weight,
             image_mean_sq=image_mean_sq, patch_size=patch_size,
             count_dtype=count_dtype)
         result[start:stop] = strip[start - lower:stop - lower]
@@ -561,7 +573,11 @@ def make_morans_i_map(data, *, patch_size=21, mask=None, weights=None):
     ``1e6`` times the robust standard deviation of the image are
     limited to that difference. This limits the rounding error that
     extreme values (e.g., unmasked sentinel values) add to the patch
-    sums.
+    sums. For the same reason, the weight of a value that differs from
+    the median by more than about ``1e3`` times the robust standard
+    deviation is limited, so that the product of the weight and the
+    squared difference is not larger than that of a limited value with
+    the median weight.
 
     The variance of a patch is too small to be measured if it is
     smaller than about ``1e-10`` times the sum of the mean squared

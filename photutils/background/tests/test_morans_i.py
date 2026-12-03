@@ -514,6 +514,30 @@ class TestMakeMoransIMap:
         assert_allclose(result[far], expected[far], atol=1e-5)
         assert not np.allclose(result[~far], expected[~far], atol=1e-5)
 
+    @pytest.mark.parametrize('shape', [(201, 251), (120, 300)])
+    def test_extreme_value_and_weight(self, shape):
+        """
+        Test that a single unmasked extreme value with an extreme
+        weight changes only the statistic of the patches that contain
+        it.
+
+        The patch sums include the product of the weight and the
+        squared value, so the limits of the values and of the weights
+        must also limit that product.
+        """
+        rng = np.random.default_rng(1)
+        data = rng.normal(0.0, 1.0, shape)
+        weights = np.ones(shape)
+        expected = make_morans_i_map(data, weights=weights)
+        data[30, 40] = 1.0e30
+        weights[30, 40] = 1.0e30
+        result = make_morans_i_map(data, weights=weights)
+        far = np.ones(shape, dtype=bool)
+        far[18:43, 28:53] = False
+        assert np.all(np.isfinite(result[far]))
+        assert_allclose(result[far], expected[far], atol=1e-5)
+        assert not np.allclose(result[~far], expected[~far], atol=1e-5)
+
     def test_all_masked(self, noise):
         assert np.all(np.isnan(make_morans_i_map(np.full((30, 30), np.nan))))
         mask = np.ones(noise.shape, dtype=bool)
