@@ -21,6 +21,7 @@ from astropy.table import MaskedColumn, QTable, Table
 from astropy.utils.exceptions import AstropyUserWarning
 from astropy.utils.masked import Masked
 from astropy.wcs import WCS
+from astropy.wcs.wcsapi import SlicedLowLevelWCS
 from numpy.testing import assert_allclose, assert_equal
 
 from photutils.background import LocalBackground, MMMBackground
@@ -35,6 +36,8 @@ from photutils.utils._optional_deps import HAS_GWCS
 from photutils.utils._overlap import overlap_slices
 from photutils.utils.exceptions import (NoDetectionsWarning,
                                         PhotutilsDeprecationWarning)
+from photutils.utils.tests.wcs_test_helpers import (make_cube_wcs,
+                                                    make_frameless_gwcs)
 
 
 def _table_sky_covariance(wcs, phot, *, use_xy_cov=True):
@@ -4213,6 +4216,114 @@ class TestSkyColumns:
         match = 'must be None when data is an NDData instance'
         with pytest.raises(ValueError, match=match):
             psfphot(nddata, init_params=init_params, wcs=wcs)
+
+    def test_non_celestial_wcs(self):
+        """
+        Test that a noncelestial WCS raises an error, whether it is
+        input with the ``wcs`` keyword or as the ``wcs`` attribute of an
+        NDData input.
+        """
+        psf_model, data, error, init_params = self.make_data()
+        psfphot = PSFPhotometry(psf_model, (7, 7), aperture_radius=4)
+
+        wcs = WCS(naxis=2)
+        wcs.wcs.ctype = ['LINEAR', 'LINEAR']
+        match = 'wcs must have exactly one celestial longitude axis'
+        with pytest.raises(ValueError, match=match):
+            psfphot(data, error=error, init_params=init_params, wcs=wcs)
+
+        nddata = NDData(data, uncertainty=StdDevUncertainty(error), wcs=wcs)
+        with pytest.raises(ValueError, match=match):
+            psfphot(nddata, init_params=init_params)
+
+    def test_invalid_wcs_before_fit(self, monkeypatch):
+        """
+        Test that an invalid ``wcs`` is rejected before the sources are
+        fit.
+        """
+        psf_model, data, error, init_params = self.make_data()
+        psfphot = PSFPhotometry(psf_model, (7, 7), aperture_radius=4)
+
+        def fit_sources(*_args, **_kwargs):
+            msg = 'the sources were fit'
+            raise AssertionError(msg)
+
+        monkeypatch.setattr(psfphot, '_fit_sources', fit_sources)
+
+        wcs = WCS(naxis=2)
+        wcs.wcs.ctype = ['LINEAR', 'LINEAR']
+        match = 'wcs must have exactly one celestial longitude axis'
+        with pytest.raises(ValueError, match=match):
+            psfphot(data, error=error, init_params=init_params, wcs=wcs)
+        assert psfphot.results is None
+
+        nddata = NDData(data, uncertainty=StdDevUncertainty(error), wcs=wcs)
+        with pytest.raises(ValueError, match=match):
+            psfphot(nddata, init_params=init_params)
+        assert psfphot.results is None
+
+        match = 'wcs must be a WCS object'
+        with pytest.raises(TypeError, match=match):
+            psfphot(data, error=error, init_params=init_params, wcs='wcs')
+        assert psfphot.results is None
+
+        # An object with only part of the WCS interface is also rejected
+        # with a TypeError.
+        class PartialWCS:
+            def pixel_to_world(self, *args):
+                return args
+
+        with pytest.raises(TypeError, match=match):
+            psfphot(data, error=error, init_params=init_params,
+                    wcs=PartialWCS())
+        assert psfphot.results is None
+
+        # The sky positions need the high-level WCS interface.
+        wcs = SlicedLowLevelWCS(make_rotated_wcs(), np.s_[0:101, 0:101])
+        match = 'wcs must support the high-level WCS interface'
+        with pytest.raises(TypeError, match=match):
+            psfphot(data, error=error, init_params=init_params, wcs=wcs)
+        assert psfphot.results is None
+
+        match = 'wcs must have exactly two pixel dimensions'
+        with pytest.raises(ValueError, match=match):
+            psfphot(data, error=error, init_params=init_params,
+                    wcs=make_cube_wcs())
+        assert psfphot.results is None
+
+    @pytest.mark.parametrize(('make_invalid_wcs', 'match'), [
+        (make_cube_wcs, 'exactly two pixel dimensions'),
+        (make_frameless_gwcs, 'exactly one celestial longitude axis'),
+        (lambda: SlicedLowLevelWCS(make_rotated_wcs(), (5, slice(None))),
+         'exactly two pixel dimensions')],
+        ids=['cube', 'frameless_gwcs', 'one_pixel_axis'])
+    def test_nddata_invalid_wcs(self, make_invalid_wcs, match):
+        """
+        Test that an NDData WCS that is not a two-dimensional celestial
+        WCS is rejected.
+
+        The frameless gwcs cannot describe its world axes, and the WCS
+        with one pixel axis would ignore the y position.
+        """
+        psf_model, data, error, init_params = self.make_data()
+        psfphot = PSFPhotometry(psf_model, (7, 7), aperture_radius=4)
+        nddata = NDData(data, uncertainty=StdDevUncertainty(error),
+                        wcs=make_invalid_wcs())
+        with pytest.raises(ValueError, match=match):
+            psfphot(nddata, init_params=init_params)
+
+    def test_frameless_gwcs_keyword(self):
+        """
+        Test that a gwcs whose coordinate frames are given only by
+        name raises the error of a noncelestial WCS.
+        """
+        psf_model, data, error, init_params = self.make_data()
+        psfphot = PSFPhotometry(psf_model, (7, 7), aperture_radius=4)
+        match = 'wcs must have exactly one celestial longitude axis'
+        with pytest.raises(ValueError, match=match):
+            psfphot(data, error=error, init_params=init_params,
+                    wcs=make_frameless_gwcs())
+        assert psfphot.results is None
 
     def test_wcs_transform_failure(self):
         """

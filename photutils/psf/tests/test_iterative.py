@@ -15,6 +15,7 @@ from astropy.modeling.models import Const2D, Gaussian2D
 from astropy.nddata import NDData, StdDevUncertainty
 from astropy.table import QTable, Table
 from astropy.utils.exceptions import AstropyUserWarning
+from astropy.wcs import WCS
 from numpy.testing import assert_allclose, assert_equal
 
 from photutils.background import LocalBackground, MMMBackground
@@ -1174,3 +1175,21 @@ def test_wcs_nddata(rotated_psf_data, mode):
     match = 'must be None when data is an NDData instance'
     with pytest.raises(ValueError, match=match):
         psfphot(nddata, init_params=init_params, wcs=wcs)
+
+
+@pytest.mark.parametrize('mode', ['new', 'all'])
+def test_wcs_nddata_non_celestial(rotated_psf_data, mode):
+    """
+    Test that a noncelestial NDData WCS is rejected before the sources
+    are fit.
+    """
+    psf_model, data, error, init_params = rotated_psf_data
+    wcs = WCS(naxis=2)
+    wcs.wcs.ctype = ['LINEAR', 'LINEAR']
+    psfphot = make_rotated_psfphot(psf_model, mode)
+    nddata = NDData(data, uncertainty=StdDevUncertainty(error), wcs=wcs)
+    match = 'wcs must have exactly one celestial longitude axis'
+    with pytest.raises(ValueError, match=match):
+        psfphot(nddata, init_params=init_params)
+    assert psfphot.fit_results == []
+    assert psfphot.results is None

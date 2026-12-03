@@ -829,7 +829,9 @@ def _create_call_docstring(*, iterative=False):
             with the input ``mask``. If an `~astropy.nddata.NDData`
             object is input, its ``data``, ``mask``, ``uncertainty``,
             ``unit``, and ``wcs`` attributes are used, and the ``mask``,
-            ``error``, and ``wcs`` keywords must not be set.
+            ``error``, and ``wcs`` keywords must not be set. Like the
+            ``wcs`` keyword, a ``wcs`` attribute must be a
+            two-dimensional celestial WCS.
 
         mask : 2D bool `~numpy.ndarray`, optional
             A boolean mask with the same shape as ``data``, where
@@ -915,7 +917,10 @@ def _create_call_docstring(*, iterative=False):
             <https://docs.astropy.org/en/stable/wcs/wcsapi.html>`_
             (e.g., `astropy.wcs.WCS`, `gwcs.wcs.WCS`). If input, the
             sky positions of the fit source centers and their errors
-            are added to the output table.
+            are added to the output table. The WCS must support the
+            high-level interface (e.g., ``pixel_to_world``). Otherwise,
+            a `TypeError` is raised. It must also be a two-dimensional
+            celestial WCS. Otherwise, a `ValueError` is raised.
 
         Returns
         -------
@@ -1000,7 +1005,7 @@ def _create_call_docstring(*, iterative=False):
             * ``'sky_position'`` : the sky coordinate of the fit
               source center as a `~astropy.coordinates.SkyCoord`, in
               the coordinate frame of the ``wcs``. This column is
-              included only if ``wcs`` is input.
+              included only if a celestial ``wcs`` is input.
 
             * ``'sky_position_lon_err'``, ``'sky_position_lat_err'`` :
               the 1-sigma errors of the sky position along the
@@ -1018,7 +1023,8 @@ def _create_call_docstring(*, iterative=False):
               (the position block of the parameter covariance matrix
               is not positive semidefinite), or where the WCS is
               undefined (e.g., outside the bounding box of a gwcs).
-              These columns are included only if ``wcs`` is input.
+              These columns are included only if a celestial ``wcs``
+              is input.
 
             * ``'sky_position_err_covariance_lon_lat'`` : the
               covariance of the longitude and latitude errors of the
@@ -1029,7 +1035,7 @@ def _create_call_docstring(*, iterative=False):
               WCS that is rotated with respect to the pixel axes, even
               if the fit x and y centers are uncorrelated. It is NaN
               where the sky errors are NaN. This column is included
-              only if ``wcs`` is input.
+              only if a celestial ``wcs`` is input.
 
         Notes
         -----

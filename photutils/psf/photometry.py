@@ -37,6 +37,7 @@ from photutils.utils._parameters import as_pair
 from photutils.utils._progress_bars import add_progress_bar
 from photutils.utils._quantity_helpers import process_quantities
 from photutils.utils._repr import make_repr
+from photutils.utils._wcs_helpers import validate_wcs
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 __all__ = ['PSFPhotometry']
@@ -1898,6 +1899,12 @@ class PSFPhotometry(_ModelImageMixin):
                 self._check_nddata_kwargs(mask=mask, error=error, wcs=wcs)
                 wcs = data.wcs
                 data, mask, error = self._coerce_nddata(data)
+
+            # The WCS is checked before the sources are fit so that an
+            # invalid WCS does not raise an error only after the fit has
+            # completed.
+            if wcs is not None:
+                validate_wcs(wcs)
 
             data, mask = split_masked_array(data, mask)
 
