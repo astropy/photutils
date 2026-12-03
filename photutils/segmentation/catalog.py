@@ -3942,7 +3942,9 @@ class SourceCatalog:
 
         The coordinates are integers. If any source in the catalog is
         completely masked, then the coordinates are returned as floats
-        and are ``np.nan`` for that source.
+        and are ``np.nan`` for that source. The coordinates of a sliced
+        catalog are also floats if the property was computed for such a
+        catalog before it was sliced.
         """
         return self._extreme_value_index(slice(0, 2), origin=False)
 
@@ -3957,7 +3959,9 @@ class SourceCatalog:
 
         The coordinates are integers. If any source in the catalog is
         completely masked, then the coordinates are returned as floats
-        and are ``np.nan`` for that source.
+        and are ``np.nan`` for that source. The coordinates of a sliced
+        catalog are also floats if the property was computed for such a
+        catalog before it was sliced.
         """
         return self._extreme_value_index(slice(2, 4), origin=False)
 
@@ -3972,7 +3976,9 @@ class SourceCatalog:
 
         The coordinates are integers. If any source in the catalog is
         completely masked, then the coordinates are returned as floats
-        and are ``np.nan`` for that source.
+        and are ``np.nan`` for that source. The coordinates of a sliced
+        catalog are also floats if the property was computed for such a
+        catalog before it was sliced.
         """
         return self._extreme_value_index(slice(0, 2), origin=True)
 
@@ -3987,7 +3993,9 @@ class SourceCatalog:
 
         The coordinates are integers. If any source in the catalog is
         completely masked, then the coordinates are returned as floats
-        and are ``np.nan`` for that source.
+        and are ``np.nan`` for that source. The coordinates of a sliced
+        catalog are also floats if the property was computed for such a
+        catalog before it was sliced.
         """
         return self._extreme_value_index(slice(2, 4), origin=True)
 
@@ -3999,6 +4007,12 @@ class SourceCatalog:
 
         If there are multiple occurrences of the minimum value, only the
         first occurrence is returned.
+
+        The coordinates are integers. If any source in the catalog is
+        completely masked, then the coordinates are returned as floats
+        and are ``np.nan`` for that source. The coordinates of a sliced
+        catalog are also floats if this property or `min_value_index`
+        was computed for such a catalog before it was sliced.
         """
         return self._array('min_value_index')[:, 1]
 
@@ -4010,6 +4024,12 @@ class SourceCatalog:
 
         If there are multiple occurrences of the minimum value, only the
         first occurrence is returned.
+
+        The coordinates are integers. If any source in the catalog is
+        completely masked, then the coordinates are returned as floats
+        and are ``np.nan`` for that source. The coordinates of a sliced
+        catalog are also floats if this property or `min_value_index`
+        was computed for such a catalog before it was sliced.
         """
         return self._array('min_value_index')[:, 0]
 
@@ -4021,6 +4041,12 @@ class SourceCatalog:
 
         If there are multiple occurrences of the maximum value, only the
         first occurrence is returned.
+
+        The coordinates are integers. If any source in the catalog is
+        completely masked, then the coordinates are returned as floats
+        and are ``np.nan`` for that source. The coordinates of a sliced
+        catalog are also floats if this property or `max_value_index`
+        was computed for such a catalog before it was sliced.
         """
         return self._array('max_value_index')[:, 1]
 
@@ -4032,6 +4058,12 @@ class SourceCatalog:
 
         If there are multiple occurrences of the maximum value, only the
         first occurrence is returned.
+
+        The coordinates are integers. If any source in the catalog is
+        completely masked, then the coordinates are returned as floats
+        and are ``np.nan`` for that source. The coordinates of a sliced
+        catalog are also floats if this property or `max_value_index`
+        was computed for such a catalog before it was sliced.
         """
         return self._array('max_value_index')[:, 0]
 
