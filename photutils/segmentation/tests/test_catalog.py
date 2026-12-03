@@ -1325,6 +1325,97 @@ class TestSourceCatalog:
         assert isinstance(aper, CircularAperture)
         assert aper.r == radius
 
+    def test_make_circular_apertures_detection_catalog_masked(self):
+        """
+        Test that make_circular_apertures returns the apertures of the
+        detection catalog for sources that are completely masked in the
+        catalog.
+
+        The apertures are centered on the centroids of the detection
+        catalog, so the mask of the catalog does not remove them. The
+        circular photometry of such a source is still NaN.
+        """
+        radius = 5.0
+        detcat = SourceCatalog(self.data, self.segm)
+        mask = self.segm.data == self.segm.labels[1]
+        cat = SourceCatalog(self.data, self.segm, mask=mask,
+                            detection_catalog=detcat)
+        assert cat.flags[1] & SEGMENTATION_FLAGS.ALL_MASKED
+        assert not detcat.flags[1] & SEGMENTATION_FLAGS.ALL_MASKED
+
+        apertures = cat.make_circular_apertures(radius)
+        expected = detcat.make_circular_apertures(radius)
+        assert len(apertures) == len(expected)
+        for aperture, aperture_det in zip(apertures, expected, strict=True):
+            assert isinstance(aperture_det, CircularAperture)
+            assert isinstance(aperture, CircularAperture)
+            assert_equal(aperture.positions, aperture_det.positions)
+            assert aperture.r == aperture_det.r
+        assert isinstance(cat[1].make_circular_apertures(radius),
+                          CircularAperture)
+
+        flux, flux_err = cat.circular_photometry(radius)
+        assert np.isnan(flux[1])
+        assert np.isnan(flux_err[1])
+        assert np.all(np.isfinite(np.delete(flux, 1)))
+
+    @pytest.mark.skipif(not HAS_MATPLOTLIB, reason='matplotlib is required')
+    def test_plot_circular_apertures_detection_catalog_masked(self):
+        """
+        Test that plot_circular_apertures plots the apertures of
+        sources that are completely masked in the catalog, but not in
+        the detection catalog.
+        """
+        detcat = SourceCatalog(self.data, self.segm)
+        mask = self.segm.data == self.segm.labels[1]
+        cat = SourceCatalog(self.data, self.segm, mask=mask,
+                            detection_catalog=detcat)
+        patches = cat.plot_circular_apertures(5.0)
+        assert len(patches) == len(cat)
+
+    @pytest.mark.skipif(not HAS_MATPLOTLIB, reason='matplotlib is required')
+    def test_plot_kron_apertures_detection_catalog_masked(self):
+        """
+        Test that plot_kron_apertures plots the apertures of sources
+        that are completely masked in the catalog, but not in the
+        detection catalog, also with input kron_params.
+        """
+        detcat = SourceCatalog(self.data, self.segm)
+        mask = self.segm.data == self.segm.labels[1]
+        cat = SourceCatalog(self.data, self.segm, mask=mask,
+                            detection_catalog=detcat)
+        for kron_params in (None, (2.0, 1.4)):
+            patches = cat.plot_kron_apertures(kron_params=kron_params)
+            assert len(patches) == len(cat)
+
+    def test_detection_catalog_masked_source(self):
+        """
+        Test that a source that is completely masked in the detection
+        catalog has no apertures, cutout, or aperture photometry,
+        also where it is not masked in the catalog.
+        """
+        mask = self.segm.data == self.segm.labels[1]
+        detcat = SourceCatalog(self.data, self.segm, mask=mask)
+        cat = SourceCatalog(self.data, self.segm,
+                            detection_catalog=detcat)
+        assert detcat.flags[1] & SEGMENTATION_FLAGS.ALL_MASKED
+        assert not cat.flags[1] & SEGMENTATION_FLAGS.ALL_MASKED
+
+        results = (cat.make_circular_apertures(5.0),
+                   cat.make_kron_apertures(),
+                   cat.make_kron_apertures(kron_params=(2.0, 1.4)),
+                   cat.make_cutouts((11, 11)))
+        for result in results:
+            assert len(result) == len(cat)
+            assert result[1] is None
+            assert all(item is not None
+                       for item in result[:1] + result[2:])
+
+        flux, _ = cat.circular_photometry(5.0)
+        assert np.isnan(flux[1])
+        assert np.all(np.isfinite(np.delete(flux, 1)))
+        assert np.isnan(cat.kron_flux[1])
+
     def test_make_kron_apertures(self):
         """
         Test make kron apertures.
@@ -1422,6 +1513,36 @@ class TestSourceCatalog:
         # circular radius, are unchanged
         for aperture in cat.kron_aperture:
             assert isinstance(aperture, EllipticalAperture)
+
+    def test_make_kron_apertures_detection_catalog_masked(self):
+        """
+        Test that make_kron_apertures with input kron_params returns
+        the apertures of the detection catalog for sources that are
+        completely masked in the catalog.
+
+        The Kron apertures are defined by the detection catalog, so
+        the mask of the catalog does not remove them.
+        """
+        kron_params = (2.0, 1.4)
+        detcat = SourceCatalog(self.data, self.segm)
+        mask = self.segm.data == self.segm.labels[1]
+        cat = SourceCatalog(self.data, self.segm, mask=mask,
+                            detection_catalog=detcat)
+        assert cat.flags[1] & SEGMENTATION_FLAGS.ALL_MASKED
+        assert not detcat.flags[1] & SEGMENTATION_FLAGS.ALL_MASKED
+
+        for params in (None, kron_params):
+            apertures = cat.make_kron_apertures(kron_params=params)
+            expected = detcat.make_kron_apertures(kron_params=params)
+            assert len(apertures) == len(expected)
+            for aperture, aperture_det in zip(apertures, expected,
+                                              strict=True):
+                assert isinstance(aperture_det, EllipticalAperture)
+                assert isinstance(aperture, EllipticalAperture)
+                assert_equal(aperture.positions, aperture_det.positions)
+                assert aperture.a == aperture_det.a
+                assert aperture.b == aperture_det.b
+                assert aperture.theta == aperture_det.theta
 
     def test_make_kron_apertures_invalid(self):
         """
@@ -1525,6 +1646,33 @@ class TestSourceCatalog:
         for cutout1, cutout2 in zip(cat1.data_cutout_masked,
                                     cat2.data_cutout_masked, strict=True):
             assert_equal(cutout2.mask, cutout1.mask)
+
+    def test_make_cutouts_detection_catalog_masked(self):
+        """
+        Test that make_cutouts returns the cutouts of sources that are
+        completely masked in the catalog, but not in the detection
+        catalog.
+
+        The cutouts are centered on the centroids of the detection
+        catalog, so the mask of the catalog does not remove them.
+        """
+        shape = (11, 11)
+        detcat = SourceCatalog(self.data, self.segm)
+        mask = self.segm.data == self.segm.labels[1]
+        cat = SourceCatalog(self.data, self.segm, mask=mask,
+                            detection_catalog=detcat)
+        assert cat.flags[1] & SEGMENTATION_FLAGS.ALL_MASKED
+
+        for array in (None, np.ones(self.data.shape)):
+            cutouts = cat.make_cutouts(shape, array=array)
+            expected = detcat.make_cutouts(shape, array=array)
+            assert len(cutouts) == len(expected)
+            for cutout, cutout_det in zip(cutouts, expected, strict=True):
+                assert isinstance(cutout_det, CutoutImage)
+                assert isinstance(cutout, CutoutImage)
+                assert cutout.bbox_original == cutout_det.bbox_original
+                assert_equal(cutout.data, cutout_det.data)
+        assert isinstance(cat[1].make_cutouts(shape), CutoutImage)
 
     def test_make_cutouts(self):
         """

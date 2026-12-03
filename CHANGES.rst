@@ -424,6 +424,18 @@ Bug Fixes
     ``__array__`` methods now accept the ``dtype`` and ``copy``
     keywords. [#2589]
 
+  - Fixed the ``SourceCatalog`` ``make_circular_apertures``,
+    ``plot_circular_apertures``, and ``make_cutouts`` methods when a
+    ``detection_catalog`` is input. No aperture or cutout was made for
+    a source that is completely masked in the catalog, even if it is
+    not masked in the detection catalog. [#2591]
+
+  - Fixed the ``SourceCatalog`` ``make_kron_apertures`` and
+    ``plot_kron_apertures`` methods when both ``kron_params`` and
+    a ``detection_catalog`` are input. No aperture was made for a
+    source that is completely masked in the catalog, even if it is
+    not masked in the detection catalog. [#2591]
+
 - ``photutils.utils``
 
   - Fixed a bug where ``copy.deepcopy`` of a ``CutoutImage`` could

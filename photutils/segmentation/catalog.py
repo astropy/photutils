@@ -4755,8 +4755,14 @@ class SourceCatalog:
             A list of `~photutils.aperture.CircularAperture` instances.
             The aperture will be `None` where the source `centroid`
             position is not finite or where the source is completely
-            masked.
+            masked. If a ``detection_catalog`` was input to
+            `SourceCatalog`, the apertures are made by the detection
+            catalog, so that they do not depend on the mask of this
+            catalog.
         """
+        if self._detection_catalog is not None:
+            return self._detection_catalog._make_circular_apertures(radius)
+
         x_centroid = np.atleast_1d(self.x_centroid)
         y_centroid = np.atleast_1d(self.y_centroid)
         radius = np.broadcast_to(radius, len(x_centroid))
@@ -4798,7 +4804,9 @@ class SourceCatalog:
                  list of `~photutils.aperture.CircularAperture`
             The circular aperture for each source. The aperture will be
             `None` where the source `centroid` position is not finite or
-            where the source is completely masked.
+            where the source is completely masked. If a
+            ``detection_catalog`` was input to `SourceCatalog`, then
+            these are the conditions of the detection catalog.
         """
         return self._make_scalar(self._make_circular_apertures(radius))
 
@@ -4815,7 +4823,9 @@ class SourceCatalog:
 
         An aperture will not be plotted for sources where the source
         `centroid` position is not finite or where the source is
-        completely masked.
+        completely masked. If a ``detection_catalog`` was input to
+        `SourceCatalog`, then these are the conditions of the detection
+        catalog.
 
         Parameters
         ----------
@@ -4883,10 +4893,10 @@ class SourceCatalog:
         flux, flux_err : float, `~numpy.ndarray`, or \
                          `~astropy.units.Quantity`
             The aperture fluxes and flux errors, in the units of the
-            input ``data``. NaN will be returned where the aperture is
-            `None` (e.g., where the source `centroid` position is not
-            finite or the source is completely masked). If ``error``
-            was not input, then the flux errors are NaN.
+            input ``data``. NaN will be returned where the source
+            `centroid` position is not finite or where the source is
+            completely masked in this catalog. If ``error`` was not
+            input, then the flux errors are NaN.
         """
         if radius <= 0:
             msg = 'radius must be > 0'
@@ -5191,7 +5201,14 @@ class SourceCatalog:
     def _make_kron_apertures(self, kron_params):
         """
         Make Kron apertures for each source, always returned as a list.
+
+        If a ``detection_catalog`` was input to `SourceCatalog`, the
+        apertures are made by the detection catalog, so that they do
+        not depend on the mask of this catalog.
         """
+        if self._detection_catalog is not None:
+            return self._detection_catalog._make_kron_apertures(kron_params)
+
         # NOTE: if kron_radius = NaN, scale = NaN and kron_aperture = None
         kron_radius = self._calc_kron_radius(kron_params)
         scale = kron_radius.value * kron_params[0]
@@ -5267,7 +5284,9 @@ class SourceCatalog:
             `~photutils.aperture.CircularAperture`, or `None`. The
             aperture will be `None` where the source `centroid`
             position, elliptical shape parameters, or `kron_radius` are
-            not finite or where the source is completely masked.
+            not finite or where the source is completely masked. If a
+            ``detection_catalog`` was input to `SourceCatalog`, then
+            these are the conditions of the detection catalog.
         """
         if kron_params is None:
             return self.kron_aperture
@@ -5288,7 +5307,8 @@ class SourceCatalog:
         An aperture will not be plotted for sources where the source
         `centroid` position, elliptical shape parameters, or
         `kron_radius` are not finite or where the source is completely
-        masked.
+        masked. If a ``detection_catalog`` was input to `SourceCatalog`,
+        then these are the conditions of the detection catalog.
 
         Note that changing ``kron_params`` from the values
         input into `SourceCatalog` does not change the Kron
@@ -5998,7 +6018,9 @@ class SourceCatalog:
                   or list of `~photutils.utils.CutoutImage`
             The `~photutils.utils.CutoutImage` for each source. The
             cutout will be `None` where the source `centroid` position
-            is not finite or where the source is completely masked.
+            is not finite or where the source is completely masked. If
+            a ``detection_catalog`` was input to `SourceCatalog`, then
+            these are the conditions of the detection catalog.
         """
         if array is None:
             array = self._data
@@ -6010,12 +6032,17 @@ class SourceCatalog:
             msg = "mode must be 'partial' or 'trim'"
             raise ValueError(msg)
 
-        cutouts = []
-        for (xcen, ycen, all_masked) in zip(np.atleast_1d(self.x_centroid),
-                                            np.atleast_1d(self.y_centroid),
-                                            self._all_masked, strict=True):
+        # The centroids are those of the detection catalog, if input, so
+        # its mask defines the completely masked sources
+        detcat = self._detection_catalog
+        all_masked = (self if detcat is None else detcat)._all_masked
 
-            if all_masked or np.any(~np.isfinite((xcen, ycen))):
+        cutouts = []
+        for (xcen, ycen, all_masked_) in zip(np.atleast_1d(self.x_centroid),
+                                             np.atleast_1d(self.y_centroid),
+                                             all_masked, strict=True):
+
+            if all_masked_ or np.any(~np.isfinite((xcen, ycen))):
                 cutouts.append(None)
                 continue
 
