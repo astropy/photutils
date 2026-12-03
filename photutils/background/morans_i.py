@@ -694,7 +694,8 @@ def _lower_std(values, center):
     return _MAD_TO_STD * (center - _sorted_median(values, 0, stop))
 
 
-def _calc_threshold(stat, has_stat, count, *, n_sigma, percent, patch_size):
+def _calc_threshold(stat, has_stat, *, n_sigma, percent, patch_size,
+                    count=None):
     """
     Calculate the Moran's I threshold above which pixels are sources.
 
@@ -706,10 +707,6 @@ def _calc_threshold(stat, has_stat, count, *, n_sigma, percent, patch_size):
     has_stat : 2D bool `~numpy.ndarray`
         The pixels with a finite value of ``stat``.
 
-    count : 2D `~numpy.ndarray` or `None`
-        The number of usable pixels in the patch of each pixel. It is
-        not used and can be `None` if ``percent`` is not `None`.
-
     n_sigma : float
         The number of standard deviations above the background value.
 
@@ -719,6 +716,10 @@ def _calc_threshold(stat, has_stat, count, *, n_sigma, percent, patch_size):
 
     patch_size : int
         The side length in pixels of the patch used for ``stat``.
+
+    count : 2D `~numpy.ndarray` or `None`, optional
+        The number of usable pixels in the patch of each pixel. It is
+        required if ``percent`` is `None` and is not used otherwise.
 
     Returns
     -------
@@ -945,8 +946,13 @@ def make_morans_i_mask(data, *, patch_size=21, n_sigma=3.0, percent=None,
         with the same shape as ``data`` (e.g., an inverse-variance
         map). Pixels with a nonfinite or nonpositive weight are
         excluded, as are the masked pixels if ``weights`` is a
-        `~numpy.ma.MaskedArray`. If `None`, all of the pixels have the
-        same weight.
+        `~numpy.ma.MaskedArray`. The range of the weights is limited
+        (see `make_morans_i_map`). The ``n_sigma`` threshold assumes
+        that the weights are inverse variances that change little
+        between adjacent pixels. Otherwise, the statistic is noisier
+        where the weights differ strongly within a patch, which gives
+        more false detections there. If `None`, all of the pixels have
+        the same weight.
 
     opening_iterations : int or `None`, optional
         The number of iterations of the binary opening that is applied
@@ -1024,8 +1030,9 @@ def make_morans_i_mask(data, *, patch_size=21, n_sigma=3.0, percent=None,
     stat, count = _make_map(data, patch_size=patch_size, mask=mask,
                             weights=weights, with_count=percent is None)
     has_stat = np.isfinite(stat)
-    threshold = _calc_threshold(stat, has_stat, count, n_sigma=n_sigma,
-                                percent=percent, patch_size=patch_size)
+    threshold = _calc_threshold(stat, has_stat, n_sigma=n_sigma,
+                                percent=percent, patch_size=patch_size,
+                                count=count)
     del count
     if threshold is None:
         if stat.size > 0:

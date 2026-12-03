@@ -333,12 +333,17 @@ Blank regions that are filled with a constant value instead of NaN
 excluded with the ``mask`` keyword. The step at the edges of such a
 region is otherwise flagged as a source, and the hole filling then
 flags everything that those edges enclose, which can be the whole
-image (see :ref:`background_2d_blank_regions`).
+image (see :ref:`background_2d_blank_regions`). A warning is raised if
+the hole filling flags nearly all of the image.
 
 The pixels can also be weighted with the ``weights`` keyword (e.g., by
 an inverse-variance map). The patch means, the patch variance, and the
 neighbor means are then weighted, so noisier pixels count less. This is
-useful when the noise varies across the image.
+useful when the noise varies across the image. The ``n_sigma`` threshold
+assumes that the weights are inverse variances that change little
+between adjacent pixels. Otherwise, the statistic is noisier where the
+weights differ strongly within a patch, which gives more false
+detections there.
 
 
 2D Background and Noise Estimation
