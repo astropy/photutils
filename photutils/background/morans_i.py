@@ -336,7 +336,7 @@ def _morans_i_strip(data, valid, weights, *, pedestal, max_abs,
     wts[not_usable] = 0.0
     wtd_values[not_usable] = 0.0
     del not_usable
-    wtd_sq_values = values * wtd_values
+    wtd_sq_values = np.multiply(values, wtd_values, out=values)
     del values
 
     patch_sum = partial(_box_sum, size=patch_size)
