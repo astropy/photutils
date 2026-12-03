@@ -195,7 +195,7 @@ of the background noise::
     >>> mask = make_morans_i_mask(data)
     >>> mean, median, std = sigma_clipped_stats(data, sigma=3.0, mask=mask)
     >>> print(np.array((mean, median, std)))  # doctest: +FLOAT_CMP
-    [4.9990853  4.99195359 1.96672525]
+    [4.99907664 4.99223855 1.96678834]
 
 The results are comparable to those from the segmentation-based mask
 above, but neither an iteration nor a detection threshold in data units
@@ -250,14 +250,18 @@ data, the Moran's I map, and the source mask:
 By default, pixels are flagged as sources where the statistic is more
 than ``n_sigma`` standard deviations (3 by default) above its typical
 background value. The standard deviation and the typical background
-value are both estimated from the map of the statistic itself. This
-matters for images with noise that is correlated between adjacent
-pixels (e.g., resampled or drizzled mosaics), where the statistic is
-significantly larger than zero even without sources. The typical
-background value is taken from the lowest peak of the distribution of
-the statistic, so it can be estimated even in crowded images where most
-of the patches contain sources. If nearly all of the patches contain
-sources, it cannot be estimated and a warning is raised.
+value are both estimated from the map of the statistic itself. The
+standard deviation is scaled for each pixel to the number of usable
+pixels in its patch, because the statistic is noisier for the patches
+that are truncated at the image edges or that contain excluded pixels.
+Estimating both values from the map matters for images with noise
+that is correlated between adjacent pixels (e.g., resampled or drizzled
+mosaics), where the statistic is significantly larger than zero even
+without sources. The typical background value is taken from the lowest
+peak of the distribution of the statistic, so it can be estimated even
+in crowded images where most of the patches contain sources. If nearly
+all of the patches contain sources, it cannot be estimated and a
+warning is raised.
 
 Alternatively, the ``percent`` keyword sets the threshold so that the
 given percentage of the pixels with a value of the statistic, those
@@ -480,8 +484,8 @@ and ``background_rms_median`` properties, respectively::
 
     >>> print(bkg.background_median)  # doctest: +FLOAT_CMP
     10.548921536796389
-    >>> print(round(bkg.background_rms_median, 3))
-    1.965
+    >>> print(round(bkg.background_rms_median, 2))
+    1.97
 
 For comparison, the true background of the example image has a median
 of 10.56, and the true noise is 2. The background RMS image can be

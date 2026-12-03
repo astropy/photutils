@@ -230,7 +230,7 @@ def _neighbor_sum(array):
 
 
 def _morans_i_strip(data, valid, weights, *, pedestal, max_abs,
-                    image_mean_sq, patch_size):
+                    image_mean_sq, patch_size, count_dtype=None):
     """
     Calculate the Moran's I map of a strip of rows.
 
@@ -260,12 +260,21 @@ def _morans_i_strip(data, valid, weights, *, pedestal, max_abs,
     patch_size : int
         The side length in pixels of the square patch.
 
+    count_dtype : `~numpy.dtype` or `None`, optional
+        The dtype of the returned ``count``. If `None`, ``count`` is
+        not returned.
+
     Returns
     -------
     result : 2D `~numpy.ndarray`
         The float64 Moran's I map of the strip. The rows near the
         edges of the strip are incorrect unless they are also edges of
         the image.
+
+    count : 2D `~numpy.ndarray` or `None`
+        The number of usable pixels in the patch of each pixel. The
+        same rows as those of ``result`` are incorrect. `None` if
+        ``count_dtype`` is `None`.
     """
     if data.dtype not in (np.float32, np.float64):
         data = data.astype(float)
@@ -303,8 +312,10 @@ def _morans_i_strip(data, valid, weights, *, pedestal, max_abs,
     # Without input weights, the weights are 1 for the usable pixels
     # and 0 otherwise, so their patch sum is the number of usable pixels
     count = sum_wts if weights is None else patch_sum(usable.astype(float))
-    good = usable & (np.rint(count) >= min_count)
-    del usable, count
+    count = np.rint(count)
+    good = usable & (count >= min_count)
+    count = None if count_dtype is None else count.astype(count_dtype)
+    del usable
 
     with np.errstate(invalid='ignore', divide='ignore'):
         mean = patch_sum(wtd_values)
@@ -329,7 +340,113 @@ def _morans_i_strip(data, valid, weights, *, pedestal, max_abs,
         result /= var
 
     result[~good] = np.nan
-    return result
+    return result, count
+
+
+def _make_map(data, *, patch_size, mask, weights, with_count=False):
+    """
+    Calculate the Moran's I map and, optionally, the number of usable
+    pixels in the patch of each pixel.
+
+    Parameters
+    ----------
+    data, patch_size, mask, weights
+        See `make_morans_i_map`.
+
+    with_count : bool, optional
+        Whether to also return the number of usable pixels in each
+        patch.
+
+    Returns
+    -------
+    result : 2D float32 `~numpy.ndarray`
+        The Moran's I map.
+
+    count : 2D `~numpy.ndarray` or `None`
+        The number of usable pixels in the patch of each pixel, with
+        the smallest unsigned integer dtype that holds the number of
+        pixels in a full patch. `None` if ``with_count`` is `False`.
+    """
+    if isinstance(data, NDData):
+        if data.mask is not None:
+            data = np.ma.MaskedArray(data.data, mask=data.mask)
+        else:
+            data = data.data
+    data, mask = split_masked_array(data, mask)
+    if isinstance(data, Quantity):
+        data = data.value
+    data = _as_real_array(data, 'data')
+    if data.ndim != 2:
+        msg = 'data must be a 2D array'
+        raise ValueError(msg)
+
+    if (isinstance(patch_size, bool)
+            or not isinstance(patch_size, (int, np.integer))
+            or patch_size <= 3 or patch_size % 2 == 0):
+        msg = 'patch_size must be an odd integer larger than 3'
+        raise ValueError(msg)
+
+    valid = np.isfinite(data)
+    if mask is not None:
+        mask = np.asarray(mask, dtype=bool)
+        if mask.shape != data.shape:
+            msg = 'mask must have the same shape as data'
+            raise ValueError(msg)
+        valid &= ~mask
+
+    if weights is not None:
+        weights, weights_mask = split_masked_array(weights, None)
+        weights = _as_real_array(weights, 'weights')
+        if weights.shape != data.shape:
+            msg = 'weights must have the same shape as data'
+            raise ValueError(msg)
+        with np.errstate(invalid='ignore'):
+            valid &= np.isfinite(weights) & (weights > 0)
+        if weights_mask is not None:
+            valid &= ~weights_mask
+
+    result = np.empty(data.shape, dtype=np.float32)
+    count = None
+    count_dtype = None
+    if with_count:
+        count_dtype = np.min_scalar_type(patch_size**2)
+        count = np.empty(data.shape, dtype=count_dtype)
+    if data.size == 0:
+        return result, count
+
+    # Subtract an approximate background level to limit the rounding
+    # error of the box sums. The statistic does not depend on it. The
+    # mean squared value of the image sets the scale of that rounding
+    # error.
+    sample = _sample_valid(data, valid).astype(float)
+    pedestal = 0.0
+    image_mean_sq = 0.0
+    max_abs = math.inf
+    if sample.size > 0:
+        pedestal = float(np.median(sample))
+        image_mean_sq, max_abs = _image_scales(sample - pedestal)
+
+    # The statistic of each pixel depends only on the pixels within
+    # this many rows of it, so the map is calculated in strips of rows
+    # that overlap by this many rows on each side. The strips limit the
+    # memory used by the intermediate arrays, including the float64
+    # copies of data and weights with other dtypes.
+    overlap = patch_size // 2 + 1
+    n_rows, n_cols = data.shape
+    strip_rows = max(overlap, _STRIP_PIXELS // n_cols)
+    for start in range(0, n_rows, strip_rows):
+        stop = min(start + strip_rows, n_rows)
+        lower = max(start - overlap, 0)
+        rows = slice(lower, min(stop + overlap, n_rows))
+        strip_weights = None if weights is None else weights[rows]
+        strip, strip_count = _morans_i_strip(
+            data[rows], valid[rows], strip_weights, pedestal=pedestal,
+            max_abs=max_abs, image_mean_sq=image_mean_sq,
+            patch_size=patch_size, count_dtype=count_dtype)
+        result[start:stop] = strip[start - lower:stop - lower]
+        if with_count:
+            count[start:stop] = strip_count[start - lower:stop - lower]
+    return result, count
 
 
 def make_morans_i_map(data, *, patch_size=21, mask=None, weights=None):
@@ -442,79 +559,8 @@ def make_morans_i_map(data, *, patch_size=21, mask=None, weights=None):
     >>> print(f'{result[10, 10]:.2f}')
     -0.01
     """
-    if isinstance(data, NDData):
-        if data.mask is not None:
-            data = np.ma.MaskedArray(data.data, mask=data.mask)
-        else:
-            data = data.data
-    data, mask = split_masked_array(data, mask)
-    if isinstance(data, Quantity):
-        data = data.value
-    data = _as_real_array(data, 'data')
-    if data.ndim != 2:
-        msg = 'data must be a 2D array'
-        raise ValueError(msg)
-
-    if (isinstance(patch_size, bool)
-            or not isinstance(patch_size, (int, np.integer))
-            or patch_size <= 3 or patch_size % 2 == 0):
-        msg = 'patch_size must be an odd integer larger than 3'
-        raise ValueError(msg)
-
-    valid = np.isfinite(data)
-    if mask is not None:
-        mask = np.asarray(mask, dtype=bool)
-        if mask.shape != data.shape:
-            msg = 'mask must have the same shape as data'
-            raise ValueError(msg)
-        valid &= ~mask
-
-    if weights is not None:
-        weights, weights_mask = split_masked_array(weights, None)
-        weights = _as_real_array(weights, 'weights')
-        if weights.shape != data.shape:
-            msg = 'weights must have the same shape as data'
-            raise ValueError(msg)
-        with np.errstate(invalid='ignore'):
-            valid &= np.isfinite(weights) & (weights > 0)
-        if weights_mask is not None:
-            valid &= ~weights_mask
-
-    result = np.empty(data.shape, dtype=np.float32)
-    if data.size == 0:
-        return result
-
-    # Subtract an approximate background level to limit the rounding
-    # error of the box sums. The statistic does not depend on it. The
-    # mean squared value of the image sets the scale of that rounding
-    # error.
-    sample = _sample_valid(data, valid).astype(float)
-    pedestal = 0.0
-    image_mean_sq = 0.0
-    max_abs = math.inf
-    if sample.size > 0:
-        pedestal = float(np.median(sample))
-        image_mean_sq, max_abs = _image_scales(sample - pedestal)
-
-    # The statistic of each pixel depends only on the pixels within
-    # this many rows of it, so the map is calculated in strips of rows
-    # that overlap by this many rows on each side. The strips limit the
-    # memory used by the intermediate arrays, including the float64
-    # copies of data and weights with other dtypes.
-    overlap = patch_size // 2 + 1
-    n_rows, n_cols = data.shape
-    strip_rows = max(overlap, _STRIP_PIXELS // n_cols)
-    for start in range(0, n_rows, strip_rows):
-        stop = min(start + strip_rows, n_rows)
-        lower = max(start - overlap, 0)
-        rows = slice(lower, min(stop + overlap, n_rows))
-        strip_weights = None if weights is None else weights[rows]
-        strip = _morans_i_strip(data[rows], valid[rows], strip_weights,
-                                pedestal=pedestal, max_abs=max_abs,
-                                image_mean_sq=image_mean_sq,
-                                patch_size=patch_size)
-        result[start:stop] = strip[start - lower:stop - lower]
-    return result
+    return _make_map(data, patch_size=patch_size, mask=mask,
+                     weights=weights)[0]
 
 
 def _half_sample_mode(values):
@@ -572,7 +618,7 @@ def _lower_std(values, center):
     return _MAD_TO_STD * float(np.median(center - lower))
 
 
-def _calc_threshold(stat, has_stat, *, n_sigma, percent, patch_size):
+def _calc_threshold(stat, has_stat, count, *, n_sigma, percent, patch_size):
     """
     Calculate the Moran's I threshold above which pixels are sources.
 
@@ -583,6 +629,10 @@ def _calc_threshold(stat, has_stat, *, n_sigma, percent, patch_size):
 
     has_stat : 2D bool `~numpy.ndarray`
         The pixels with a finite value of ``stat``.
+
+    count : 2D `~numpy.ndarray` or `None`
+        The number of usable pixels in the patch of each pixel. It is
+        not used and can be `None` if ``percent`` is not `None`.
 
     n_sigma : float
         The number of standard deviations above the background value.
@@ -596,8 +646,10 @@ def _calc_threshold(stat, has_stat, *, n_sigma, percent, patch_size):
 
     Returns
     -------
-    threshold : float or `None`
-        The threshold. `None` if ``stat`` has no finite values.
+    threshold : float, 2D float32 `~numpy.ndarray`, or `None`
+        The threshold. It is a single value if ``percent`` is not
+        `None` and the threshold of each pixel otherwise. `None` if
+        ``stat`` has no finite values.
     """
     sample = _sample_valid(stat, has_stat)
     if sample.size == 0:
@@ -634,7 +686,21 @@ def _calc_threshold(stat, has_stat, *, n_sigma, percent, patch_size):
                'patch_size instead.')
         warnings.warn(msg, AstropyUserWarning, stacklevel=3)
 
-    return center + n_sigma * std
+    # The standard deviation of the statistic is inversely proportional
+    # to the square root of the number of usable pixels in the patch.
+    # The measured value is that of the typical patch, so it is scaled
+    # for each pixel to the number of usable pixels in its patch. The
+    # patches that are truncated at the image edges or that contain
+    # excluded pixels have a noisier statistic and otherwise give more
+    # false detections. The count is zero only where the statistic is
+    # undefined.
+    typical_count = float(np.median(_sample_valid(count, has_stat)))
+    with np.errstate(divide='ignore'):
+        threshold = np.divide(typical_count, count, dtype=np.float32)
+    np.sqrt(threshold, out=threshold)
+    threshold *= n_sigma * std
+    threshold += center
+    return threshold
 
 
 def _diamond_morphology(mask, radius, *, erode):
@@ -751,14 +817,18 @@ def make_morans_i_mask(data, *, patch_size=21, n_sigma=3.0, percent=None,
         the statistic at which pixels are flagged as sources. The
         background value and its standard deviation are estimated from
         the statistic map itself, so the threshold adapts to noise that
-        is correlated between pixels. The background value is taken
-        from the lowest peak of the distribution of the statistic, so
-        it can be estimated even if most of the patches contain
-        sources. A warning is raised if the background value cannot be
-        estimated, for example because nearly all of the patches
-        contain sources or the background changes strongly across each
-        patch. It must be positive, even if ``percent`` is input, in
-        which case it is otherwise ignored.
+        is correlated between pixels. The standard deviation is scaled
+        for each pixel to the number of usable pixels in its patch,
+        because the statistic is noisier for the patches that are
+        truncated at the image edges or that contain excluded pixels.
+        The background value is taken from the lowest peak of the
+        distribution of the statistic, so it can be estimated even if
+        most of the patches contain sources. A warning is raised if
+        the background value cannot be estimated, for example because
+        nearly all of the patches contain sources or the background
+        changes strongly across each patch. It must be positive and
+        finite, even if ``percent`` is input, in which case it is
+        otherwise ignored.
 
     percent : float or `None`, optional
         The percentage of the pixels with a value of the statistic to
@@ -868,11 +938,12 @@ def make_morans_i_mask(data, *, patch_size=21, n_sigma=3.0, percent=None,
         msg = 'opening_iterations must be a nonnegative integer'
         raise ValueError(msg)
 
-    stat = make_morans_i_map(data, patch_size=patch_size, mask=mask,
-                             weights=weights)
+    stat, count = _make_map(data, patch_size=patch_size, mask=mask,
+                            weights=weights, with_count=percent is None)
     has_stat = np.isfinite(stat)
-    threshold = _calc_threshold(stat, has_stat, n_sigma=n_sigma,
+    threshold = _calc_threshold(stat, has_stat, count, n_sigma=n_sigma,
                                 percent=percent, patch_size=patch_size)
+    del count
     if threshold is None:
         if stat.size > 0:
             msg = ("None of the pixels has a value of the Moran's I "
@@ -886,6 +957,7 @@ def make_morans_i_mask(data, *, patch_size=21, n_sigma=3.0, percent=None,
         opening_iterations = patch_size // 2 - 2
 
     flagged = stat > threshold
+    del threshold
     source_mask = _fill_holes(flagged)
     max_flagged = ((1.0 - _MIN_UNFLAGGED_FRACTION)
                    * np.count_nonzero(has_stat))

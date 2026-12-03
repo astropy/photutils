@@ -617,6 +617,32 @@ class TestMakeMoransIMask:
         assert np.sum(high) < np.sum(low)
         assert np.all(low[high])
 
+    def test_n_sigma_truncated_patches(self):
+        """
+        Test that pure noise is not flagged more often near the image
+        edges than in the interior.
+
+        The patches near the edges are truncated, so their statistic
+        is noisier. The threshold of each pixel is scaled to the number
+        of usable pixels in its patch.
+        """
+        shape = (200, 200)
+        yy, xx = np.mgrid[:shape[0], :shape[1]]
+        y_dist = np.minimum(yy, shape[0] - 1 - yy)
+        x_dist = np.minimum(xx, shape[1] - 1 - xx)
+        near_edge = (y_dist < 10) | (x_dist < 10)
+        interior = (y_dist >= 30) & (x_dist >= 30)
+
+        n_images = 30
+        fraction = np.zeros(shape)
+        for seed in range(n_images):
+            rng = np.random.default_rng(seed)
+            data = rng.normal(0.0, 1.0, shape)
+            fraction += make_morans_i_mask(data, opening_iterations=0)
+        fraction /= n_images
+        assert 0.001 < np.mean(fraction[interior]) < 0.01
+        assert np.mean(fraction[near_edge]) < 2.0 * np.mean(fraction[interior])
+
     def test_n_sigma_crowded(self):
         """
         Test that sources are masked in a field where most of the
