@@ -2712,6 +2712,57 @@ class TestSourceCatalogAgreement:
             assert cat.flags[0] & SEGMENTATION_FLAGS.UNDEFINED_SHAPE
 
 
+@pytest.mark.parametrize('name', ['eccentricity', 'elongation',
+                                  'ellipticity'])
+def test_dimensionless_ratio_properties(name):
+    """
+    Test that the dimensionless shape ratios are plain arrays that
+    still answer the Quantity attributes with a deprecation warning.
+    """
+    yy, xx = np.mgrid[0:41, 0:41]
+    data = np.exp(-((xx - 20)**2 / 18.0 + (yy - 20)**2 / 8.0))
+    aperture = CircularAperture([(20, 20), (21, 20)], r=8)
+    stats = ApertureStats(data, aperture)
+
+    value = getattr(stats, name)
+    assert isinstance(value, np.ndarray)
+    assert not isinstance(value, u.Quantity)
+    assert value.shape == (2,)
+    semimajor = stats.semimajor_axis.value
+    semiminor = stats.semiminor_axis.value
+    expected = {'eccentricity': np.sqrt(1 - (semiminor / semimajor)**2),
+                'elongation': semimajor / semiminor,
+                'ellipticity': 1 - semiminor / semimajor}[name]
+    assert np.all(np.isfinite(value))
+    assert_allclose(value, expected)
+
+    match = f"The '{name}' property is a plain array.*'value'"
+    with pytest.warns(PhotutilsDeprecationWarning, match=match):
+        assert_equal(value.value, np.asarray(value))
+    match = f"The '{name}' property is a plain array.*'to_value'"
+    with pytest.warns(PhotutilsDeprecationWarning, match=match):
+        assert_equal(value.to_value(), np.asarray(value))
+
+    # Arithmetic with a Quantity does not emit the warning
+    assert (stats.semimajor_axis / value).unit == u.pix
+
+    # A scalar object keeps the attributes
+    scalar = getattr(stats[1], name)
+    assert np.ndim(scalar) == 0
+    assert float(scalar) == value[1]
+    match = f"The '{name}' property is a plain array.*'value'"
+    with pytest.warns(PhotutilsDeprecationWarning, match=match):
+        assert scalar.value == value[1]
+
+    # The table column is a dimensionless Quantity until 4.0
+    for obj in (stats, stats[1]):
+        tbl = obj.to_table(columns=['id', name])
+        assert isinstance(tbl[name], u.Quantity)
+        assert tbl[name].unit == u.dimensionless_unscaled
+        assert_equal(tbl[name].value,
+                     np.atleast_1d(np.asarray(getattr(obj, name))))
+
+
 def test_default_columns_deprecated():
     """
     Test that the deprecated module-level DEFAULT_COLUMNS constant

@@ -464,6 +464,15 @@ API Changes
 
 - ``photutils.aperture``
 
+  - The ``ApertureStats`` ``eccentricity``, ``elongation``, and
+    ``ellipticity`` properties now return plain arrays instead of
+    dimensionless ``Quantity`` objects. Until version 4.0, the arrays
+    still provide the ``value`` and ``unit`` attributes and the ``to``
+    and ``to_value`` methods of a ``Quantity``, which now emit a
+    deprecation warning. The ``to_table`` columns of these properties
+    remain dimensionless ``Quantity`` columns until version 4.0.
+    [#2591]
+
   - The ``ApertureStats`` ``error_sum_cutout`` property now returns a
     list of ``None`` values when ``error`` is not input. Previously,
     it returned an object array of ``None`` values, although it
@@ -799,6 +808,15 @@ API Changes
     name without it (e.g., ``xcentroid``). [#2566]
 
 - ``photutils.segmentation``
+
+  - The ``SourceCatalog`` ``eccentricity``, ``elongation``, and
+    ``ellipticity`` properties now return plain arrays instead of
+    dimensionless ``Quantity`` objects. Until version 4.0, the arrays
+    still provide the ``value`` and ``unit`` attributes and the ``to``
+    and ``to_value`` methods of a ``Quantity``, which now emit a
+    deprecation warning. The ``to_table`` columns of these properties
+    remain dimensionless ``Quantity`` columns until version 4.0.
+    [#2591]
 
   - The ``SourceCatalog`` ``error_cutout``, ``error_cutout_masked``,
     ``background_cutout``, ``background_cutout_masked``, and

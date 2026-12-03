@@ -703,6 +703,38 @@ will be removed in version 4.0. They have no effect because
 `~photutils.isophote.EllipseGeometry.find_center` to refine the initial
 center before fitting.
 
+Shape Ratios as Plain Arrays
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The ``eccentricity``, ``elongation``, and ``ellipticity`` properties
+of `~photutils.segmentation.SourceCatalog` and
+`~photutils.aperture.ApertureStats` now return plain arrays. They were
+dimensionless `~astropy.units.Quantity` objects, unlike the other
+dimensionless properties (e.g., ``gini``). Until version 4.0, the
+arrays still provide the ``value`` and ``unit`` attributes and the
+``to`` and ``to_value`` methods of a `~astropy.units.Quantity`, which
+now emit a deprecation warning. Use the arrays directly::
+
+    # Old (deprecated)
+    ellipticity = cat.ellipticity.value
+
+    # New
+    ellipticity = cat.ellipticity
+
+The arrays are not `~astropy.units.Quantity` instances, so an
+``isinstance`` check against `~astropy.units.Quantity` is now `False`.
+Until version 4.0, a single element of these arrays, the value for a
+single-source catalog, and the result of a reduction (e.g.,
+``cat.ellipticity.max()``) are zero-dimensional arrays and not NumPy
+scalars. Use ``float()`` where a Python scalar is required (e.g., for
+an aperture parameter)::
+
+    ellipticity = float(cat.ellipticity[0])
+
+The ``to_table`` columns of these properties remain dimensionless
+`~astropy.units.Quantity` columns until version 4.0, when they will
+become plain columns.
+
 
 .. _whatsnew-3.2-breaking-changes:
 

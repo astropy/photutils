@@ -304,6 +304,91 @@ class TestSourceCatalog:
         assert obj.local_background_aperture is None
         assert obj.local_background == 0.0
 
+    @pytest.mark.parametrize('name', ['eccentricity', 'elongation',
+                                      'ellipticity'])
+    def test_dimensionless_ratio_properties(self, name):
+        """
+        Test that the dimensionless shape ratios are plain arrays that
+        still answer the Quantity attributes with a deprecation
+        warning.
+        """
+        cat = self.cat
+        value = getattr(cat, name)
+        assert isinstance(value, np.ndarray)
+        assert not isinstance(value, u.Quantity)
+        assert value.shape == (len(cat),)
+        semimajor = cat.semimajor_axis.value
+        semiminor = cat.semiminor_axis.value
+        expected = {'eccentricity': np.sqrt(1 - (semiminor / semimajor)**2),
+                    'elongation': semimajor / semiminor,
+                    'ellipticity': 1 - semiminor / semimajor}[name]
+        assert np.any(np.isfinite(value))
+        assert_allclose(value, expected)
+
+        match = f"The '{name}' property is a plain array.*'value'"
+        with pytest.warns(PhotutilsDeprecationWarning, match=match):
+            assert_equal(value.value, np.asarray(value))
+        match = f"The '{name}' property is a plain array.*'to_value'"
+        with pytest.warns(PhotutilsDeprecationWarning, match=match):
+            assert_equal(value.to_value(), np.asarray(value))
+
+        # Arithmetic with a Quantity does not emit the warning
+        assert (cat.semimajor_axis / value).unit == u.pix
+
+        # A scalar catalog and a sliced catalog keep the attributes
+        scalar = getattr(cat[1], name)
+        assert np.ndim(scalar) == 0
+        assert float(scalar) == value[1]
+        sliced = getattr(cat[1:3], name)
+        assert_equal(np.asarray(sliced), np.asarray(value[1:3]))
+        match = f"The '{name}' property is a plain array.*'value'"
+        for obj in (scalar, sliced):
+            with pytest.warns(PhotutilsDeprecationWarning, match=match):
+                assert np.all(obj.value == np.asarray(obj))
+
+        # The table column is a dimensionless Quantity until 4.0
+        for obj in (cat, cat[1]):
+            tbl = obj.to_table(columns=['label', name])
+            assert isinstance(tbl[name], u.Quantity)
+            assert tbl[name].unit == u.dimensionless_unscaled
+            assert_equal(tbl[name].value,
+                         np.atleast_1d(np.asarray(getattr(obj, name))))
+
+    def test_dimensionless_ratio_custom_properties(self):
+        """
+        Test the table columns of custom properties that are derived
+        from a dimensionless shape ratio.
+
+        A float result is a dimensionless Quantity column until 4.0,
+        as it was when the ratio was a Quantity. A boolean or integer
+        result is a plain column that keeps its dtype.
+        """
+        cat = SourceCatalog(self.data, self.segm)
+        ellipticity = cat.ellipticity
+        cat.add_property('axis_ratio', 1 - ellipticity)
+        cat.add_property('is_round', ellipticity < 0.3)
+        cat.add_property('rank', np.argsort(ellipticity))
+        cat.add_property('rounded', np.round(ellipticity, 2))
+        tbl = cat.to_table(columns=['label', 'axis_ratio', 'is_round',
+                                    'rank', 'rounded'])
+
+        assert isinstance(tbl['axis_ratio'], u.Quantity)
+        assert tbl['axis_ratio'].unit == u.dimensionless_unscaled
+        assert_equal(tbl['axis_ratio'].value, 1 - np.asarray(ellipticity))
+
+        assert not isinstance(tbl['is_round'], u.Quantity)
+        assert tbl['is_round'].dtype == bool
+        assert_equal(tbl['is_round'], np.asarray(ellipticity) < 0.3)
+
+        assert not isinstance(tbl['rank'], u.Quantity)
+        assert tbl['rank'].dtype.kind == 'i'
+        assert_equal(tbl['rank'], np.argsort(np.asarray(ellipticity)))
+
+        assert isinstance(tbl['rounded'], u.Quantity)
+        assert tbl['rounded'].unit == u.dimensionless_unscaled
+        assert_equal(tbl['rounded'].value,
+                     np.round(np.asarray(ellipticity), 2))
+
     def test_unavailable_list_properties(self):
         """
         Test that the properties that are lists when they are available

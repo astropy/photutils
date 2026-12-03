@@ -45,7 +45,8 @@ from photutils.aperture.core import (PixelAperture, _aperture_metadata,
 from photutils.aperture.flags import (APERTURE_FLAGS, _counts_to_flag_bits,
                                       decode_aperture_flags)
 from photutils.morphology import gini as gini_func
-from photutils.utils._deprecation import (create_empty_deprecated_qtable,
+from photutils.utils._deprecation import (DeprecatedDimensionlessArray,
+                                          create_empty_deprecated_qtable,
                                           deprecated, deprecated_getattr,
                                           deprecated_positional_kwargs)
 from photutils.utils._misc import (_get_meta, deepcopy_instance,
@@ -953,6 +954,11 @@ class ApertureStats:
 
         for column in table_columns:
             values = getattr(self, column)
+
+            # The dimensionless shape ratios are Quantity columns
+            # until 4.0
+            if isinstance(values, DeprecatedDimensionlessArray):
+                values = u.Quantity(values)
 
             # Column assignment requires an object with a length
             if self.isscalar:
@@ -3409,9 +3415,18 @@ class ApertureStats:
 
         where :math:`a` and :math:`b` are the lengths of the semimajor
         and semiminor axes, respectively.
+
+        .. versionchanged:: 3.2
+           The eccentricity is a plain `~numpy.ndarray`. It was a
+           dimensionless `~astropy.units.Quantity`. The ``value`` and
+           ``unit`` attributes and the ``to`` and ``to_value`` methods
+           of the array are deprecated and will be removed in version
+           4.0.
         """
         semimajor_var, semiminor_var = np.transpose(self.covariance_eigvals)
-        return np.sqrt(1.0 - (semiminor_var / semimajor_var))
+        ratio = np.sqrt(1.0 - (semiminor_var / semimajor_var))
+        return DeprecatedDimensionlessArray(ratio, name='eccentricity',
+                                            since='3.2', until='4.0')
 
     @cached_property
     def elongation(self):
@@ -3424,8 +3439,17 @@ class ApertureStats:
 
         where :math:`a` and :math:`b` are the lengths of the semimajor
         and semiminor axes, respectively.
+
+        .. versionchanged:: 3.2
+           The elongation is a plain `~numpy.ndarray`. It was a
+           dimensionless `~astropy.units.Quantity`. The ``value`` and
+           ``unit`` attributes and the ``to`` and ``to_value`` methods
+           of the array are deprecated and will be removed in version
+           4.0.
         """
-        return self.semimajor_axis / self.semiminor_axis
+        ratio = self.semimajor_axis / self.semiminor_axis
+        return DeprecatedDimensionlessArray(ratio, name='elongation',
+                                            since='3.2', until='4.0')
 
     @cached_property
     def ellipticity(self):
@@ -3441,8 +3465,17 @@ class ApertureStats:
 
         where :math:`a` and :math:`b` are the lengths of the semimajor
         and semiminor axes, respectively.
+
+        .. versionchanged:: 3.2
+           The ellipticity is a plain `~numpy.ndarray`. It was a
+           dimensionless `~astropy.units.Quantity`. The ``value`` and
+           ``unit`` attributes and the ``to`` and ``to_value`` methods
+           of the array are deprecated and will be removed in version
+           4.0.
         """
-        return 1.0 - (self.semiminor_axis / self.semimajor_axis)
+        ratio = 1.0 - (self.semiminor_axis / self.semimajor_axis)
+        return DeprecatedDimensionlessArray(ratio, name='ellipticity',
+                                            since='3.2', until='4.0')
 
     @cached_property
     def covariance_xx(self):

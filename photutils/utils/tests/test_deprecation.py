@@ -3,18 +3,23 @@
 Tests for the _deprecation module.
 """
 
+import pickle
 import warnings
 from copy import deepcopy
+from types import FunctionType
 
+import astropy.units as u
 import numpy as np
 import pytest
 from astropy.table import QTable, Table, TableMergeError, join, unique
+from numpy.testing import assert_allclose, assert_array_equal
 
 import photutils
 from photutils._future_column_names import (_future_column_names_var,
                                             use_future_column_names)
 from photutils.utils._deprecation import (DeprecatedColumnQTable,
                                           DeprecatedColumnTable,
+                                          DeprecatedDimensionlessArray,
                                           create_deprecated_table_from_data,
                                           create_empty_deprecated_qtable,
                                           deprecated, deprecated_attribute,
@@ -1409,3 +1414,346 @@ def test_deprecated_attribute():
     with pytest.warns(PhotutilsDeprecationWarning, match=match):
         thing.old = 5
     assert thing.new == 5
+
+
+class TestDeprecatedDimensionlessArray:
+    """
+    Tests for the plain array that still answers the attributes of a
+    dimensionless Quantity with a deprecation warning.
+    """
+
+    @pytest.fixture(autouse=True)
+    def setup(self):
+        self.values = np.array([0.5, 0.25, 2.0])
+        self.array = DeprecatedDimensionlessArray(
+            self.values, name='ellipticity', since='3.2', until='4.0')
+        self.match = ("The 'ellipticity' property is a plain array.*"
+                      '{!r}.*deprecated in version 3.2.*version 4.0')
+
+    def test_plain_array(self):
+        """
+        Test that the array behaves as a plain float array.
+        """
+        array = self.array
+        assert isinstance(array, np.ndarray)
+        assert not isinstance(array, u.Quantity)
+        assert array.shape == (3,)
+        assert array.dtype == float
+        assert_array_equal(array, self.values)
+        assert_array_equal(np.asarray(array), self.values)
+        assert_array_equal(array * 2, 2 * self.values)
+        assert_array_equal(np.sqrt(array), np.sqrt(self.values))
+        assert_array_equal(array[1:], self.values[1:])
+        assert_array_equal(array < 1, self.values < 1)
+        assert array.mean() == self.values.mean()
+        assert [float(item) for item in array] == list(self.values)
+        assert f'{array[0]:.2f}' == '0.50'
+
+    def test_value(self):
+        with pytest.warns(PhotutilsDeprecationWarning,
+                          match=self.match.format('value')):
+            value = self.array.value
+        assert type(value) is np.ndarray
+        assert_array_equal(value, self.values)
+
+    def test_unit(self):
+        with pytest.warns(PhotutilsDeprecationWarning,
+                          match=self.match.format('unit')):
+            unit = self.array.unit
+        assert unit == u.dimensionless_unscaled
+
+    def test_to_value(self):
+        with pytest.warns(PhotutilsDeprecationWarning,
+                          match=self.match.format('to_value')):
+            value = self.array.to_value()
+        assert type(value) is np.ndarray
+        assert_array_equal(value, self.values)
+
+        with pytest.warns(PhotutilsDeprecationWarning,
+                          match=self.match.format('to_value')):
+            value = self.array.to_value(u.percent)
+        assert_allclose(value, 100 * self.values)
+
+    def test_to(self):
+        with pytest.warns(PhotutilsDeprecationWarning,
+                          match=self.match.format('to')):
+            value = self.array.to(u.percent)
+        assert isinstance(value, u.Quantity)
+        assert value.unit == u.percent
+        assert_allclose(value.value, 100 * self.values)
+
+    def test_conversion_arguments(self):
+        """
+        Test that the conversion methods accept the arguments of the
+        Quantity methods.
+        """
+        with pytest.warns(PhotutilsDeprecationWarning,
+                          match=self.match.format('to')):
+            value = self.array.to(u.percent, equivalencies=[], copy=False)
+        assert value.unit == u.percent
+        assert_allclose(value.value, 100 * self.values)
+
+        with pytest.warns(PhotutilsDeprecationWarning,
+                          match=self.match.format('to_value')):
+            value = self.array.to_value(unit=u.percent, equivalencies=[])
+        assert_allclose(value, 100 * self.values)
+
+    def test_conversion_views(self):
+        """
+        Test that the conversion methods return a view of the array
+        where those of a Quantity do, and a copy otherwise.
+        """
+        array = self.array
+        unit = u.dimensionless_unscaled
+        with pytest.warns(PhotutilsDeprecationWarning,
+                          match=self.match.format('to_value')):
+            assert np.shares_memory(array.to_value(), array)
+        with pytest.warns(PhotutilsDeprecationWarning,
+                          match=self.match.format('to')):
+            assert np.shares_memory(array.to(unit, copy=False), array)
+
+        with pytest.warns(PhotutilsDeprecationWarning,
+                          match=self.match.format('to')):
+            assert not np.shares_memory(array.to(unit), array)
+        with pytest.warns(PhotutilsDeprecationWarning,
+                          match=self.match.format('to_value')):
+            assert not np.shares_memory(array.to_value(u.percent), array)
+
+    def test_scalar_item(self):
+        """
+        Test that an element still answers the Quantity attributes, as
+        the element of a Quantity does.
+        """
+        item = self.array[0]
+        assert isinstance(item, DeprecatedDimensionlessArray)
+        assert item.shape == ()
+        assert float(item) == 0.5
+        assert item == 0.5
+        with pytest.warns(PhotutilsDeprecationWarning,
+                          match=self.match.format('value')):
+            assert item.value == 0.5
+
+    def test_hash(self):
+        """
+        Test that an element is hashable, as the element of a Quantity
+        and a NumPy scalar are, and that an array is not.
+        """
+        array = self.array
+        assert hash(array[0]) == hash(0.5)
+        assert set(array) == set(self.values)
+        assert {array[1]: 'b'}[0.25] == 'b'
+
+        # An element that is not a number is hashable too
+        assert set(array.astype(str)) == {'0.5', '0.25', '2.0'}
+
+        match = "unhashable type: 'DeprecatedDimensionlessArray'"
+        with pytest.raises(TypeError, match=match):
+            hash(array)
+
+    def test_hash_nan(self):
+        """
+        Test that the hash of a NaN element is that of the element
+        itself, as for a NumPy scalar, so that the element is found in
+        a set that holds it.
+        """
+        array = DeprecatedDimensionlessArray(
+            np.array([np.nan, 0.5]), name='ellipticity', since='3.2',
+            until='4.0')
+        item = array[0]
+        assert hash(item) == object.__hash__(item)
+        members = {item, array[1]}
+        assert item in members
+
+    def test_round(self):
+        """
+        Test that an element can be rounded with the round function, as
+        the element of a Quantity and a NumPy scalar can, and that an
+        array cannot.
+        """
+        array = self.array
+        result = round(array[1], 1)
+        assert type(result) is DeprecatedDimensionlessArray
+        assert result.shape == ()
+        assert result == 0.2
+        with pytest.warns(PhotutilsDeprecationWarning,
+                          match=self.match.format('value')):
+            assert result.value == 0.2
+        result = round(array[2])
+        assert type(result) is int
+        assert result == 2
+
+        match = "DeprecatedDimensionlessArray doesn't define __round__"
+        with pytest.raises(TypeError, match=match):
+            round(array, 1)
+
+    def test_round_decimals(self):
+        """
+        Test that an array that is rounded to any number of decimals
+        keeps the deprecated attributes.
+
+        NumPy returns a plain array for a nonzero number of decimals.
+        """
+        array = self.array
+        expected = np.round(self.values, 1)
+        for result in (np.round(array, 1), array.round(1),
+                       array.round(decimals=1), np.round(array),
+                       array.round()):
+            assert type(result) is DeprecatedDimensionlessArray
+            with pytest.warns(PhotutilsDeprecationWarning,
+                              match=self.match.format('value')):
+                assert type(result.value) is np.ndarray
+        assert_array_equal(np.round(array, 1), expected)
+        assert_array_equal(np.round(array), np.round(self.values))
+
+        out = np.zeros(3)
+        result = np.round(array, 1, out=out)
+        assert result is out
+        assert_array_equal(out, expected)
+
+    def test_derived_arrays(self):
+        """
+        Test that slices and copies keep the deprecated attributes.
+        """
+        for array in (self.array[1:], self.array.copy(),
+                      deepcopy(self.array), self.array * 2):
+            with pytest.warns(PhotutilsDeprecationWarning,
+                              match=self.match.format('value')):
+                assert type(array.value) is np.ndarray
+
+        array = pickle.loads(  # noqa: S301
+            pickle.dumps(self.array))
+        assert_array_equal(array, self.values)
+        with pytest.warns(PhotutilsDeprecationWarning, match="'value'"):
+            assert_array_equal(array.value, self.values)
+
+    def test_astropy_interoperability(self):
+        """
+        Test that astropy treats the array as a plain array and that
+        its own attribute lookups do not emit the warning.
+        """
+        array = self.array
+        quantity = np.array([1.0, 2.0, 4.0]) * u.pix
+        for result in (quantity * array, array * quantity,
+                       array * u.pix):
+            assert type(result) is u.Quantity
+            assert result.unit == u.pix
+        assert_array_equal((quantity / array).value,
+                           quantity.value / self.values)
+        result = u.Quantity(array)
+        assert type(result) is u.Quantity
+        assert result.unit == u.dimensionless_unscaled
+
+        for table_cls in (Table, QTable):
+            column = table_cls({'ellipticity': array})['ellipticity']
+            assert not isinstance(column, u.Quantity)
+            assert column.unit is None
+            assert_array_equal(column, self.values)
+
+    def test_non_float_results(self):
+        """
+        Test that only the float results keep the deprecated
+        attributes.
+
+        A comparison of a Quantity is a plain boolean array, so a
+        comparison of the array is one too.
+        """
+        array = self.array
+        for result in (array < 1, array == 0.5, np.isnan(array)):
+            assert type(result) is np.ndarray
+            assert result.dtype == bool
+        assert_array_equal(array < 1, self.values < 1)
+        assert type(array[0] < 1) is np.bool_
+
+        for result in (array * 2, np.sqrt(array), -array):
+            assert type(result) is DeprecatedDimensionlessArray
+            assert result.dtype == float
+
+    def test_numpy_functions_with_quantity(self):
+        """
+        Test that the NumPy functions keep the unit of a Quantity
+        that is input after the array or after a mask made from the
+        array.
+        """
+        array = self.array
+        major = np.array([3.0, 4.0, 5.0]) * u.pix
+        minor = np.array([1.0, 2.0, 3.0]) * u.pix
+        ratio = major / minor
+
+        with warnings.catch_warnings():
+            warnings.simplefilter('error')
+
+            result = np.where(array > 0.3, major, minor)
+            assert type(result) is u.Quantity
+            assert result.unit == u.pix
+            assert_array_equal(result.value, [3.0, 2.0, 5.0])
+
+            result = np.interp(array, np.sort(array), major)
+            assert type(result) is u.Quantity
+            assert result.unit == u.pix
+            assert_array_equal(result.value, [4.0, 3.0, 5.0])
+
+            for result in (np.concatenate([array, ratio]),
+                           np.append(array, ratio)):
+                assert type(result) is u.Quantity
+                assert result.unit == u.dimensionless_unscaled
+                assert_array_equal(result.value[:3], self.values)
+                assert_array_equal(result.value[3:], ratio.value)
+
+            # The array is dimensionless, as it was as a Quantity
+            with pytest.raises(u.UnitConversionError):
+                np.concatenate([array, major])
+
+            # Without a Quantity the result is a plain array
+            result = np.concatenate([array, array])
+            assert type(result) is np.ndarray
+
+    def test_astropy_conversion_calls(self):
+        """
+        Test that astropy's own calls of the conversion methods do not
+        emit the warning.
+
+        Astropy calls the ``to_value`` method of the arrays that it
+        combines with a Quantity.
+        """
+        array = self.array
+        ratio = np.array([1.0, 0.25, 4.0]) * u.dimensionless_unscaled
+
+        with warnings.catch_warnings():
+            warnings.simplefilter('error')
+
+            for result in (np.concatenate([ratio, array]),
+                           np.append(ratio, array)):
+                assert type(result) is u.Quantity
+                assert result.unit == u.dimensionless_unscaled
+                assert_array_equal(result.value[3:], self.values)
+
+            result = ratio.copy()
+            result[0] = array[0]
+            result[1:] = array[1:]
+            assert_array_equal(result.value, self.values)
+
+            assert_array_equal(ratio == array, [False, True, False])
+            assert_array_equal(np.isclose(ratio, array),
+                               [False, True, False])
+
+    def test_astropy_method_lookups(self):
+        """
+        Test that code in an astropy module finds none of the
+        deprecated attributes, so that it treats the array as a plain
+        array, while other code finds all of them.
+        """
+        def has_attribute(obj, name):
+            return hasattr(obj, name)
+
+        # The same function with the globals of an astropy module
+        astropy_has_attribute = FunctionType(
+            has_attribute.__code__, {'__name__': 'astropy.units.core'})
+
+        with warnings.catch_warnings():
+            warnings.simplefilter('error')
+            for name in ('unit', 'value', 'to', 'to_value'):
+                assert not astropy_has_attribute(self.array, name)
+                assert not astropy_has_attribute(self.array[0], name)
+
+        for name in ('to', 'to_value'):
+            assert has_attribute(self.array, name)
