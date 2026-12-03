@@ -121,6 +121,14 @@ New Features
     returns a model for PSF photometry on a cutout of an image or on
     a detector subarray. [#2567]
 
+- ``photutils.segmentation``
+
+  - Added a ``segment_flux_area`` property to ``SourceCatalog``, the
+    area of the unmasked pixels that are summed in ``segment_flux``.
+    It is always measured from the mask of the catalog, unlike
+    ``area``, which is the area in the ``detection_catalog`` when one
+    is input. [#2591]
+
 Bug Fixes
 ^^^^^^^^^
 

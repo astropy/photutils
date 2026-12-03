@@ -291,6 +291,23 @@ The cutout model shares the ePSF grid data with the input model, so the
 data are not copied. See :ref:`psf-gridded-cutout` for more details.
 
 
+Segment Flux Area in SourceCatalog
+==================================
+
+`~photutils.segmentation.SourceCatalog` has a new
+`~photutils.segmentation.SourceCatalog.segment_flux_area` property,
+the area of the unmasked pixels that are summed in
+`~photutils.segmentation.SourceCatalog.segment_flux`. It is always
+measured from the mask of the catalog. The
+`~photutils.segmentation.SourceCatalog.area` property is instead the
+area in the ``detection_catalog`` when one is input, so it does not
+match the measured flux where the two catalogs have different masked
+pixels. For a `~photutils.segmentation.SourceCatalog` ``cat``, the mean
+surface brightness of each source is::
+
+    >>> surface_brightness = cat.segment_flux / cat.segment_flux_area
+
+
 Dependency Version Updates
 ==========================
 

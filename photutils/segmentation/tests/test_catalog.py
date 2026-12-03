@@ -853,6 +853,77 @@ class TestSourceCatalog:
         with pytest.raises(ValueError, match=match):
             SourceCatalog(self.data, self.segm, detection_catalog=cat)
 
+    def test_segment_flux_area(self):
+        """
+        Test that segment_flux_area is the area of the unmasked pixels
+        that are summed in segment_flux.
+        """
+        labels = self.segm.labels
+        mask = self.segm.data == labels[1]
+        ys, xs = np.nonzero(self.segm.data == labels[2])
+        mask[ys[::2], xs[::2]] = True
+        data = self.data.copy()
+        ys, xs = np.nonzero(self.segm.data == labels[3])
+        data[ys[0], xs[0]] = np.nan
+        cat = SourceCatalog(data, self.segm, mask=mask)
+
+        area = cat.segment_flux_area
+        assert isinstance(area, u.Quantity)
+        assert area.unit == u.pix**2
+        assert area.shape == (len(cat),)
+        expected = np.array([
+            np.count_nonzero((self.segm.data == label) & ~mask
+                             & np.isfinite(data))
+            for label in labels], dtype=float)
+        expected[1] = np.nan
+        assert_equal(area.value, expected)
+        assert cat.flags[1] & SEGMENTATION_FLAGS.ALL_MASKED
+        assert np.isnan(cat.segment_flux[1])
+        assert area[2] < cat.segment_area[2]
+        assert area[3] == cat.segment_area[3] - 1 * u.pix**2
+
+        # Without a detection catalog it is the same as area
+        assert_equal(area, cat.area)
+
+        # The mean surface brightness over the unmasked pixels
+        mean = cat.segment_flux / area
+        assert mean.unit == u.pix**-2
+        index = np.nonzero((self.segm.data == labels[2]) & ~mask)
+        assert_allclose(mean[2].value, data[index].mean())
+
+        assert_equal(cat[2].segment_flux_area, area[2])
+        assert_equal(cat[1:4].segment_flux_area, area[1:4])
+        assert 'segment_flux_area' in cat.properties
+        tbl = cat.to_table(columns=['label', 'segment_flux_area'])
+        assert tbl['segment_flux_area'].unit == u.pix**2
+        assert 'segment_flux_area' not in cat.to_table().colnames
+
+    def test_segment_flux_area_detection_catalog(self):
+        """
+        Test that segment_flux_area uses the mask of the catalog when
+        a detection catalog is input, unlike area.
+        """
+        labels = self.segm.labels
+        detcat = SourceCatalog(self.data, self.segm)
+        mask = self.segm.data == labels[1]
+        ys, xs = np.nonzero(self.segm.data == labels[2])
+        mask[ys[::2], xs[::2]] = True
+        cat = SourceCatalog(2 * self.data, self.segm, mask=mask,
+                            detection_catalog=detcat)
+        own = SourceCatalog(2 * self.data, self.segm, mask=mask)
+
+        assert_equal(cat.segment_flux_area, own.segment_flux_area)
+        assert_equal(cat.area, detcat.area)
+        assert np.isnan(cat.segment_flux_area[1])
+        assert cat.segment_flux_area[2] < cat.area[2]
+
+        # The mean surface brightness uses the pixels that were summed
+        mean = cat.segment_flux / cat.segment_flux_area
+        index = np.nonzero((self.segm.data == labels[2]) & ~mask)
+        assert_allclose(mean[2].value, 2 * self.data[index].mean())
+        biased = cat.segment_flux / cat.area
+        assert biased[2] < 0.6 * mean[2]
+
     def test_detection_catalog_gini(self):
         """
         Test that gini is measured on the data and mask of the catalog

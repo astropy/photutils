@@ -609,10 +609,15 @@ class SourceCatalog:
         the same one input to ``segmentation_image``. If input, then
         the detection catalog source centroids and morphological/shape
         properties will be returned instead of calculating them from
-        the input ``data``. The detection catalog centroids and shape
-        properties will also be used to perform aperture photometry
-        (i.e., circular and Kron). If ``detection_catalog`` is
-        input, then the input ``wcs``, ``aperture_mask_method``, and
+        the input ``data``. The `gini` coefficient is not one of
+        them. It describes the distribution of the pixel values, so
+        it is measured from the input ``data``. The `area` is that
+        of the detection catalog, while `segment_flux_area` is the
+        unmasked area in the input ``data``. The detection catalog
+        centroids and shape properties will also be used to perform
+        aperture photometry (i.e., circular and Kron). If
+        ``detection_catalog`` is input, then the input
+        ``wcs``, ``aperture_mask_method``, and
         ``kron_params`` keywords will be ignored. This keyword affects
         `circular_photometry` (including returned apertures), all Kron
         parameters (Kron radius, flux, flux errors, apertures, and
@@ -4094,7 +4099,8 @@ class SourceCatalog:
 
         If ``local_bkg_width`` > 0, the local background times the
         number of unmasked pixels is also subtracted. The flux is NaN
-        for a completely masked source.
+        for a completely masked source. The area of the unmasked pixels
+        is `segment_flux_area`.
         """
         values = self._data_values
         source_sum = values.reduce(np.add)
@@ -4141,6 +4147,30 @@ class SourceCatalog:
         if self._data_unit is not None:
             err <<= self._data_unit
         return err
+
+    @cached_property
+    def segment_flux_area(self):
+        """
+        The area of the unmasked pixels that are summed in
+        `segment_flux`, in units of pixels**2.
+
+        This is the number of pixels within the source segment that
+        are not masked in this catalog, either by the input ``mask`` or
+        because their ``data`` values are nonfinite (NaN and inf). The
+        mean surface brightness of the source is ``segment_flux /
+        segment_flux_area``.
+
+        The area is NaN for a completely masked source.
+
+        The area is always measured from the ``data`` and ``mask`` of
+        this catalog, even if a ``detection_catalog`` was input. In
+        that case, `area` is the unmasked area of the source in the
+        detection catalog, which differs where the two catalogs have
+        different masked pixels.
+        """
+        areas = self._data_values.counts.astype(float)
+        areas[self._all_masked] = np.nan
+        return areas << (u.pix**2)
 
     @cached_property
     def background_sum(self):
@@ -4245,10 +4275,11 @@ class SourceCatalog:
         The area is NaN for a completely masked source. If
         ``detection_catalog`` is input, then its area is returned,
         which reflects the mask and ``data`` of the detection catalog.
+        Use `segment_flux_area` for the unmasked area in this catalog
+        (e.g., to compute the mean surface brightness from
+        `segment_flux`).
         """
-        areas = self._data_values.counts.astype(float)
-        areas[self._all_masked] = np.nan
-        return areas << (u.pix**2)
+        return self.segment_flux_area.copy()
 
     @cached_property
     @use_detcat
