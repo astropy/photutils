@@ -371,20 +371,28 @@ class TestMakeMoransIMap:
         assert np.all(np.isnan(result[:, n_data_cols + 6:]))
         assert np.all(np.isfinite(result[:, :n_data_cols]))
 
-    def test_extreme_value(self):
+    @pytest.mark.parametrize('value', [1.0e8, 1.0e10, -1.0e30])
+    @pytest.mark.parametrize('shape', [(201, 251), (120, 300)])
+    def test_extreme_value(self, shape, value):
         """
-        Test that a single unmasked extreme value does not make the
-        patches that do not contain it constant.
+        Test that a single unmasked extreme value changes only the
+        statistic of the patches that contain it.
+
+        The patch sums are running sums along the rows and columns, so
+        the rounding error of an extreme value must not remain in the
+        sums of the pixels that follow it. The box sums of the two
+        image shapes use different running sums.
         """
         rng = np.random.default_rng(1)
-        data = rng.normal(0.0, 1.0, (201, 251))
+        data = rng.normal(0.0, 1.0, shape)
         expected = make_morans_i_map(data)
-        data[100, 120] = 1.0e8
+        data[30, 40] = value
         result = make_morans_i_map(data)
-        far = np.ones(data.shape, dtype=bool)
-        far[88:113, 108:133] = False
+        far = np.ones(shape, dtype=bool)
+        far[18:43, 28:53] = False
         assert np.all(np.isfinite(result[far]))
-        assert_allclose(result[:80], expected[:80], atol=1e-5)
+        assert_allclose(result[far], expected[far], atol=1e-5)
+        assert not np.allclose(result[~far], expected[~far], atol=1e-5)
 
     def test_all_masked(self, noise):
         assert np.all(np.isnan(make_morans_i_map(np.full((30, 30), np.nan))))

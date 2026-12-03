@@ -37,6 +37,14 @@ _VARIANCE_FLOOR = 1.0e-10
 # would otherwise make every patch look constant.
 _MAX_MEAN_SQ_RATIO = 1.0e6
 
+# The data values are limited to this multiple of the robust standard
+# deviation of the image from the value subtracted from the data. The
+# patch sums are running sums, which keep the rounding error of every
+# value that has passed through them. An extreme unmasked value (e.g.,
+# a sentinel value) would otherwise leave an error in the sums that is
+# larger than the sums of the pixels that follow it.
+_MAX_ABS_RATIO = 1.0e6
+
 # The standard deviation of the statistic for uncorrelated noise is
 # about 0.5 / patch_size. Noise that is strongly correlated between
 # adjacent pixels increases it by up to about a factor of 2. A larger
@@ -77,22 +85,40 @@ def _as_real_array(array):
     return array
 
 
-def _image_mean_sq(values):
+def _image_scales(values):
     """
-    Return the mean squared value of a sample of the image, limited to
-    a multiple of its robust variance.
+    Return the mean squared value of a sample of the image and the
+    largest absolute value that is kept in the data.
 
-    The robust variance is calculated from the median absolute value
-    of the nonzero values. The zero values are left out because more
-    than half of the values are zero if most of the image is a constant
-    region.
+    The mean squared value is limited to a multiple of the robust
+    variance of the sample, and the largest absolute value is a multiple
+    of its robust standard deviation. The robust standard deviation
+    is calculated from the median absolute value of the nonzero values.
+    The zero values are left out because more than half of the values
+    are zero if most of the image is a constant region.
+
+    Parameters
+    ----------
+    values : 1D `~numpy.ndarray`
+        The sample of the image after the approximate background level
+        is subtracted. Must not be empty.
+
+    Returns
+    -------
+    mean_sq : float
+        The mean squared value.
+
+    max_abs : float
+        The largest absolute value that is kept. It is infinite if all
+        of the values are zero.
     """
-    mean_sq = float(np.mean(values**2))
     nonzero = np.abs(values[values != 0])
     if nonzero.size == 0:
-        return mean_sq
+        return 0.0, math.inf
     robust_std = _MAD_TO_STD * float(np.median(nonzero))
-    return min(mean_sq, _MAX_MEAN_SQ_RATIO * robust_std**2)
+    max_abs = _MAX_ABS_RATIO * robust_std
+    mean_sq = float(np.mean(np.clip(values, -max_abs, max_abs)**2))
+    return min(mean_sq, _MAX_MEAN_SQ_RATIO * robust_std**2), max_abs
 
 
 def _box_sum(array, size):
@@ -226,6 +252,12 @@ def make_morans_i_map(data, *, patch_size=21, mask=None, weights=None):
     all of the image pixels, including those just outside of the patch.
     Patches are truncated at the image edges.
 
+    Values that differ from the median of the image by more than about
+    ``1e6`` times the robust standard deviation of the image are
+    limited to that difference. This limits the rounding error that
+    extreme values (e.g., unmasked sentinel values) add to the patch
+    sums.
+
     The variance of a patch is too small to be measured if it is
     smaller than about ``1e-10`` times the mean squared deviation from
     the median of the image, of either the patch or the whole image.
@@ -297,9 +329,10 @@ def make_morans_i_map(data, *, patch_size=21, mask=None, weights=None):
     sample = _subsample(data)[_subsample(valid)].astype(float)
     pedestal = 0.0
     image_mean_sq = 0.0
+    max_abs = math.inf
     if sample.size > 0:
         pedestal = float(np.median(sample))
-        image_mean_sq = _image_mean_sq(sample - pedestal)
+        image_mean_sq, max_abs = _image_scales(sample - pedestal)
 
     # The statistic of each pixel depends only on the pixels within
     # this many rows of it, so the map is calculated in strips of rows
@@ -315,15 +348,15 @@ def make_morans_i_map(data, *, patch_size=21, mask=None, weights=None):
         rows = slice(lower, min(stop + overlap, n_rows))
         strip_weights = None if weights is None else weights[rows]
         strip = _morans_i_strip(data[rows], valid[rows], strip_weights,
-                                pedestal=pedestal,
+                                pedestal=pedestal, max_abs=max_abs,
                                 image_mean_sq=image_mean_sq,
                                 patch_size=patch_size)
         result[start:stop] = strip[start - lower:stop - lower]
     return result
 
 
-def _morans_i_strip(data, valid, weights, *, pedestal, image_mean_sq,
-                    patch_size):
+def _morans_i_strip(data, valid, weights, *, pedestal, max_abs,
+                    image_mean_sq, patch_size):
     """
     Calculate the Moran's I map of a strip of rows.
 
@@ -341,6 +374,10 @@ def _morans_i_strip(data, valid, weights, *, pedestal, image_mean_sq,
 
     pedestal : float
         The value subtracted from the data.
+
+    max_abs : float
+        The largest absolute value that is kept in the data after
+        ``pedestal`` is subtracted. Larger values are limited to it.
 
     image_mean_sq : float
         The mean squared value of the whole image after ``pedestal`` is
@@ -364,6 +401,7 @@ def _morans_i_strip(data, valid, weights, *, pedestal, image_mean_sq,
         wts = np.where(valid, weights, 0.0).astype(float, copy=False)
     values = np.zeros(data.shape)
     values[valid] = data[valid] - pedestal
+    np.clip(values, -max_abs, max_abs, out=values)
 
     # The weighted mean of the valid pixels among the eight nearest
     # neighbors
