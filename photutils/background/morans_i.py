@@ -47,6 +47,12 @@ _MAX_MEAN_SQ_RATIO = 1.0e6
 # larger than the sums of the pixels that follow it.
 _MAX_ABS_RATIO = 1.0e6
 
+# The weights are limited to within this factor of their typical value.
+# The patch sums are running sums, so a weight that is much larger than
+# the weights that follow it would otherwise leave an error in the sums
+# that is larger than the sums of those weights.
+_MAX_WEIGHT_RATIO = 1.0e6
+
 # The standard deviation of the statistic for uncorrelated noise is
 # about 0.5 / patch_size. Noise that is strongly correlated between
 # adjacent pixels increases it by up to about a factor of 2. A larger
@@ -229,8 +235,8 @@ def _neighbor_sum(array):
     return result
 
 
-def _morans_i_strip(data, valid, weights, *, pedestal, max_abs,
-                    image_mean_sq, patch_size, count_dtype=None):
+def _morans_i_strip(data, valid, weights, *, pedestal, max_abs, min_weight,
+                    max_weight, image_mean_sq, patch_size, count_dtype=None):
     """
     Calculate the Moran's I map of a strip of rows.
 
@@ -252,6 +258,10 @@ def _morans_i_strip(data, valid, weights, *, pedestal, max_abs,
     max_abs : float
         The largest absolute value that is kept in the data after
         ``pedestal`` is subtracted. Larger values are limited to it.
+
+    min_weight, max_weight : float
+        The smallest and largest weights of the valid pixels. Weights
+        outside of this range are limited to it.
 
     image_mean_sq : float
         The mean squared value of the whole image after ``pedestal`` is
@@ -281,7 +291,8 @@ def _morans_i_strip(data, valid, weights, *, pedestal, max_abs,
     if weights is None:
         wts = valid.astype(float)
     else:
-        wts = np.where(valid, weights, 0.0).astype(float, copy=False)
+        wts = np.clip(weights, min_weight, max_weight, dtype=float)
+        wts[~valid] = 0.0
     values = np.zeros(data.shape)
     values[valid] = data[valid] - pedestal
     np.clip(values, -max_abs, max_abs, out=values)
@@ -394,6 +405,8 @@ def _make_map(data, *, patch_size, mask, weights, with_count=False):
             raise ValueError(msg)
         valid &= ~mask
 
+    min_weight = 0.0
+    max_weight = math.inf
     if weights is not None:
         weights, weights_mask = split_masked_array(weights, None)
         weights = _as_real_array(weights, 'weights')
@@ -401,9 +414,16 @@ def _make_map(data, *, patch_size, mask, weights, with_count=False):
             msg = 'weights must have the same shape as data'
             raise ValueError(msg)
         with np.errstate(invalid='ignore'):
-            valid &= np.isfinite(weights) & (weights > 0)
+            positive = np.isfinite(weights) & (weights > 0)
+        valid &= positive
         if weights_mask is not None:
             valid &= ~weights_mask
+
+        sample = _sample_valid(weights, positive)
+        del positive
+        typical_weight = float(np.median(sample)) if sample.size > 0 else 1.0
+        min_weight = typical_weight / _MAX_WEIGHT_RATIO
+        max_weight = typical_weight * _MAX_WEIGHT_RATIO
 
     result = np.empty(data.shape, dtype=np.float32)
     count = None
@@ -441,8 +461,9 @@ def _make_map(data, *, patch_size, mask, weights, with_count=False):
         strip_weights = None if weights is None else weights[rows]
         strip, strip_count = _morans_i_strip(
             data[rows], valid[rows], strip_weights, pedestal=pedestal,
-            max_abs=max_abs, image_mean_sq=image_mean_sq,
-            patch_size=patch_size, count_dtype=count_dtype)
+            max_abs=max_abs, min_weight=min_weight, max_weight=max_weight,
+            image_mean_sq=image_mean_sq, patch_size=patch_size,
+            count_dtype=count_dtype)
         result[start:stop] = strip[start - lower:stop - lower]
         if with_count:
             count[start:stop] = strip_count[start - lower:stop - lower]
@@ -493,8 +514,10 @@ def make_morans_i_map(data, *, patch_size=21, mask=None, weights=None):
         a nonfinite or nonpositive weight are excluded, as are the
         masked pixels if ``weights`` is a `~numpy.ma.MaskedArray`. The
         statistic does not change if the weights are multiplied by a
-        positive constant. If `None`, all of the pixels have the same
-        weight.
+        positive constant. Weights that differ from the median weight
+        by more than a factor of ``1e6`` are limited to that factor,
+        which limits the rounding error of the patch sums. If `None`,
+        all of the pixels have the same weight.
 
     Returns
     -------

@@ -201,6 +201,44 @@ class TestMakeMoransIMap:
         assert_equal(result, make_morans_i_map(small, patch_size=7,
                                                weights=weights))
 
+    @pytest.mark.parametrize('scale', [2.5e39, 1.0e-46])
+    def test_weights_float32_range(self, noise, scale):
+        """
+        Test float32 data with float64 weights that are outside of the
+        range of float32 values.
+
+        The large weights are typical of the inverse variances of data
+        in small flux units.
+        """
+        rng = np.random.default_rng(6)
+        data = (noise * 1.0e-20).astype(np.float32)
+        weights = rng.uniform(0.5, 2.0, noise.shape) * scale
+        expected = make_morans_i_map(data.astype(float), weights=weights)
+        result = make_morans_i_map(data, weights=weights)
+        assert np.all(np.isfinite(result))
+        assert_allclose(result, expected, atol=1e-4)
+
+    @pytest.mark.parametrize('ratio', [1.0e-15, 1.0e-30, 1.0e15, 1.0e30])
+    def test_weights_dynamic_range(self, noise, ratio):
+        """
+        Test that a region whose weights differ from the other weights
+        by a very large factor does not corrupt the statistic.
+
+        The patch sums are running sums, so the rounding error of the
+        large weights must not remain in the sums of the small weights
+        that follow them. The weights are equal within the region and
+        outside of it, so the patches that are inside or outside of it
+        have the unweighted statistic.
+        """
+        weights = np.ones(noise.shape)
+        weights[60:140, 60:140] = ratio
+        expected = make_morans_i_map(noise)
+        result = make_morans_i_map(noise, weights=weights)
+        assert np.all(np.isfinite(result))
+        inside = (slice(75, 125), slice(75, 125))
+        assert_allclose(result[inside], expected[inside], atol=1e-3)
+        assert_allclose(result[155:], expected[155:], atol=1e-3)
+
     def test_weights_scale(self, small):
         """
         Test that the result does not depend on the weight scale and
@@ -344,7 +382,8 @@ class TestMakeMoransIMap:
         assert_equal(make_morans_i_map(data),
                      make_morans_i_map(data.astype(float)))
 
-    @pytest.mark.parametrize('dtype', ['>f4', '>f8', '<i2', 'f2', 'O'])
+    @pytest.mark.parametrize('dtype', ['>f4', '>f8', '<i2', '<i4', 'u1', 'f2',
+                                       'O'])
     def test_dtypes(self, noise, dtype):
         """
         Test that data and weights with other dtypes give the same
