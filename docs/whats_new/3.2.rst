@@ -1090,6 +1090,25 @@ the ``'local_bkg'`` column of its ``params_table`` where the
 that has a nonfinite ``'local_bkg'`` value without a local background.
 Previously, the source was skipped.
 
+WCS of NDData Inputs in PSF Photometry
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+`~photutils.psf.PSFPhotometry` and
+`~photutils.psf.IterativePSFPhotometry` now use the ``wcs`` attribute
+of an `~astropy.nddata.NDData` input. If it has a WCS, the results
+table includes the ``sky_position``, ``sky_position_lon_err``,
+``sky_position_lat_err``, and ``sky_position_err_covariance_lon_lat``
+columns. Previously, the ``wcs`` attribute was ignored and the
+table had no sky columns. The ``sky_position`` column is a
+`~astropy.coordinates.SkyCoord`, which some table formats (e.g.,
+VOTable) cannot write. To get a table without the sky columns, remove
+them from the results table or input an `~astropy.nddata.NDData` object
+without a ``wcs``. Like the ``wcs`` keyword, a ``wcs`` attribute must
+be a two-dimensional celestial WCS, so a ``wcs`` attribute that was
+ignored before (e.g., the WCS of a long-slit spectrum) now raises a
+``ValueError``. To measure such data, set the ``wcs`` attribute of the
+`~astropy.nddata.NDData` object to `None`.
+
 Isophote Missing Values
 ^^^^^^^^^^^^^^^^^^^^^^^
 
