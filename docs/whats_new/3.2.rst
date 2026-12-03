@@ -758,6 +758,42 @@ become plain columns.
 Breaking Changes
 ----------------
 
+Moments of Completely Masked Sources
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The ``moments`` and ``moments_central`` properties of
+`~photutils.segmentation.SourceCatalog` and
+`~photutils.aperture.ApertureStats` are now NaN for a source with no
+unmasked pixels (e.g., a completely masked source), like the other
+measurements of such a source. Previously, the raw moments and the
+zeroth central moment were zero, which read as a measured flux of
+zero.
+
+A `~photutils.segmentation.SourceCatalog` source whose ``data``
+values are all nonfinite (NaN or inf) is completely masked, also
+where its ``convolved_data`` values are finite (e.g., where
+:func:`~astropy.convolution.convolve` interpolated over the NaN
+values). Previously, the moments, centroid, and shape properties of
+such a source were measured from its ``convolved_data`` values.
+They are now NaN, and the source has the ``all_masked`` and
+``undefined_shape`` flags. If such a source is in a
+``detection_catalog``, the catalogs that are measured with that
+detection catalog now have a NaN ``circular_photometry`` flux and
+no circular aperture or cutout for the source. Its Kron flux was
+already NaN. A source with at least one finite unmasked ``data``
+value is not affected.
+
+A source that is not completely masked can still have zero
+moments. The raw moments of a
+`~photutils.segmentation.SourceCatalog` source are zero if it has
+no positive ``convolved_data`` values outside the input ``mask``,
+because negative values do not contribute to its moments. If a
+``detection_catalog`` is input, this refers to the
+``convolved_data`` and ``mask`` of the detection catalog. The
+zeroth raw moment of an `~photutils.aperture.ApertureStats`
+aperture is zero if its unmasked pixel values, after the local
+background is subtracted, sum to zero.
+
 Unavailable Cutouts and Apertures as Lists
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

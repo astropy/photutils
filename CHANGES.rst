@@ -481,6 +481,11 @@ API Changes
     remain dimensionless ``Quantity`` columns until version 4.0.
     [#2591]
 
+  - The ``ApertureStats`` ``moments`` and ``moments_central``
+    properties are now NaN for an aperture with no unmasked pixels
+    (e.g., a completely masked aperture). Previously, the raw moments
+    and the zeroth central moment were zero. [#2591]
+
   - The ``ApertureStats`` ``error_sum_cutout`` property now returns a
     list of ``None`` values when ``error`` is not input. Previously,
     it returned an object array of ``None`` values, although it
@@ -825,6 +830,17 @@ API Changes
     deprecation warning. The ``to_table`` columns of these properties
     remain dimensionless ``Quantity`` columns until version 4.0.
     [#2591]
+
+  - The ``SourceCatalog`` ``moments`` and ``moments_central``
+    properties are now NaN for a completely masked source. Previously,
+    the raw moments and the zeroth central moment were zero. A
+    source whose ``data`` values are all nonfinite is completely
+    masked, so its moments, centroid, and shape properties are now
+    NaN, also where its ``convolved_data`` values are finite.
+    Previously, they were measured from the ``convolved_data``
+    values. If such a source is in a ``detection_catalog``, the
+    catalogs measured with it now have a NaN ``circular_photometry``
+    flux and no circular aperture or cutout for the source. [#2591]
 
   - The ``SourceCatalog`` ``error_cutout``, ``error_cutout_masked``,
     ``background_cutout``, ``background_cutout_masked``, and

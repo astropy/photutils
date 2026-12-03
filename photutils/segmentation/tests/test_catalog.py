@@ -853,6 +853,55 @@ class TestSourceCatalog:
         with pytest.raises(ValueError, match=match):
             SourceCatalog(self.data, self.segm, detection_catalog=cat)
 
+    def test_moments_completely_masked(self):
+        """
+        Test that the raw and central moments of a completely masked
+        source are NaN, like its other measurements.
+        """
+        label = self.segm.labels[1]
+        mask = self.segm.data == label
+        cat = SourceCatalog(self.data, self.segm, error=self.error,
+                            mask=mask)
+        assert cat.flags[1] & SEGMENTATION_FLAGS.ALL_MASKED
+        others = np.arange(len(cat)) != 1
+        for name in ('moments', 'moments_central'):
+            value = getattr(cat, name)
+            assert value.shape == (len(cat), 4, 4)
+            assert np.all(np.isnan(value[1]))
+            assert np.all(np.isfinite(value[others]))
+            scalar = getattr(cat[1], name)
+            assert scalar.shape == (4, 4)
+            assert np.all(np.isnan(scalar))
+
+        # The properties derived from the moments are unchanged
+        assert np.all(np.isnan(cat.centroid[1]))
+        assert np.all(np.isnan(cat.centroid_err[1]))
+        assert np.all(np.isnan(cat.covariance[1]))
+        assert np.all(np.isfinite(cat.centroid[others]))
+        assert np.all(np.isfinite(cat.centroid_err[others]))
+        flags = cat[1].decode_flags()[label]
+        assert 'all_masked' in flags
+        assert 'undefined_shape' in flags
+
+    def test_moments_nonfinite_data_finite_convolved_data(self):
+        """
+        Test that the moments of a source whose data are all nonfinite
+        are NaN, also where its convolved data are finite.
+
+        The moments are summed over the convolved data, which are
+        finite where a convolution interpolated over the nonfinite
+        data.
+        """
+        data = self.data.copy()
+        data[self.segm.data == self.segm.labels[1]] = np.nan
+        cat = SourceCatalog(data, self.segm, convolved_data=self.data)
+        assert cat.flags[1] & SEGMENTATION_FLAGS.ALL_MASKED
+        others = np.arange(len(cat)) != 1
+        for name in ('moments', 'moments_central', 'centroid'):
+            value = getattr(cat, name)
+            assert np.all(np.isnan(value[1]))
+            assert np.all(np.isfinite(value[others]))
+
     def test_segment_flux_area(self):
         """
         Test that segment_flux_area is the area of the unmasked pixels

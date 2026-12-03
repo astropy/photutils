@@ -2694,17 +2694,18 @@ class TestSourceCatalogAgreement:
         Test a fully masked source.
 
         The shape properties are NaN and the undefined-shape flag is
-        set in both classes. The zeroth central moment equals the zeroth
-        raw moment, which is zero. The other central moments are NaN
-        because the centroid is undefined.
+        set in both classes. The raw and central moments are NaN in
+        both classes, like the other measurements of the source.
         """
         data = np.where(self.data < 0, 0.0, self.data)
         for stats, cat in self._compare(data, data):
             assert np.all(np.isnan(stats.covariance[0]))
             assert np.all(np.isnan(cat.covariance[0]))
-            assert_equal(stats.moments_central[0], cat.moments_central[0])
-            assert stats.moments_central[0, 0, 0] == 0.0
-            assert np.all(np.isnan(stats.moments_central[0].ravel()[1:]))
+            for name in ('moments', 'moments_central'):
+                assert np.all(np.isnan(getattr(stats, name)[0]))
+                assert np.all(np.isnan(getattr(cat, name)[0]))
+                assert np.all(np.isfinite(getattr(stats, name)[1:]))
+                assert np.all(np.isfinite(getattr(cat, name)[1:]))
 
             assert stats.flags[0] & APERTURE_FLAGS.ALL_MASKED
             assert stats.flags[0] & APERTURE_FLAGS.UNDEFINED_SHAPE

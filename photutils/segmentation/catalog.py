@@ -514,7 +514,10 @@ class SourceCatalog:
         the ``mask`` keyword. It does not contribute to the errors of
         the isophotal centroid. To exclude such pixels from these
         properties, include them in the input ``mask`` (e.g.,
-        ``mask=~np.isfinite(data)``). If ``convolved_data`` is a
+        ``mask=~np.isfinite(data)``). A source whose ``data`` values
+        are all nonfinite is completely masked, so these properties
+        are NaN for it, also where its ``convolved_data`` values are
+        finite. If ``convolved_data`` is a
         `~numpy.ma.MaskedArray`, its mask is combined with the input
         ``mask``.
 
@@ -2294,12 +2297,10 @@ class SourceCatalog:
 
         # Nonpositive net flux (the zeroth image moment over the
         # source segment). The moment-derived shape properties are
-        # undefined. Fully-masked sources and sources with no positive
-        # (convolved) data values have a zero net flux, so they are also
-        # flagged here. The ``~(m00 > 0)`` form is defensive against
-        # a nonfinite net flux, which cannot currently occur because
-        # the moment cutouts are zero-filled for masked and nonfinite
-        # pixels, but the form would still catch it.
+        # undefined. Sources with no positive (convolved) data values
+        # have a zero net flux, so they are also flagged here. The
+        # ``~(m00 > 0)`` form also flags the fully masked sources, whose
+        # moments are NaN.
         m00 = self._array('moments')[:, 0, 0]
         flags[~(m00 > 0)] |= SEGMENTATION_FLAGS.UNDEFINED_SHAPE
 
@@ -2478,12 +2479,29 @@ class SourceCatalog:
     def moments(self):
         """
         Spatial moments up to 3rd order of the source.
+
+        The moments are NaN for a completely masked source (a
+        source with no unmasked finite ``data`` values). They are
+        zero for a source that is not completely masked but has no
+        positive finite ``convolved_data`` values in the pixels that
+        are not masked by the input ``mask``.
+
+        If ``detection_catalog`` is input, then its moments are
+        returned, so a completely masked source is one that is
+        completely masked in the detection catalog.
         """
         arrays = self._get_batch_arrays()
-        return self._threaded_batch(
+        moments = self._threaded_batch(
             batch_raw_moments, self._batch_bbox_args(),
             convdata=self._get_batch_convdata(), mask=arrays['mask'],
             segm=arrays['segm'])
+        # A completely masked source has no measurement, so its moments
+        # are NaN and not the sums over the pixels that the kernel used.
+        # The sums are zero if no pixels are used, but they can be
+        # nonzero for a source whose data are all nonfinite and whose
+        # convolved data are finite.
+        moments[self._all_masked] = np.nan
+        return moments
 
     @cached_property
     @use_detcat
@@ -2491,16 +2509,29 @@ class SourceCatalog:
         """
         Central moments (translation invariant) of the source up to 3rd
         order.
+
+        The moments are NaN for a completely masked source (a
+        source with no unmasked finite ``data`` values). For a
+        source that is not completely masked but has no positive
+        finite ``convolved_data`` values in the pixels that are not
+        masked by the input ``mask``, the zeroth moment is zero and
+        the other moments are NaN.
+
+        If ``detection_catalog`` is input, then its moments are
+        returned, so a completely masked source is one that is
+        completely masked in the detection catalog.
         """
         arrays = self._get_batch_arrays()
         cutout_centroid = self._array('cutout_centroid')
         per_source = self._batch_bbox_args()
         per_source['xcen'] = np.ascontiguousarray(cutout_centroid[:, 0])
         per_source['ycen'] = np.ascontiguousarray(cutout_centroid[:, 1])
-        return self._threaded_batch(
+        moments = self._threaded_batch(
             batch_central_moments, per_source,
             convdata=self._get_batch_convdata(), mask=arrays['mask'],
             segm=arrays['segm'])
+        moments[self._all_masked] = np.nan
+        return moments
 
     @cached_property
     @use_detcat
