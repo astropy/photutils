@@ -185,6 +185,30 @@ class TestProperties(BaseApertureStatsData):
         apstats = ApertureStats(self.data, self.aperture, sum_method='center')
         assert set(apstats._variance_cutout_center) == {None}
 
+    def test_error_sum_cutout_unavailable(self):
+        """
+        Test that error_sum_cutout, which is a list when ``error`` is
+        input, is a list of `None` when it is not.
+        """
+        apstats = ApertureStats(self.data, self.aperture)
+        value = apstats.error_sum_cutout
+        assert isinstance(value, list)
+        assert value == [None] * len(self.aperture)
+        assert apstats[1:3].error_sum_cutout == [None, None]
+        assert apstats[[2, 0]].error_sum_cutout == [None, None]
+        index = np.arange(len(self.aperture)) < 2
+        assert apstats[index].error_sum_cutout == [None, None]
+        assert apstats[1].error_sum_cutout is None
+
+        # A single aperture position
+        aperture = CircularAperture(self.aperture.positions[0], r=3.0)
+        apstats = ApertureStats(self.data, aperture)
+        assert apstats.error_sum_cutout is None
+
+        apstats = ApertureStats(self.data, self.aperture,
+                                error=self.error)
+        assert isinstance(apstats.error_sum_cutout, list)
+
     def test_tiny_source(self):
         data = np.zeros((21, 21))
         data[5, 5] = 1.0

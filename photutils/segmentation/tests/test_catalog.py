@@ -304,6 +304,24 @@ class TestSourceCatalog:
         assert obj.local_background_aperture is None
         assert obj.local_background == 0.0
 
+    def test_unavailable_list_properties(self):
+        """
+        Test that the properties that are lists when they are available
+        are lists of `None` when they are not.
+        """
+        cat = SourceCatalog(self.data, self.segm)
+        props = ('background_cutout', 'background_cutout_masked',
+                 'error_cutout', 'error_cutout_masked',
+                 'local_background_aperture')
+        for prop in props:
+            assert isinstance(getattr(self.cat, prop), list)
+            value = getattr(cat, prop)
+            assert isinstance(value, list)
+            assert value == [None] * len(cat)
+            assert getattr(cat[1:3], prop) == [None, None]
+            assert getattr(cat[[4, 0, 2]], prop) == [None, None, None]
+            assert getattr(cat[2], prop) is None
+
     def test_slicing(self):
         """
         Test slicing.

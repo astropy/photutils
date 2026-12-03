@@ -2289,11 +2289,11 @@ class ApertureStats:
         for each position is returned. If the aperture does not overlap
         the data, the cutout is a one-element array containing NaN.
 
-        `None` if ``error`` is not input (an array of `None` values for
+        `None` if ``error`` is not input (a list of `None` values for
         more than one aperture position).
         """
         if self._error is None:
-            return self._null_object
+            return [None] * self.n_positions
         return [np.sqrt(var) for var in self._variance_cutout]
 
     @cached_property

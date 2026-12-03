@@ -709,6 +709,20 @@ center before fitting.
 Breaking Changes
 ----------------
 
+Unavailable Cutouts and Apertures as Lists
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The ``error_cutout``, ``error_cutout_masked``, ``background_cutout``,
+``background_cutout_masked``, and ``local_background_aperture``
+properties of `~photutils.segmentation.SourceCatalog` and the
+``error_sum_cutout`` property of `~photutils.aperture.ApertureStats`
+now return a list of `None` values when they are not available (e.g.,
+if ``error`` was not input). Previously, they returned an object
+array of `None` values, although they return a list when they are
+available. Code that relied on array operations for the unavailable
+case (e.g., an elementwise comparison with `None`) needs to be
+updated.
+
 Gini Coefficient With a Detection Catalog
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

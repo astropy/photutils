@@ -462,6 +462,13 @@ Bug Fixes
 API Changes
 ^^^^^^^^^^^
 
+- ``photutils.aperture``
+
+  - The ``ApertureStats`` ``error_sum_cutout`` property now returns a
+    list of ``None`` values when ``error`` is not input. Previously,
+    it returned an object array of ``None`` values, although it
+    returns a list when ``error`` is input. [#2591]
+
 - ``photutils.asdf``
 
   - The ASDF converters, extension, schemas, and manifests moved to the
@@ -790,6 +797,16 @@ API Changes
     columns before the ``_cen`` and ``_pos`` columns. A name with an
     underscore (e.g., ``x_centroid``) is now always used before the
     name without it (e.g., ``xcentroid``). [#2566]
+
+- ``photutils.segmentation``
+
+  - The ``SourceCatalog`` ``error_cutout``, ``error_cutout_masked``,
+    ``background_cutout``, ``background_cutout_masked``, and
+    ``local_background_aperture`` properties now return a list of
+    ``None`` values when they are not available (e.g., if ``error``
+    was not input). Previously, they returned an object array of
+    ``None`` values, although they return a list when they are
+    available. [#2591]
 
 - ``photutils.utils``
 

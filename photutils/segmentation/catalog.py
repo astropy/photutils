@@ -2097,7 +2097,7 @@ class SourceCatalog:
         array for a single-source catalog.
         """
         if self._error is None:
-            return self._null_objects
+            return [None] * self.n_labels
         return self._prepare_cutouts(self._error_cutouts, units=True,
                                      masked=False)
 
@@ -2121,7 +2121,7 @@ class SourceCatalog:
         array for a single-source catalog.
         """
         if self._error is None:
-            return self._null_objects
+            return [None] * self.n_labels
         return self._prepare_cutouts(self._error_cutouts, units=False,
                                      masked=True)
 
@@ -2139,7 +2139,7 @@ class SourceCatalog:
         array for a single-source catalog.
         """
         if self._background is None:
-            return self._null_objects
+            return [None] * self.n_labels
         return self._prepare_cutouts(self._background_cutouts, units=True,
                                      masked=False)
 
@@ -2163,7 +2163,7 @@ class SourceCatalog:
         array for a single-source catalog.
         """
         if self._background is None:
-            return self._null_objects
+            return [None] * self.n_labels
         return self._prepare_cutouts(self._background_cutouts, units=False,
                                      masked=True)
 
@@ -4649,7 +4649,7 @@ class SourceCatalog:
         estimate the local background.
         """
         if self.local_bkg_width == 0:
-            return self._null_objects
+            return [None] * self.n_labels
 
         apertures = []
         for bbox_ in self._bbox:
