@@ -239,6 +239,35 @@ class TestMakeMoransIMap:
         assert_allclose(result[inside], expected[inside], atol=1e-3)
         assert_allclose(result[155:], expected[155:], atol=1e-3)
 
+    @pytest.mark.parametrize('placeholder', [1.0e-20, 1.0e20])
+    def test_weights_excluded_pixels(self, noise, placeholder):
+        """
+        Test that the weights of the excluded pixels do not change the
+        result.
+
+        Most of the pixels are excluded and have a placeholder weight
+        that differs from the weights of the other pixels by a very
+        large factor. The range of the weights must be limited about
+        the typical weight of the pixels that are not excluded.
+        """
+        rng = np.random.default_rng(8)
+        weights = rng.uniform(0.01, 100.0, noise.shape)
+        mask = np.ones(noise.shape, dtype=bool)
+        mask[:100, :120] = False
+        expected = make_morans_i_map(noise, mask=mask, weights=weights)
+        unweighted = make_morans_i_map(noise, mask=mask)
+        assert not np.allclose(expected, unweighted, atol=0.01,
+                               equal_nan=True)
+
+        weights[mask] = placeholder
+        assert_equal(make_morans_i_map(noise, mask=mask, weights=weights),
+                     expected)
+        data = noise.copy()
+        data[mask] = np.nan
+        assert_equal(make_morans_i_map(data, weights=weights), expected)
+        weights = np.ma.MaskedArray(weights, mask=mask)
+        assert_equal(make_morans_i_map(noise, weights=weights), expected)
+
     def test_weights_scale(self, small):
         """
         Test that the result does not depend on the weight scale and

@@ -414,13 +414,14 @@ def _make_map(data, *, patch_size, mask, weights, with_count=False):
             msg = 'weights must have the same shape as data'
             raise ValueError(msg)
         with np.errstate(invalid='ignore'):
-            positive = np.isfinite(weights) & (weights > 0)
-        valid &= positive
+            valid &= np.isfinite(weights) & (weights > 0)
         if weights_mask is not None:
             valid &= ~weights_mask
 
-        sample = _sample_valid(weights, positive)
-        del positive
+        # The weights of the excluded pixels are not used, so they can
+        # have any value (e.g., a placeholder value) and must not
+        # change the typical weight
+        sample = _sample_valid(weights, valid)
         typical_weight = float(np.median(sample)) if sample.size > 0 else 1.0
         min_weight = typical_weight / _MAX_WEIGHT_RATIO
         max_weight = typical_weight * _MAX_WEIGHT_RATIO
