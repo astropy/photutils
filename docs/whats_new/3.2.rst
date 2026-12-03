@@ -709,6 +709,16 @@ center before fitting.
 Breaking Changes
 ----------------
 
+Gini Coefficient With a Detection Catalog
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The `~photutils.segmentation.SourceCatalog.gini` property of
+`~photutils.segmentation.SourceCatalog` is now always measured from
+the ``data`` and ``mask`` of the catalog. Previously, a catalog with a
+``detection_catalog`` returned the Gini coefficient of the detection
+catalog, which was the same value for every image measured with that
+detection catalog.
+
 Source Position Columns in the PSF Tools
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

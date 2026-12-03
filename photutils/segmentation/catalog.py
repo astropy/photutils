@@ -4216,6 +4216,10 @@ class SourceCatalog:
         """
         The radius of a circle with the same `area` as the source
         segment.
+
+        If ``detection_catalog`` is input, then its equivalent radius
+        is returned, which reflects the mask and ``data`` of the
+        detection catalog.
         """
         return np.sqrt(self.area / np.pi)
 
@@ -4230,6 +4234,11 @@ class SourceCatalog:
         If any masked pixels make holes within the source segment, then
         the perimeter around the inner hole (e.g., an annulus) will also
         contribute to the total perimeter.
+
+        The perimeter is NaN for a completely masked source. If
+        ``detection_catalog`` is input, then its perimeter is returned,
+        which reflects the mask and ``data`` of the detection
+        catalog.
 
         References
         ----------
@@ -4600,7 +4609,6 @@ class SourceCatalog:
                    - (1.0 / self.semiminor_axis**2)))
 
     @cached_property
-    @use_detcat
     def gini(self):
         r"""
         The `Gini coefficient
@@ -4627,6 +4635,10 @@ class SourceCatalog:
         from the calculation. If only a single finite pixel remains
         after filtering, the Gini coefficient is 0.0. The Gini
         coefficient is NaN for a completely masked source.
+
+        The Gini coefficient describes the distribution of the pixel
+        values, so it is always measured from the ``data`` and ``mask``
+        of this catalog, even if a ``detection_catalog`` was input.
         """
         return _batch_gini(self._data_values)
 

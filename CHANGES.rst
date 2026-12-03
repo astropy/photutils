@@ -436,6 +436,11 @@ Bug Fixes
     source that is completely masked in the catalog, even if it is
     not masked in the detection catalog. [#2591]
 
+  - Fixed the ``SourceCatalog`` ``gini`` property when a
+    ``detection_catalog`` is input. The Gini coefficient of the
+    detection catalog was returned. It is now measured from the
+    ``data`` and ``mask`` of the catalog. [#2591]
+
 - ``photutils.utils``
 
   - Fixed a bug where ``copy.deepcopy`` of a ``CutoutImage`` could

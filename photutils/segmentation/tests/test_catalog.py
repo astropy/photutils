@@ -750,6 +750,31 @@ class TestSourceCatalog:
         with pytest.raises(ValueError, match=match):
             SourceCatalog(self.data, self.segm, detection_catalog=cat)
 
+    def test_detection_catalog_gini(self):
+        """
+        Test that gini is measured on the data and mask of the catalog
+        when a detection catalog is input.
+
+        The Gini coefficient describes the distribution of the pixel
+        values, so it is not a property of the detection image.
+        """
+        detcat = SourceCatalog(self.data, self.segm)
+        data2 = self.data**2
+        labels = self.segm.labels
+        mask = self.segm.data == labels[1]
+        ys, xs = np.nonzero(self.segm.data == labels[2])
+        mask[ys[::2], xs[::2]] = True
+        cat = SourceCatalog(data2, self.segm, mask=mask,
+                            detection_catalog=detcat)
+        own = SourceCatalog(data2, self.segm, mask=mask)
+
+        assert_equal(cat.gini, own.gini)
+        assert np.isnan(cat.gini[1])
+        finite = np.isfinite(cat.gini)
+        assert np.count_nonzero(finite) == len(cat) - 1
+        assert np.all(cat.gini[finite] != detcat.gini[finite])
+        assert_equal(cat[2].gini, own.gini[2])
+
     def test_detection_catalog_segment_flux_localbkg(self):
         """
         Test that the segment_flux local-background subtraction uses
