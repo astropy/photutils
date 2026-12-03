@@ -120,8 +120,8 @@ def _as_real_array(array, name):
     """
     Return the input as an array with a real numeric dtype.
 
-    Inputs with any other dtype are converted to float64. Real numeric
-    dtypes are kept, so that a large image is not copied.
+    Real numeric dtypes are kept, so that a large image is not copied.
+    Object arrays are converted to float64.
 
     Parameters
     ----------
@@ -139,14 +139,15 @@ def _as_real_array(array, name):
     Raises
     ------
     ValueError
-        If the input is complex.
+        If the input does not have a real numeric dtype (e.g., if it is
+        complex or an array of strings).
     """
     array = np.asarray(array)
-    if array.dtype.kind == 'c':
-        msg = f'{name} must not be complex'
-        raise ValueError(msg)
-    if array.dtype.kind not in 'biuf':
+    if array.dtype.kind == 'O':
         array = array.astype(float)
+    if array.dtype.kind not in 'biuf':
+        msg = f'{name} must have a real numeric dtype'
+        raise ValueError(msg)
     return array
 
 
@@ -401,6 +402,10 @@ def _make_map(data, *, patch_size, mask, weights, with_count=False):
     """
     if isinstance(data, NDData):
         if data.mask is not None:
+            if np.shape(data.mask) != data.data.shape:
+                msg = ('the mask of the NDData input must have the same '
+                       'shape as its data')
+                raise ValueError(msg)
             data = np.ma.MaskedArray(data.data, mask=data.mask)
         else:
             data = data.data
@@ -1000,11 +1005,13 @@ def make_morans_i_mask(data, *, patch_size=21, n_sigma=3.0, percent=None,
     >>> bkg = Background2D(data, (50, 50), mask=source_mask | bad_mask,
     ...                    filter_size=(3, 3), exclude_percentile=50.0)
     """
-    if not isinstance(n_sigma, Real) or not 0 < n_sigma < math.inf:
+    if (isinstance(n_sigma, bool) or not isinstance(n_sigma, Real)
+            or not 0 < n_sigma < math.inf):
         msg = 'n_sigma must be a positive finite number'
         raise ValueError(msg)
     if (percent is not None
-            and (not isinstance(percent, Real) or not 0 < percent < 100)):
+            and (isinstance(percent, bool) or not isinstance(percent, Real)
+                 or not 0 < percent < 100)):
         msg = 'percent must be a number between 0 and 100 (exclusive)'
         raise ValueError(msg)
     if (opening_iterations is not None

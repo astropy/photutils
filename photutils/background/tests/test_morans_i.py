@@ -562,14 +562,21 @@ class TestMakeMoransIMap:
         with pytest.raises(ValueError, match=match):
             make_morans_i_map(noise, weights=np.ones((3, 3)))
 
-    def test_complex(self, noise):
-        match = 'data must not be complex'
+        match = 'mask of the NDData input must have the same shape'
+        data = NDData(noise, mask=np.zeros((3, 3), dtype=bool))
         with pytest.raises(ValueError, match=match):
-            make_morans_i_map(noise.astype(complex))
+            make_morans_i_map(data)
 
-        match = 'weights must not be complex'
+    @pytest.mark.parametrize('dtype', [complex, 'U3', 'M8[D]', 'm8[s]'])
+    def test_invalid_dtype(self, noise, dtype):
+        invalid = np.zeros(noise.shape, dtype=dtype)
+        match = 'data must have a real numeric dtype'
         with pytest.raises(ValueError, match=match):
-            make_morans_i_map(noise, weights=np.ones(noise.shape, complex))
+            make_morans_i_map(invalid)
+
+        match = 'weights must have a real numeric dtype'
+        with pytest.raises(ValueError, match=match):
+            make_morans_i_map(noise, weights=invalid)
 
     def test_nddata(self, small):
         """
@@ -1039,14 +1046,14 @@ class TestMakeMoransIMask:
         assert_equal(make_morans_i_mask(NDData(data, mask=bad)), expected)
 
     @pytest.mark.parametrize('n_sigma', [0.0, -1.0, np.nan, np.inf, '3',
-                                         np.array([3.0])])
+                                         True, np.array([3.0])])
     def test_invalid_n_sigma(self, noise, n_sigma):
         match = 'n_sigma must be a positive finite number'
         with pytest.raises(ValueError, match=match):
             make_morans_i_mask(noise, n_sigma=n_sigma)
 
     @pytest.mark.parametrize('percent', [-1.0, 0.0, 100.0, 150.0, np.nan,
-                                         '30', np.array([30.0])])
+                                         '30', True, np.array([30.0])])
     def test_invalid_percent(self, noise, percent):
         match = 'percent must be a number between 0 and 100'
         with pytest.raises(ValueError, match=match):
