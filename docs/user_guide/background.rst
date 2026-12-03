@@ -187,9 +187,9 @@ contain a source, including the faint outer regions of extended
 sources, have larger values.
 
 The statistic does not change if a constant is added to the data or if
-the data are multiplied by a constant. The source mask therefore does
-not depend on the background level or on the amplitude of the background
-noise::
+the data are multiplied by a nonzero constant. The source mask
+therefore does not depend on the background level or on the amplitude
+of the background noise::
 
     >>> from photutils.background import make_morans_i_mask
     >>> mask = make_morans_i_mask(data)

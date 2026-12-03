@@ -229,6 +229,109 @@ def _neighbor_sum(array):
     return result
 
 
+def _morans_i_strip(data, valid, weights, *, pedestal, max_abs,
+                    image_mean_sq, patch_size):
+    """
+    Calculate the Moran's I map of a strip of rows.
+
+    Parameters
+    ----------
+    data : 2D `~numpy.ndarray`
+        The strip of the image, with any real numeric dtype.
+
+    valid : 2D bool `~numpy.ndarray`
+        The valid pixels of the strip.
+
+    weights : 2D `~numpy.ndarray` or `None`
+        The weights of the strip, with any real numeric dtype, or
+        `None` for equal weights.
+
+    pedestal : float
+        The value subtracted from the data.
+
+    max_abs : float
+        The largest absolute value that is kept in the data after
+        ``pedestal`` is subtracted. Larger values are limited to it.
+
+    image_mean_sq : float
+        The mean squared value of the whole image after ``pedestal`` is
+        subtracted.
+
+    patch_size : int
+        The side length in pixels of the square patch.
+
+    Returns
+    -------
+    result : 2D `~numpy.ndarray`
+        The float64 Moran's I map of the strip. The rows near the
+        edges of the strip are incorrect unless they are also edges of
+        the image.
+    """
+    if data.dtype not in (np.float32, np.float64):
+        data = data.astype(float)
+    if weights is None:
+        wts = valid.astype(float)
+    else:
+        wts = np.where(valid, weights, 0.0).astype(float, copy=False)
+    values = np.zeros(data.shape)
+    values[valid] = data[valid] - pedestal
+    np.clip(values, -max_abs, max_abs, out=values)
+
+    # The weighted mean of the valid pixels among the eight nearest
+    # neighbors
+    neighbor_wts = _neighbor_sum(wts)
+    usable = valid & (neighbor_wts > 0)
+    wtd_values = wts * values
+    with np.errstate(invalid='ignore', divide='ignore'):
+        neighbors = _neighbor_sum(wtd_values) / neighbor_wts
+    del neighbor_wts
+
+    # Only the usable pixels contribute to the patch sums. The arrays
+    # are modified in place and deleted as soon as they are no longer
+    # needed to limit the memory use.
+    not_usable = ~usable
+    neighbors[not_usable] = 0.0
+    wts[not_usable] = 0.0
+    wtd_values[not_usable] = 0.0
+    del not_usable
+    wtd_sq_values = values * wtd_values
+    del values
+
+    patch_sum = partial(_box_sum, size=patch_size)
+    min_count = _MIN_PATCH_FRACTION * patch_size**2
+    sum_wts = patch_sum(wts)
+    # Without input weights, the weights are 1 for the usable pixels
+    # and 0 otherwise, so their patch sum is the number of usable pixels
+    count = sum_wts if weights is None else patch_sum(usable.astype(float))
+    good = usable & (np.rint(count) >= min_count)
+    del usable, count
+
+    with np.errstate(invalid='ignore', divide='ignore'):
+        mean = patch_sum(wtd_values)
+        mean /= sum_wts
+        mean_sq = patch_sum(wtd_sq_values)
+        del wtd_sq_values
+        mean_sq /= sum_wts
+        var = mean_sq - mean**2
+        mean_sq += image_mean_sq
+        mean_sq *= _VARIANCE_FLOOR
+        good &= var > mean_sq
+        del mean_sq
+
+        result = patch_sum(wtd_values * neighbors)
+        del wtd_values
+        result /= sum_wts
+        mean_neighbors = patch_sum(wts * neighbors)
+        del wts, neighbors
+        mean_neighbors /= sum_wts
+        mean_neighbors *= mean
+        result -= mean_neighbors
+        result /= var
+
+    result[~good] = np.nan
+    return result
+
+
 def make_morans_i_map(data, *, patch_size=21, mask=None, weights=None):
     """
     Calculate a map of the Moran's I spatial autocorrelation statistic.
@@ -242,8 +345,8 @@ def make_morans_i_map(data, *, patch_size=21, mask=None, weights=None):
     patches that contain sources have large positive values.
 
     The statistic does not change if a constant is added to the data or
-    if the data are multiplied by a positive constant. It therefore
-    does not require the background level or the background noise to be
+    if the data are multiplied by a nonzero constant. It therefore does
+    not require the background level or the background noise to be
     known.
 
     Parameters
@@ -313,12 +416,12 @@ def make_morans_i_map(data, *, patch_size=21, mask=None, weights=None):
     sums.
 
     The variance of a patch is too small to be measured if it is
-    smaller than about ``1e-10`` times the mean squared deviation from
-    the median of the image, of either the patch or the whole image.
-    Regions of constant data (e.g., blank regions that are filled with
-    zeros) therefore have no value of the statistic. Neither do regions
-    whose values differ from the median of the image by more than
-    about ``1e5`` times their standard deviation.
+    smaller than about ``1e-10`` times the sum of the mean squared
+    deviations of the patch and of the whole image from the median of
+    the image. Regions of constant data (e.g., blank regions that are
+    filled with zeros) therefore have no value of the statistic.
+    Neither do regions whose values differ from the median of the image
+    by more than about ``1e5`` times their standard deviation.
 
     Noise that is correlated between adjacent pixels (e.g., in
     resampled or drizzled images) has a positive Moran's I even without
@@ -411,109 +514,6 @@ def make_morans_i_map(data, *, patch_size=21, mask=None, weights=None):
                                 image_mean_sq=image_mean_sq,
                                 patch_size=patch_size)
         result[start:stop] = strip[start - lower:stop - lower]
-    return result
-
-
-def _morans_i_strip(data, valid, weights, *, pedestal, max_abs,
-                    image_mean_sq, patch_size):
-    """
-    Calculate the Moran's I map of a strip of rows.
-
-    Parameters
-    ----------
-    data : 2D `~numpy.ndarray`
-        The strip of the image, with any real numeric dtype.
-
-    valid : 2D bool `~numpy.ndarray`
-        The valid pixels of the strip.
-
-    weights : 2D `~numpy.ndarray` or `None`
-        The weights of the strip, with any real numeric dtype, or
-        `None` for equal weights.
-
-    pedestal : float
-        The value subtracted from the data.
-
-    max_abs : float
-        The largest absolute value that is kept in the data after
-        ``pedestal`` is subtracted. Larger values are limited to it.
-
-    image_mean_sq : float
-        The mean squared value of the whole image after ``pedestal`` is
-        subtracted.
-
-    patch_size : int
-        The side length in pixels of the square patch.
-
-    Returns
-    -------
-    result : 2D `~numpy.ndarray`
-        The float64 Moran's I map of the strip. The rows near the
-        edges of the strip are incorrect unless they are also edges of
-        the image.
-    """
-    if data.dtype not in (np.float32, np.float64):
-        data = data.astype(float)
-    if weights is None:
-        wts = valid.astype(float)
-    else:
-        wts = np.where(valid, weights, 0.0).astype(float, copy=False)
-    values = np.zeros(data.shape)
-    values[valid] = data[valid] - pedestal
-    np.clip(values, -max_abs, max_abs, out=values)
-
-    # The weighted mean of the valid pixels among the eight nearest
-    # neighbors
-    neighbor_wts = _neighbor_sum(wts)
-    usable = valid & (neighbor_wts > 0)
-    wtd_values = wts * values
-    with np.errstate(invalid='ignore', divide='ignore'):
-        neighbors = _neighbor_sum(wtd_values) / neighbor_wts
-    del neighbor_wts
-
-    # Only the usable pixels contribute to the patch sums. The arrays
-    # are modified in place and deleted as soon as they are no longer
-    # needed to limit the memory use.
-    not_usable = ~usable
-    neighbors[not_usable] = 0.0
-    wts[not_usable] = 0.0
-    wtd_values[not_usable] = 0.0
-    del not_usable
-    wtd_sq_values = np.multiply(values, wtd_values, out=values)
-    del values
-
-    patch_sum = partial(_box_sum, size=patch_size)
-    min_count = _MIN_PATCH_FRACTION * patch_size**2
-    sum_wts = patch_sum(wts)
-    # Without input weights, the weights are 1 for the usable pixels
-    # and 0 otherwise, so their patch sum is the number of usable pixels
-    count = sum_wts if weights is None else patch_sum(usable.astype(float))
-    good = usable & (np.rint(count) >= min_count)
-    del usable, count
-
-    with np.errstate(invalid='ignore', divide='ignore'):
-        mean = patch_sum(wtd_values)
-        mean /= sum_wts
-        mean_sq = patch_sum(wtd_sq_values)
-        del wtd_sq_values
-        mean_sq /= sum_wts
-        var = mean_sq - mean**2
-        mean_sq += image_mean_sq
-        mean_sq *= _VARIANCE_FLOOR
-        good &= var > mean_sq
-        del mean_sq
-
-        result = patch_sum(wtd_values * neighbors)
-        del wtd_values
-        result /= sum_wts
-        mean_neighbors = patch_sum(wts * neighbors)
-        del wts, neighbors
-        mean_neighbors /= sum_wts
-        mean_neighbors *= mean
-        result -= mean_neighbors
-        result /= var
-
-    result[~good] = np.nan
     return result
 
 
@@ -682,9 +682,12 @@ def _diamond_morphology(mask, radius, *, erode):
 
         # Combine the segments in the rows at this offset above and
         # below each row. The two rows are the same row for an offset
-        # of zero, so the set then has a single start.
+        # of zero.
         offset = radius - half_width
-        for start in {radius - offset, radius + offset}:
+        starts = [radius - offset]
+        if offset > 0:
+            starts.append(radius + offset)
+        for start in starts:
             rows = segments[start:start + n_rows, cols]
             if result is None:
                 result = rows.copy()
