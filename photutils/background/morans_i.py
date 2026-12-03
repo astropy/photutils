@@ -51,6 +51,11 @@ _MAX_ABS_RATIO = 1.0e6
 # ratio than this means that the background could not be measured.
 _MAX_STD_RATIO = 4.0
 
+# If filling the holes in the flagged regions leaves fewer than this
+# fraction of the pixels with a value of the statistic unflagged, the
+# flagged regions enclose nearly all of the image
+_MIN_UNFLAGGED_FRACTION = 0.01
+
 # The ratio of the standard deviation to the median absolute deviation
 # of a Gaussian distribution
 _MAD_TO_STD = 1.482602218505602
@@ -64,12 +69,36 @@ _MIN_ROW_SUM_WIDTH = 256
 _STRIP_PIXELS = 2**20
 
 
-def _subsample(array):
+def _sample_valid(array, valid):
     """
-    Return a regularly spaced subsample of a 2D array as a view.
+    Return a sample of the valid values of a 2D array.
+
+    The sample is taken from a regularly spaced grid of pixels, so
+    that a large array is not copied. The grid can miss all of the
+    valid pixels if they are also regularly spaced (e.g., if every
+    other column is masked). The sample is then taken from all of the
+    valid values instead.
+
+    Parameters
+    ----------
+    array : 2D `~numpy.ndarray`
+        The array.
+
+    valid : 2D bool `~numpy.ndarray`
+        The valid pixels of ``array``.
+
+    Returns
+    -------
+    sample : 1D `~numpy.ndarray`
+        About ``_N_SAMPLES`` of the valid values, or all of them if
+        there are fewer. It is empty only if there are no valid values.
     """
     step = max(1, math.ceil(math.sqrt(array.size / _N_SAMPLES)))
-    return array[::step, ::step]
+    sample = array[::step, ::step][valid[::step, ::step]]
+    if sample.size == 0 and step > 1:
+        sample = array[valid]
+        sample = sample[::max(1, math.ceil(sample.size / _N_SAMPLES))]
+    return sample
 
 
 def _as_real_array(array):
@@ -326,7 +355,7 @@ def make_morans_i_map(data, *, patch_size=21, mask=None, weights=None):
     # error of the box sums. The statistic does not depend on it. The
     # mean squared value of the image sets the scale of that rounding
     # error.
-    sample = _subsample(data)[_subsample(valid)].astype(float)
+    sample = _sample_valid(data, valid).astype(float)
     pedestal = 0.0
     image_mean_sq = 0.0
     max_abs = math.inf
@@ -513,7 +542,7 @@ def _lower_std(values, center):
     return _MAD_TO_STD * float(np.median(center - lower))
 
 
-def _calc_threshold(stat, *, n_sigma, percent, patch_size):
+def _calc_threshold(stat, has_stat, *, n_sigma, percent, patch_size):
     """
     Calculate the Moran's I threshold above which pixels are sources.
 
@@ -521,6 +550,9 @@ def _calc_threshold(stat, *, n_sigma, percent, patch_size):
     ----------
     stat : 2D `~numpy.ndarray`
         The Moran's I map.
+
+    has_stat : 2D bool `~numpy.ndarray`
+        The pixels with a finite value of ``stat``.
 
     n_sigma : float
         The number of standard deviations above the background value.
@@ -535,16 +567,14 @@ def _calc_threshold(stat, *, n_sigma, percent, patch_size):
     Returns
     -------
     threshold : float or `None`
-        The threshold. `None` if the subsample of ``stat`` used to
-        estimate the threshold has no finite values.
+        The threshold. `None` if ``stat`` has no finite values.
     """
-    sample = _subsample(stat)
-    sample = sample[np.isfinite(sample)]
+    sample = _sample_valid(stat, has_stat)
     if sample.size == 0:
         return None
 
     if percent is not None:
-        return np.percentile(sample, 100.0 - percent)
+        return float(np.percentile(sample, 100.0 - percent))
 
     # Sources only increase the statistic, so the background values
     # form the lowest peak of its distribution. The median is a source
@@ -572,7 +602,7 @@ def _calc_threshold(stat, *, n_sigma, percent, patch_size):
                'strongly across each patch. The source mask may be '
                'incomplete. Use the percent keyword or a smaller '
                'patch_size instead.')
-        warnings.warn(msg, AstropyUserWarning)
+        warnings.warn(msg, AstropyUserWarning, stacklevel=3)
 
     return center + n_sigma * std
 
@@ -751,6 +781,14 @@ def make_morans_i_mask(data, *, patch_size=21, n_sigma=3.0, percent=None,
     source_mask : 2D bool `~numpy.ndarray`
         The source mask, where `True` values indicate source pixels.
 
+    Warns
+    -----
+    AstropyUserWarning
+        If the background value of the statistic cannot be estimated,
+        if none of the pixels has a value of the statistic, or if
+        filling the holes in the flagged regions flags nearly all of
+        the image.
+
     See Also
     --------
     make_morans_i_map
@@ -796,21 +834,42 @@ def make_morans_i_mask(data, *, patch_size=21, n_sigma=3.0, percent=None,
 
     stat = make_morans_i_map(data, patch_size=patch_size, mask=mask,
                              weights=weights)
-    threshold = _calc_threshold(stat, n_sigma=n_sigma, percent=percent,
-                                patch_size=patch_size)
+    has_stat = np.isfinite(stat)
+    threshold = _calc_threshold(stat, has_stat, n_sigma=n_sigma,
+                                percent=percent, patch_size=patch_size)
     if threshold is None:
+        if stat.size > 0:
+            msg = ("None of the pixels has a value of the Moran's I "
+                   'statistic, so no pixels were flagged as sources. The '
+                   'statistic is undefined if all of the pixels are '
+                   'excluded, if the data are constant, or if the image '
+                   'is much smaller than the patch.')
+            warnings.warn(msg, AstropyUserWarning, stacklevel=2)
         return np.zeros(stat.shape, dtype=bool)
     if opening_iterations is None:
         opening_iterations = patch_size // 2 - 2
 
-    source_mask = _fill_holes(stat > threshold)
+    flagged = stat > threshold
+    source_mask = _fill_holes(flagged)
+    max_flagged = ((1.0 - _MIN_UNFLAGGED_FRACTION)
+                   * np.count_nonzero(has_stat))
+    if (np.count_nonzero(flagged) <= max_flagged
+            < np.count_nonzero(source_mask & has_stat)):
+        msg = ('Filling the holes in the flagged regions flagged nearly '
+               'all of the image. The edges of a blank region that is '
+               'filled with a constant value (e.g., zeros) were probably '
+               'flagged, and they enclose the rest of the image. Exclude '
+               'such regions with the mask keyword.')
+        warnings.warn(msg, AstropyUserWarning, stacklevel=2)
+    del flagged
+
     if opening_iterations > 0:
         # Pixels outside of the image and pixels without a value of the
         # statistic (e.g., masked regions) are taken as flagged for the
         # erosion, so that the regions of sources next to them are not
         # eroded from those sides. Those pixels are then removed again,
         # and the result is limited to the flagged pixels.
-        excluded = np.isnan(stat)
+        excluded = ~has_stat
         eroded = _diamond_morphology(source_mask | excluded,
                                      opening_iterations, erode=True)
         eroded &= ~excluded

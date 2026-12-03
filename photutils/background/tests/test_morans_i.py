@@ -259,6 +259,31 @@ class TestMakeMoransIMap:
         assert_equal(np.isnan(result), np.isnan(expected))
         assert_allclose(result, expected, atol=1e-6)
 
+    def test_sample_misses_valid_pixels(self, monkeypatch):
+        """
+        Test that the map does not depend on the sample of the data
+        used to estimate the image statistics.
+
+        The sample is a grid of every fourth pixel along each axis. In
+        the second case all of those pixels are masked, so the sample
+        is taken from all of the valid pixels instead. The large
+        background level makes the map inaccurate if that level is not
+        estimated from the sample.
+        """
+        data = make_100gaussians_image() + 1.0e7
+        mask = np.zeros(data.shape, dtype=bool)
+        mask[:, ::4] = True
+        expected = make_morans_i_map(data)
+        expected_masked = make_morans_i_map(data, mask=mask)
+
+        monkeypatch.setattr('photutils.background.morans_i._N_SAMPLES',
+                            10_000)
+        assert_allclose(make_morans_i_map(data), expected, atol=1e-6)
+        result = make_morans_i_map(data, mask=mask)
+        assert np.any(np.isfinite(result))
+        assert_equal(np.isnan(result), np.isnan(expected_masked))
+        assert_allclose(result, expected_masked, atol=1e-6)
+
     def test_patch_larger_than_image(self, small):
         data = small[:12, :9]
         result = make_morans_i_map(data, patch_size=21)
@@ -577,8 +602,9 @@ class TestMakeMoransIMask:
         """
         data, _ = _crowded_image(150)
         match = 'background value of the Moran'
-        with pytest.warns(AstropyUserWarning, match=match):
+        with pytest.warns(AstropyUserWarning, match=match) as record:
             make_morans_i_mask(data)
+        assert record[0].filename == __file__
 
         # No warning is raised with a fixed percentage
         make_morans_i_mask(data, percent=50.0)
@@ -713,10 +739,84 @@ class TestMakeMoransIMask:
         assert_equal(make_morans_i_mask(np.ma.MaskedArray(data, mask=bad)),
                      expected)
 
-    def test_no_valid_pixels(self):
-        mask = make_morans_i_mask(np.full((50, 50), np.nan))
+    @pytest.mark.parametrize('data', [np.full((50, 50), np.nan),
+                                      np.full((50, 50), 3.0),
+                                      np.arange(25.0).reshape(5, 5)])
+    def test_no_statistic(self, data):
+        """
+        Test that no pixels are flagged and a warning is raised if
+        none of the pixels has a value of the statistic.
+
+        The data are all excluded, constant, or much smaller than the
+        patch.
+        """
+        match = 'None of the pixels has a value'
+        with pytest.warns(AstropyUserWarning, match=match) as record:
+            mask = make_morans_i_mask(data)
+        assert record[0].filename == __file__
+        assert mask.shape == data.shape
         assert mask.dtype == bool
         assert not np.any(mask)
+
+    @pytest.mark.parametrize('percent', [None, 30.0])
+    def test_sample(self, monkeypatch, percent):
+        """
+        Test that a threshold from a sample of the statistic gives
+        nearly the same mask as a threshold from all of its values.
+
+        The sample is a grid of every fourth pixel along each axis.
+        """
+        data = make_100gaussians_image()
+        kwargs = {'percent': percent, 'opening_iterations': 0}
+        expected = make_morans_i_mask(data, **kwargs)
+        monkeypatch.setattr('photutils.background.morans_i._N_SAMPLES',
+                            10_000)
+        mask = make_morans_i_mask(data, **kwargs)
+        assert not np.array_equal(mask, expected)
+        assert np.mean(mask != expected) < 0.01
+
+    @pytest.mark.parametrize('percent', [None, 30.0])
+    def test_sample_misses_statistic(self, monkeypatch, percent):
+        """
+        Test that sources are flagged if none of the regularly spaced
+        sample pixels has a value of the statistic.
+
+        The sample is a grid of every fourth pixel along each axis, and
+        every fourth column is masked. The threshold is then calculated
+        from all of the values of the statistic.
+        """
+        data = make_100gaussians_image()
+        bad = np.zeros(data.shape, dtype=bool)
+        bad[:, ::4] = True
+        kwargs = {'percent': percent, 'mask': bad, 'opening_iterations': 0}
+        expected = make_morans_i_mask(data, **kwargs)
+        assert np.mean(expected) > 0.2
+
+        monkeypatch.setattr('photutils.background.morans_i._N_SAMPLES',
+                            10_000)
+        mask = make_morans_i_mask(data, **kwargs)
+        assert np.mean(mask != expected) < 0.01
+
+    def test_blank_region_encloses_image(self):
+        """
+        Test that a warning is raised if the flagged edges of a region
+        of zeros enclose the data, so that the hole filling flags all
+        of the image.
+        """
+        image = make_100gaussians_image()
+        data = np.zeros((400, 600))
+        data[50:350, 50:550] = image
+        match = 'Filling the holes in the flagged regions'
+        with pytest.warns(AstropyUserWarning, match=match) as record:
+            mask = make_morans_i_mask(data)
+        assert record[0].filename == __file__
+        assert np.all(mask[50:350, 50:550])
+
+        # No warning is raised if the region of zeros is excluded
+        border = np.ones(data.shape, dtype=bool)
+        border[50:350, 50:550] = False
+        mask = make_morans_i_mask(data, mask=border)
+        assert_equal(mask[50:350, 50:550], make_morans_i_mask(image))
 
     @pytest.mark.parametrize('shape', [(0, 5), (5, 0), (0, 0)])
     def test_zero_size(self, shape):
