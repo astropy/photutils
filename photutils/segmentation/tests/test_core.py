@@ -54,6 +54,23 @@ class TestSegmentationImage:
         """
         assert_allclose(self.segm.data, self.segm.__array__())
 
+    def test_array_copy(self):
+        """
+        Test the copy and dtype keywords of __array__.
+        """
+        segm = SegmentationImage(self.data.copy())
+        assert np.asarray(segm) is segm.data
+        assert np.shares_memory(np.array(segm, copy=False), segm.data)
+        assert np.shares_memory(np.array(segm, copy=None), segm.data)
+
+        for arr in (np.array(segm), np.array(segm, copy=True)):
+            assert not np.shares_memory(arr, segm.data)
+            assert_equal(arr, segm.data)
+
+        arr = np.asarray(segm, dtype=float)
+        assert arr.dtype == float
+        assert_equal(arr, segm.data)
+
     def test_copy(self):
         """
         Test copy.
@@ -569,6 +586,24 @@ class TestSegmentationImage:
         assert_allclose(arr, segment.data)
         # Only the label and 0 should appear
         assert set(np.unique(arr)) <= {0, segment.label}
+
+    @pytest.mark.thread_unsafe(reason='rasterio is not thread-safe')
+    def test_segment_array_copy(self):
+        """
+        Test the copy and dtype keywords of Segment.__array__.
+        """
+        segment = self.segm.segments[0]
+        assert np.asarray(segment) is segment.data
+        assert np.shares_memory(np.array(segment, copy=False), segment.data)
+        assert np.shares_memory(np.array(segment, copy=None), segment.data)
+
+        for arr in (np.array(segment), np.array(segment, copy=True)):
+            assert not np.shares_memory(arr, segment.data)
+            assert_equal(arr, segment.data)
+
+        arr = np.asarray(segment, dtype=float)
+        assert arr.dtype == float
+        assert_equal(arr, segment.data)
 
     @pytest.mark.thread_unsafe(reason='rasterio is not thread-safe')
     def test_segment_data(self):

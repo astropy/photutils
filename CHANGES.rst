@@ -412,6 +412,12 @@ Bug Fixes
     ``convolved_data`` inputs, whose masks were ignored. They are now
     combined with the input ``mask``. [#2541]
 
+  - Fixed a NumPy ``DeprecationWarning`` when a ``SegmentationImage``
+    or ``Segment`` object is converted to an array (e.g., with
+    ``np.array`` or by the ``matplotlib`` ``imshow`` function). Their
+    ``__array__`` methods now accept the ``dtype`` and ``copy``
+    keywords. [#2589]
+
 - ``photutils.utils``
 
   - Fixed a bug where ``copy.deepcopy`` of a ``CutoutImage`` could
