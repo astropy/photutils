@@ -6,6 +6,7 @@ Tests for the morans_i module.
 import astropy.units as u
 import numpy as np
 import pytest
+from astropy.nddata import NDData
 from astropy.utils.exceptions import AstropyUserWarning
 from numpy.testing import assert_allclose, assert_equal
 from scipy.ndimage import (binary_dilation, binary_erosion, binary_fill_holes,
@@ -424,15 +425,16 @@ class TestMakeMoransIMap:
         mask = np.ones(noise.shape, dtype=bool)
         assert np.all(np.isnan(make_morans_i_map(noise, mask=mask)))
 
-    def test_inputs(self, noise):
+    @pytest.mark.parametrize('patch_size', [20, 1, 3, -5, 21.0, True, '21'])
+    def test_invalid_patch_size(self, noise, patch_size):
+        match = 'patch_size must be an odd integer'
+        with pytest.raises(ValueError, match=match):
+            make_morans_i_map(noise, patch_size=patch_size)
+
+    def test_invalid_shapes(self, noise):
         match = 'data must be a 2D array'
         with pytest.raises(ValueError, match=match):
             make_morans_i_map(np.ones(10))
-
-        match = 'patch_size must be an odd integer'
-        for patch_size in (20, 1, 3, -5, 21.0, True):
-            with pytest.raises(ValueError, match=match):
-                make_morans_i_map(noise, patch_size=patch_size)
 
         match = 'mask must have the same shape as data'
         with pytest.raises(ValueError, match=match):
@@ -441,6 +443,34 @@ class TestMakeMoransIMap:
         match = 'weights must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             make_morans_i_map(noise, weights=np.ones((3, 3)))
+
+    def test_complex(self, noise):
+        match = 'data must not be complex'
+        with pytest.raises(ValueError, match=match):
+            make_morans_i_map(noise.astype(complex))
+
+        match = 'weights must not be complex'
+        with pytest.raises(ValueError, match=match):
+            make_morans_i_map(noise, weights=np.ones(noise.shape, complex))
+
+    def test_nddata(self, small):
+        """
+        Test that the mask of an NDData input is combined with the
+        input mask.
+        """
+        mask = np.zeros(small.shape, dtype=bool)
+        mask[10:14, 10:14] = True
+        other = np.zeros(small.shape, dtype=bool)
+        other[30:33, 5:9] = True
+
+        assert_equal(make_morans_i_map(NDData(small, unit=u.Jy)),
+                     make_morans_i_map(small))
+        data = NDData(small, mask=mask)
+        expected = make_morans_i_map(small, mask=mask)
+        assert np.all(np.isnan(expected[mask]))
+        assert_equal(make_morans_i_map(data), expected)
+        assert_equal(make_morans_i_map(data, mask=other),
+                     make_morans_i_map(small, mask=mask | other))
 
     def test_masked_array(self, small):
         """
@@ -464,9 +494,16 @@ class TestMakeMoransIMap:
     def test_inputs_unchanged(self, noise):
         data = noise.copy()
         data[3, 3] = np.nan
-        original = data.copy()
-        make_morans_i_map(data)
-        assert_equal(data, original)
+        mask = np.zeros(data.shape, dtype=bool)
+        mask[10:14, 10:14] = True
+        weights = np.abs(noise)
+        weights[20, 20] = np.nan
+        originals = (data.copy(), mask.copy(), weights.copy())
+        make_morans_i_map(data, mask=mask, weights=weights)
+        make_morans_i_mask(data, mask=mask, weights=weights)
+        for array, original in zip((data, mask, weights), originals,
+                                   strict=True):
+            assert_equal(array, original)
 
 
 class TestMakeMoransIMask:
@@ -850,22 +887,39 @@ class TestMakeMoransIMask:
         interior = (slice(65, 335), slice(65, 535))
         assert np.mean(mask[interior] != expected[interior]) < 0.005
 
-    def test_inputs(self, noise):
-        match = 'n_sigma must be a positive number'
-        for n_sigma in (0.0, -1.0, np.nan):
-            with pytest.raises(ValueError, match=match):
-                make_morans_i_mask(noise, n_sigma=n_sigma)
+    def test_nddata(self):
+        data = make_100gaussians_image()
+        bad = np.zeros(data.shape, dtype=bool)
+        bad[:, 250:] = True
+        expected = make_morans_i_mask(data, mask=bad)
+        assert_equal(make_morans_i_mask(NDData(data, mask=bad)), expected)
 
-        match = 'percent must be between 0 and 100'
-        for percent in (-1.0, 0.0, 100.0, 150.0):
-            with pytest.raises(ValueError, match=match):
-                make_morans_i_mask(noise, percent=percent)
+    @pytest.mark.parametrize('n_sigma', [0.0, -1.0, np.nan, np.inf, '3',
+                                         np.array([3.0])])
+    def test_invalid_n_sigma(self, noise, n_sigma):
+        match = 'n_sigma must be a positive finite number'
+        with pytest.raises(ValueError, match=match):
+            make_morans_i_mask(noise, n_sigma=n_sigma)
 
+    @pytest.mark.parametrize('percent', [-1.0, 0.0, 100.0, 150.0, np.nan,
+                                         '30', np.array([30.0])])
+    def test_invalid_percent(self, noise, percent):
+        match = 'percent must be a number between 0 and 100'
+        with pytest.raises(ValueError, match=match):
+            make_morans_i_mask(noise, percent=percent)
+
+    @pytest.mark.parametrize('opening_iterations', [-1, 1.5, True, '2'])
+    def test_invalid_opening_iterations(self, noise, opening_iterations):
         match = 'opening_iterations must be a nonnegative integer'
-        for iterations in (-1, 1.5, True):
-            with pytest.raises(ValueError, match=match):
-                make_morans_i_mask(noise, opening_iterations=iterations)
+        with pytest.raises(ValueError, match=match):
+            make_morans_i_mask(noise, opening_iterations=opening_iterations)
 
+    def test_invalid_patch_size(self, noise):
         match = 'patch_size must be an odd integer'
         with pytest.raises(ValueError, match=match):
             make_morans_i_mask(noise, patch_size=20)
+
+    @pytest.mark.parametrize('n_sigma', [3, np.float32(3.0), np.int64(3)])
+    def test_n_sigma_types(self, noise, n_sigma):
+        assert_equal(make_morans_i_mask(noise, n_sigma=n_sigma),
+                     make_morans_i_mask(noise, n_sigma=3.0))

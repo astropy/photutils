@@ -7,8 +7,10 @@ autocorrelation statistic.
 import math
 import warnings
 from functools import partial
+from numbers import Real
 
 import numpy as np
+from astropy.nddata import NDData
 from astropy.units import Quantity
 from astropy.utils.exceptions import AstropyUserWarning
 from scipy.ndimage import label, uniform_filter1d
@@ -101,14 +103,35 @@ def _sample_valid(array, valid):
     return sample
 
 
-def _as_real_array(array):
+def _as_real_array(array, name):
     """
     Return the input as an array with a real numeric dtype.
 
     Inputs with any other dtype are converted to float64. Real numeric
     dtypes are kept, so that a large image is not copied.
+
+    Parameters
+    ----------
+    array : array_like
+        The input.
+
+    name : str
+        The name of the input for the error message.
+
+    Returns
+    -------
+    result : `~numpy.ndarray`
+        The array.
+
+    Raises
+    ------
+    ValueError
+        If the input is complex.
     """
     array = np.asarray(array)
+    if array.dtype.kind == 'c':
+        msg = f'{name} must not be complex'
+        raise ValueError(msg)
     if array.dtype.kind not in 'biuf':
         array = array.astype(float)
     return array
@@ -225,9 +248,11 @@ def make_morans_i_map(data, *, patch_size=21, mask=None, weights=None):
 
     Parameters
     ----------
-    data : 2D array_like or `~astropy.units.Quantity`
+    data : 2D array_like, `~astropy.units.Quantity`, or \
+            `~astropy.nddata.NDData`
         The 2D image. Nonfinite values (NaN and inf) are excluded. If
-        ``data`` is a `~numpy.ma.MaskedArray`, its mask is combined
+        ``data`` is a `~numpy.ma.MaskedArray` or an
+        `~astropy.nddata.NDData` with a ``mask``, its mask is combined
         with the input ``mask``.
 
     patch_size : int, optional
@@ -314,10 +339,15 @@ def make_morans_i_map(data, *, patch_size=21, mask=None, weights=None):
     >>> print(f'{result[10, 10]:.2f}')
     -0.01
     """
+    if isinstance(data, NDData):
+        if data.mask is not None:
+            data = np.ma.MaskedArray(data.data, mask=data.mask)
+        else:
+            data = data.data
     data, mask = split_masked_array(data, mask)
     if isinstance(data, Quantity):
         data = data.value
-    data = _as_real_array(data)
+    data = _as_real_array(data, 'data')
     if data.ndim != 2:
         msg = 'data must be a 2D array'
         raise ValueError(msg)
@@ -338,7 +368,7 @@ def make_morans_i_map(data, *, patch_size=21, mask=None, weights=None):
 
     if weights is not None:
         weights, weights_mask = split_masked_array(weights, None)
-        weights = _as_real_array(weights)
+        weights = _as_real_array(weights, 'weights')
         if weights.shape != data.shape:
             msg = 'weights must have the same shape as data'
             raise ValueError(msg)
@@ -700,9 +730,11 @@ def make_morans_i_mask(data, *, patch_size=21, n_sigma=3.0, percent=None,
 
     Parameters
     ----------
-    data : 2D array_like or `~astropy.units.Quantity`
+    data : 2D array_like, `~astropy.units.Quantity`, or \
+            `~astropy.nddata.NDData`
         The 2D image. Nonfinite values (NaN and inf) are excluded. If
-        ``data`` is a `~numpy.ma.MaskedArray`, its mask is combined
+        ``data`` is a `~numpy.ma.MaskedArray` or an
+        `~astropy.nddata.NDData` with a ``mask``, its mask is combined
         with the input ``mask``.
 
     patch_size : int, optional
@@ -819,11 +851,12 @@ def make_morans_i_mask(data, *, patch_size=21, n_sigma=3.0, percent=None,
     >>> bkg = Background2D(data, (50, 50), mask=source_mask | bad_mask,
     ...                    filter_size=(3, 3), exclude_percentile=50.0)
     """
-    if not n_sigma > 0:
-        msg = 'n_sigma must be a positive number'
+    if not isinstance(n_sigma, Real) or not 0 < n_sigma < math.inf:
+        msg = 'n_sigma must be a positive finite number'
         raise ValueError(msg)
-    if percent is not None and not 0 < percent < 100:
-        msg = 'percent must be between 0 and 100 (exclusive)'
+    if (percent is not None
+            and (not isinstance(percent, Real) or not 0 < percent < 100)):
+        msg = 'percent must be a number between 0 and 100 (exclusive)'
         raise ValueError(msg)
     if (opening_iterations is not None
             and (isinstance(opening_iterations, bool)
