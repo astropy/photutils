@@ -25,6 +25,10 @@ _MIN_PATCH_FRACTION = 0.25
 # The approximate number of pixels sampled to estimate image statistics
 _N_SAMPLES = 1_000_000
 
+# The smallest sample from a regularly spaced grid of pixels that is
+# used to estimate image statistics
+_MIN_SAMPLES = 1000
+
 # Patches whose variance is below this fraction of the sum of their
 # mean squared value and the mean squared value of the image are
 # treated as constant. This rejects the rounding residuals of the patch
@@ -82,10 +86,11 @@ def _sample_valid(array, valid):
     Return a sample of the valid values of a 2D array.
 
     The sample is taken from a regularly spaced grid of pixels, so
-    that a large array is not copied. The grid can miss all of the
-    valid pixels if they are also regularly spaced (e.g., if every
-    other column is masked). The sample is then taken from all of the
-    valid values instead.
+    that a large array is not copied. The grid can miss the valid
+    pixels if they are also regularly spaced (e.g., if every other
+    column is masked) or if there are few of them. If the grid has
+    fewer than ``_MIN_SAMPLES`` valid pixels, the sample is taken from
+    all of the valid values instead.
 
     Parameters
     ----------
@@ -98,12 +103,14 @@ def _sample_valid(array, valid):
     Returns
     -------
     sample : 1D `~numpy.ndarray`
-        About ``_N_SAMPLES`` of the valid values, or all of them if
+        The valid values on the grid, which has about ``_N_SAMPLES``
+        pixels. If there are fewer than ``_MIN_SAMPLES`` of them, about
+        ``_N_SAMPLES`` of all of the valid values, or all of them if
         there are fewer. It is empty only if there are no valid values.
     """
     step = max(1, math.ceil(math.sqrt(array.size / _N_SAMPLES)))
     sample = array[::step, ::step][valid[::step, ::step]]
-    if sample.size == 0 and step > 1:
+    if sample.size < _MIN_SAMPLES and step > 1:
         sample = array[valid]
         sample = sample[::max(1, math.ceil(sample.size / _N_SAMPLES))]
     return sample

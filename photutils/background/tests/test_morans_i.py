@@ -352,6 +352,32 @@ class TestMakeMoransIMap:
         assert_equal(np.isnan(result), np.isnan(expected_masked))
         assert_allclose(result, expected_masked, atol=1e-6)
 
+    def test_sample_nearly_misses_valid_pixels(self, monkeypatch):
+        """
+        Test that the image statistics are not estimated from only a
+        few values.
+
+        The sample is a grid of every fourth pixel along each axis, and
+        only one of those pixels is not masked. The statistics are then
+        estimated from all of the valid pixels instead, so the extreme
+        value is still limited and changes only the statistic of the
+        patches that contain it.
+        """
+        data = make_100gaussians_image() + 1.0e7
+        data[201, 301] = 1.0e30
+        mask = np.zeros(data.shape, dtype=bool)
+        mask[:, ::4] = True
+        mask[0, 0] = False
+        expected = make_morans_i_map(data, mask=mask)
+        far = np.ones(data.shape, dtype=bool)
+        far[189:214, 289:314] = False
+
+        monkeypatch.setattr('photutils.background.morans_i._N_SAMPLES',
+                            10_000)
+        result = make_morans_i_map(data, mask=mask)
+        assert_equal(np.isnan(result), np.isnan(expected))
+        assert_allclose(result[far], expected[far], atol=1e-5)
+
     def test_patch_larger_than_image(self, small):
         data = small[:12, :9]
         result = make_morans_i_map(data, patch_size=21)
