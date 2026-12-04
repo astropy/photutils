@@ -442,12 +442,26 @@ class SegmentationImage:
             raise AttributeError(msg)
         super().__setattr__(name, value)
 
-    def __array__(self):
+    # NumPy calls `obj.__array__(dtype)` positionally with
+    # `np.asarray(obj, dtype=int)`, so dtype must remain a positional
+    # argument.
+    def __array__(self, dtype=None, *, copy=None):
         """
         Array representation of the segmentation array (e.g., for
         matplotlib).
+
+        Parameters
+        ----------
+        dtype : `~numpy.dtype`, optional
+            The data type of the output array. If `None`, then the
+            data type of the segmentation array is used.
+
+        copy : bool, optional
+            If `True`, then a copy of the segmentation array is
+            returned. If `None`, then a copy is returned only if
+            ``dtype`` requires one.
         """
-        return self._data
+        return np.array(self._data, dtype=dtype, copy=copy)
 
     @cached_property
     def segments(self):
@@ -3053,12 +3067,26 @@ class Segment:
             return self.polygon._repr_svg_()
         return None
 
-    def __array__(self):
+    # NumPy calls `obj.__array__(dtype)` positionally with
+    # `np.asarray(obj, dtype=int)`, so dtype must remain a positional
+    # argument.
+    def __array__(self, dtype=None, *, copy=None):
         """
         Array representation of the labeled region (e.g., for
         matplotlib).
+
+        Parameters
+        ----------
+        dtype : `~numpy.dtype`, optional
+            The data type of the output array. If `None`, then the
+            data type of the segment cutout array is used.
+
+        copy : bool, optional
+            If `True`, then a copy of the segment cutout array is
+            returned. If `None`, then a copy is returned only if
+            ``dtype`` requires one.
         """
-        return self.data
+        return np.array(self.data, dtype=dtype, copy=copy)
 
     @cached_property
     def data(self):

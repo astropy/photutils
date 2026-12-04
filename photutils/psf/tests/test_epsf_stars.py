@@ -562,7 +562,8 @@ class TestEPSFStar:
     def test_array_copy_false(self):
         """
         Test that np.array(star, copy=False) works without warnings
-        (NumPy 2 __array__ signature) and that the default is a copy.
+        (NumPy 2 __array__ signature) and that np.array(star) returns
+        a copy.
         """
         data = np.random.default_rng(42).random((5, 5))
         star = EPSFStar(data)
@@ -573,6 +574,27 @@ class TestEPSFStar:
         arr = np.array(star)
         arr[0, 0] = -100.0
         assert star.data[0, 0] != -100.0
+
+    def test_array_copy_keyword(self):
+        """
+        Test that array conversion copies the data only when a copy is
+        requested or required.
+        """
+        data = np.random.default_rng(42).random((5, 5))
+        star = EPSFStar(data)
+
+        assert np.asarray(star) is star.data
+        assert np.shares_memory(np.array(star, copy=None), star.data)
+        assert np.shares_memory(np.array(star, copy=False), star.data)
+        assert not np.shares_memory(np.array(star, copy=True), star.data)
+
+        arr = np.asarray(star, dtype=np.float32)
+        assert arr.dtype == np.float32
+        assert not np.shares_memory(arr, star.data)
+
+        match = 'Unable to avoid copy'
+        with pytest.raises(ValueError, match=match):
+            np.array(star, dtype=np.float32, copy=False)
 
     def test_properties(self):
         """
@@ -2412,6 +2434,7 @@ def test_epsfstars_array_conversion():
     single = np.asarray(stars[0])
     assert single.shape == (5, 5)
     assert_array_equal(single, data1)
+    assert np.shares_memory(single, data1)
 
     stacked = np.asarray(stars)
     assert stacked.shape == (2, 5, 5)
