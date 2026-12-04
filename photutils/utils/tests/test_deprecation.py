@@ -3,7 +3,7 @@
 Tests for the _deprecation module.
 """
 
-import pickle
+import pickle  # nosec B403
 import warnings
 from copy import deepcopy
 from types import FunctionType
@@ -1620,7 +1620,7 @@ class TestDeprecatedDimensionlessArray:
                               match=self.match.format('value')):
                 assert type(array.value) is np.ndarray
 
-        array = pickle.loads(  # noqa: S301
+        array = pickle.loads(  # noqa: S301  # nosec B301
             pickle.dumps(self.array))
         assert_array_equal(array, self.values)
         with pytest.warns(PhotutilsDeprecationWarning, match="'value'"):
