@@ -196,7 +196,10 @@ class EPSFStar:
         # Other threads may add cached properties while the copy runs
         return deepcopy_instance(self, memo)
 
-    def __array__(self, dtype=None, copy=None):
+    # NumPy calls `obj.__array__(dtype)` positionally with
+    # `np.asarray(obj, dtype=int)`, so dtype must remain a positional
+    # argument.
+    def __array__(self, dtype=None, *, copy=None):
         """
         Array representation of the data array (e.g., for
         matplotlib).
@@ -445,7 +448,10 @@ class EPSFStars:
         """
         yield from self._data
 
-    def __array__(self, dtype=None, copy=None):
+    # NumPy calls `obj.__array__(dtype)` positionally with
+    # `np.asarray(obj, dtype=int)`, so dtype must remain a positional
+    # argument.
+    def __array__(self, dtype=None, *, copy=None):
         """
         Array representation of the star cutout data (e.g., for
         matplotlib).
