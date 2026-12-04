@@ -838,7 +838,14 @@ mode.
 
 When ``detection_catalog`` is input, the source centroids and
 morphological/shape properties are taken from the detection
-catalog, while photometry is measured on the input ``data``. For
+catalog, while photometry is measured on the input ``data``. The
+:attr:`~photutils.segmentation.SourceCatalog.gini` coefficient
+describes the distribution of the pixel values, so it is also
+measured on the input ``data``. The
+:attr:`~photutils.segmentation.SourceCatalog.area` is that of the
+detection catalog, while
+:attr:`~photutils.segmentation.SourceCatalog.segment_flux_area` is
+the unmasked area in the input ``data``. For
 circular-aperture and Kron photometry, the aperture centers are based on
 the centroids from the detection catalog. For Kron photometry, the Kron
 apertures are based on the shape properties from the detection catalog.

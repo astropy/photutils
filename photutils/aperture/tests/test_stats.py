@@ -185,6 +185,30 @@ class TestProperties(BaseApertureStatsData):
         apstats = ApertureStats(self.data, self.aperture, sum_method='center')
         assert set(apstats._variance_cutout_center) == {None}
 
+    def test_error_sum_cutout_unavailable(self):
+        """
+        Test that error_sum_cutout, which is a list when ``error`` is
+        input, is a list of `None` when it is not.
+        """
+        apstats = ApertureStats(self.data, self.aperture)
+        value = apstats.error_sum_cutout
+        assert isinstance(value, list)
+        assert value == [None] * len(self.aperture)
+        assert apstats[1:3].error_sum_cutout == [None, None]
+        assert apstats[[2, 0]].error_sum_cutout == [None, None]
+        index = np.arange(len(self.aperture)) < 2
+        assert apstats[index].error_sum_cutout == [None, None]
+        assert apstats[1].error_sum_cutout is None
+
+        # A single aperture position
+        aperture = CircularAperture(self.aperture.positions[0], r=3.0)
+        apstats = ApertureStats(self.data, aperture)
+        assert apstats.error_sum_cutout is None
+
+        apstats = ApertureStats(self.data, self.aperture,
+                                error=self.error)
+        assert isinstance(apstats.error_sum_cutout, list)
+
     def test_tiny_source(self):
         data = np.zeros((21, 21))
         data[5, 5] = 1.0
@@ -2670,22 +2694,74 @@ class TestSourceCatalogAgreement:
         Test a fully masked source.
 
         The shape properties are NaN and the undefined-shape flag is
-        set in both classes. The zeroth central moment equals the zeroth
-        raw moment, which is zero. The other central moments are NaN
-        because the centroid is undefined.
+        set in both classes. The raw and central moments are NaN in
+        both classes, like the other measurements of the source.
         """
         data = np.where(self.data < 0, 0.0, self.data)
         for stats, cat in self._compare(data, data):
             assert np.all(np.isnan(stats.covariance[0]))
             assert np.all(np.isnan(cat.covariance[0]))
-            assert_equal(stats.moments_central[0], cat.moments_central[0])
-            assert stats.moments_central[0, 0, 0] == 0.0
-            assert np.all(np.isnan(stats.moments_central[0].ravel()[1:]))
+            for name in ('moments', 'moments_central'):
+                assert np.all(np.isnan(getattr(stats, name)[0]))
+                assert np.all(np.isnan(getattr(cat, name)[0]))
+                assert np.all(np.isfinite(getattr(stats, name)[1:]))
+                assert np.all(np.isfinite(getattr(cat, name)[1:]))
 
             assert stats.flags[0] & APERTURE_FLAGS.ALL_MASKED
             assert stats.flags[0] & APERTURE_FLAGS.UNDEFINED_SHAPE
             assert cat.flags[0] & SEGMENTATION_FLAGS.ALL_MASKED
             assert cat.flags[0] & SEGMENTATION_FLAGS.UNDEFINED_SHAPE
+
+
+@pytest.mark.parametrize('name', ['eccentricity', 'elongation',
+                                  'ellipticity'])
+def test_dimensionless_ratio_properties(name):
+    """
+    Test that the dimensionless shape ratios are plain arrays that
+    still answer the Quantity attributes with a deprecation warning.
+    """
+    yy, xx = np.mgrid[0:41, 0:41]
+    data = np.exp(-((xx - 20)**2 / 18.0 + (yy - 20)**2 / 8.0))
+    aperture = CircularAperture([(20, 20), (21, 20)], r=8)
+    stats = ApertureStats(data, aperture)
+
+    value = getattr(stats, name)
+    assert isinstance(value, np.ndarray)
+    assert not isinstance(value, u.Quantity)
+    assert value.shape == (2,)
+    semimajor = stats.semimajor_axis.value
+    semiminor = stats.semiminor_axis.value
+    expected = {'eccentricity': np.sqrt(1 - (semiminor / semimajor)**2),
+                'elongation': semimajor / semiminor,
+                'ellipticity': 1 - semiminor / semimajor}[name]
+    assert np.all(np.isfinite(value))
+    assert_allclose(value, expected)
+
+    match = f"The '{name}' property is a plain array.*'value'"
+    with pytest.warns(PhotutilsDeprecationWarning, match=match):
+        assert_equal(value.value, np.asarray(value))
+    match = f"The '{name}' property is a plain array.*'to_value'"
+    with pytest.warns(PhotutilsDeprecationWarning, match=match):
+        assert_equal(value.to_value(), np.asarray(value))
+
+    # Arithmetic with a Quantity does not emit the warning
+    assert (stats.semimajor_axis / value).unit == u.pix
+
+    # A scalar object keeps the attributes
+    scalar = getattr(stats[1], name)
+    assert np.ndim(scalar) == 0
+    assert float(scalar) == value[1]
+    match = f"The '{name}' property is a plain array.*'value'"
+    with pytest.warns(PhotutilsDeprecationWarning, match=match):
+        assert scalar.value == value[1]
+
+    # The table column is a dimensionless Quantity until 4.0
+    for obj in (stats, stats[1]):
+        tbl = obj.to_table(columns=['id', name])
+        assert isinstance(tbl[name], u.Quantity)
+        assert tbl[name].unit == u.dimensionless_unscaled
+        assert_equal(tbl[name].value,
+                     np.atleast_1d(np.asarray(getattr(obj, name))))
 
 
 def test_default_columns_deprecated():

@@ -51,7 +51,8 @@ from photutils.segmentation._batch_results import BatchFluxRadiusArgs
 from photutils.segmentation.core import SegmentationImage
 from photutils.segmentation.flags import (SEGMENTATION_FLAGS,
                                           decode_segmentation_flags)
-from photutils.utils._deprecation import (create_empty_deprecated_qtable,
+from photutils.utils._deprecation import (DeprecatedDimensionlessArray,
+                                          create_empty_deprecated_qtable,
                                           deprecated, deprecated_getattr,
                                           deprecated_positional_kwargs,
                                           deprecated_renamed_argument)
@@ -513,7 +514,10 @@ class SourceCatalog:
         the ``mask`` keyword. It does not contribute to the errors of
         the isophotal centroid. To exclude such pixels from these
         properties, include them in the input ``mask`` (e.g.,
-        ``mask=~np.isfinite(data)``). If ``convolved_data`` is a
+        ``mask=~np.isfinite(data)``). A source whose ``data`` values
+        are all nonfinite is completely masked, so these properties
+        are NaN for it, also where its ``convolved_data`` values are
+        finite. If ``convolved_data`` is a
         `~numpy.ma.MaskedArray`, its mask is combined with the input
         ``mask``.
 
@@ -608,10 +612,15 @@ class SourceCatalog:
         the same one input to ``segmentation_image``. If input, then
         the detection catalog source centroids and morphological/shape
         properties will be returned instead of calculating them from
-        the input ``data``. The detection catalog centroids and shape
-        properties will also be used to perform aperture photometry
-        (i.e., circular and Kron). If ``detection_catalog`` is
-        input, then the input ``wcs``, ``aperture_mask_method``, and
+        the input ``data``. The `gini` coefficient is not one of
+        them. It describes the distribution of the pixel values, so
+        it is measured from the input ``data``. The `area` is that
+        of the detection catalog, while `segment_flux_area` is the
+        unmasked area in the input ``data``. The detection catalog
+        centroids and shape properties will also be used to perform
+        aperture photometry (i.e., circular and Kron). If
+        ``detection_catalog`` is input, then the input
+        ``wcs``, ``aperture_mask_method``, and
         ``kron_params`` keywords will be ignored. This keyword affects
         `circular_photometry` (including returned apertures), all Kron
         parameters (Kron radius, flux, flux errors, apertures, and
@@ -1932,6 +1941,13 @@ class SourceCatalog:
         for column in table_columns:
             values = getattr(self, column)
 
+            # The dimensionless shape ratios are Quantity columns
+            # until 4.0. A custom property that is an integer array
+            # made from one (e.g., by argsort) is a plain column.
+            if (isinstance(values, DeprecatedDimensionlessArray)
+                    and values.dtype.kind == 'f'):
+                values = u.Quantity(values)
+
             # Column assignment requires an object with a length
             if self.isscalar:
                 values = (values,)
@@ -2097,7 +2113,7 @@ class SourceCatalog:
         array for a single-source catalog.
         """
         if self._error is None:
-            return self._null_objects
+            return [None] * self.n_labels
         return self._prepare_cutouts(self._error_cutouts, units=True,
                                      masked=False)
 
@@ -2121,7 +2137,7 @@ class SourceCatalog:
         array for a single-source catalog.
         """
         if self._error is None:
-            return self._null_objects
+            return [None] * self.n_labels
         return self._prepare_cutouts(self._error_cutouts, units=False,
                                      masked=True)
 
@@ -2139,7 +2155,7 @@ class SourceCatalog:
         array for a single-source catalog.
         """
         if self._background is None:
-            return self._null_objects
+            return [None] * self.n_labels
         return self._prepare_cutouts(self._background_cutouts, units=True,
                                      masked=False)
 
@@ -2163,7 +2179,7 @@ class SourceCatalog:
         array for a single-source catalog.
         """
         if self._background is None:
-            return self._null_objects
+            return [None] * self.n_labels
         return self._prepare_cutouts(self._background_cutouts, units=False,
                                      masked=True)
 
@@ -2281,12 +2297,10 @@ class SourceCatalog:
 
         # Nonpositive net flux (the zeroth image moment over the
         # source segment). The moment-derived shape properties are
-        # undefined. Fully-masked sources and sources with no positive
-        # (convolved) data values have a zero net flux, so they are also
-        # flagged here. The ``~(m00 > 0)`` form is defensive against
-        # a nonfinite net flux, which cannot currently occur because
-        # the moment cutouts are zero-filled for masked and nonfinite
-        # pixels, but the form would still catch it.
+        # undefined. Sources with no positive (convolved) data values
+        # have a zero net flux, so they are also flagged here. The
+        # ``~(m00 > 0)`` form also flags the fully masked sources, whose
+        # moments are NaN.
         m00 = self._array('moments')[:, 0, 0]
         flags[~(m00 > 0)] |= SEGMENTATION_FLAGS.UNDEFINED_SHAPE
 
@@ -2465,12 +2479,29 @@ class SourceCatalog:
     def moments(self):
         """
         Spatial moments up to 3rd order of the source.
+
+        The moments are NaN for a completely masked source (a
+        source with no unmasked finite ``data`` values). They are
+        zero for a source that is not completely masked but has no
+        positive finite ``convolved_data`` values in the pixels that
+        are not masked by the input ``mask``.
+
+        If ``detection_catalog`` is input, then its moments are
+        returned, so a completely masked source is one that is
+        completely masked in the detection catalog.
         """
         arrays = self._get_batch_arrays()
-        return self._threaded_batch(
+        moments = self._threaded_batch(
             batch_raw_moments, self._batch_bbox_args(),
             convdata=self._get_batch_convdata(), mask=arrays['mask'],
             segm=arrays['segm'])
+        # A completely masked source has no measurement, so its moments
+        # are NaN and not the sums over the pixels that the kernel used.
+        # The sums are zero if no pixels are used, but they can be
+        # nonzero for a source whose data are all nonfinite and whose
+        # convolved data are finite.
+        moments[self._all_masked] = np.nan
+        return moments
 
     @cached_property
     @use_detcat
@@ -2478,16 +2509,29 @@ class SourceCatalog:
         """
         Central moments (translation invariant) of the source up to 3rd
         order.
+
+        The moments are NaN for a completely masked source (a
+        source with no unmasked finite ``data`` values). For a
+        source that is not completely masked but has no positive
+        finite ``convolved_data`` values in the pixels that are not
+        masked by the input ``mask``, the zeroth moment is zero and
+        the other moments are NaN.
+
+        If ``detection_catalog`` is input, then its moments are
+        returned, so a completely masked source is one that is
+        completely masked in the detection catalog.
         """
         arrays = self._get_batch_arrays()
         cutout_centroid = self._array('cutout_centroid')
         per_source = self._batch_bbox_args()
         per_source['xcen'] = np.ascontiguousarray(cutout_centroid[:, 0])
         per_source['ycen'] = np.ascontiguousarray(cutout_centroid[:, 1])
-        return self._threaded_batch(
+        moments = self._threaded_batch(
             batch_central_moments, per_source,
             convdata=self._get_batch_convdata(), mask=arrays['mask'],
             segm=arrays['segm'])
+        moments[self._all_masked] = np.nan
+        return moments
 
     @cached_property
     @use_detcat
@@ -3942,7 +3986,9 @@ class SourceCatalog:
 
         The coordinates are integers. If any source in the catalog is
         completely masked, then the coordinates are returned as floats
-        and are ``np.nan`` for that source.
+        and are ``np.nan`` for that source. The coordinates of a sliced
+        catalog are also floats if the property was computed for such a
+        catalog before it was sliced.
         """
         return self._extreme_value_index(slice(0, 2), origin=False)
 
@@ -3957,7 +4003,9 @@ class SourceCatalog:
 
         The coordinates are integers. If any source in the catalog is
         completely masked, then the coordinates are returned as floats
-        and are ``np.nan`` for that source.
+        and are ``np.nan`` for that source. The coordinates of a sliced
+        catalog are also floats if the property was computed for such a
+        catalog before it was sliced.
         """
         return self._extreme_value_index(slice(2, 4), origin=False)
 
@@ -3972,7 +4020,9 @@ class SourceCatalog:
 
         The coordinates are integers. If any source in the catalog is
         completely masked, then the coordinates are returned as floats
-        and are ``np.nan`` for that source.
+        and are ``np.nan`` for that source. The coordinates of a sliced
+        catalog are also floats if the property was computed for such a
+        catalog before it was sliced.
         """
         return self._extreme_value_index(slice(0, 2), origin=True)
 
@@ -3987,7 +4037,9 @@ class SourceCatalog:
 
         The coordinates are integers. If any source in the catalog is
         completely masked, then the coordinates are returned as floats
-        and are ``np.nan`` for that source.
+        and are ``np.nan`` for that source. The coordinates of a sliced
+        catalog are also floats if the property was computed for such a
+        catalog before it was sliced.
         """
         return self._extreme_value_index(slice(2, 4), origin=True)
 
@@ -3999,6 +4051,12 @@ class SourceCatalog:
 
         If there are multiple occurrences of the minimum value, only the
         first occurrence is returned.
+
+        The coordinates are integers. If any source in the catalog is
+        completely masked, then the coordinates are returned as floats
+        and are ``np.nan`` for that source. The coordinates of a sliced
+        catalog are also floats if this property or `min_value_index`
+        was computed for such a catalog before it was sliced.
         """
         return self._array('min_value_index')[:, 1]
 
@@ -4010,6 +4068,12 @@ class SourceCatalog:
 
         If there are multiple occurrences of the minimum value, only the
         first occurrence is returned.
+
+        The coordinates are integers. If any source in the catalog is
+        completely masked, then the coordinates are returned as floats
+        and are ``np.nan`` for that source. The coordinates of a sliced
+        catalog are also floats if this property or `min_value_index`
+        was computed for such a catalog before it was sliced.
         """
         return self._array('min_value_index')[:, 0]
 
@@ -4021,6 +4085,12 @@ class SourceCatalog:
 
         If there are multiple occurrences of the maximum value, only the
         first occurrence is returned.
+
+        The coordinates are integers. If any source in the catalog is
+        completely masked, then the coordinates are returned as floats
+        and are ``np.nan`` for that source. The coordinates of a sliced
+        catalog are also floats if this property or `max_value_index`
+        was computed for such a catalog before it was sliced.
         """
         return self._array('max_value_index')[:, 1]
 
@@ -4032,6 +4102,12 @@ class SourceCatalog:
 
         If there are multiple occurrences of the maximum value, only the
         first occurrence is returned.
+
+        The coordinates are integers. If any source in the catalog is
+        completely masked, then the coordinates are returned as floats
+        and are ``np.nan`` for that source. The coordinates of a sliced
+        catalog are also floats if this property or `max_value_index`
+        was computed for such a catalog before it was sliced.
         """
         return self._array('max_value_index')[:, 0]
 
@@ -4054,7 +4130,8 @@ class SourceCatalog:
 
         If ``local_bkg_width`` > 0, the local background times the
         number of unmasked pixels is also subtracted. The flux is NaN
-        for a completely masked source.
+        for a completely masked source. The area of the unmasked pixels
+        is `segment_flux_area`.
         """
         values = self._data_values
         source_sum = values.reduce(np.add)
@@ -4101,6 +4178,30 @@ class SourceCatalog:
         if self._data_unit is not None:
             err <<= self._data_unit
         return err
+
+    @cached_property
+    def segment_flux_area(self):
+        """
+        The area of the unmasked pixels that are summed in
+        `segment_flux`, in units of pixels**2.
+
+        This is the number of pixels within the source segment that
+        are not masked in this catalog, either by the input ``mask`` or
+        because their ``data`` values are nonfinite (NaN and inf). The
+        mean surface brightness of the source is ``segment_flux /
+        segment_flux_area``.
+
+        The area is NaN for a completely masked source.
+
+        The area is always measured from the ``data`` and ``mask`` of
+        this catalog, even if a ``detection_catalog`` was input. In
+        that case, `area` is the unmasked area of the source in the
+        detection catalog, which differs where the two catalogs have
+        different masked pixels.
+        """
+        areas = self._data_values.counts.astype(float)
+        areas[self._all_masked] = np.nan
+        return areas << (u.pix**2)
 
     @cached_property
     def background_sum(self):
@@ -4205,10 +4306,11 @@ class SourceCatalog:
         The area is NaN for a completely masked source. If
         ``detection_catalog`` is input, then its area is returned,
         which reflects the mask and ``data`` of the detection catalog.
+        Use `segment_flux_area` for the unmasked area in this catalog
+        (e.g., to compute the mean surface brightness from
+        `segment_flux`).
         """
-        areas = self._data_values.counts.astype(float)
-        areas[self._all_masked] = np.nan
-        return areas << (u.pix**2)
+        return self.segment_flux_area.copy()
 
     @cached_property
     @use_detcat
@@ -4216,6 +4318,10 @@ class SourceCatalog:
         """
         The radius of a circle with the same `area` as the source
         segment.
+
+        If ``detection_catalog`` is input, then its equivalent radius
+        is returned, which reflects the mask and ``data`` of the
+        detection catalog.
         """
         return np.sqrt(self.area / np.pi)
 
@@ -4230,6 +4336,11 @@ class SourceCatalog:
         If any masked pixels make holes within the source segment, then
         the perimeter around the inner hole (e.g., an annulus) will also
         contribute to the total perimeter.
+
+        The perimeter is NaN for a completely masked source. If
+        ``detection_catalog`` is input, then its perimeter is returned,
+        which reflects the mask and ``data`` of the detection
+        catalog.
 
         References
         ----------
@@ -4466,9 +4577,18 @@ class SourceCatalog:
 
         where :math:`a` and :math:`b` are the lengths of the semimajor
         and semiminor axes, respectively.
+
+        .. versionchanged:: 3.2
+           The eccentricity is a plain `~numpy.ndarray`. It was a
+           dimensionless `~astropy.units.Quantity`. The ``value`` and
+           ``unit`` attributes and the ``to`` and ``to_value`` methods
+           of the array are deprecated and will be removed in version
+           4.0.
         """
         semimajor_var, semiminor_var = np.transpose(self.covariance_eigvals)
-        return np.sqrt(1.0 - (semiminor_var / semimajor_var))
+        ratio = np.sqrt(1.0 - (semiminor_var / semimajor_var))
+        return DeprecatedDimensionlessArray(ratio, name='eccentricity',
+                                            since='3.2', until='4.0')
 
     @cached_property
     @use_detcat
@@ -4482,8 +4602,17 @@ class SourceCatalog:
 
         where :math:`a` and :math:`b` are the lengths of the semimajor
         and semiminor axes, respectively.
+
+        .. versionchanged:: 3.2
+           The elongation is a plain `~numpy.ndarray`. It was a
+           dimensionless `~astropy.units.Quantity`. The ``value`` and
+           ``unit`` attributes and the ``to`` and ``to_value`` methods
+           of the array are deprecated and will be removed in version
+           4.0.
         """
-        return self.semimajor_axis / self.semiminor_axis
+        ratio = self.semimajor_axis / self.semiminor_axis
+        return DeprecatedDimensionlessArray(ratio, name='elongation',
+                                            since='3.2', until='4.0')
 
     @cached_property
     @use_detcat
@@ -4498,8 +4627,17 @@ class SourceCatalog:
 
         where :math:`a` and :math:`b` are the lengths of the semimajor
         and semiminor axes, respectively.
+
+        .. versionchanged:: 3.2
+           The ellipticity is a plain `~numpy.ndarray`. It was a
+           dimensionless `~astropy.units.Quantity`. The ``value`` and
+           ``unit`` attributes and the ``to`` and ``to_value`` methods
+           of the array are deprecated and will be removed in version
+           4.0.
         """
-        return 1.0 - (self.semiminor_axis / self.semimajor_axis)
+        ratio = 1.0 - (self.semiminor_axis / self.semimajor_axis)
+        return DeprecatedDimensionlessArray(ratio, name='ellipticity',
+                                            since='3.2', until='4.0')
 
     @cached_property
     @use_detcat
@@ -4600,7 +4738,6 @@ class SourceCatalog:
                    - (1.0 / self.semiminor_axis**2)))
 
     @cached_property
-    @use_detcat
     def gini(self):
         r"""
         The `Gini coefficient
@@ -4627,6 +4764,10 @@ class SourceCatalog:
         from the calculation. If only a single finite pixel remains
         after filtering, the Gini coefficient is 0.0. The Gini
         coefficient is NaN for a completely masked source.
+
+        The Gini coefficient describes the distribution of the pixel
+        values, so it is always measured from the ``data`` and ``mask``
+        of this catalog, even if a ``detection_catalog`` was input.
         """
         return _batch_gini(self._data_values)
 
@@ -4637,7 +4778,7 @@ class SourceCatalog:
         estimate the local background.
         """
         if self.local_bkg_width == 0:
-            return self._null_objects
+            return [None] * self.n_labels
 
         apertures = []
         for bbox_ in self._bbox:
@@ -4755,8 +4896,14 @@ class SourceCatalog:
             A list of `~photutils.aperture.CircularAperture` instances.
             The aperture will be `None` where the source `centroid`
             position is not finite or where the source is completely
-            masked.
+            masked. If a ``detection_catalog`` was input to
+            `SourceCatalog`, the apertures are made by the detection
+            catalog, so that they do not depend on the mask of this
+            catalog.
         """
+        if self._detection_catalog is not None:
+            return self._detection_catalog._make_circular_apertures(radius)
+
         x_centroid = np.atleast_1d(self.x_centroid)
         y_centroid = np.atleast_1d(self.y_centroid)
         radius = np.broadcast_to(radius, len(x_centroid))
@@ -4798,7 +4945,9 @@ class SourceCatalog:
                  list of `~photutils.aperture.CircularAperture`
             The circular aperture for each source. The aperture will be
             `None` where the source `centroid` position is not finite or
-            where the source is completely masked.
+            where the source is completely masked. If a
+            ``detection_catalog`` was input to `SourceCatalog`, then
+            these are the conditions of the detection catalog.
         """
         return self._make_scalar(self._make_circular_apertures(radius))
 
@@ -4815,7 +4964,9 @@ class SourceCatalog:
 
         An aperture will not be plotted for sources where the source
         `centroid` position is not finite or where the source is
-        completely masked.
+        completely masked. If a ``detection_catalog`` was input to
+        `SourceCatalog`, then these are the conditions of the detection
+        catalog.
 
         Parameters
         ----------
@@ -4883,10 +5034,10 @@ class SourceCatalog:
         flux, flux_err : float, `~numpy.ndarray`, or \
                          `~astropy.units.Quantity`
             The aperture fluxes and flux errors, in the units of the
-            input ``data``. NaN will be returned where the aperture is
-            `None` (e.g., where the source `centroid` position is not
-            finite or the source is completely masked). If ``error``
-            was not input, then the flux errors are NaN.
+            input ``data``. NaN will be returned where the source
+            `centroid` position is not finite or where the source is
+            completely masked in this catalog. If ``error`` was not
+            input, then the flux errors are NaN.
         """
         if radius <= 0:
             msg = 'radius must be > 0'
@@ -5191,7 +5342,14 @@ class SourceCatalog:
     def _make_kron_apertures(self, kron_params):
         """
         Make Kron apertures for each source, always returned as a list.
+
+        If a ``detection_catalog`` was input to `SourceCatalog`, the
+        apertures are made by the detection catalog, so that they do
+        not depend on the mask of this catalog.
         """
+        if self._detection_catalog is not None:
+            return self._detection_catalog._make_kron_apertures(kron_params)
+
         # NOTE: if kron_radius = NaN, scale = NaN and kron_aperture = None
         kron_radius = self._calc_kron_radius(kron_params)
         scale = kron_radius.value * kron_params[0]
@@ -5267,7 +5425,9 @@ class SourceCatalog:
             `~photutils.aperture.CircularAperture`, or `None`. The
             aperture will be `None` where the source `centroid`
             position, elliptical shape parameters, or `kron_radius` are
-            not finite or where the source is completely masked.
+            not finite or where the source is completely masked. If a
+            ``detection_catalog`` was input to `SourceCatalog`, then
+            these are the conditions of the detection catalog.
         """
         if kron_params is None:
             return self.kron_aperture
@@ -5288,7 +5448,8 @@ class SourceCatalog:
         An aperture will not be plotted for sources where the source
         `centroid` position, elliptical shape parameters, or
         `kron_radius` are not finite or where the source is completely
-        masked.
+        masked. If a ``detection_catalog`` was input to `SourceCatalog`,
+        then these are the conditions of the detection catalog.
 
         Note that changing ``kron_params`` from the values
         input into `SourceCatalog` does not change the Kron
@@ -5998,7 +6159,9 @@ class SourceCatalog:
                   or list of `~photutils.utils.CutoutImage`
             The `~photutils.utils.CutoutImage` for each source. The
             cutout will be `None` where the source `centroid` position
-            is not finite or where the source is completely masked.
+            is not finite or where the source is completely masked. If
+            a ``detection_catalog`` was input to `SourceCatalog`, then
+            these are the conditions of the detection catalog.
         """
         if array is None:
             array = self._data
@@ -6010,12 +6173,17 @@ class SourceCatalog:
             msg = "mode must be 'partial' or 'trim'"
             raise ValueError(msg)
 
-        cutouts = []
-        for (xcen, ycen, all_masked) in zip(np.atleast_1d(self.x_centroid),
-                                            np.atleast_1d(self.y_centroid),
-                                            self._all_masked, strict=True):
+        # The centroids are those of the detection catalog, if input, so
+        # its mask defines the completely masked sources
+        detcat = self._detection_catalog
+        all_masked = (self if detcat is None else detcat)._all_masked
 
-            if all_masked or np.any(~np.isfinite((xcen, ycen))):
+        cutouts = []
+        for (xcen, ycen, all_masked_) in zip(np.atleast_1d(self.x_centroid),
+                                             np.atleast_1d(self.y_centroid),
+                                             all_masked, strict=True):
+
+            if all_masked_ or np.any(~np.isfinite((xcen, ycen))):
                 cutouts.append(None)
                 continue
 

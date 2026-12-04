@@ -45,7 +45,8 @@ from photutils.aperture.core import (PixelAperture, _aperture_metadata,
 from photutils.aperture.flags import (APERTURE_FLAGS, _counts_to_flag_bits,
                                       decode_aperture_flags)
 from photutils.morphology import gini as gini_func
-from photutils.utils._deprecation import (create_empty_deprecated_qtable,
+from photutils.utils._deprecation import (DeprecatedDimensionlessArray,
+                                          create_empty_deprecated_qtable,
                                           deprecated, deprecated_getattr,
                                           deprecated_positional_kwargs)
 from photutils.utils._misc import (_get_meta, deepcopy_instance,
@@ -953,6 +954,11 @@ class ApertureStats:
 
         for column in table_columns:
             values = getattr(self, column)
+
+            # The dimensionless shape ratios are Quantity columns
+            # until 4.0
+            if isinstance(values, DeprecatedDimensionlessArray):
+                values = u.Quantity(values)
 
             # Column assignment requires an object with a length
             if self.isscalar:
@@ -2289,11 +2295,11 @@ class ApertureStats:
         for each position is returned. If the aperture does not overlap
         the data, the cutout is a one-element array containing NaN.
 
-        `None` if ``error`` is not input (an array of `None` values for
+        `None` if ``error`` is not input (a list of `None` values for
         more than one aperture position).
         """
         if self._error is None:
-            return self._null_object
+            return [None] * self.n_positions
         return [np.sqrt(var) for var in self._variance_cutout]
 
     @cached_property
@@ -2474,8 +2480,8 @@ class ApertureStats:
         can still have second-order moments that are not positive
         semidefinite (e.g., from negative pixel values), which
         do not describe a shape. Its covariance-derived shape
-        properties are NaN. A fully masked source has a zero net
-        flux, so it is also flagged, which matches the equivalent
+        properties are NaN. A fully masked source is also flagged,
+        which matches the equivalent
         `~photutils.segmentation.SourceCatalog` flag. Sources with no
         overlap and fully sigma-clipped sources are not flagged here.
         They are already reported by the overlap and clipping bits.
@@ -2673,20 +2679,20 @@ class ApertureStats:
         where element ``[i, j]`` is the sum of ``y**i * x**j`` times
         the pixel values. The coordinates are relative to the origin
         of the cutout (see `cutout_centroid`). The moments are NaN if
-        the aperture does not overlap the data.
+        no unmasked pixels remain in the aperture (e.g., if the
+        aperture does not overlap the data or if all of its pixels are
+        masked).
         """
-        meta = self._center_gather_meta
-        if meta is not None:
-            overlap = meta[1]
+        if self._center_gather_meta is not None:
             mom = self._block_result('moments').copy()
-            # No-overlap sources have NaN moments (the mask-based path
-            # uses an all-NaN cutout). All-masked overlapping sources
-            # have zero moments (an all-zero cutout).
-            mom[~overlap] = np.nan
-            return mom
+        else:
+            mom = np.array([image_moments(arr, order=3)
+                            for arr in self._moment_data_cutout])
 
-        return np.array([image_moments(arr, order=3)
-                         for arr in self._moment_data_cutout])
+        # A source with no unmasked pixels has no measurement, so its
+        # moments are NaN and not the zero sums over no pixels
+        mom[np.isnan(self._center_n_pixels)] = np.nan
+        return mom
 
     @cached_property
     def moments_central(self):
@@ -2698,29 +2704,25 @@ class ApertureStats:
         where element ``[i, j]`` is the sum of
         ``(y - yc)**i * (x - xc)**j`` times the pixel values and
         ``(xc, yc)`` is the centroid (see `cutout_centroid`). The
-        moments are NaN if the aperture does not overlap the data. If
-        no unmasked pixels remain, the moments are NaN except for the
-        ``[0, 0]`` element, which is zero.
+        moments are NaN if no unmasked pixels remain in the aperture
+        (e.g., if the aperture does not overlap the data or if all of
+        its pixels are masked). If the unmasked pixels have a zero
+        net flux, the centroid is undefined, so the zeroth moment is
+        zero and the other moments are NaN.
         """
-        meta = self._center_gather_meta
-        if meta is not None:
+        if self._center_gather_meta is not None:
             mom = self._block_result('moments_central').copy()
-            # Empty sources (no overlap or fully masked) have a NaN
-            # centroid, so their central moments are NaN (matching the
-            # mask-based path). The zeroth central moment does not
-            # depend on the centroid, so it equals the zeroth raw
-            # moment (zero for a fully masked source).
-            empty = meta[0] == 0
-            mom[empty] = np.nan
-            mom[empty, 0, 0] = self._array('moments')[empty, 0, 0]
-            return mom
+        else:
+            cutout_centroid = self._array('cutout_centroid')
+            mom = np.array([image_moments(arr, center=(xcen_, ycen_),
+                                          order=3)
+                            for arr, xcen_, ycen_ in
+                            zip(self._moment_data_cutout,
+                                cutout_centroid[:, 0],
+                                cutout_centroid[:, 1], strict=True)])
 
-        cutout_centroid = self._array('cutout_centroid')
-
-        return np.array([image_moments(arr, center=(xcen_, ycen_), order=3)
-                         for arr, xcen_, ycen_ in
-                         zip(self._moment_data_cutout, cutout_centroid[:, 0],
-                             cutout_centroid[:, 1], strict=True)])
+        mom[np.isnan(self._center_n_pixels)] = np.nan
+        return mom
 
     @cached_property
     def cutout_centroid(self):
@@ -3409,9 +3411,18 @@ class ApertureStats:
 
         where :math:`a` and :math:`b` are the lengths of the semimajor
         and semiminor axes, respectively.
+
+        .. versionchanged:: 3.2
+           The eccentricity is a plain `~numpy.ndarray`. It was a
+           dimensionless `~astropy.units.Quantity`. The ``value`` and
+           ``unit`` attributes and the ``to`` and ``to_value`` methods
+           of the array are deprecated and will be removed in version
+           4.0.
         """
         semimajor_var, semiminor_var = np.transpose(self.covariance_eigvals)
-        return np.sqrt(1.0 - (semiminor_var / semimajor_var))
+        ratio = np.sqrt(1.0 - (semiminor_var / semimajor_var))
+        return DeprecatedDimensionlessArray(ratio, name='eccentricity',
+                                            since='3.2', until='4.0')
 
     @cached_property
     def elongation(self):
@@ -3424,8 +3435,17 @@ class ApertureStats:
 
         where :math:`a` and :math:`b` are the lengths of the semimajor
         and semiminor axes, respectively.
+
+        .. versionchanged:: 3.2
+           The elongation is a plain `~numpy.ndarray`. It was a
+           dimensionless `~astropy.units.Quantity`. The ``value`` and
+           ``unit`` attributes and the ``to`` and ``to_value`` methods
+           of the array are deprecated and will be removed in version
+           4.0.
         """
-        return self.semimajor_axis / self.semiminor_axis
+        ratio = self.semimajor_axis / self.semiminor_axis
+        return DeprecatedDimensionlessArray(ratio, name='elongation',
+                                            since='3.2', until='4.0')
 
     @cached_property
     def ellipticity(self):
@@ -3441,8 +3461,17 @@ class ApertureStats:
 
         where :math:`a` and :math:`b` are the lengths of the semimajor
         and semiminor axes, respectively.
+
+        .. versionchanged:: 3.2
+           The ellipticity is a plain `~numpy.ndarray`. It was a
+           dimensionless `~astropy.units.Quantity`. The ``value`` and
+           ``unit`` attributes and the ``to`` and ``to_value`` methods
+           of the array are deprecated and will be removed in version
+           4.0.
         """
-        return 1.0 - (self.semiminor_axis / self.semimajor_axis)
+        ratio = 1.0 - (self.semiminor_axis / self.semimajor_axis)
+        return DeprecatedDimensionlessArray(ratio, name='ellipticity',
+                                            since='3.2', until='4.0')
 
     @cached_property
     def covariance_xx(self):

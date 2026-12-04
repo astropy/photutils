@@ -304,6 +304,109 @@ class TestSourceCatalog:
         assert obj.local_background_aperture is None
         assert obj.local_background == 0.0
 
+    @pytest.mark.parametrize('name', ['eccentricity', 'elongation',
+                                      'ellipticity'])
+    def test_dimensionless_ratio_properties(self, name):
+        """
+        Test that the dimensionless shape ratios are plain arrays that
+        still answer the Quantity attributes with a deprecation
+        warning.
+        """
+        cat = self.cat
+        value = getattr(cat, name)
+        assert isinstance(value, np.ndarray)
+        assert not isinstance(value, u.Quantity)
+        assert value.shape == (len(cat),)
+        semimajor = cat.semimajor_axis.value
+        semiminor = cat.semiminor_axis.value
+        expected = {'eccentricity': np.sqrt(1 - (semiminor / semimajor)**2),
+                    'elongation': semimajor / semiminor,
+                    'ellipticity': 1 - semiminor / semimajor}[name]
+        assert np.any(np.isfinite(value))
+        assert_allclose(value, expected)
+
+        match = f"The '{name}' property is a plain array.*'value'"
+        with pytest.warns(PhotutilsDeprecationWarning, match=match):
+            assert_equal(value.value, np.asarray(value))
+        match = f"The '{name}' property is a plain array.*'to_value'"
+        with pytest.warns(PhotutilsDeprecationWarning, match=match):
+            assert_equal(value.to_value(), np.asarray(value))
+
+        # Arithmetic with a Quantity does not emit the warning
+        assert (cat.semimajor_axis / value).unit == u.pix
+
+        # A scalar catalog and a sliced catalog keep the attributes
+        scalar = getattr(cat[1], name)
+        assert np.ndim(scalar) == 0
+        assert float(scalar) == value[1]
+        sliced = getattr(cat[1:3], name)
+        assert_equal(np.asarray(sliced), np.asarray(value[1:3]))
+        match = f"The '{name}' property is a plain array.*'value'"
+        for obj in (scalar, sliced):
+            with pytest.warns(PhotutilsDeprecationWarning, match=match):
+                assert np.all(obj.value == np.asarray(obj))
+
+        # The table column is a dimensionless Quantity until 4.0
+        for obj in (cat, cat[1]):
+            tbl = obj.to_table(columns=['label', name])
+            assert isinstance(tbl[name], u.Quantity)
+            assert tbl[name].unit == u.dimensionless_unscaled
+            assert_equal(tbl[name].value,
+                         np.atleast_1d(np.asarray(getattr(obj, name))))
+
+    def test_dimensionless_ratio_custom_properties(self):
+        """
+        Test the table columns of custom properties that are derived
+        from a dimensionless shape ratio.
+
+        A float result is a dimensionless Quantity column until 4.0,
+        as it was when the ratio was a Quantity. A boolean or integer
+        result is a plain column that keeps its dtype.
+        """
+        cat = SourceCatalog(self.data, self.segm)
+        ellipticity = cat.ellipticity
+        cat.add_property('axis_ratio', 1 - ellipticity)
+        cat.add_property('is_round', ellipticity < 0.3)
+        cat.add_property('rank', np.argsort(ellipticity))
+        cat.add_property('rounded', np.round(ellipticity, 2))
+        tbl = cat.to_table(columns=['label', 'axis_ratio', 'is_round',
+                                    'rank', 'rounded'])
+
+        assert isinstance(tbl['axis_ratio'], u.Quantity)
+        assert tbl['axis_ratio'].unit == u.dimensionless_unscaled
+        assert_equal(tbl['axis_ratio'].value, 1 - np.asarray(ellipticity))
+
+        assert not isinstance(tbl['is_round'], u.Quantity)
+        assert tbl['is_round'].dtype == bool
+        assert_equal(tbl['is_round'], np.asarray(ellipticity) < 0.3)
+
+        assert not isinstance(tbl['rank'], u.Quantity)
+        assert tbl['rank'].dtype.kind == 'i'
+        assert_equal(tbl['rank'], np.argsort(np.asarray(ellipticity)))
+
+        assert isinstance(tbl['rounded'], u.Quantity)
+        assert tbl['rounded'].unit == u.dimensionless_unscaled
+        assert_equal(tbl['rounded'].value,
+                     np.round(np.asarray(ellipticity), 2))
+
+    def test_unavailable_list_properties(self):
+        """
+        Test that the properties that are lists when they are available
+        are lists of `None` when they are not.
+        """
+        cat = SourceCatalog(self.data, self.segm)
+        props = ('background_cutout', 'background_cutout_masked',
+                 'error_cutout', 'error_cutout_masked',
+                 'local_background_aperture')
+        for prop in props:
+            assert isinstance(getattr(self.cat, prop), list)
+            value = getattr(cat, prop)
+            assert isinstance(value, list)
+            assert value == [None] * len(cat)
+            assert getattr(cat[1:3], prop) == [None, None]
+            assert getattr(cat[[4, 0, 2]], prop) == [None, None, None]
+            assert getattr(cat[2], prop) is None
+
     def test_slicing(self):
         """
         Test slicing.
@@ -749,6 +852,151 @@ class TestSourceCatalog:
                  ' segmentation_image as the input')
         with pytest.raises(ValueError, match=match):
             SourceCatalog(self.data, self.segm, detection_catalog=cat)
+
+    def test_moments_completely_masked(self):
+        """
+        Test that the raw and central moments of a completely masked
+        source are NaN, like its other measurements.
+        """
+        label = self.segm.labels[1]
+        mask = self.segm.data == label
+        cat = SourceCatalog(self.data, self.segm, error=self.error,
+                            mask=mask)
+        assert cat.flags[1] & SEGMENTATION_FLAGS.ALL_MASKED
+        others = np.arange(len(cat)) != 1
+        for name in ('moments', 'moments_central'):
+            value = getattr(cat, name)
+            assert value.shape == (len(cat), 4, 4)
+            assert np.all(np.isnan(value[1]))
+            assert np.all(np.isfinite(value[others]))
+            scalar = getattr(cat[1], name)
+            assert scalar.shape == (4, 4)
+            assert np.all(np.isnan(scalar))
+
+        # The properties derived from the moments are unchanged
+        assert np.all(np.isnan(cat.centroid[1]))
+        assert np.all(np.isnan(cat.centroid_err[1]))
+        assert np.all(np.isnan(cat.covariance[1]))
+        assert np.all(np.isfinite(cat.centroid[others]))
+        assert np.all(np.isfinite(cat.centroid_err[others]))
+        flags = cat[1].decode_flags()[label]
+        assert 'all_masked' in flags
+        assert 'undefined_shape' in flags
+
+    def test_moments_nonfinite_data_finite_convolved_data(self):
+        """
+        Test that the moments of a source whose data are all nonfinite
+        are NaN, also where its convolved data are finite.
+
+        The moments are summed over the convolved data, which are
+        finite where a convolution interpolated over the nonfinite
+        data.
+        """
+        data = self.data.copy()
+        data[self.segm.data == self.segm.labels[1]] = np.nan
+        cat = SourceCatalog(data, self.segm, convolved_data=self.data)
+        assert cat.flags[1] & SEGMENTATION_FLAGS.ALL_MASKED
+        others = np.arange(len(cat)) != 1
+        for name in ('moments', 'moments_central', 'centroid'):
+            value = getattr(cat, name)
+            assert np.all(np.isnan(value[1]))
+            assert np.all(np.isfinite(value[others]))
+
+    def test_segment_flux_area(self):
+        """
+        Test that segment_flux_area is the area of the unmasked pixels
+        that are summed in segment_flux.
+        """
+        labels = self.segm.labels
+        mask = self.segm.data == labels[1]
+        ys, xs = np.nonzero(self.segm.data == labels[2])
+        mask[ys[::2], xs[::2]] = True
+        data = self.data.copy()
+        ys, xs = np.nonzero(self.segm.data == labels[3])
+        data[ys[0], xs[0]] = np.nan
+        cat = SourceCatalog(data, self.segm, mask=mask)
+
+        area = cat.segment_flux_area
+        assert isinstance(area, u.Quantity)
+        assert area.unit == u.pix**2
+        assert area.shape == (len(cat),)
+        expected = np.array([
+            np.count_nonzero((self.segm.data == label) & ~mask
+                             & np.isfinite(data))
+            for label in labels], dtype=float)
+        expected[1] = np.nan
+        assert_equal(area.value, expected)
+        assert cat.flags[1] & SEGMENTATION_FLAGS.ALL_MASKED
+        assert np.isnan(cat.segment_flux[1])
+        assert area[2] < cat.segment_area[2]
+        assert area[3] == cat.segment_area[3] - 1 * u.pix**2
+
+        # Without a detection catalog it is the same as area
+        assert_equal(area, cat.area)
+
+        # The mean surface brightness over the unmasked pixels
+        mean = cat.segment_flux / area
+        assert mean.unit == u.pix**-2
+        index = np.nonzero((self.segm.data == labels[2]) & ~mask)
+        assert_allclose(mean[2].value, data[index].mean())
+
+        assert_equal(cat[2].segment_flux_area, area[2])
+        assert_equal(cat[1:4].segment_flux_area, area[1:4])
+        assert 'segment_flux_area' in cat.properties
+        tbl = cat.to_table(columns=['label', 'segment_flux_area'])
+        assert tbl['segment_flux_area'].unit == u.pix**2
+        assert 'segment_flux_area' not in cat.to_table().colnames
+
+    def test_segment_flux_area_detection_catalog(self):
+        """
+        Test that segment_flux_area uses the mask of the catalog when
+        a detection catalog is input, unlike area.
+        """
+        labels = self.segm.labels
+        detcat = SourceCatalog(self.data, self.segm)
+        mask = self.segm.data == labels[1]
+        ys, xs = np.nonzero(self.segm.data == labels[2])
+        mask[ys[::2], xs[::2]] = True
+        cat = SourceCatalog(2 * self.data, self.segm, mask=mask,
+                            detection_catalog=detcat)
+        own = SourceCatalog(2 * self.data, self.segm, mask=mask)
+
+        assert_equal(cat.segment_flux_area, own.segment_flux_area)
+        assert_equal(cat.area, detcat.area)
+        assert np.isnan(cat.segment_flux_area[1])
+        assert cat.segment_flux_area[2] < cat.area[2]
+
+        # The mean surface brightness uses the pixels that were summed
+        mean = cat.segment_flux / cat.segment_flux_area
+        index = np.nonzero((self.segm.data == labels[2]) & ~mask)
+        assert_allclose(mean[2].value, 2 * self.data[index].mean())
+        biased = cat.segment_flux / cat.area
+        assert biased[2] < 0.6 * mean[2]
+
+    def test_detection_catalog_gini(self):
+        """
+        Test that gini is measured on the data and mask of the catalog
+        when a detection catalog is input.
+
+        The Gini coefficient describes the distribution of the pixel
+        values, so it is not a property of the detection image.
+        """
+        detcat = SourceCatalog(self.data, self.segm)
+        data2 = self.data**2
+        labels = self.segm.labels
+        mask = self.segm.data == labels[1]
+        ys, xs = np.nonzero(self.segm.data == labels[2])
+        mask[ys[::2], xs[::2]] = True
+        cat = SourceCatalog(data2, self.segm, mask=mask,
+                            detection_catalog=detcat)
+        own = SourceCatalog(data2, self.segm, mask=mask)
+
+        assert_equal(cat.gini, own.gini)
+        assert np.isnan(cat.gini[1])
+        finite = np.isfinite(cat.gini)
+        assert np.count_nonzero(finite) == len(cat) - 1
+        assert np.all(cat.gini[finite] != detcat.gini[finite])
+        assert_equal(cat[2].gini, own.gini[2])
 
     def test_detection_catalog_segment_flux_localbkg(self):
         """
@@ -1325,6 +1573,97 @@ class TestSourceCatalog:
         assert isinstance(aper, CircularAperture)
         assert aper.r == radius
 
+    def test_make_circular_apertures_detection_catalog_masked(self):
+        """
+        Test that make_circular_apertures returns the apertures of the
+        detection catalog for sources that are completely masked in the
+        catalog.
+
+        The apertures are centered on the centroids of the detection
+        catalog, so the mask of the catalog does not remove them. The
+        circular photometry of such a source is still NaN.
+        """
+        radius = 5.0
+        detcat = SourceCatalog(self.data, self.segm)
+        mask = self.segm.data == self.segm.labels[1]
+        cat = SourceCatalog(self.data, self.segm, mask=mask,
+                            detection_catalog=detcat)
+        assert cat.flags[1] & SEGMENTATION_FLAGS.ALL_MASKED
+        assert not detcat.flags[1] & SEGMENTATION_FLAGS.ALL_MASKED
+
+        apertures = cat.make_circular_apertures(radius)
+        expected = detcat.make_circular_apertures(radius)
+        assert len(apertures) == len(expected)
+        for aperture, aperture_det in zip(apertures, expected, strict=True):
+            assert isinstance(aperture_det, CircularAperture)
+            assert isinstance(aperture, CircularAperture)
+            assert_equal(aperture.positions, aperture_det.positions)
+            assert aperture.r == aperture_det.r
+        assert isinstance(cat[1].make_circular_apertures(radius),
+                          CircularAperture)
+
+        flux, flux_err = cat.circular_photometry(radius)
+        assert np.isnan(flux[1])
+        assert np.isnan(flux_err[1])
+        assert np.all(np.isfinite(np.delete(flux, 1)))
+
+    @pytest.mark.skipif(not HAS_MATPLOTLIB, reason='matplotlib is required')
+    def test_plot_circular_apertures_detection_catalog_masked(self):
+        """
+        Test that plot_circular_apertures plots the apertures of
+        sources that are completely masked in the catalog, but not in
+        the detection catalog.
+        """
+        detcat = SourceCatalog(self.data, self.segm)
+        mask = self.segm.data == self.segm.labels[1]
+        cat = SourceCatalog(self.data, self.segm, mask=mask,
+                            detection_catalog=detcat)
+        patches = cat.plot_circular_apertures(5.0)
+        assert len(patches) == len(cat)
+
+    @pytest.mark.skipif(not HAS_MATPLOTLIB, reason='matplotlib is required')
+    def test_plot_kron_apertures_detection_catalog_masked(self):
+        """
+        Test that plot_kron_apertures plots the apertures of sources
+        that are completely masked in the catalog, but not in the
+        detection catalog, also with input kron_params.
+        """
+        detcat = SourceCatalog(self.data, self.segm)
+        mask = self.segm.data == self.segm.labels[1]
+        cat = SourceCatalog(self.data, self.segm, mask=mask,
+                            detection_catalog=detcat)
+        for kron_params in (None, (2.0, 1.4)):
+            patches = cat.plot_kron_apertures(kron_params=kron_params)
+            assert len(patches) == len(cat)
+
+    def test_detection_catalog_masked_source(self):
+        """
+        Test that a source that is completely masked in the detection
+        catalog has no apertures, cutout, or aperture photometry,
+        also where it is not masked in the catalog.
+        """
+        mask = self.segm.data == self.segm.labels[1]
+        detcat = SourceCatalog(self.data, self.segm, mask=mask)
+        cat = SourceCatalog(self.data, self.segm,
+                            detection_catalog=detcat)
+        assert detcat.flags[1] & SEGMENTATION_FLAGS.ALL_MASKED
+        assert not cat.flags[1] & SEGMENTATION_FLAGS.ALL_MASKED
+
+        results = (cat.make_circular_apertures(5.0),
+                   cat.make_kron_apertures(),
+                   cat.make_kron_apertures(kron_params=(2.0, 1.4)),
+                   cat.make_cutouts((11, 11)))
+        for result in results:
+            assert len(result) == len(cat)
+            assert result[1] is None
+            assert all(item is not None
+                       for item in result[:1] + result[2:])
+
+        flux, _ = cat.circular_photometry(5.0)
+        assert np.isnan(flux[1])
+        assert np.all(np.isfinite(np.delete(flux, 1)))
+        assert np.isnan(cat.kron_flux[1])
+
     def test_make_kron_apertures(self):
         """
         Test make kron apertures.
@@ -1422,6 +1761,36 @@ class TestSourceCatalog:
         # circular radius, are unchanged
         for aperture in cat.kron_aperture:
             assert isinstance(aperture, EllipticalAperture)
+
+    def test_make_kron_apertures_detection_catalog_masked(self):
+        """
+        Test that make_kron_apertures with input kron_params returns
+        the apertures of the detection catalog for sources that are
+        completely masked in the catalog.
+
+        The Kron apertures are defined by the detection catalog, so
+        the mask of the catalog does not remove them.
+        """
+        kron_params = (2.0, 1.4)
+        detcat = SourceCatalog(self.data, self.segm)
+        mask = self.segm.data == self.segm.labels[1]
+        cat = SourceCatalog(self.data, self.segm, mask=mask,
+                            detection_catalog=detcat)
+        assert cat.flags[1] & SEGMENTATION_FLAGS.ALL_MASKED
+        assert not detcat.flags[1] & SEGMENTATION_FLAGS.ALL_MASKED
+
+        for params in (None, kron_params):
+            apertures = cat.make_kron_apertures(kron_params=params)
+            expected = detcat.make_kron_apertures(kron_params=params)
+            assert len(apertures) == len(expected)
+            for aperture, aperture_det in zip(apertures, expected,
+                                              strict=True):
+                assert isinstance(aperture_det, EllipticalAperture)
+                assert isinstance(aperture, EllipticalAperture)
+                assert_equal(aperture.positions, aperture_det.positions)
+                assert aperture.a == aperture_det.a
+                assert aperture.b == aperture_det.b
+                assert aperture.theta == aperture_det.theta
 
     def test_make_kron_apertures_invalid(self):
         """
@@ -1525,6 +1894,33 @@ class TestSourceCatalog:
         for cutout1, cutout2 in zip(cat1.data_cutout_masked,
                                     cat2.data_cutout_masked, strict=True):
             assert_equal(cutout2.mask, cutout1.mask)
+
+    def test_make_cutouts_detection_catalog_masked(self):
+        """
+        Test that make_cutouts returns the cutouts of sources that are
+        completely masked in the catalog, but not in the detection
+        catalog.
+
+        The cutouts are centered on the centroids of the detection
+        catalog, so the mask of the catalog does not remove them.
+        """
+        shape = (11, 11)
+        detcat = SourceCatalog(self.data, self.segm)
+        mask = self.segm.data == self.segm.labels[1]
+        cat = SourceCatalog(self.data, self.segm, mask=mask,
+                            detection_catalog=detcat)
+        assert cat.flags[1] & SEGMENTATION_FLAGS.ALL_MASKED
+
+        for array in (None, np.ones(self.data.shape)):
+            cutouts = cat.make_cutouts(shape, array=array)
+            expected = detcat.make_cutouts(shape, array=array)
+            assert len(cutouts) == len(expected)
+            for cutout, cutout_det in zip(cutouts, expected, strict=True):
+                assert isinstance(cutout_det, CutoutImage)
+                assert isinstance(cutout, CutoutImage)
+                assert cutout.bbox_original == cutout_det.bbox_original
+                assert_equal(cutout.data, cutout_det.data)
+        assert isinstance(cat[1].make_cutouts(shape), CutoutImage)
 
     def test_make_cutouts(self):
         """

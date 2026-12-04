@@ -291,6 +291,23 @@ The cutout model shares the ePSF grid data with the input model, so the
 data are not copied. See :ref:`psf-gridded-cutout` for more details.
 
 
+Segment Flux Area in SourceCatalog
+==================================
+
+`~photutils.segmentation.SourceCatalog` has a new
+`~photutils.segmentation.SourceCatalog.segment_flux_area` property,
+the area of the unmasked pixels that are summed in
+`~photutils.segmentation.SourceCatalog.segment_flux`. It is always
+measured from the mask of the catalog. The
+`~photutils.segmentation.SourceCatalog.area` property is instead the
+area in the ``detection_catalog`` when one is input, so it does not
+match the measured flux where the two catalogs have different masked
+pixels. For a `~photutils.segmentation.SourceCatalog` ``cat``, the mean
+surface brightness of each source is::
+
+    >>> surface_brightness = cat.segment_flux / cat.segment_flux_area
+
+
 Dependency Version Updates
 ==========================
 
@@ -703,11 +720,103 @@ will be removed in version 4.0. They have no effect because
 `~photutils.isophote.EllipseGeometry.find_center` to refine the initial
 center before fitting.
 
+Shape Ratios as Plain Arrays
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The ``eccentricity``, ``elongation``, and ``ellipticity`` properties
+of `~photutils.segmentation.SourceCatalog` and
+`~photutils.aperture.ApertureStats` now return plain arrays. They were
+dimensionless `~astropy.units.Quantity` objects, unlike the other
+dimensionless properties (e.g., ``gini``). Until version 4.0, the
+arrays still provide the ``value`` and ``unit`` attributes and the
+``to`` and ``to_value`` methods of a `~astropy.units.Quantity`, which
+now emit a deprecation warning. Use the arrays directly::
+
+    # Old (deprecated)
+    ellipticity = cat.ellipticity.value
+
+    # New
+    ellipticity = cat.ellipticity
+
+The arrays are not `~astropy.units.Quantity` instances, so an
+``isinstance`` check against `~astropy.units.Quantity` is now `False`.
+Until version 4.0, a single element of these arrays, the value for a
+single-source catalog, and the result of a reduction (e.g.,
+``cat.ellipticity.max()``) are zero-dimensional arrays and not NumPy
+scalars. Use ``float()`` where a Python scalar is required (e.g., for
+an aperture parameter)::
+
+    ellipticity = float(cat.ellipticity[0])
+
+The ``to_table`` columns of these properties remain dimensionless
+`~astropy.units.Quantity` columns until version 4.0, when they will
+become plain columns.
+
 
 .. _whatsnew-3.2-breaking-changes:
 
 Breaking Changes
 ----------------
+
+Moments of Completely Masked Sources
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The ``moments`` and ``moments_central`` properties of
+`~photutils.segmentation.SourceCatalog` and
+`~photutils.aperture.ApertureStats` are now NaN for a source with no
+unmasked pixels (e.g., a completely masked source), like the other
+measurements of such a source. Previously, the raw moments and the
+zeroth central moment were zero, which read as a measured flux of
+zero.
+
+A `~photutils.segmentation.SourceCatalog` source whose ``data``
+values are all nonfinite (NaN or inf) is completely masked, also
+where its ``convolved_data`` values are finite (e.g., where
+:func:`~astropy.convolution.convolve` interpolated over the NaN
+values). Previously, the moments, centroid, and shape properties of
+such a source were measured from its ``convolved_data`` values.
+They are now NaN, and the source has the ``all_masked`` and
+``undefined_shape`` flags. If such a source is in a
+``detection_catalog``, the catalogs that are measured with that
+detection catalog now have a NaN ``circular_photometry`` flux and
+no circular aperture or cutout for the source. Its Kron flux was
+already NaN. A source with at least one finite unmasked ``data``
+value is not affected.
+
+A source that is not completely masked can still have zero
+moments. The raw moments of a
+`~photutils.segmentation.SourceCatalog` source are zero if it has
+no positive ``convolved_data`` values outside the input ``mask``,
+because negative values do not contribute to its moments. If a
+``detection_catalog`` is input, this refers to the
+``convolved_data`` and ``mask`` of the detection catalog. The
+zeroth raw moment of an `~photutils.aperture.ApertureStats`
+aperture is zero if its unmasked pixel values, after the local
+background is subtracted, sum to zero.
+
+Unavailable Cutouts and Apertures as Lists
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The ``error_cutout``, ``error_cutout_masked``, ``background_cutout``,
+``background_cutout_masked``, and ``local_background_aperture``
+properties of `~photutils.segmentation.SourceCatalog` and the
+``error_sum_cutout`` property of `~photutils.aperture.ApertureStats`
+now return a list of `None` values when they are not available (e.g.,
+if ``error`` was not input). Previously, they returned an object
+array of `None` values, although they return a list when they are
+available. Code that relied on array operations for the unavailable
+case (e.g., an elementwise comparison with `None`) needs to be
+updated.
+
+Gini Coefficient With a Detection Catalog
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The `~photutils.segmentation.SourceCatalog.gini` property of
+`~photutils.segmentation.SourceCatalog` is now always measured from
+the ``data`` and ``mask`` of the catalog. Previously, a catalog with a
+``detection_catalog`` returned the Gini coefficient of the detection
+catalog, which was the same value for every image measured with that
+detection catalog.
 
 Source Position Columns in the PSF Tools
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

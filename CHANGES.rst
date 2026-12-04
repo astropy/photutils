@@ -121,6 +121,14 @@ New Features
     returns a model for PSF photometry on a cutout of an image or on
     a detector subarray. [#2567]
 
+- ``photutils.segmentation``
+
+  - Added a ``segment_flux_area`` property to ``SourceCatalog``, the
+    area of the unmasked pixels that are summed in ``segment_flux``.
+    It is always measured from the mask of the catalog, unlike
+    ``area``, which is the area in the ``detection_catalog`` when one
+    is input. [#2591]
+
 Bug Fixes
 ^^^^^^^^^
 
@@ -424,6 +432,23 @@ Bug Fixes
     ``__array__`` methods now accept the ``dtype`` and ``copy``
     keywords. [#2589]
 
+  - Fixed the ``SourceCatalog`` ``make_circular_apertures``,
+    ``plot_circular_apertures``, and ``make_cutouts`` methods when a
+    ``detection_catalog`` is input. No aperture or cutout was made for
+    a source that is completely masked in the catalog, even if it is
+    not masked in the detection catalog. [#2591]
+
+  - Fixed the ``SourceCatalog`` ``make_kron_apertures`` and
+    ``plot_kron_apertures`` methods when both ``kron_params`` and
+    a ``detection_catalog`` are input. No aperture was made for a
+    source that is completely masked in the catalog, even if it is
+    not masked in the detection catalog. [#2591]
+
+  - Fixed the ``SourceCatalog`` ``gini`` property when a
+    ``detection_catalog`` is input. The Gini coefficient of the
+    detection catalog was returned. It is now measured from the
+    ``data`` and ``mask`` of the catalog. [#2591]
+
 - ``photutils.utils``
 
   - Fixed a bug where ``copy.deepcopy`` of a ``CutoutImage`` could
@@ -444,6 +469,27 @@ Bug Fixes
 
 API Changes
 ^^^^^^^^^^^
+
+- ``photutils.aperture``
+
+  - The ``ApertureStats`` ``eccentricity``, ``elongation``, and
+    ``ellipticity`` properties now return plain arrays instead of
+    dimensionless ``Quantity`` objects. Until version 4.0, the arrays
+    still provide the ``value`` and ``unit`` attributes and the ``to``
+    and ``to_value`` methods of a ``Quantity``, which now emit a
+    deprecation warning. The ``to_table`` columns of these properties
+    remain dimensionless ``Quantity`` columns until version 4.0.
+    [#2591]
+
+  - The ``ApertureStats`` ``moments`` and ``moments_central``
+    properties are now NaN for an aperture with no unmasked pixels
+    (e.g., a completely masked aperture). Previously, the raw moments
+    and the zeroth central moment were zero. [#2591]
+
+  - The ``ApertureStats`` ``error_sum_cutout`` property now returns a
+    list of ``None`` values when ``error`` is not input. Previously,
+    it returned an object array of ``None`` values, although it
+    returns a list when ``error`` is input. [#2591]
 
 - ``photutils.asdf``
 
@@ -773,6 +819,36 @@ API Changes
     columns before the ``_cen`` and ``_pos`` columns. A name with an
     underscore (e.g., ``x_centroid``) is now always used before the
     name without it (e.g., ``xcentroid``). [#2566]
+
+- ``photutils.segmentation``
+
+  - The ``SourceCatalog`` ``eccentricity``, ``elongation``, and
+    ``ellipticity`` properties now return plain arrays instead of
+    dimensionless ``Quantity`` objects. Until version 4.0, the arrays
+    still provide the ``value`` and ``unit`` attributes and the ``to``
+    and ``to_value`` methods of a ``Quantity``, which now emit a
+    deprecation warning. The ``to_table`` columns of these properties
+    remain dimensionless ``Quantity`` columns until version 4.0.
+    [#2591]
+
+  - The ``SourceCatalog`` ``moments`` and ``moments_central``
+    properties are now NaN for a completely masked source. Previously,
+    the raw moments and the zeroth central moment were zero. A
+    source whose ``data`` values are all nonfinite is completely
+    masked, so its moments, centroid, and shape properties are now
+    NaN, also where its ``convolved_data`` values are finite.
+    Previously, they were measured from the ``convolved_data``
+    values. If such a source is in a ``detection_catalog``, the
+    catalogs measured with it now have a NaN ``circular_photometry``
+    flux and no circular aperture or cutout for the source. [#2591]
+
+  - The ``SourceCatalog`` ``error_cutout``, ``error_cutout_masked``,
+    ``background_cutout``, ``background_cutout_masked``, and
+    ``local_background_aperture`` properties now return a list of
+    ``None`` values when they are not available (e.g., if ``error``
+    was not input). Previously, they returned an object array of
+    ``None`` values, although they return a list when they are
+    available. [#2591]
 
 - ``photutils.utils``
 

@@ -142,9 +142,8 @@ class _SegmentationFlags(FlagRegistry):
                                   'not positive semidefinite, in '
                                   'which case the covariance-derived '
                                   'shape properties are NaN. '
-                                  'Fully masked sources '
-                                  'have a zero net flux, so they are '
-                                  'also flagged.'),
+                                  'Fully masked sources are also '
+                                  'flagged.'),
         ),
         FlagDefinition(
             bit_value=512,

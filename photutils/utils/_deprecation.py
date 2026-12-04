@@ -16,10 +16,13 @@ must use the new column names when calling such functions.
 """
 
 import inspect
+import sys
 import warnings
 from copy import deepcopy
 from functools import wraps
 
+import astropy.units as u
+import numpy as np
 from astropy.table import QTable, Table
 from astropy.utils.decorators import deprecated as astropy_deprecated
 from astropy.utils.decorators import (
@@ -340,6 +343,261 @@ def warn_deprecated_attribute(name, new_name, *, since=None, until=None,
                 f'{remove_str}.')
     warnings.warn(warn_msg, PhotutilsDeprecationWarning,
                   stacklevel=stacklevel + 1)
+
+
+class DeprecatedDimensionlessArray(np.ndarray):
+    # numpydoc ignore: PR02
+    """
+    A plain array that still answers the attributes of a dimensionless
+    `~astropy.units.Quantity`, with a deprecation warning.
+
+    This is the transitional return type of a property that changes
+    from a dimensionless `~astropy.units.Quantity` to a plain
+    `~numpy.ndarray`. The array behaves as a plain array, and it is not
+    a `~astropy.units.Quantity`. The ``value`` and ``unit`` attributes
+    and the ``to`` and ``to_value`` methods still work, and each emits
+    a `~photutils.utils.exceptions.PhotutilsDeprecationWarning`.
+    Slices, copies, single elements, and the float results of
+    arithmetic and rounding keep these attributes. The result of a
+    NumPy ufunc that is not a float (e.g., a comparison) is a plain
+    `~numpy.ndarray`.
+
+    Astropy looks up the ``unit``, ``value``, ``to``, and ``to_value``
+    attributes of the arrays that it is given (e.g., when an array
+    is multiplied by or concatenated with a
+    `~astropy.units.Quantity`). Those lookups raise an `AttributeError`
+    without a warning, so astropy treats the array as a plain array.
+    The NumPy functions defer to the other array types that override
+    them, so a `~astropy.units.Quantity` input keeps its unit.
+
+    Only astropy is treated this way. Any other code that looks up
+    these attributes (e.g., to test whether an array has a unit) finds
+    a dimensionless unit, as it did for the
+    `~astropy.units.Quantity`, and emits the warning.
+
+    Parameters
+    ----------
+    array : array_like
+        The dimensionless values.
+
+    name : str
+        The name of the property, used in the warning message.
+
+    since : str
+        The version in which the Quantity attributes were deprecated.
+
+    until : str
+        The version in which the Quantity attributes will be removed.
+    """
+
+    def __new__(cls, array, *, name, since, until):
+        obj = np.asarray(array).view(cls)
+        obj._deprecation = (name, since, until)
+        return obj
+
+    def __array_finalize__(self, obj):
+        self._deprecation = getattr(obj, '_deprecation', None)
+
+    def __array_wrap__(self, array, context=None, return_scalar=False):
+        if array.dtype.kind != 'f':
+            # Only a float result keeps the deprecated attributes. A
+            # comparison of a Quantity is a plain boolean array.
+            array = array.view(np.ndarray)
+            return array[()] if return_scalar else array
+        return super().__array_wrap__(array, context, return_scalar)
+
+    def __array_function__(self, func, types, args, kwargs):
+        # Defer to the other array types that override the NumPy
+        # functions (e.g., Quantity). The default implementation calls
+        # the function for every ndarray subclass, which drops the unit
+        # of a Quantity.
+        default = np.ndarray.__array_function__
+        for type_ in types:
+            if (not issubclass(type_, DeprecatedDimensionlessArray)
+                    and type_.__array_function__ is not default):
+                return NotImplemented
+        return super().__array_function__(func, types, args, kwargs)
+
+    def __getitem__(self, item):
+        result = super().__getitem__(item)
+        if not isinstance(result, np.ndarray):
+            # A single element keeps the deprecated attributes, as the
+            # element of a Quantity does
+            result = np.asarray(result).view(type(self))
+            result._deprecation = self._deprecation
+        return result
+
+    def __hash__(self):
+        # A single element is hashable, as the element of a Quantity
+        # and a NumPy scalar are
+        if self.ndim != 0:
+            msg = f'unhashable type: {type(self).__name__!r}'
+            raise TypeError(msg)
+        value = self.item()
+        if self.dtype.kind in 'fc' and np.isnan(value):
+            # A NaN is hashed by the identity of its object, and the
+            # value here is a temporary object
+            return object.__hash__(self)
+        return hash(value)
+
+    def __round__(self, ndigits=None):
+        # A single element can be rounded, as the element of a
+        # Quantity and a NumPy scalar can
+        if self.ndim != 0:
+            msg = (f"type {type(self).__name__} doesn't define "
+                   '__round__ method')
+            raise TypeError(msg)
+        if ndigits is None:
+            return round(self.item())
+        return self.round(ndigits)
+
+    def round(self, decimals=0, out=None):
+        """
+        Return the array with each element rounded to the given number
+        of decimals.
+
+        Parameters
+        ----------
+        decimals : int, optional
+            The number of decimals.
+
+        out : `~numpy.ndarray`, optional
+            The array in which to place the result.
+
+        Returns
+        -------
+        result : `~numpy.ndarray`
+            The rounded array, which keeps the deprecated attributes
+            unless ``out`` is input.
+        """
+        result = super().round(decimals, out)
+        if out is None and not isinstance(result, type(self)):
+            # NumPy returns a plain array for a nonzero number of
+            # decimals
+            result = np.asarray(result).view(type(self))
+            result._deprecation = self._deprecation
+        return result
+
+    @staticmethod
+    def _hide_from_astropy(attr):
+        """
+        Raise an `AttributeError` if the attribute of the array is
+        looked up by astropy.
+
+        Parameters
+        ----------
+        attr : str
+            The name of the attribute.
+        """
+        # Frame 0 is this function and frame 1 is the property
+        module = sys._getframe(2).f_globals.get('__name__', '')
+        if module == 'astropy' or module.startswith('astropy.'):
+            raise AttributeError(attr)
+
+    def _warn(self, attr):
+        """
+        Emit the deprecation warning for a Quantity attribute.
+
+        Parameters
+        ----------
+        attr : str
+            The name of the attribute.
+        """
+        if self._deprecation is None:
+            # The property name is not kept by an unpickled array
+            prefix = 'This property is a plain array'
+            suffix = 'is deprecated'
+        else:
+            name, since, until = self._deprecation
+            prefix = f'The {name!r} property is a plain array'
+            suffix = (f'was deprecated in version {since} and will be '
+                      f'removed in version {until}')
+        msg = (f'{prefix}, not a dimensionless Quantity. The {attr!r} '
+               f'attribute of the array {suffix}. Use the array directly.')
+        # The stack level points to the caller of the property or method
+        warnings.warn(msg, PhotutilsDeprecationWarning, stacklevel=3)
+
+    @property
+    def value(self):
+        """
+        The values as a plain array (deprecated).
+        """
+        self._hide_from_astropy('value')
+        self._warn('value')
+        return self.view(np.ndarray)[()]
+
+    @property
+    def unit(self):
+        """
+        The dimensionless unit (deprecated).
+        """
+        self._hide_from_astropy('unit')
+        self._warn('unit')
+        return u.dimensionless_unscaled
+
+    @property
+    def to_value(self):
+        """
+        The method that returns the values in a dimensionless unit
+        (deprecated).
+        """
+        self._hide_from_astropy('to_value')
+        return self._to_value
+
+    @property
+    def to(self):
+        """
+        The method that returns a Quantity in a dimensionless unit
+        (deprecated).
+        """
+        self._hide_from_astropy('to')
+        return self._to
+
+    def _to_value(self, *args, **kwargs):
+        """
+        Return the values in the given dimensionless unit.
+
+        Parameters
+        ----------
+        *args : tuple
+            The positional arguments of the ``to_value`` method of
+            `~astropy.units.Quantity`.
+
+        **kwargs : dict, optional
+            The keyword arguments of the ``to_value`` method of
+            `~astropy.units.Quantity`.
+
+        Returns
+        -------
+        result : `~numpy.ndarray`
+            The values.
+        """
+        self._warn('to_value')
+        quantity = u.Quantity(self.view(np.ndarray), copy=False)
+        return quantity.to_value(*args, **kwargs)
+
+    def _to(self, *args, **kwargs):
+        """
+        Return a Quantity in the given dimensionless unit.
+
+        Parameters
+        ----------
+        *args : tuple
+            The positional arguments of the ``to`` method of
+            `~astropy.units.Quantity`.
+
+        **kwargs : dict, optional
+            The keyword arguments of the ``to`` method of
+            `~astropy.units.Quantity`.
+
+        Returns
+        -------
+        result : `~astropy.units.Quantity`
+            The quantity.
+        """
+        self._warn('to')
+        quantity = u.Quantity(self.view(np.ndarray), copy=False)
+        return quantity.to(*args, **kwargs)
 
 
 def deprecated_attribute(name, new_name, since, *, until=None):

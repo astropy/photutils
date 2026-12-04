@@ -14,6 +14,9 @@ from photutils.segmentation._batch_catalog import batch_minmax_index
 from photutils.segmentation.tests._batch_scene import (make_batch_scene,
                                                        make_catalog)
 
+INDEX_NAMES = ('cutout_min_value_index', 'cutout_max_value_index',
+               'min_value_index', 'max_value_index')
+
 
 def _reference_cutout_index(cat, argfunc):
     """
@@ -127,6 +130,37 @@ def test_ties_and_all_masked():
     assert_array_equal(cat.max_value_index[2], [23, 25])
     assert_array_equal(cat.min_value_index[2], [18, 18])
     assert_array_equal(cat.min_value_index[3], [3, 16])
+
+
+def test_all_masked_dtype():
+    """
+    Test that the index properties are float arrays with NaN values
+    only for a catalog with a completely masked source.
+    """
+    data = np.zeros((20, 20))
+    data[2:6, 2:6] = np.arange(16).reshape(4, 4)
+    data[10:14, 10:14] = 1.0
+    segm_data = np.zeros(data.shape, dtype=int)
+    segm_data[2:6, 2:6] = 1
+    segm_data[10:14, 10:14] = 2
+    segm = SegmentationImage(segm_data)
+    mask = segm_data == 2
+
+    cat = SourceCatalog(data, segm, mask=mask)
+    for name in INDEX_NAMES:
+        value = getattr(cat, name)
+        assert value.dtype.kind == 'f'
+        assert np.all(np.isnan(value[1]))
+        assert np.all(np.isfinite(value[0]))
+    # The x and y index properties are read from the cached values
+    assert np.isnan(cat.min_value_xindex[1])
+    assert np.isnan(cat.max_value_yindex[1])
+
+    # The arrays are integers without a completely masked source
+    cat = SourceCatalog(data, segm)
+    for name in INDEX_NAMES:
+        assert getattr(cat, name).dtype.kind == 'i'
+    assert cat.max_value_xindex.dtype.kind == 'i'
 
 
 def test_sliced_and_scalar_catalog(scene):
