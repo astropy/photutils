@@ -6,6 +6,7 @@ Tests for the morans_i module.
 import astropy.units as u
 import numpy as np
 import pytest
+from astropy.nddata import NDData
 from astropy.utils.exceptions import AstropyUserWarning
 from numpy.testing import assert_allclose, assert_equal
 from scipy.ndimage import (binary_dilation, binary_erosion, binary_fill_holes,
@@ -200,6 +201,73 @@ class TestMakeMoransIMap:
         assert_equal(result, make_morans_i_map(small, patch_size=7,
                                                weights=weights))
 
+    @pytest.mark.parametrize('scale', [2.5e39, 1.0e-46])
+    def test_weights_float32_range(self, noise, scale):
+        """
+        Test float32 data with float64 weights that are outside of the
+        range of float32 values.
+
+        The large weights are typical of the inverse variances of data
+        in small flux units.
+        """
+        rng = np.random.default_rng(6)
+        data = (noise * 1.0e-20).astype(np.float32)
+        weights = rng.uniform(0.5, 2.0, noise.shape) * scale
+        expected = make_morans_i_map(data.astype(float), weights=weights)
+        result = make_morans_i_map(data, weights=weights)
+        assert np.all(np.isfinite(result))
+        assert_allclose(result, expected, atol=1e-4)
+
+    @pytest.mark.parametrize('ratio', [1.0e-15, 1.0e-30, 1.0e15, 1.0e30])
+    def test_weights_dynamic_range(self, noise, ratio):
+        """
+        Test that a region whose weights differ from the other weights
+        by a very large factor does not corrupt the statistic.
+
+        The patch sums are running sums, so the rounding error of the
+        large weights must not remain in the sums of the small weights
+        that follow them. The weights are equal within the region and
+        outside of it, so the patches that are inside or outside of it
+        have the unweighted statistic.
+        """
+        weights = np.ones(noise.shape)
+        weights[60:140, 60:140] = ratio
+        expected = make_morans_i_map(noise)
+        result = make_morans_i_map(noise, weights=weights)
+        assert np.all(np.isfinite(result))
+        inside = (slice(75, 125), slice(75, 125))
+        assert_allclose(result[inside], expected[inside], atol=1e-3)
+        assert_allclose(result[155:], expected[155:], atol=1e-3)
+
+    @pytest.mark.parametrize('placeholder', [1.0e-20, 1.0e20])
+    def test_weights_excluded_pixels(self, noise, placeholder):
+        """
+        Test that the weights of the excluded pixels do not change the
+        result.
+
+        Most of the pixels are excluded and have a placeholder weight
+        that differs from the weights of the other pixels by a very
+        large factor. The range of the weights must be limited about
+        the typical weight of the pixels that are not excluded.
+        """
+        rng = np.random.default_rng(8)
+        weights = rng.uniform(0.01, 100.0, noise.shape)
+        mask = np.ones(noise.shape, dtype=bool)
+        mask[:100, :120] = False
+        expected = make_morans_i_map(noise, mask=mask, weights=weights)
+        unweighted = make_morans_i_map(noise, mask=mask)
+        assert not np.allclose(expected, unweighted, atol=0.01,
+                               equal_nan=True)
+
+        weights[mask] = placeholder
+        assert_equal(make_morans_i_map(noise, mask=mask, weights=weights),
+                     expected)
+        data = noise.copy()
+        data[mask] = np.nan
+        assert_equal(make_morans_i_map(data, weights=weights), expected)
+        weights = np.ma.MaskedArray(weights, mask=mask)
+        assert_equal(make_morans_i_map(noise, weights=weights), expected)
+
     def test_weights_scale(self, small):
         """
         Test that the result does not depend on the weight scale and
@@ -258,6 +326,57 @@ class TestMakeMoransIMap:
         result = make_morans_i_map(data, mask=mask, weights=weights)
         assert_equal(np.isnan(result), np.isnan(expected))
         assert_allclose(result, expected, atol=1e-6)
+
+    def test_sample_misses_valid_pixels(self, monkeypatch):
+        """
+        Test that the map does not depend on the sample of the data
+        used to estimate the image statistics.
+
+        The sample is a grid of every fourth pixel along each axis. In
+        the second case all of those pixels are masked, so the sample
+        is taken from all of the valid pixels instead. The large
+        background level makes the map inaccurate if that level is not
+        estimated from the sample.
+        """
+        data = make_100gaussians_image() + 1.0e7
+        mask = np.zeros(data.shape, dtype=bool)
+        mask[:, ::4] = True
+        expected = make_morans_i_map(data)
+        expected_masked = make_morans_i_map(data, mask=mask)
+
+        monkeypatch.setattr('photutils.background.morans_i._N_SAMPLES',
+                            10_000)
+        assert_allclose(make_morans_i_map(data), expected, atol=1e-6)
+        result = make_morans_i_map(data, mask=mask)
+        assert np.any(np.isfinite(result))
+        assert_equal(np.isnan(result), np.isnan(expected_masked))
+        assert_allclose(result, expected_masked, atol=1e-6)
+
+    def test_sample_nearly_misses_valid_pixels(self, monkeypatch):
+        """
+        Test that the image statistics are not estimated from only a
+        few values.
+
+        The sample is a grid of every fourth pixel along each axis, and
+        only one of those pixels is not masked. The statistics are then
+        estimated from all of the valid pixels instead, so the extreme
+        value is still limited and changes only the statistic of the
+        patches that contain it.
+        """
+        data = make_100gaussians_image() + 1.0e7
+        data[201, 301] = 1.0e30
+        mask = np.zeros(data.shape, dtype=bool)
+        mask[:, ::4] = True
+        mask[0, 0] = False
+        expected = make_morans_i_map(data, mask=mask)
+        far = np.ones(data.shape, dtype=bool)
+        far[189:214, 289:314] = False
+
+        monkeypatch.setattr('photutils.background.morans_i._N_SAMPLES',
+                            10_000)
+        result = make_morans_i_map(data, mask=mask)
+        assert_equal(np.isnan(result), np.isnan(expected))
+        assert_allclose(result[far], expected[far], atol=1e-5)
 
     def test_patch_larger_than_image(self, small):
         data = small[:12, :9]
@@ -318,14 +437,18 @@ class TestMakeMoransIMap:
         assert_equal(make_morans_i_map(data),
                      make_morans_i_map(data.astype(float)))
 
-    @pytest.mark.parametrize('dtype', ['>f4', '>f8', '<i2', 'f2', 'O'])
+    @pytest.mark.parametrize('dtype', ['>f4', '>f8', '<i2', '<i4', 'u1', 'f2',
+                                       'O'])
     def test_dtypes(self, noise, dtype):
         """
         Test that data and weights with other dtypes give the same
         result as their float64 values.
         """
-        data = np.round(noise * 100).astype(dtype)
+        # Keep the values within the range of every dtype. Casting
+        # out-of-range values is undefined and warns on some platforms.
+        data = np.round(noise * 25 + 128).astype(dtype)
         weights = np.round(np.abs(noise) * 10).astype(dtype)
+        assert_equal(data.astype(float), np.round(noise * 25 + 128))
         expected = make_morans_i_map(data.astype(float),
                                      weights=weights.astype(float))
         assert np.any(np.isnan(expected))
@@ -371,35 +494,68 @@ class TestMakeMoransIMap:
         assert np.all(np.isnan(result[:, n_data_cols + 6:]))
         assert np.all(np.isfinite(result[:, :n_data_cols]))
 
-    def test_extreme_value(self):
+    @pytest.mark.parametrize('value', [1.0e8, 1.0e10, -1.0e30])
+    @pytest.mark.parametrize('shape', [(201, 251), (120, 300)])
+    def test_extreme_value(self, shape, value):
         """
-        Test that a single unmasked extreme value does not make the
-        patches that do not contain it constant.
+        Test that a single unmasked extreme value changes only the
+        statistic of the patches that contain it.
+
+        The patch sums are running sums along the rows and columns, so
+        the rounding error of an extreme value must not remain in the
+        sums of the pixels that follow it. The box sums of the two
+        image shapes use different running sums.
         """
         rng = np.random.default_rng(1)
-        data = rng.normal(0.0, 1.0, (201, 251))
+        data = rng.normal(0.0, 1.0, shape)
         expected = make_morans_i_map(data)
-        data[100, 120] = 1.0e8
+        data[30, 40] = value
         result = make_morans_i_map(data)
-        far = np.ones(data.shape, dtype=bool)
-        far[88:113, 108:133] = False
+        far = np.ones(shape, dtype=bool)
+        far[18:43, 28:53] = False
         assert np.all(np.isfinite(result[far]))
-        assert_allclose(result[:80], expected[:80], atol=1e-5)
+        assert_allclose(result[far], expected[far], atol=1e-5)
+        assert not np.allclose(result[~far], expected[~far], atol=1e-5)
+
+    @pytest.mark.parametrize('shape', [(201, 251), (120, 300)])
+    def test_extreme_value_and_weight(self, shape):
+        """
+        Test that a single unmasked extreme value with an extreme
+        weight changes only the statistic of the patches that contain
+        it.
+
+        The patch sums include the product of the weight and the
+        squared value, so the limits of the values and of the weights
+        must also limit that product.
+        """
+        rng = np.random.default_rng(1)
+        data = rng.normal(0.0, 1.0, shape)
+        weights = np.ones(shape)
+        expected = make_morans_i_map(data, weights=weights)
+        data[30, 40] = 1.0e30
+        weights[30, 40] = 1.0e30
+        result = make_morans_i_map(data, weights=weights)
+        far = np.ones(shape, dtype=bool)
+        far[18:43, 28:53] = False
+        assert np.all(np.isfinite(result[far]))
+        assert_allclose(result[far], expected[far], atol=1e-5)
+        assert not np.allclose(result[~far], expected[~far], atol=1e-5)
 
     def test_all_masked(self, noise):
         assert np.all(np.isnan(make_morans_i_map(np.full((30, 30), np.nan))))
         mask = np.ones(noise.shape, dtype=bool)
         assert np.all(np.isnan(make_morans_i_map(noise, mask=mask)))
 
-    def test_inputs(self, noise):
+    @pytest.mark.parametrize('patch_size', [20, 1, 3, -5, 21.0, True, '21'])
+    def test_invalid_patch_size(self, noise, patch_size):
+        match = 'patch_size must be an odd integer'
+        with pytest.raises(ValueError, match=match):
+            make_morans_i_map(noise, patch_size=patch_size)
+
+    def test_invalid_shapes(self, noise):
         match = 'data must be a 2D array'
         with pytest.raises(ValueError, match=match):
             make_morans_i_map(np.ones(10))
-
-        match = 'patch_size must be an odd integer'
-        for patch_size in (20, 1, 3, -5, 21.0, True):
-            with pytest.raises(ValueError, match=match):
-                make_morans_i_map(noise, patch_size=patch_size)
 
         match = 'mask must have the same shape as data'
         with pytest.raises(ValueError, match=match):
@@ -408,6 +564,41 @@ class TestMakeMoransIMap:
         match = 'weights must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             make_morans_i_map(noise, weights=np.ones((3, 3)))
+
+        match = 'mask of the NDData input must have the same shape'
+        data = NDData(noise, mask=np.zeros((3, 3), dtype=bool))
+        with pytest.raises(ValueError, match=match):
+            make_morans_i_map(data)
+
+    @pytest.mark.parametrize('dtype', [complex, 'U3', 'M8[D]', 'm8[s]'])
+    def test_invalid_dtype(self, noise, dtype):
+        invalid = np.zeros(noise.shape, dtype=dtype)
+        match = 'data must have a real numeric dtype'
+        with pytest.raises(ValueError, match=match):
+            make_morans_i_map(invalid)
+
+        match = 'weights must have a real numeric dtype'
+        with pytest.raises(ValueError, match=match):
+            make_morans_i_map(noise, weights=invalid)
+
+    def test_nddata(self, small):
+        """
+        Test that the mask of an NDData input is combined with the
+        input mask.
+        """
+        mask = np.zeros(small.shape, dtype=bool)
+        mask[10:14, 10:14] = True
+        other = np.zeros(small.shape, dtype=bool)
+        other[30:33, 5:9] = True
+
+        assert_equal(make_morans_i_map(NDData(small, unit=u.Jy)),
+                     make_morans_i_map(small))
+        data = NDData(small, mask=mask)
+        expected = make_morans_i_map(small, mask=mask)
+        assert np.all(np.isnan(expected[mask]))
+        assert_equal(make_morans_i_map(data), expected)
+        assert_equal(make_morans_i_map(data, mask=other),
+                     make_morans_i_map(small, mask=mask | other))
 
     def test_masked_array(self, small):
         """
@@ -431,9 +622,16 @@ class TestMakeMoransIMap:
     def test_inputs_unchanged(self, noise):
         data = noise.copy()
         data[3, 3] = np.nan
-        original = data.copy()
-        make_morans_i_map(data)
-        assert_equal(data, original)
+        mask = np.zeros(data.shape, dtype=bool)
+        mask[10:14, 10:14] = True
+        weights = np.abs(noise)
+        weights[20, 20] = np.nan
+        originals = (data.copy(), mask.copy(), weights.copy())
+        make_morans_i_map(data, mask=mask, weights=weights)
+        make_morans_i_mask(data, mask=mask, weights=weights)
+        for array, original in zip((data, mask, weights), originals,
+                                   strict=True):
+            assert_equal(array, original)
 
 
 class TestMakeMoransIMask:
@@ -547,6 +745,32 @@ class TestMakeMoransIMask:
         assert np.sum(high) < np.sum(low)
         assert np.all(low[high])
 
+    def test_n_sigma_truncated_patches(self):
+        """
+        Test that pure noise is not flagged more often near the image
+        edges than in the interior.
+
+        The patches near the edges are truncated, so their statistic
+        is noisier. The threshold of each pixel is scaled to the number
+        of usable pixels in its patch.
+        """
+        shape = (200, 200)
+        yy, xx = np.mgrid[:shape[0], :shape[1]]
+        y_dist = np.minimum(yy, shape[0] - 1 - yy)
+        x_dist = np.minimum(xx, shape[1] - 1 - xx)
+        near_edge = (y_dist < 10) | (x_dist < 10)
+        interior = (y_dist >= 30) & (x_dist >= 30)
+
+        n_images = 30
+        fraction = np.zeros(shape)
+        for seed in range(n_images):
+            rng = np.random.default_rng(seed)
+            data = rng.normal(0.0, 1.0, shape)
+            fraction += make_morans_i_mask(data, opening_iterations=0)
+        fraction /= n_images
+        assert 0.001 < np.mean(fraction[interior]) < 0.01
+        assert np.mean(fraction[near_edge]) < 2.0 * np.mean(fraction[interior])
+
     def test_n_sigma_crowded(self):
         """
         Test that sources are masked in a field where most of the
@@ -569,8 +793,9 @@ class TestMakeMoransIMask:
         """
         data, _ = _crowded_image(150)
         match = 'background value of the Moran'
-        with pytest.warns(AstropyUserWarning, match=match):
+        with pytest.warns(AstropyUserWarning, match=match) as record:
             make_morans_i_mask(data)
+        assert record[0].filename == __file__
 
         # No warning is raised with a fixed percentage
         make_morans_i_mask(data, percent=50.0)
@@ -705,10 +930,84 @@ class TestMakeMoransIMask:
         assert_equal(make_morans_i_mask(np.ma.MaskedArray(data, mask=bad)),
                      expected)
 
-    def test_no_valid_pixels(self):
-        mask = make_morans_i_mask(np.full((50, 50), np.nan))
+    @pytest.mark.parametrize('data', [np.full((50, 50), np.nan),
+                                      np.full((50, 50), 3.0),
+                                      np.arange(25.0).reshape(5, 5)])
+    def test_no_statistic(self, data):
+        """
+        Test that no pixels are flagged and a warning is raised if
+        none of the pixels has a value of the statistic.
+
+        The data are all excluded, constant, or much smaller than the
+        patch.
+        """
+        match = 'None of the pixels has a value'
+        with pytest.warns(AstropyUserWarning, match=match) as record:
+            mask = make_morans_i_mask(data)
+        assert record[0].filename == __file__
+        assert mask.shape == data.shape
         assert mask.dtype == bool
         assert not np.any(mask)
+
+    @pytest.mark.parametrize('percent', [None, 30.0])
+    def test_sample(self, monkeypatch, percent):
+        """
+        Test that a threshold from a sample of the statistic gives
+        nearly the same mask as a threshold from all of its values.
+
+        The sample is a grid of every fourth pixel along each axis.
+        """
+        data = make_100gaussians_image()
+        kwargs = {'percent': percent, 'opening_iterations': 0}
+        expected = make_morans_i_mask(data, **kwargs)
+        monkeypatch.setattr('photutils.background.morans_i._N_SAMPLES',
+                            10_000)
+        mask = make_morans_i_mask(data, **kwargs)
+        assert not np.array_equal(mask, expected)
+        assert np.mean(mask != expected) < 0.01
+
+    @pytest.mark.parametrize('percent', [None, 30.0])
+    def test_sample_misses_statistic(self, monkeypatch, percent):
+        """
+        Test that sources are flagged if none of the regularly spaced
+        sample pixels has a value of the statistic.
+
+        The sample is a grid of every fourth pixel along each axis, and
+        every fourth column is masked. The threshold is then calculated
+        from all of the values of the statistic.
+        """
+        data = make_100gaussians_image()
+        bad = np.zeros(data.shape, dtype=bool)
+        bad[:, ::4] = True
+        kwargs = {'percent': percent, 'mask': bad, 'opening_iterations': 0}
+        expected = make_morans_i_mask(data, **kwargs)
+        assert np.mean(expected) > 0.2
+
+        monkeypatch.setattr('photutils.background.morans_i._N_SAMPLES',
+                            10_000)
+        mask = make_morans_i_mask(data, **kwargs)
+        assert np.mean(mask != expected) < 0.01
+
+    def test_blank_region_encloses_image(self):
+        """
+        Test that a warning is raised if the flagged edges of a region
+        of zeros enclose the data, so that the hole filling flags all
+        of the image.
+        """
+        image = make_100gaussians_image()
+        data = np.zeros((400, 600))
+        data[50:350, 50:550] = image
+        match = 'Filling the holes in the flagged regions'
+        with pytest.warns(AstropyUserWarning, match=match) as record:
+            mask = make_morans_i_mask(data)
+        assert record[0].filename == __file__
+        assert np.all(mask[50:350, 50:550])
+
+        # No warning is raised if the region of zeros is excluded
+        border = np.ones(data.shape, dtype=bool)
+        border[50:350, 50:550] = False
+        mask = make_morans_i_mask(data, mask=border)
+        assert_equal(mask[50:350, 50:550], make_morans_i_mask(image))
 
     @pytest.mark.parametrize('shape', [(0, 5), (5, 0), (0, 0)])
     def test_zero_size(self, shape):
@@ -742,22 +1041,39 @@ class TestMakeMoransIMask:
         interior = (slice(65, 335), slice(65, 535))
         assert np.mean(mask[interior] != expected[interior]) < 0.005
 
-    def test_inputs(self, noise):
-        match = 'n_sigma must be a positive number'
-        for n_sigma in (0.0, -1.0, np.nan):
-            with pytest.raises(ValueError, match=match):
-                make_morans_i_mask(noise, n_sigma=n_sigma)
+    def test_nddata(self):
+        data = make_100gaussians_image()
+        bad = np.zeros(data.shape, dtype=bool)
+        bad[:, 250:] = True
+        expected = make_morans_i_mask(data, mask=bad)
+        assert_equal(make_morans_i_mask(NDData(data, mask=bad)), expected)
 
-        match = 'percent must be between 0 and 100'
-        for percent in (-1.0, 0.0, 100.0, 150.0):
-            with pytest.raises(ValueError, match=match):
-                make_morans_i_mask(noise, percent=percent)
+    @pytest.mark.parametrize('n_sigma', [0.0, -1.0, np.nan, np.inf, '3',
+                                         True, np.array([3.0])])
+    def test_invalid_n_sigma(self, noise, n_sigma):
+        match = 'n_sigma must be a positive finite number'
+        with pytest.raises(ValueError, match=match):
+            make_morans_i_mask(noise, n_sigma=n_sigma)
 
+    @pytest.mark.parametrize('percent', [-1.0, 0.0, 100.0, 150.0, np.nan,
+                                         '30', True, np.array([30.0])])
+    def test_invalid_percent(self, noise, percent):
+        match = 'percent must be a number between 0 and 100'
+        with pytest.raises(ValueError, match=match):
+            make_morans_i_mask(noise, percent=percent)
+
+    @pytest.mark.parametrize('opening_iterations', [-1, 1.5, True, '2'])
+    def test_invalid_opening_iterations(self, noise, opening_iterations):
         match = 'opening_iterations must be a nonnegative integer'
-        for iterations in (-1, 1.5, True):
-            with pytest.raises(ValueError, match=match):
-                make_morans_i_mask(noise, opening_iterations=iterations)
+        with pytest.raises(ValueError, match=match):
+            make_morans_i_mask(noise, opening_iterations=opening_iterations)
 
+    def test_invalid_patch_size(self, noise):
         match = 'patch_size must be an odd integer'
         with pytest.raises(ValueError, match=match):
             make_morans_i_mask(noise, patch_size=20)
+
+    @pytest.mark.parametrize('n_sigma', [3, np.float32(3.0), np.int64(3)])
+    def test_n_sigma_types(self, noise, n_sigma):
+        assert_equal(make_morans_i_mask(noise, n_sigma=n_sigma),
+                     make_morans_i_mask(noise, n_sigma=3.0))

@@ -88,7 +88,7 @@ stars with :func:`~photutils.background.make_morans_i_mask`::
     >>> mean, median, std = sigma_clipped_stats(data, sigma=3.0,
     ...                                         mask=source_mask)
     >>> print(np.array((mean, median, std)))
-    [10.01238935 10.0136559   4.93170693]
+    [10.01245295 10.01371934  4.93155215]
 
 The background in this simulated image is constant, so a single
 masked sigma-clipped median is sufficient. For images with a spatially
