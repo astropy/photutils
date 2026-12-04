@@ -204,9 +204,7 @@ class EPSFStar:
         Array representation of the data array (e.g., for
         matplotlib).
         """
-        if copy is False:
-            return np.asarray(self._data, dtype=dtype)
-        return np.array(self._data, dtype=dtype, copy=True)
+        return np.array(self._data, dtype=dtype, copy=copy)
 
     @property
     def data(self):

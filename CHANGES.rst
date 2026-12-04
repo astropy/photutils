@@ -391,6 +391,12 @@ Bug Fixes
     now skipped with a warning, like a star with a nonfinite position.
     [#2566]
 
+  - Fixed the array conversion of an ``EPSFStar`` (e.g., with
+    ``np.asarray``) to return the data without a copy unless a copy
+    is requested or required, as it did before version 3.1.0. A
+    conversion with ``copy=False`` now raises a ``ValueError`` if the
+    input ``dtype`` requires a copy. [#2589]
+
 - ``photutils.segmentation``
 
   - Fixed a race condition on free-threaded Python builds where
