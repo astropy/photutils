@@ -444,8 +444,11 @@ class TestMakeMoransIMap:
         Test that data and weights with other dtypes give the same
         result as their float64 values.
         """
-        data = np.round(noise * 100).astype(dtype)
+        # Keep the values within the range of every dtype. Casting
+        # out-of-range values is undefined and warns on some platforms.
+        data = np.round(noise * 25 + 128).astype(dtype)
         weights = np.round(np.abs(noise) * 10).astype(dtype)
+        assert_equal(data.astype(float), np.round(noise * 25 + 128))
         expected = make_morans_i_map(data.astype(float),
                                      weights=weights.astype(float))
         assert np.any(np.isnan(expected))
