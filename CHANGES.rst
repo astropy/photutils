@@ -140,19 +140,18 @@ New Features
     ``covariance_adaptive``, ``sigma_adaptive``,
     ``semimajor_axis_adaptive``, ``semiminor_axis_adaptive``,
     ``orientation_adaptive``, ``sky_orientation_adaptive``,
-    ``e1_adaptive``, ``e2_adaptive``,
-    ``flux_adaptive``, ``flux_adaptive_err``, ``rho4_adaptive``,
-    ``adaptive_status``, ``masked_fraction_adaptive``, and
-    ``n_iter_adaptive``. The moments are measured on the unconvolved
-    data with an elliptical Gaussian weight, and ``flux_adaptive`` is
-    a forced flux that uses the fit of the ``detection_catalog`` when
-    one is input. The new
-    ``make_adaptive_apertures`` and ``plot_adaptive_apertures``
+    ``e1_adaptive``, ``e2_adaptive``, ``flux_adaptive``,
+    ``flux_adaptive_err``, ``rho4_adaptive``, ``adaptive_status``,
+    ``masked_fraction_adaptive``, and ``n_iter_adaptive``. The
+    moments are measured on the unconvolved data with an elliptical
+    Gaussian weight, and ``flux_adaptive`` is a forced flux that
+    uses the fit of the ``detection_catalog`` when one is input. The
+    new ``make_adaptive_apertures`` and ``plot_adaptive_apertures``
     methods make and plot the elliptical apertures of the fitted
-    Gaussians. The new ``adaptive_max_iter``,
-    ``adaptive_max_shift``, and ``adaptive_max_moment`` keywords set
-    the limits of the fit, which default to the GalSim values and are
-    recorded in the catalog ``meta``. [#2593]
+    Gaussians. The new ``adaptive_max_iter``, ``adaptive_max_shift``,
+    and ``adaptive_max_moment`` keywords set the limits of the fit,
+    which default to the GalSim values and are recorded in the catalog
+    ``meta``. [#2593]
 
 Bug Fixes
 ^^^^^^^^^
