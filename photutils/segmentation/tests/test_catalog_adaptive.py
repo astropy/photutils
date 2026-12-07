@@ -1,0 +1,547 @@
+# Licensed under a 3-clause BSD style license - see LICENSE.rst
+"""
+Tests for the adaptive moments properties of SourceCatalog.
+"""
+
+import astropy.units as u
+import numpy as np
+import pytest
+from astropy.convolution import convolve
+from astropy.table import QTable
+from numpy.testing import assert_allclose, assert_array_equal
+
+from photutils.aperture._segmentation import SEG_METHOD_CODES
+from photutils.datasets import make_100gaussians_image
+from photutils.datasets.examples import _DATASETS_DATA_DIR
+from photutils.segmentation import SourceCatalog, detect_sources
+from photutils.segmentation._batch_catalog import (batch_adaptive_flux,
+                                                   batch_adaptive_moments)
+from photutils.segmentation.catalog import (_ADAPTIVE_MAX_ITER,
+                                            _ADAPTIVE_MAX_MOMENT,
+                                            _ADAPTIVE_MAX_SHIFT)
+from photutils.segmentation.tests._batch_scene import (make_batch_scene,
+                                                       make_catalog,
+                                                       make_gaussian_image)
+from photutils.segmentation.utils import make_2dgaussian_kernel
+
+PROPERTY_NAMES = (
+    'centroid_adaptive', 'x_centroid_adaptive', 'y_centroid_adaptive',
+    'cutout_centroid_adaptive', 'covariance_adaptive', 'sigma_adaptive',
+    'semimajor_axis_adaptive', 'semiminor_axis_adaptive',
+    'orientation_adaptive', 'e1_adaptive', 'e2_adaptive', 'flux_adaptive',
+    'flux_adaptive_err', 'rho4_adaptive', 'adaptive_status',
+    'n_iter_adaptive')
+
+# The properties that are forced measurements on the catalog's own
+# data when a detection catalog is input
+FORCED_NAMES = ('flux_adaptive', 'flux_adaptive_err')
+
+
+def _value(array):
+    return getattr(array, 'value', array)
+
+
+def _gaussian_image(cov, *, shape=(61, 61), center=(30.3, 29.6),
+                    flux=1.0e4, pedestal=0.0):
+    return make_gaussian_image(shape, *center, cov, flux) + pedestal
+
+
+def _single_source_catalog(data, **kwargs):
+    segm = detect_sources(data, 0.01 * data.max(), n_pixels=10)
+    return SourceCatalog(data, segm, **kwargs)
+
+
+@pytest.fixture(scope='module')
+def scene():
+    return make_batch_scene()
+
+
+def _driver_values(cat):
+    """
+    Compute every property value directly from the two drivers.
+    """
+    arrays = cat._get_batch_arrays()
+    x_cen = cat.x_centroid
+    y_cen = cat.y_centroid
+    sigma0 = np.sqrt(cat.semimajor_axis.value * cat.semiminor_axis.value)
+    sigma0[~np.isfinite(sigma0) | (sigma0 <= 0)] = 2.0
+    skip = (~np.isfinite(x_cen) | ~np.isfinite(y_cen)).astype(np.uint8)
+    local_bkg = np.zeros(cat.n_labels)
+    seg_method = SEG_METHOD_CODES[cat.aperture_mask_method]
+    labels = np.ascontiguousarray(cat.labels, dtype=np.intp)
+    fit, status, n_iter = batch_adaptive_moments(
+        arrays['data'], mask=arrays['mask'], segm=arrays['segm'],
+        labels=labels, xcen0=x_cen, ycen0=y_cen, sigma0=sigma0,
+        local_bkg=local_bkg, skip=skip, seg_method=seg_method,
+        max_iter=_ADAPTIVE_MAX_ITER, max_shift=_ADAPTIVE_MAX_SHIFT,
+        max_moment=_ADAPTIVE_MAX_MOMENT)
+    flux = batch_adaptive_flux(
+        arrays['data'], error=arrays['error'], mask=arrays['mask'],
+        segm=arrays['segm'],
+        labels=labels, xcen=np.ascontiguousarray(fit[:, 0]),
+        ycen=np.ascontiguousarray(fit[:, 1]),
+        mxx=np.ascontiguousarray(fit[:, 2]),
+        myy=np.ascontiguousarray(fit[:, 3]),
+        mxy=np.ascontiguousarray(fit[:, 4]), xmirror=x_cen,
+        ymirror=y_cen, local_bkg=local_bkg, seg_method=seg_method)
+    mxx, myy, mxy = fit[:, 2], fit[:, 3], fit[:, 4]
+    cov = np.empty((len(fit), 2, 2))
+    cov[:, 0, 0] = mxx
+    cov[:, 1, 1] = myy
+    cov[:, 0, 1] = cov[:, 1, 0] = mxy
+    half_trace = 0.5 * (mxx + myy)
+    radius = np.sqrt(0.25 * (mxx - myy)**2 + mxy**2)
+    origin = np.transpose((cat.bbox_xmin, cat.bbox_ymin))
+    return {
+        'centroid_adaptive': fit[:, 0:2],
+        'x_centroid_adaptive': fit[:, 0],
+        'y_centroid_adaptive': fit[:, 1],
+        'cutout_centroid_adaptive': fit[:, 0:2] - origin,
+        'covariance_adaptive': cov,
+        'sigma_adaptive': (mxx * myy - mxy**2)**0.25,
+        'semimajor_axis_adaptive': np.sqrt(half_trace + radius),
+        'semiminor_axis_adaptive': np.sqrt(half_trace - radius),
+        'orientation_adaptive': np.rad2deg(
+            0.5 * np.arctan2(2 * mxy, mxx - myy)),
+        'e1_adaptive': (mxx - myy) / (mxx + myy),
+        'e2_adaptive': 2 * mxy / (mxx + myy),
+        'flux_adaptive': flux[:, 0],
+        'flux_adaptive_err': flux[:, 1],
+        'rho4_adaptive': fit[:, 5],
+        'adaptive_status': status,
+        'n_iter_adaptive': n_iter,
+    }
+
+
+@pytest.mark.parametrize('method', ['correct', 'mask', 'none'])
+def test_catalog_adaptive_matches_driver(scene, method):
+    cat = make_catalog(scene, aperture_mask_method=method)
+    expected = _driver_values(cat)
+    assert set(expected) == set(PROPERTY_NAMES)
+    assert np.any(np.isfinite(expected['sigma_adaptive']))
+    assert np.any(np.isfinite(expected['flux_adaptive_err']))
+    for name in PROPERTY_NAMES:
+        value = _value(getattr(cat, name))
+        if name == 'orientation_adaptive':
+            # The isophotal helper maps the (-90, 90] range
+            assert_allclose(value, expected[name], rtol=0, atol=1e-10,
+                            equal_nan=True)
+        elif name in ('sigma_adaptive', 'semimajor_axis_adaptive',
+                      'semiminor_axis_adaptive'):
+            assert_allclose(value, expected[name], rtol=1e-13, atol=0,
+                            equal_nan=True)
+        else:
+            assert_allclose(value, expected[name], rtol=0, atol=0,
+                            equal_nan=True, err_msg=name)
+
+
+def test_catalog_adaptive_mask_method(scene):
+    """
+    Test that ``aperture_mask_method`` changes the adaptive moments and
+    flux of the sources with neighbors, and only of those sources.
+
+    The sources with labels 3 and 4 are a close pair, so each has
+    pixels of the other in its weight window. The weight windows of
+    the other sources hold no neighbor pixels.
+    """
+    cats = [make_catalog(scene, aperture_mask_method=method)
+            for method in ('correct', 'mask', 'none')]
+    has_neighbor = np.isin(cats[0].labels, (3, 4))
+    for name in ('covariance_adaptive', 'centroid_adaptive',
+                 'flux_adaptive'):
+        values = [_value(getattr(cat, name)).reshape(cat.n_labels, -1)
+                  for cat in cats]
+        for value in values:
+            assert np.all(np.isfinite(value))
+        for i, j in ((0, 1), (0, 2), (1, 2)):
+            differs = np.any(values[i] != values[j], axis=1)
+            assert_array_equal(differs, has_neighbor, err_msg=name)
+
+
+def test_catalog_adaptive_accuracy():
+    data = make_100gaussians_image() - 5.0
+    kernel = make_2dgaussian_kernel(3.0, size=5)
+    segm = detect_sources(convolve(data, kernel), 6.0, n_pixels=10)
+    cat = SourceCatalog(data, segm)
+
+    truth = QTable.read(_DATASETS_DATA_DIR / '100gaussians_params.ecsv',
+                        format='ascii.ecsv')
+    tx = np.array(truth['x_mean'])
+    ty = np.array(truth['y_mean'])
+    sx = np.array(truth['x_stddev'])
+    sy = np.array(truth['y_stddev'])
+    theta = np.array(truth['theta'])
+    cos2 = np.cos(theta)**2
+    sin2 = np.sin(theta)**2
+    mxx = sx**2 * cos2 + sy**2 * sin2
+    myy = sx**2 * sin2 + sy**2 * cos2
+    mxy = (sx**2 - sy**2) * np.sin(theta) * np.cos(theta)
+    true_sigma = (mxx * myy - mxy**2)**0.25
+    true_e1 = (mxx - myy) / (mxx + myy)
+    true_e2 = 2 * mxy / (mxx + myy)
+
+    ratios = []
+    delta_e = []
+    for i in range(cat.n_labels):
+        dist = np.hypot(tx - cat.x_centroid[i], ty - cat.y_centroid[i])
+        j = np.argmin(dist)
+        others = np.hypot(tx - tx[j], ty - ty[j])
+        others[j] = np.inf
+        # Use only matched sources with no other true source nearby
+        if dist[j] > 2.0 or others.min() < 20.0:
+            continue
+        if cat.adaptive_status[i] != 0:
+            continue
+        ratios.append(cat.sigma_adaptive[i].value / true_sigma[j])
+        delta_e.append(np.hypot(cat.e1_adaptive[i] - true_e1[j],
+                                cat.e2_adaptive[i] - true_e2[j]))
+    assert len(ratios) > 30
+    assert abs(np.median(ratios) - 1.0) < 0.01
+    assert np.median(np.abs(delta_e)) < 0.06
+
+
+def test_catalog_adaptive_vs_isophotal():
+    cov = np.array([[9.0, 2.0], [2.0, 5.0]])
+    data = _gaussian_image(cov, shape=(81, 81), center=(40.2, 40.7))
+    segm = detect_sources(data, 1e-4, n_pixels=10)
+    cat = SourceCatalog(data, segm)
+    assert cat.n_labels == 1
+    assert cat.segment_flux > 0.999 * 1.0e4
+    assert_allclose(cat.orientation_adaptive.value, cat.orientation.value,
+                    atol=0.5)
+    assert_allclose(cat.semimajor_axis_adaptive.value,
+                    cat.semimajor_axis.value, rtol=0.01)
+    assert_allclose(cat.semiminor_axis_adaptive.value,
+                    cat.semiminor_axis.value, rtol=0.01)
+
+
+def test_catalog_adaptive_edge_status():
+    """
+    Test that a converged fit whose window extends past the image edge
+    has status 1 with finite properties.
+    """
+    cov = np.eye(2) * 4.0
+    interior = _single_source_catalog(_gaussian_image(cov))
+    edge = _single_source_catalog(_gaussian_image(cov, center=(3.0, 30.0)))
+    assert interior.adaptive_status == 0
+    assert edge.adaptive_status == 1
+    assert np.isfinite(edge.sigma_adaptive)
+    assert np.isfinite(edge.flux_adaptive)
+
+
+def test_catalog_adaptive_slicing(scene):
+    cat = make_catalog(scene)
+    for name in PROPERTY_NAMES:
+        getattr(cat, name)
+    sliced = cat[1:4]
+    fresh = make_catalog(scene)[1:4]
+    for name in PROPERTY_NAMES:
+        assert_allclose(_value(getattr(sliced, name)),
+                        _value(getattr(fresh, name)), rtol=0, atol=0,
+                        equal_nan=True, err_msg=name)
+
+    scalar = cat[3]
+    assert scalar.isscalar
+    for name in PROPERTY_NAMES:
+        assert_allclose(_value(getattr(scalar, name)),
+                        _value(getattr(cat, name))[3], rtol=0, atol=0,
+                        equal_nan=True, err_msg=name)
+
+    fresh_scalar = make_catalog(scene)[3]
+    for name in PROPERTY_NAMES:
+        assert_allclose(_value(getattr(fresh_scalar, name)),
+                        _value(getattr(cat, name))[3], rtol=0, atol=0,
+                        equal_nan=True, err_msg=name)
+    assert np.ndim(scalar.sigma_adaptive.value) == 0
+
+    # The status and iteration count are first read on the sliced
+    # catalog, after the parent cached only the fit. The sliced catalog
+    # keeps the kernel output of the parent, so it does not refit.
+    parent = make_catalog(scene)
+    assert parent.sigma_adaptive is not None
+    for index in (slice(2, 6), [5, 2], 3):
+        sliced = parent[index]
+        assert '_adaptive_moments_batch' in sliced.__dict__
+        assert_array_equal(sliced.adaptive_status,
+                           cat.adaptive_status[index])
+        assert_array_equal(sliced.n_iter_adaptive,
+                           cat.n_iter_adaptive[index])
+        assert_array_equal(sliced.rho4_adaptive, cat.rho4_adaptive[index])
+
+
+def test_catalog_adaptive_n_threads(scene):
+    cat = make_catalog(scene)
+    for n_threads in (2, 4):
+        threaded = SourceCatalog(scene['data'], scene['segm'],
+                                 error=scene['error'], mask=scene['mask'],
+                                 n_threads=n_threads)
+        for name in PROPERTY_NAMES:
+            assert_allclose(_value(getattr(threaded, name)),
+                            _value(getattr(cat, name)), rtol=0, atol=0,
+                            equal_nan=True, err_msg=name)
+
+
+def test_catalog_adaptive_n_threads_detcat(scene):
+    """
+    Test that the threaded properties of a catalog with a detection
+    catalog match the single-threaded ones.
+    """
+    mask = scene['mask'].copy()
+    mask[98:101, 99:102] = True
+
+    def make(n_threads):
+        cat_det = SourceCatalog(scene['data'], scene['segm'],
+                                mask=scene['mask'], n_threads=n_threads)
+        return SourceCatalog(2 * scene['data'], scene['segm'],
+                             error=scene['error'], mask=mask,
+                             detection_catalog=cat_det,
+                             n_threads=n_threads)
+
+    cat = make(1)
+    threaded = make(4)
+    assert np.any(np.isfinite(cat.flux_adaptive_err))
+    for name in PROPERTY_NAMES:
+        assert_allclose(_value(getattr(threaded, name)),
+                        _value(getattr(cat, name)), rtol=0, atol=0,
+                        equal_nan=True, err_msg=name)
+
+
+def test_catalog_adaptive_detcat(scene):
+    data = scene['data']
+    segm = scene['segm']
+    cat_det = SourceCatalog(data, segm, mask=scene['mask'])
+    cat = SourceCatalog(2 * data, segm, mask=scene['mask'],
+                        detection_catalog=cat_det)
+    fit_names = [name for name in PROPERTY_NAMES
+                 if name not in FORCED_NAMES]
+    for name in fit_names:
+        assert_allclose(_value(getattr(cat, name)),
+                        _value(getattr(cat_det, name)), rtol=0, atol=0,
+                        equal_nan=True, err_msg=name)
+    assert np.any(np.isfinite(cat_det.flux_adaptive))
+    assert_allclose(cat.flux_adaptive, 2 * cat_det.flux_adaptive,
+                    rtol=1e-12, equal_nan=True)
+
+
+def test_catalog_adaptive_detcat_own_mask():
+    """
+    Test that the forced measurements use the mask and error of the
+    catalog, with the fit of the detection catalog.
+    """
+    cov = np.eye(2) * 9.0
+    data = _gaussian_image(cov)
+    segm = detect_sources(data, 0.01 * data.max(), n_pixels=10)
+    cat_det = SourceCatalog(data, segm)
+    mask = np.zeros(data.shape, dtype=bool)
+    mask[:, 28:33] = True
+    error = np.full(data.shape, 2.0)
+    cat = SourceCatalog(data, segm, error=error, mask=mask,
+                        detection_catalog=cat_det)
+
+    assert_array_equal(cat.adaptive_status, 0)
+    assert_array_equal(cat.covariance_adaptive, cat_det.covariance_adaptive)
+    assert cat.flux_adaptive[0] < 0.5 * cat_det.flux_adaptive[0]
+    assert np.isnan(cat_det.flux_adaptive_err[0])
+    assert 0.0 < cat.flux_adaptive_err[0] < np.inf
+
+    # A source that is completely masked in this catalog keeps the fit
+    # of the detection catalog
+    cat = SourceCatalog(data, segm, mask=segm.data != 0,
+                        detection_catalog=cat_det)
+    assert_array_equal(cat.adaptive_status, 0)
+    assert np.isnan(cat.flux_adaptive[0])
+
+
+def test_catalog_adaptive_detcat_masked_window():
+    """
+    Test the forced measurements of a source whose weight window is
+    completely masked in this catalog, but whose segment is not.
+
+    The source is a compact core on a broad halo, so the segment is
+    much larger than the weight window of the fit. No pixel
+    contributes to the forced flux, so the flux and its error are NaN.
+    """
+    yy, xx = np.mgrid[0:121, 0:121]
+    r2 = (xx - 60.0)**2 + (yy - 60.0)**2
+    data = 1000.0 * np.exp(-r2 / 4.5) + 2.0 * np.exp(-r2 / 450.0)
+    segm = detect_sources(data, 0.5, n_pixels=5)
+    cat_det = SourceCatalog(data, segm)
+    assert_array_equal(cat_det.adaptive_status, 0)
+
+    mask = r2 <= 100.0
+    assert not np.all(mask[segm.data != 0])
+    error = np.full(data.shape, 0.3)
+    cat = SourceCatalog(data, segm, error=error, mask=mask,
+                        detection_catalog=cat_det)
+    assert_array_equal(cat.adaptive_status, 0)
+    assert np.isnan(cat.flux_adaptive[0])
+    assert np.isnan(cat.flux_adaptive_err[0])
+
+
+def test_catalog_adaptive_not_converged():
+    """
+    Test that a fit that does not converge has status 2 and NaN
+    properties.
+
+    The source has a softened power-law profile with an exponent near
+    1. The weighted moments of such a profile are nearly proportional
+    to the moments of the weight, so each iteration changes the size by
+    only a small factor. The fit would need about 800 iterations to
+    converge, which is twice the limit.
+    """
+    yy, xx = np.mgrid[0:301, 0:301]
+    data = ((xx - 150)**2 + (yy - 150)**2 + 0.25) ** -0.50625
+    segm = detect_sources(data, 0.2, n_pixels=5)
+    cat = SourceCatalog(data, segm)
+    assert cat.n_labels == 1
+    assert_array_equal(cat.adaptive_status, 2)
+    assert_array_equal(cat.n_iter_adaptive, 400)
+    for name in PROPERTY_NAMES:
+        if name in ('adaptive_status', 'n_iter_adaptive'):
+            continue
+        assert np.all(np.isnan(_value(getattr(cat, name)))), name
+
+
+def test_catalog_flux_adaptive_err():
+    """
+    Test the flux error of a well-sampled Gaussian with a constant
+    error, ``2 * error * sqrt(pi) * sigma_adaptive``.
+    """
+    cov = np.array([[9.0, 2.0], [2.0, 5.0]])
+    data = _gaussian_image(cov)
+    segm = detect_sources(data, 0.01 * data.max(), n_pixels=10)
+    cat = SourceCatalog(data, segm)
+    assert np.all(np.isnan(cat.flux_adaptive_err))
+
+    error = np.full(data.shape, 0.7)
+    cat = SourceCatalog(data, segm, error=error)
+    expected = 2.0 * 0.7 * np.sqrt(np.pi) * cat.sigma_adaptive.value
+    assert_allclose(cat.flux_adaptive_err, expected, rtol=1e-6)
+
+    cat = SourceCatalog(data * u.Jy, segm, error=error * u.Jy)
+    assert cat.flux_adaptive_err.unit == u.Jy
+    assert_allclose(cat.flux_adaptive_err.value, expected, rtol=1e-6)
+    scalar = cat[0]
+    assert scalar.flux_adaptive_err.unit == u.Jy
+    assert np.ndim(scalar.flux_adaptive_err.value) == 0
+
+
+def test_catalog_adaptive_local_bkg():
+    cov = np.array([[4.0, 0.0], [0.0, 4.0]])
+    shape = (81, 81)
+    center = (40.0, 40.0)
+    clean = _gaussian_image(cov, shape=shape, center=center, flux=1000.0)
+    data = clean + 10.0
+    segm = detect_sources(clean, 2.0, n_pixels=10)
+    ref = SourceCatalog(clean, segm).sigma_adaptive.value
+    with_bkg = SourceCatalog(data, segm, local_bkg_width=10)
+    no_bkg = SourceCatalog(data, segm, local_bkg_width=0)
+    assert_allclose(with_bkg.sigma_adaptive.value, ref, rtol=0.01)
+    assert np.all(np.abs(no_bkg.sigma_adaptive.value / ref - 1) > 0.05)
+
+
+def test_catalog_nan_local_bkg():
+    cov = np.array([[4.0, 0.0], [0.0, 4.0]])
+    data = _gaussian_image(cov, shape=(81, 81), center=(40.0, 40.0))
+    segm = detect_sources(data, 0.3, n_pixels=10)
+    cat_det = SourceCatalog(data, segm, local_bkg_width=5)
+
+    # A fully masked source has a NaN local background and a NaN
+    # centroid, so the fit is skipped
+    mask = segm.data != 0
+    cat = SourceCatalog(data, segm, mask=mask, local_bkg_width=5)
+    assert np.all(np.isnan(cat._local_background))
+    assert_array_equal(cat.adaptive_status, 7)
+    assert np.all(np.isnan(cat.sigma_adaptive.value))
+    assert np.all(np.isnan(cat.flux_adaptive))
+
+    # The detection catalog fit is finite, but the forced flux uses
+    # the NaN local background of this catalog
+    cat = SourceCatalog(data, segm, mask=mask, local_bkg_width=5,
+                        detection_catalog=cat_det)
+    assert_array_equal(cat.adaptive_status, 0)
+    assert np.all(np.isfinite(cat.sigma_adaptive.value))
+    assert np.all(np.isnan(cat.flux_adaptive))
+
+
+def test_catalog_units_detcat_local_bkg(scene):
+    data = scene['data']
+    segm = scene['segm']
+    cat_det = SourceCatalog(data, segm, local_bkg_width=5)
+    cat = SourceCatalog(data * u.Jy, segm, detection_catalog=cat_det,
+                        local_bkg_width=5)
+    assert cat.flux_adaptive.unit == u.Jy
+    assert cat.sigma_adaptive.unit == u.pix
+    assert cat.orientation_adaptive.unit == u.deg
+    assert cat.covariance_adaptive.unit == u.pix**2
+    assert cat.semimajor_axis_adaptive.unit == u.pix
+    assert np.any(np.isfinite(cat.flux_adaptive.value))
+    scalar = cat[3]
+    assert scalar.isscalar
+    assert scalar.flux_adaptive.unit == u.Jy
+    assert_allclose(scalar.flux_adaptive.value, cat.flux_adaptive[3].value)
+
+
+def test_catalog_adaptive_detcat_local_bkg(scene):
+    """
+    Test the forced flux with a local background and a detection
+    catalog.
+
+    The data are the detection data scaled by 2 with a constant
+    pedestal added. The local background of the catalog removes the
+    pedestal, so the forced flux is twice the flux of the detection
+    catalog.
+    """
+    data = scene['data']
+    segm = scene['segm']
+    cat_det = SourceCatalog(data, segm, local_bkg_width=5)
+    flux_det = cat_det.flux_adaptive
+    assert np.all(np.isfinite(flux_det))
+
+    cat = SourceCatalog(2 * data + 7, segm, detection_catalog=cat_det,
+                        local_bkg_width=5)
+    assert_allclose(cat.flux_adaptive, 2 * flux_det, rtol=1e-10)
+
+    # Without the local background, the pedestal is part of the flux
+    cat = SourceCatalog(2 * data + 7, segm, detection_catalog=cat_det)
+    assert np.all(cat.flux_adaptive > 2.5 * flux_det)
+
+
+def test_adaptive_not_triggered_by_defaults(scene):
+    cat = make_catalog(scene)
+    cat.to_table()
+    assert cat.flags is not None
+    assert '_adaptive_moments_batch' not in cat.__dict__
+    assert '_adaptive_moments_results' not in cat.__dict__
+    assert '_adaptive_flux_results' not in cat.__dict__
+    assert not set(PROPERTY_NAMES) & set(cat.default_columns)
+
+
+def test_adaptive_to_table(scene):
+    cat = make_catalog(scene)
+    tbl = cat.to_table(columns=['label', 'sigma_adaptive', 'e1_adaptive',
+                                'flux_adaptive', 'adaptive_status'])
+    assert tbl.colnames == ['label', 'sigma_adaptive', 'e1_adaptive',
+                            'flux_adaptive', 'adaptive_status']
+    assert tbl['sigma_adaptive'].unit == u.pix
+    assert tbl['e1_adaptive'].unit is None
+    assert tbl['flux_adaptive'].unit is None
+    assert tbl['adaptive_status'].dtype.kind == 'i'
+    assert_allclose(tbl['sigma_adaptive'].value, cat.sigma_adaptive.value,
+                    equal_nan=True)
+
+
+def test_n_iter_adaptive(scene):
+    cat = make_catalog(scene)
+    n_iter = cat.n_iter_adaptive
+    assert n_iter.dtype.kind == 'i'
+    converged = cat.adaptive_status <= 1
+    assert np.all(n_iter[converged] > 0)
+    assert np.all(n_iter <= 400)
+
+    cov = np.eye(2) * 4.0
+    data = _gaussian_image(cov)
+    segm = detect_sources(data, 0.3, n_pixels=10)
+    skipped = SourceCatalog(data, segm, mask=segm.data != 0)
+    assert_array_equal(skipped.adaptive_status, 7)
+    assert_array_equal(skipped.n_iter_adaptive, 0)

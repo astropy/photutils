@@ -13,14 +13,12 @@ from photutils.aperture._segmentation import SEG_METHOD_CODES
 from photutils.segmentation._batch_catalog import (
     batch_adaptive_flux, batch_adaptive_masked_fraction,
     batch_adaptive_moments)
+from photutils.segmentation.catalog import (_ADAPTIVE_MAX_ITER,
+                                            _ADAPTIVE_MAX_MOMENT,
+                                            _ADAPTIVE_MAX_SHIFT)
 from photutils.segmentation.tests._batch_scene import (make_batch_scene,
                                                        make_catalog,
                                                        make_gaussian_image)
-
-# The default limits of the fit, those of galsim.hsm.HSMParams
-_ADAPTIVE_MAX_ITER = 400
-_ADAPTIVE_MAX_SHIFT = 15.0
-_ADAPTIVE_MAX_MOMENT = 8000.0
 
 # GalSim 2.8.5 galsim.hsm.FindAdaptiveMom results for the images made by
 # _make_reference_image, with guess_sig=3.0 and the guess centroid
