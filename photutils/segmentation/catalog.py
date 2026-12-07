@@ -35,20 +35,12 @@ from photutils.aperture._batch_results import BatchApertureSums
 from photutils.aperture._common import batch_image_dtype
 from photutils.aperture._segmentation import (SEG_METHOD_CODES,
                                               batch_segmentation_image)
-from photutils.segmentation._batch_catalog import (batch_adaptive_flux,
-                                                   batch_adaptive_moments,
-                                                   batch_central_moments,
-                                                   batch_centroid_win,
-                                                   batch_flux_radius_prepare,
-                                                   batch_flux_radius_solve,
-                                                   batch_kron_radius,
-                                                   batch_local_background,
-                                                   batch_minmax_index,
-                                                   batch_moment_err,
-                                                   batch_perimeter,
-                                                   batch_quad_boxes,
-                                                   batch_raw_moments,
-                                                   batch_segment_gather)
+from photutils.segmentation._batch_catalog import (
+    batch_adaptive_flux, batch_adaptive_masked_fraction,
+    batch_adaptive_moments, batch_central_moments, batch_centroid_win,
+    batch_flux_radius_prepare, batch_flux_radius_solve, batch_kron_radius,
+    batch_local_background, batch_minmax_index, batch_moment_err,
+    batch_perimeter, batch_quad_boxes, batch_raw_moments, batch_segment_gather)
 from photutils.segmentation._batch_results import BatchFluxRadiusArgs
 from photutils.segmentation.core import SegmentationImage
 from photutils.segmentation.flags import (SEGMENTATION_FLAGS,
@@ -656,9 +648,9 @@ class SourceCatalog:
         centroids are those of the detection catalog, which uses its
         own half-light radius to compute them. The adaptive moments
         properties are also those of the detection catalog, except for
-        `flux_adaptive` and `flux_adaptive_err`, which are measured in
-        the input ``data`` using the detection catalog adaptive
-        moments.
+        `flux_adaptive`, `flux_adaptive_err`, and
+        `masked_fraction_adaptive`, which are measured in the input
+        ``data`` using the detection catalog adaptive moments.
 
     n_threads : int, optional
         The number of threads to use for the compiled per-source
@@ -3231,7 +3223,7 @@ class SourceCatalog:
           the centroid is pulled inward and the size is
           underestimated). The window extends to about 5.7 sigma, so
           the bias is small unless the edge also cuts the 3-sigma
-          ellipse.
+          ellipse (see `masked_fraction_adaptive`).
 
         * 2: The fit did not converge within 400 iterations.
 
@@ -3385,6 +3377,9 @@ class SourceCatalog:
         source, the size is underestimated by about 1 part in 10,000
         or less when the edge is 3 sigma from the center, by up to
         about 1 percent at 2 sigma, and by 5 to 10 percent at 1 sigma.
+        The `masked_fraction_adaptive` property gives the fraction of
+        the pixels within the 3-sigma ellipse that do not contribute to
+        the fit.
         """
         return self._covariance_adaptive * u.pix**2
 
@@ -3580,7 +3575,12 @@ class SourceCatalog:
 
         The flux is NaN where the fit failed, where the segment of the
         source is completely masked in this catalog, and where no pixel
-        of the weight window contributes.
+        of the weight window contributes. The weight window extends to
+        about 5.7 sigma, where the weight falls to 1e-7, which is
+        beyond the 3-sigma ellipse of `masked_fraction_adaptive`. A
+        masked fraction of 1 therefore does not imply a NaN flux. Such
+        a flux can be finite, but it is measured only from the wings of
+        the weight function and is not meaningful.
         """
         flux = self._adaptive_flux_results[:, 0].copy()
         if self._data_unit is not None:
@@ -3608,6 +3608,40 @@ class SourceCatalog:
         if self._data_unit is not None:
             flux_err <<= self._data_unit
         return flux_err
+
+    @cached_property
+    def masked_fraction_adaptive(self):
+        """
+        The fraction of the pixels within the 3-sigma ellipse of the
+        adaptive moments Gaussian that do not contribute to the fit and
+        to `flux_adaptive`.
+
+        The 3-sigma ellipse holds the pixel centers with ``rho**2 <=
+        9``, where ``rho**2 = (x - mu)^T M^-1 (x - mu)`` for the
+        `centroid_adaptive` ``mu`` and the `covariance_adaptive` ``M``.
+        The pixels that do not contribute are those that lie outside
+        the image, are masked by the input ``mask``, have nonfinite
+        data values, or belong to neighboring sources and are excluded
+        by the ``aperture_mask_method``. With ``'correct'``, a neighbor
+        pixel replaced by its mirrored value contributes. A nonzero
+        value means the fit and `flux_adaptive` may be biased (see
+        `covariance_adaptive`).
+
+        Like `flux_adaptive`, this is a forced measurement. If a
+        ``detection_catalog`` was input, the ellipse is that of the
+        detection catalog fit, and the pixels that do not contribute
+        are those of this catalog (its ``mask`` and its nonfinite data
+        values, with the ``aperture_mask_method`` of the detection
+        catalog). The fraction then describes the `flux_adaptive` of
+        this catalog. Use the ``masked_fraction_adaptive`` of the
+        detection catalog for the fit itself. The fraction is NaN where
+        the fit failed (see `adaptive_status`).
+        """
+        arrays = self._get_batch_arrays()
+        return self._threaded_batch(
+            batch_adaptive_masked_fraction, self._adaptive_forced_args(),
+            data=arrays['data'], mask=arrays['mask'], segm=arrays['segm'],
+            seg_method=SEG_METHOD_CODES[self.aperture_mask_method])
 
     @cached_property
     @use_detcat

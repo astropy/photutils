@@ -14,8 +14,9 @@ from photutils.aperture._segmentation import SEG_METHOD_CODES
 from photutils.datasets import make_100gaussians_image
 from photutils.datasets.examples import _DATASETS_DATA_DIR
 from photutils.segmentation import SourceCatalog, detect_sources
-from photutils.segmentation._batch_catalog import (batch_adaptive_flux,
-                                                   batch_adaptive_moments)
+from photutils.segmentation._batch_catalog import (
+    batch_adaptive_flux, batch_adaptive_masked_fraction,
+    batch_adaptive_moments)
 from photutils.segmentation.catalog import (_ADAPTIVE_MAX_ITER,
                                             _ADAPTIVE_MAX_MOMENT,
                                             _ADAPTIVE_MAX_SHIFT)
@@ -30,11 +31,12 @@ PROPERTY_NAMES = (
     'semimajor_axis_adaptive', 'semiminor_axis_adaptive',
     'orientation_adaptive', 'e1_adaptive', 'e2_adaptive', 'flux_adaptive',
     'flux_adaptive_err', 'rho4_adaptive', 'adaptive_status',
-    'n_iter_adaptive')
+    'masked_fraction_adaptive', 'n_iter_adaptive')
 
 # The properties that are forced measurements on the catalog's own
 # data when a detection catalog is input
-FORCED_NAMES = ('flux_adaptive', 'flux_adaptive_err')
+FORCED_NAMES = ('flux_adaptive', 'flux_adaptive_err',
+                'masked_fraction_adaptive')
 
 
 def _value(array):
@@ -58,7 +60,7 @@ def scene():
 
 def _driver_values(cat):
     """
-    Compute every property value directly from the two drivers.
+    Compute every property value directly from the three drivers.
     """
     arrays = cat._get_batch_arrays()
     x_cen = cat.x_centroid
@@ -84,6 +86,14 @@ def _driver_values(cat):
         myy=np.ascontiguousarray(fit[:, 3]),
         mxy=np.ascontiguousarray(fit[:, 4]), xmirror=x_cen,
         ymirror=y_cen, local_bkg=local_bkg, seg_method=seg_method)
+    masked_fraction = batch_adaptive_masked_fraction(
+        arrays['data'], mask=arrays['mask'], segm=arrays['segm'],
+        labels=labels, xcen=np.ascontiguousarray(fit[:, 0]),
+        ycen=np.ascontiguousarray(fit[:, 1]),
+        mxx=np.ascontiguousarray(fit[:, 2]),
+        myy=np.ascontiguousarray(fit[:, 3]),
+        mxy=np.ascontiguousarray(fit[:, 4]), xmirror=x_cen,
+        ymirror=y_cen, seg_method=seg_method)
     mxx, myy, mxy = fit[:, 2], fit[:, 3], fit[:, 4]
     cov = np.empty((len(fit), 2, 2))
     cov[:, 0, 0] = mxx
@@ -109,6 +119,7 @@ def _driver_values(cat):
         'flux_adaptive_err': flux[:, 1],
         'rho4_adaptive': fit[:, 5],
         'adaptive_status': status,
+        'masked_fraction_adaptive': masked_fraction,
         'n_iter_adaptive': n_iter,
     }
 
@@ -321,6 +332,9 @@ def test_catalog_adaptive_detcat(scene):
     assert np.any(np.isfinite(cat_det.flux_adaptive))
     assert_allclose(cat.flux_adaptive, 2 * cat_det.flux_adaptive,
                     rtol=1e-12, equal_nan=True)
+    # The catalogs have the same mask
+    assert_array_equal(cat.masked_fraction_adaptive,
+                       cat_det.masked_fraction_adaptive)
 
 
 def test_catalog_adaptive_detcat_own_mask():
@@ -340,6 +354,8 @@ def test_catalog_adaptive_detcat_own_mask():
 
     assert_array_equal(cat.adaptive_status, 0)
     assert_array_equal(cat.covariance_adaptive, cat_det.covariance_adaptive)
+    assert cat_det.masked_fraction_adaptive[0] == 0.0
+    assert 0.1 < cat.masked_fraction_adaptive[0] < 0.5
     assert cat.flux_adaptive[0] < 0.5 * cat_det.flux_adaptive[0]
     assert np.isnan(cat_det.flux_adaptive_err[0])
     assert 0.0 < cat.flux_adaptive_err[0] < np.inf
@@ -350,6 +366,7 @@ def test_catalog_adaptive_detcat_own_mask():
                         detection_catalog=cat_det)
     assert_array_equal(cat.adaptive_status, 0)
     assert np.isnan(cat.flux_adaptive[0])
+    assert cat.masked_fraction_adaptive[0] > 0.3
 
 
 def test_catalog_adaptive_detcat_masked_window():
@@ -374,6 +391,7 @@ def test_catalog_adaptive_detcat_masked_window():
     cat = SourceCatalog(data, segm, error=error, mask=mask,
                         detection_catalog=cat_det)
     assert_array_equal(cat.adaptive_status, 0)
+    assert cat.masked_fraction_adaptive[0] == 1.0
     assert np.isnan(cat.flux_adaptive[0])
     assert np.isnan(cat.flux_adaptive_err[0])
 
@@ -529,6 +547,30 @@ def test_adaptive_to_table(scene):
     assert tbl['adaptive_status'].dtype.kind == 'i'
     assert_allclose(tbl['sigma_adaptive'].value, cat.sigma_adaptive.value,
                     equal_nan=True)
+
+
+def test_masked_fraction_adaptive():
+    cov = np.eye(2) * 4.0
+    interior = _single_source_catalog(_gaussian_image(cov))
+    assert_array_equal(interior.masked_fraction_adaptive, 0.0)
+
+    # A source whose 3-sigma ellipse extends past the image edge
+    edge = _single_source_catalog(_gaussian_image(cov, center=(3.0, 30.0)))
+    assert edge.adaptive_status == 1
+    assert 0.0 < edge.masked_fraction_adaptive[0] < 1.0
+
+    # Masked pixels inside the 3-sigma ellipse
+    data = _gaussian_image(cov)
+    mask = np.zeros(data.shape, dtype=bool)
+    mask[:, 26:29] = True
+    masked = _single_source_catalog(data, mask=mask)
+    assert masked.adaptive_status == 0
+    assert 0.0 < masked.masked_fraction_adaptive[0] < 1.0
+
+    # A failed fit
+    segm = detect_sources(data, 0.3, n_pixels=10)
+    failed = SourceCatalog(data, segm, mask=segm.data != 0)
+    assert np.all(np.isnan(failed.masked_fraction_adaptive))
 
 
 def test_n_iter_adaptive(scene):
