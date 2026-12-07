@@ -48,7 +48,8 @@ from photutils.aperture._batch_overlap cimport (_circle_pixel_frac,
                                                 _seg_pixel_contributes, real_t,
                                                 seg_t)
 
-__all__ = ['batch_adaptive_flux', 'batch_adaptive_moments',
+__all__ = ['batch_adaptive_flux', 'batch_adaptive_masked_fraction',
+           'batch_adaptive_moments',
            'batch_central_moments', 'batch_centroid_win',
            'batch_flux_radius_prepare', 'batch_flux_radius_solve',
            'batch_kron_radius', 'batch_local_background',
@@ -84,6 +85,8 @@ cdef double _ADAPTIVE_RHO2_MAX = -2.0 * log(
     _ADAPTIVE_CONV_THRESHOLD / 10.0)
 cdef double _ADAPTIVE_BOUND_CORRECT = 0.25
 cdef double _ADAPTIVE_MIN_MOMENT = 1.0e-8
+# The rho**2 limit of the 3-sigma ellipse used for the masked fraction
+cdef double _ADAPTIVE_MASKED_RHO2 = 9.0
 
 
 cdef int _check_length(Py_ssize_t n, Py_ssize_t n_src,
@@ -762,6 +765,39 @@ cdef Py_ssize_t _adaptive_accumulate(const real_t *data,
     return n_pixels
 
 
+cdef double _ellipse_pixel_count(double x0, double y0, double mxx,
+                                 double mxy, double myy,
+                                 double rho2_max) noexcept nogil:
+    """
+    Count the pixel centers with ``rho**2 <= rho2_max`` for the
+    elliptical Gaussian with center ``(x0, y0)`` and covariance ``M``,
+    without clipping to the image.
+
+    The rows and the columns of each row come from `_ellipse_window`
+    and `_ellipse_row_span`, as in ``_adaptive_accumulate``, so the
+    pixels that it visits are the pixels counted here that lie on the
+    image. Zero is returned if ``M`` is not positive definite.
+
+    The rows are not clipped to the image, so the run time grows with
+    the square root of ``myy``. The moments must therefore be bounded,
+    as those of a fit are by the second moment limit.
+    """
+    cdef _EllipseWindow win
+    cdef double ry, bq, minv_yy_ddy2, fxa, fxb
+    cdef double n_pixels = 0.0
+
+    if not _ellipse_window(x0, y0, mxx, mxy, myy, rho2_max, &win):
+        return 0.0
+
+    ry = win.ry0
+    while ry < win.ry1:
+        if _ellipse_row_span(&win, ry - y0, &bq, &minv_yy_ddy2, &fxa,
+                             &fxb):
+            n_pixels += fxb - fxa + 1.0
+        ry += 1.0
+    return n_pixels
+
+
 cdef inline double _clip_adaptive_step(double step) noexcept nogil:
     """
     Clip a normalized adaptive-moments step to the range
@@ -1254,6 +1290,132 @@ def batch_adaptive_flux(const real_t[:, ::1] data, *,
             flux[i, 0] = 2.0 * sums[0]
             flux[i, 1] = 2.0 * sqrt(var_sum)
     return flux_arr
+
+
+def batch_adaptive_masked_fraction(const real_t[:, ::1] data, *,
+                                   const unsigned char[:, ::1] mask,
+                                   const seg_t[:, ::1] segm,
+                                   const Py_ssize_t[::1] labels,
+                                   const double[::1] xcen,
+                                   const double[::1] ycen,
+                                   const double[::1] mxx,
+                                   const double[::1] myy,
+                                   const double[::1] mxy,
+                                   const double[::1] xmirror,
+                                   const double[::1] ymirror,
+                                   int seg_method):
+    """
+    Compute the fraction of unusable pixels within the 3-sigma ellipse
+    of the adaptive moments Gaussian for many sources in one call.
+
+    For each source, the pixel centers with ``rho**2 <= 9``, with
+    ``rho**2 = (x - mu)^T M^-1 (x - mu)``, center ``mu = (xcen,
+    ycen)``, and covariance ``M``, are counted with and without
+    clipping to the image. The unusable pixels are those outside the
+    image, those that are nonzero in ``mask``, and the neighbor-source
+    pixels that ``seg_method`` excludes. With the symmetric
+    ``'correct'`` method, a neighbor pixel replaced by its mirrored
+    value is usable. Its mirror pixel may lie outside the ellipse, as
+    in the fit and the flux.
+
+    Parameters
+    ----------
+    data : 2D ndarray of float32 or float64 (C-contiguous)
+        The data array. Only its shape and the mirrored-pixel lookup
+        are used.
+
+    mask : 2D ndarray of uint8 (C-contiguous)
+        A mask array where nonzero values indicate masked (unusable)
+        pixels. Must have the same shape as ``data``.
+
+    segm : 2D ndarray of int32 or intp (C-contiguous)
+        The segmentation array where background pixels are zero and
+        sources have positive integer labels. Must have the same shape
+        as ``data``.
+
+    labels : 1D ndarray of intp (C-contiguous)
+        The source label for each source, with shape ``(n_sources,)``.
+
+    xcen, ycen : 1D ndarray of float64 (C-contiguous)
+        The ellipse centers for each source, with shape
+        ``(n_sources,)``.
+
+    mxx, myy, mxy : 1D ndarray of float64 (C-contiguous)
+        The covariance elements for each source, with shape
+        ``(n_sources,)``.
+
+    xmirror, ymirror : 1D ndarray of float64 (C-contiguous)
+        The centers that ``seg_method`` 4 mirrors the neighbor-source
+        pixels across for each source, with shape ``(n_sources,)``.
+        They are rounded to a pixel. Use the starting centers of the
+        fit (``xcen0`` and ``ycen0`` of `batch_adaptive_moments`), so
+        that the same pixels are replaced as in the fit.
+
+    seg_method : int
+        The segmentation masking method (see
+        `batch_adaptive_moments`).
+
+    Returns
+    -------
+    result : 1D ndarray of float64
+        The fraction of unusable pixels for each source, with shape
+        ``(n_sources,)``. It is NaN where any per-source input is not
+        finite, where the covariance is not positive definite, or where
+        the ellipse holds no pixel center (an ellipse much smaller than
+        a pixel that lies between the pixel centers).
+
+    Raises
+    ------
+    ValueError
+        If a per-source array does not have the same length as
+        ``labels``, or if a 2D array does not have the same shape as
+        ``data``.
+    """
+    cdef Py_ssize_t n_src = labels.shape[0]
+    cdef Py_ssize_t ny_data = data.shape[0]
+    cdef Py_ssize_t nx_data = data.shape[1]
+
+    _check_length(xcen.shape[0], n_src, 'xcen')
+    _check_length(ycen.shape[0], n_src, 'ycen')
+    _check_length(mxx.shape[0], n_src, 'mxx')
+    _check_length(myy.shape[0], n_src, 'myy')
+    _check_length(mxy.shape[0], n_src, 'mxy')
+    _check_length(xmirror.shape[0], n_src, 'xmirror')
+    _check_length(ymirror.shape[0], n_src, 'ymirror')
+    _check_shape(mask.shape[0], mask.shape[1], ny_data, nx_data,
+                 'mask', 'data')
+    _check_shape(segm.shape[0], segm.shape[1], ny_data, nx_data,
+                 'segm', 'data')
+
+    fraction_arr = np.empty(n_src)
+    cdef double[::1] fraction = fraction_arr
+    cdef double sums[7]
+    cdef double n_total
+    cdef Py_ssize_t n_used
+
+    cdef Py_ssize_t i
+    with nogil:
+        for i in range(n_src):
+            fraction[i] = NAN
+            if not (isfinite(xcen[i]) and isfinite(ycen[i])
+                    and isfinite(mxx[i]) and isfinite(myy[i])
+                    and isfinite(mxy[i]) and isfinite(xmirror[i])
+                    and isfinite(ymirror[i])):
+                continue
+            n_total = _ellipse_pixel_count(xcen[i], ycen[i], mxx[i],
+                                           mxy[i], myy[i],
+                                           _ADAPTIVE_MASKED_RHO2)
+            if n_total <= 0.0:
+                continue
+            n_used = _adaptive_accumulate(
+                &data[0, 0], NULL, &mask[0, 0], &segm[0, 0], nx_data,
+                ny_data, labels[i], seg_method, 0.0, xcen[i], ycen[i],
+                mxx[i], mxy[i], myy[i], _ADAPTIVE_MASKED_RHO2,
+                _adaptive_mirror_center(xmirror[i], nx_data),
+                _adaptive_mirror_center(ymirror[i], ny_data), sums, NULL,
+                NULL)
+            fraction[i] = 1.0 - n_used / n_total
+    return fraction_arr
 
 
 cdef void _kron_radius_source(const real_t *data,
