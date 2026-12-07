@@ -538,6 +538,12 @@ def bench_catalog_n_threads(*, n_sources=1000, thread_counts=(1, 2, 4, 8),
         ('flux_radius(0.5)', lambda cat: cat.flux_radius(0.5),
          ('kron_flux',)),
         ('centroid_win', attrgetter('centroid_win'), half_light),
+        ('adaptive_moments', attrgetter('sigma_adaptive'),
+         ('centroid', 'semimajor_axis', 'semiminor_axis')),
+        ('flux_adaptive', attrgetter('flux_adaptive'),
+         ('sigma_adaptive',)),
+        ('masked_fraction_adaptive',
+         attrgetter('masked_fraction_adaptive'), ('sigma_adaptive',)),
         ('to_table (default columns)', lambda cat: cat.to_table(), ()),
     ]
 
