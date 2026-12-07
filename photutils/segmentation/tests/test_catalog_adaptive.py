@@ -11,6 +11,7 @@ from astropy.coordinates import SkyCoord
 from astropy.table import QTable
 from numpy.testing import assert_allclose, assert_array_equal
 
+from photutils.aperture import EllipticalAperture
 from photutils.aperture._segmentation import SEG_METHOD_CODES
 from photutils.datasets import make_100gaussians_image, make_gwcs, make_wcs
 from photutils.datasets.examples import _DATASETS_DATA_DIR
@@ -26,7 +27,7 @@ from photutils.segmentation.tests._batch_scene import (make_batch_scene,
                                                        make_catalog,
                                                        make_gaussian_image)
 from photutils.segmentation.utils import make_2dgaussian_kernel
-from photutils.utils._optional_deps import HAS_GWCS
+from photutils.utils._optional_deps import HAS_GWCS, HAS_MATPLOTLIB
 
 PROPERTY_NAMES = (
     'centroid_adaptive', 'x_centroid_adaptive', 'y_centroid_adaptive',
@@ -473,11 +474,16 @@ def test_catalog_adaptive_detcat_own_mask():
     assert np.isnan(cat_det.flux_adaptive_err[0])
     assert 0.0 < cat.flux_adaptive_err[0] < np.inf
 
-    # A source that is completely masked in this catalog keeps the fit
-    # of the detection catalog
+    # A source that is completely masked in this catalog still has the
+    # aperture of the detection catalog fit
     cat = SourceCatalog(data, segm, mask=segm.data != 0,
                         detection_catalog=cat_det)
     assert_array_equal(cat.adaptive_status, 0)
+    aperture = cat.make_adaptive_apertures()[0]
+    aperture_det = cat_det.make_adaptive_apertures()[0]
+    assert isinstance(aperture, EllipticalAperture)
+    assert_allclose(aperture.positions, aperture_det.positions)
+    assert aperture.a == aperture_det.a
     assert np.isnan(cat.flux_adaptive[0])
     assert cat.masked_fraction_adaptive[0] > 0.3
 
@@ -507,6 +513,7 @@ def test_catalog_adaptive_detcat_masked_window():
     assert cat.masked_fraction_adaptive[0] == 1.0
     assert np.isnan(cat.flux_adaptive[0])
     assert np.isnan(cat.flux_adaptive_err[0])
+    assert isinstance(cat.make_adaptive_apertures()[0], EllipticalAperture)
 
 
 def test_catalog_adaptive_not_converged():
@@ -531,6 +538,7 @@ def test_catalog_adaptive_not_converged():
         if name in ('adaptive_status', 'n_iter_adaptive'):
             continue
         assert np.all(np.isnan(_value(getattr(cat, name)))), name
+    assert cat.make_adaptive_apertures() == [None]
 
 
 def _elongated_source():
@@ -824,6 +832,108 @@ def test_adaptive_to_table(scene):
     assert tbl['adaptive_status'].dtype.kind == 'i'
     assert_allclose(tbl['sigma_adaptive'].value, cat.sigma_adaptive.value,
                     equal_nan=True)
+
+
+def _check_adaptive_aperture(aperture, cat, index, scale):
+    assert isinstance(aperture, EllipticalAperture)
+    assert_allclose(aperture.positions, cat.centroid_adaptive[index])
+    assert_allclose(aperture.a,
+                    scale * cat.semimajor_axis_adaptive[index].value)
+    assert_allclose(aperture.b,
+                    scale * cat.semiminor_axis_adaptive[index].value)
+    assert_allclose(u.Quantity(aperture.theta, u.rad).to_value(u.deg),
+                    cat.orientation_adaptive[index].value)
+
+
+def test_make_adaptive_apertures(scene):
+    cat = make_catalog(scene)
+    apertures = cat.make_adaptive_apertures()
+    assert len(apertures) == cat.n_labels
+    for i, aperture in enumerate(apertures):
+        _check_adaptive_aperture(aperture, cat, i, 1.0)
+
+    apertures = cat.make_adaptive_apertures(scale=2.5)
+    for i, aperture in enumerate(apertures):
+        _check_adaptive_aperture(aperture, cat, i, 2.5)
+
+    scalar = cat[3]
+    aperture = scalar.make_adaptive_apertures(scale=2.0)
+    _check_adaptive_aperture(aperture, cat, 3, 2.0)
+
+
+def test_make_adaptive_apertures_failed_fit():
+    cov = np.array([[4.0, 0.0], [0.0, 4.0]])
+    data = _gaussian_image(cov, shape=(81, 81), center=(40.0, 40.0))
+    segm = detect_sources(data, 0.3, n_pixels=10)
+    cat = SourceCatalog(data, segm, mask=segm.data != 0)
+    assert_array_equal(cat.adaptive_status, 7)
+    assert cat.make_adaptive_apertures() == [None]
+
+
+def test_make_adaptive_apertures_detcat(scene):
+    data = scene['data']
+    segm = scene['segm']
+    cat_det = SourceCatalog(data, segm, mask=scene['mask'])
+    cat = SourceCatalog(2 * data, segm, mask=scene['mask'],
+                        detection_catalog=cat_det)
+    for aperture, aperture_det in zip(cat.make_adaptive_apertures(),
+                                      cat_det.make_adaptive_apertures(),
+                                      strict=True):
+        assert aperture.positions.tolist() == aperture_det.positions.tolist()
+        assert aperture.a == aperture_det.a
+        assert aperture.b == aperture_det.b
+
+
+@pytest.mark.parametrize('scale', [0.0, -1.0, np.nan, np.inf,
+                                   np.array([1.0, 2.0]), 'a', None, True,
+                                   np.complex128(2 + 3j), 2.0 * u.pix,
+                                   2.0 * u.dimensionless_unscaled])
+def test_make_adaptive_apertures_invalid_scale(scene, scale):
+    cat = make_catalog(scene)
+    match = 'scale must be a finite positive number'
+    with pytest.raises(ValueError, match=match):
+        cat.make_adaptive_apertures(scale=scale)
+    with pytest.raises(ValueError, match=match):
+        cat.plot_adaptive_apertures(scale=scale)
+
+
+@pytest.mark.parametrize('scale', [2, 2.0, np.float32(2.0), np.int64(2),
+                                   np.array(2.0)])
+def test_make_adaptive_apertures_scale_types(scene, scale):
+    cat = make_catalog(scene)[1]
+    aperture = cat.make_adaptive_apertures(scale=scale)
+    assert_allclose(aperture.a, 2.0 * cat.semimajor_axis_adaptive.value)
+
+
+def test_adaptive_apertures_keyword_only(scene):
+    cat = make_catalog(scene)
+    with pytest.raises(TypeError):
+        cat.make_adaptive_apertures(2.0)
+    with pytest.raises(TypeError):
+        cat.plot_adaptive_apertures(2.0)
+
+
+@pytest.mark.skipif(not HAS_MATPLOTLIB, reason='matplotlib is required')
+def test_plot_adaptive_apertures(scene):
+    # matplotlib is an optional dependency
+    from matplotlib.patches import Patch
+
+    cat = make_catalog(scene)
+    patches = cat.plot_adaptive_apertures(scale=2.0, color='red')
+    assert isinstance(patches, list)
+    assert len(patches) == cat.n_labels
+    for patch in patches:
+        assert isinstance(patch, Patch)
+
+    patch = cat[3].plot_adaptive_apertures()
+    assert isinstance(patch, Patch)
+
+    # Failed fits are not plotted
+    cov = np.array([[4.0, 0.0], [0.0, 4.0]])
+    data = _gaussian_image(cov, shape=(81, 81), center=(40.0, 40.0))
+    segm = detect_sources(data, 0.3, n_pixels=10)
+    failed = SourceCatalog(data, segm, mask=segm.data != 0)
+    assert failed.plot_adaptive_apertures() == []
 
 
 def test_masked_fraction_adaptive():

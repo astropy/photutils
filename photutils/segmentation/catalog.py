@@ -3815,6 +3815,96 @@ class SourceCatalog:
         """
         return self._adaptive_moments_batch['n_iter'].copy()
 
+    def _make_adaptive_apertures(self, scale):
+        """
+        Make the adaptive moments elliptical apertures for each source,
+        always returned as a list.
+        """
+        scale = self._validate_positive_number(scale, 'scale', finite=True)
+
+        # A failed fit has NaN parameters, so no sources are skipped
+        xycen = self._array('centroid_adaptive')
+        return self._make_elliptical_apertures(
+            xcen=xycen[:, 0], ycen=xycen[:, 1],
+            semimajor=self._array('semimajor_axis_adaptive').value,
+            semiminor=self._array('semiminor_axis_adaptive').value,
+            theta=self._array('orientation_adaptive').to_value(u.radian),
+            scale=scale, min_circ_radius=0.0, skip=None)
+
+    def make_adaptive_apertures(self, *, scale=1.0):
+        """
+        Make an elliptical aperture from the adaptive moments of each
+        source.
+
+        Each aperture is the ellipse of the best-fit adaptive moments
+        Gaussian. It is centered at `centroid_adaptive`, its semimajor
+        and semiminor axes are ``scale`` times `semimajor_axis_adaptive`
+        and `semiminor_axis_adaptive`, and its orientation is
+        `orientation_adaptive`. If a ``detection_catalog`` was input to
+        `SourceCatalog`, then its adaptive moments will be used.
+
+        Parameters
+        ----------
+        scale : float, optional
+            The scale factor applied to the semimajor and semiminor
+            axes, in units of the Gaussian standard deviation. The
+            default of 1 gives the 1-sigma ellipse of the fitted
+            Gaussian. A scale of ``sqrt(2 ln 2)`` (about 1.18) gives its
+            half-maximum contour. Must be a finite positive number.
+
+        Returns
+        -------
+        result : `~photutils.aperture.EllipticalAperture` or \
+                 list of `~photutils.aperture.EllipticalAperture`
+            The elliptical aperture for each source. The aperture will
+            be `None` where the adaptive moments fit failed (see
+            `adaptive_status`).
+        """
+        return self._make_scalar(self._make_adaptive_apertures(scale))
+
+    def plot_adaptive_apertures(self, *, scale=1.0, ax=None, origin=(0, 0),
+                                **kwargs):
+        """
+        Plot the adaptive moments elliptical aperture of each source on
+        a matplotlib `~matplotlib.axes.Axes` instance.
+
+        See `make_adaptive_apertures` for the definition of the
+        apertures. An aperture is not plotted where the adaptive
+        moments fit failed (see `adaptive_status`).
+
+        Parameters
+        ----------
+        scale : float, optional
+            The scale factor applied to the semimajor and semiminor
+            axes, in units of the Gaussian standard deviation. Must be a
+            finite positive number.
+
+        ax : `matplotlib.axes.Axes` or `None`, optional
+            The matplotlib axes on which to plot. If `None`, then the
+            current `~matplotlib.axes.Axes` instance is used.
+
+        origin : array_like, optional
+            The ``(x, y)`` position of the origin of the displayed
+            image.
+
+        **kwargs : dict, optional
+            Any keyword arguments accepted by
+            `matplotlib.patches.Patch`.
+
+        Returns
+        -------
+        patch : `~matplotlib.patches.Patch` or \
+                list of `~matplotlib.patches.Patch`
+            The matplotlib patch for each plotted aperture. The patches
+            can be used, for example, when adding a plot legend.
+        """
+        patches = []
+        for aperture in self._make_adaptive_apertures(scale):
+            if aperture is not None:
+                aperture.plot(ax=ax, origin=origin, **kwargs)
+                patches.append(aperture._to_patch(origin=origin, **kwargs))
+        return self._make_scalar(patches)
+
     @cached_property
     @use_detcat
     def _centroid_quad_results(self):
@@ -5751,13 +5841,12 @@ class SourceCatalog:
 
         return flux, flux_err
 
-    def _make_elliptical_apertures(self, *, scale, min_circ_radius):
+    def _make_elliptical_apertures(self, *, xcen, ycen, semimajor,
+                                   semiminor, theta, scale,
+                                   min_circ_radius, skip):
         """
-        Return a list of elliptical apertures based on the scaled
-        isophotal shape of the sources.
-
-        If a ``detection_catalog`` was input to `SourceCatalog`, then
-        its source `centroid` and shape parameters will be used.
+        Return a list of elliptical apertures from the scaled shape
+        parameters of the sources.
 
         If the scaled axes of a source are zero (its ``scale`` is zero
         due to a minimum circular radius set in ``kron_params``) then
@@ -5766,6 +5855,15 @@ class SourceCatalog:
 
         Parameters
         ----------
+        xcen, ycen : 1D `~numpy.ndarray`
+            The ``x`` and ``y`` aperture centers in pixels.
+
+        semimajor, semiminor : 1D `~numpy.ndarray`
+            The unscaled semimajor and semiminor axes in pixels.
+
+        theta : 1D `~numpy.ndarray`
+            The orientation of the semimajor axis in radians.
+
         scale : float or `~numpy.ndarray`
             The scale factor to apply to the ellipse major and minor
             axes. A `~numpy.ndarray` input must be a 1D array of length
@@ -5777,24 +5875,31 @@ class SourceCatalog:
             axes are zero only for a positive minimum circular radius,
             so a value of zero never makes an aperture.
 
+        skip : 1D bool `~numpy.ndarray` or `None`
+            `True` for the sources that get no aperture (e.g., the
+            sources that are completely masked). If `None`, no sources
+            are skipped.
+
         Returns
         -------
         result : list of `~photutils.aperture.PixelAperture`
             A list of `~photutils.aperture.EllipticalAperture` or
             `~photutils.aperture.CircularAperture` instances. The
-            aperture will be `None` where the source `centroid`
-            position or scaled elliptical shape parameters are not
-            finite or where the source is completely masked.
+            aperture will be `None` where the aperture center or scaled
+            elliptical shape parameters are not finite or where
+            ``skip`` is `True`.
         """
-        xcen = np.atleast_1d(self.x_centroid)
-        ycen = np.atleast_1d(self.y_centroid)
-        major_size = np.atleast_1d(self.semimajor_axis.value) * scale
-        minor_size = np.atleast_1d(self.semiminor_axis.value) * scale
-        theta = np.atleast_1d(self.orientation.to_value(u.radian))
+        xcen = np.atleast_1d(xcen)
+        ycen = np.atleast_1d(ycen)
+        major_size = np.atleast_1d(semimajor) * scale
+        minor_size = np.atleast_1d(semiminor) * scale
+        theta = np.atleast_1d(theta)
+        if skip is None:
+            skip = np.zeros(len(xcen), dtype=bool)
 
         aperture = []
         for values in zip(xcen, ycen, major_size, minor_size, theta,
-                          self._all_masked, strict=True):
+                          skip, strict=True):
             if values[-1] or np.any(~np.isfinite(values[:-1])):
                 aperture.append(None)
                 continue
@@ -6044,7 +6149,11 @@ class SourceCatalog:
         scale = kron_radius.value * kron_params[0]
         min_circ_radius = kron_params[2] if len(kron_params) == 3 else 0.0
         return self._make_elliptical_apertures(
-            scale=scale, min_circ_radius=min_circ_radius)
+            xcen=self.x_centroid, ycen=self.y_centroid,
+            semimajor=self.semimajor_axis.value,
+            semiminor=self.semiminor_axis.value,
+            theta=self.orientation.to_value(u.radian), scale=scale,
+            min_circ_radius=min_circ_radius, skip=self._all_masked)
 
     @cached_property
     @use_detcat
