@@ -3212,14 +3212,20 @@ class SourceCatalog:
 
     @cached_property
     @use_detcat
-    def _centroid_win_err_cov(self):
+    def centroid_win_err_covariance(self):
         """
-        The ``(n_labels, 2, 2)`` pixel error covariance matrices of the
-        windowed centroid, ``[[var_x, cov_xy], [cov_xy, var_y]]``.
+        The ``(2, 2)`` pixel error covariance matrix of the "windowed"
+        centroid (`centroid_win`) position, ``[[var_x, cov_xy], [cov_xy,
+        var_y]]``, in units of pixels squared.
 
-        Fallback sources hold the isophotal covariance (see
-        `centroid_err_covariance`). The matrices are all-NaN where errors
-        are unavailable.
+        See `centroid_win_err` for the propagation details. The diagonal
+        elements are the squares of `x_centroid_win_err` and
+        `y_centroid_win_err`. The elements are the analogs of
+        `SourceExtractor`_'s ERRX2WIN_IMAGE, ERRY2WIN_IMAGE, and
+        ERRXYWIN_IMAGE parameters. Sources where the windowed centroid
+        fell back to the isophotal `centroid` hold the isophotal
+        covariance (see `centroid_err_covariance`). The matrices are NaN
+        where the errors are unavailable.
         """
         results = self._centroid_win_results
         cov = np.empty((len(results), 2, 2))
@@ -3228,6 +3234,21 @@ class SourceCatalog:
         cov[:, 0, 1] = results[:, 4]
         cov[:, 1, 0] = results[:, 4]
         return cov
+
+    @cached_property
+    @use_detcat
+    def centroid_win_err_covariance_xy(self):
+        """
+        The covariance between the ``x`` and ``y`` errors of the
+        "windowed" centroid (`centroid_win`) position, in units of
+        pixels squared.
+
+        This is the off-diagonal element of
+        `centroid_win_err_covariance` and is the analog of
+        `SourceExtractor`_'s ERRXYWIN_IMAGE parameter. If ``error`` was
+        not input, then the values are NaN.
+        """
+        return self._array('centroid_win_err_covariance')[:, 0, 1]
 
     @cached_property
     @use_detcat
@@ -4590,8 +4611,8 @@ class SourceCatalog:
         if self.wcs is None:
             return self._null_objects
         xycen = self._array('centroid_win')
-        return self._sky_err_from_cov(self._centroid_win_err_cov,
-                                      xycen)
+        return self._sky_err_from_cov(
+            self._array('centroid_win_err_covariance'), xycen)
 
     @cached_property
     @use_detcat

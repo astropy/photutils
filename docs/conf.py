@@ -321,7 +321,9 @@ SOURCECATALOG_ATTRIBUTE_GROUPS = {
     'Windowed centroids': (
         'centroid_win', 'x_centroid_win', 'y_centroid_win',
         'cutout_centroid_win', 'sky_centroid_win', 'centroid_win_err',
-        'x_centroid_win_err', 'y_centroid_win_err', 'sky_centroid_win_err',
+        'x_centroid_win_err', 'y_centroid_win_err',
+        'centroid_win_err_covariance', 'centroid_win_err_covariance_xy',
+        'sky_centroid_win_err',
         'sky_centroid_win_ra_err', 'sky_centroid_win_dec_err',
         'centroid_win_fallback'),
     'Quadratic centroids': (

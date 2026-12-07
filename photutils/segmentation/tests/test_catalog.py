@@ -4245,7 +4245,7 @@ def test_centroid_win_err_peak_pixel_error():
     assert_allclose(errors[0], errors[1])
 
 
-def test_centroid_win_err_cov():
+def test_centroid_win_err_covariance():
     """
     Test the windowed pixel error covariance. It is symmetric for
     every source, near-zero off-diagonal for a circular source with
@@ -4258,7 +4258,7 @@ def test_centroid_win_err_cov():
     cat = SourceCatalog(data, segment_map, convolved_data=data,
                         error=error, aperture_mask_method='none')
 
-    cov = cat._centroid_win_err_cov
+    cov = cat.centroid_win_err_covariance
     assert cov.shape == (1, 2, 2)
     assert_allclose(cov[0, 0, 1], cov[0, 1, 0])
     # Circular source, uniform errors: negligible x-y covariance
@@ -4269,7 +4269,7 @@ def test_centroid_win_err_cov():
                     np.sqrt((cov[0, 0, 0], cov[0, 1, 1])))
 
 
-def test_centroid_win_err_cov_fallback():
+def test_centroid_win_err_covariance_fallback():
     """
     Test that fallback sources use the full isophotal covariance.
     """
@@ -4291,8 +4291,32 @@ def test_centroid_win_err_cov_fallback():
     # Source 1 falls back to the isophotal centroid (pinned by the
     # existing test_centroid_win_err test)
     assert_allclose(cat.centroid_win[1], cat.centroid[1])
-    assert_allclose(cat._centroid_win_err_cov[1],
+    assert_allclose(cat.centroid_win_err_covariance[1],
                     cat.centroid_err_covariance[1])
+
+
+def test_centroid_win_err_covariance_xy():
+    """
+    Test the windowed scalar x-y error covariance against the matrix
+    property and the to_table column.
+    """
+    yy, xx = np.mgrid[0:31, 0:31]
+    data = Gaussian2D(500.0, 15.2, 15.6, 2.5, 2.0, 0.3)(xx, yy)
+    error = np.full(data.shape, 5.0)
+    segment_map = detect_sources(data, 10.0, n_pixels=10)
+    cat = SourceCatalog(data, segment_map, convolved_data=data,
+                        error=error, aperture_mask_method='none')
+
+    cov = cat.centroid_win_err_covariance
+    cov_xy = cat.centroid_win_err_covariance_xy
+    assert cov_xy.shape == (1,)
+    assert_allclose(cov_xy, cov[:, 0, 1])
+    assert cov_xy[0] != 0.0
+
+    columns = ['label', 'centroid_win_err_covariance_xy']
+    tbl = cat.to_table(columns=columns)
+    assert tbl.colnames == columns
+    assert_allclose(tbl['centroid_win_err_covariance_xy'], cov_xy)
 
 
 def test_centroid_err():
