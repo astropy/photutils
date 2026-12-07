@@ -788,9 +788,9 @@ position errors are available in arcsec via the
 `~photutils.segmentation.SourceCatalog.sky_centroid_err`,
 `~photutils.segmentation.SourceCatalog.sky_centroid_ra_err`, and
 `~photutils.segmentation.SourceCatalog.sky_centroid_dec_err` properties
-(and their ``_win`` and ``_quad`` variants). The RA errors are expressed
-as great-circle angles along the East direction (i.e., they include the
-cos(dec) factor).
+(and their ``_win``, ``_quad``, and ``_adaptive`` variants). The RA
+errors are expressed as great-circle angles along the East direction
+(i.e., they include the cos(dec) factor).
 
 A ``wcs`` also enables the
 `~photutils.segmentation.SourceCatalog.sky_orientation`
@@ -888,8 +888,14 @@ The adaptive properties are:
 * `~photutils.segmentation.SourceCatalog.centroid_adaptive`
 * `~photutils.segmentation.SourceCatalog.x_centroid_adaptive`
 * `~photutils.segmentation.SourceCatalog.y_centroid_adaptive`
+* `~photutils.segmentation.SourceCatalog.centroid_adaptive_err`
+* `~photutils.segmentation.SourceCatalog.x_centroid_adaptive_err`
+* `~photutils.segmentation.SourceCatalog.y_centroid_adaptive_err`
 * `~photutils.segmentation.SourceCatalog.cutout_centroid_adaptive`
 * `~photutils.segmentation.SourceCatalog.sky_centroid_adaptive`
+* `~photutils.segmentation.SourceCatalog.sky_centroid_adaptive_err`
+* `~photutils.segmentation.SourceCatalog.sky_centroid_adaptive_ra_err`
+* `~photutils.segmentation.SourceCatalog.sky_centroid_adaptive_dec_err`
 * `~photutils.segmentation.SourceCatalog.covariance_adaptive`
 * `~photutils.segmentation.SourceCatalog.sigma_adaptive`
 * `~photutils.segmentation.SourceCatalog.semimajor_axis_adaptive`

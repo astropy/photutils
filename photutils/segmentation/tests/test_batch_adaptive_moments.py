@@ -19,6 +19,8 @@ from photutils.segmentation.catalog import (_ADAPTIVE_MAX_ITER,
 from photutils.segmentation.tests._batch_scene import (make_batch_scene,
                                                        make_catalog,
                                                        make_gaussian_image)
+from photutils.utils._moments import (ADAPTIVE_MONOMIALS,
+                                      adaptive_moments_errors)
 
 # GalSim 2.8.5 galsim.hsm.FindAdaptiveMom results for the images made by
 # _make_reference_image, with guess_sig=3.0 and the guess centroid
@@ -123,11 +125,12 @@ def _fit(data, *, segm=None, mask=None, labels=(1,), xcen0, ycen0,
         max_iter=max_iter, max_shift=max_shift, max_moment=max_moment))
 
 
-def _flux_and_err(data, row, *, error=None, mask=None, segm=None,
-                  mirror=None, local_bkg=0.0, seg_method=0):
+def _forced(data, row, *, error=None, mask=None, segm=None, mirror=None,
+            local_bkg=0.0, seg_method=0):
     """
     Run batch_adaptive_flux for one source with the (x, y, mxx, myy,
-    mxy) of a fit row and return the ``(flux, flux_err)`` row.
+    mxy) of a fit row and return its row of the flux, the flux error
+    with the weight held fixed, and the 30 error sums.
 
     The mirror center is the fit center unless ``mirror`` is input.
     """
@@ -149,6 +152,14 @@ def _flux_and_err(data, row, *, error=None, mask=None, segm=None,
         ycen=one(row[1]), mxx=one(row[2]), myy=one(row[3]),
         mxy=one(row[4]), xmirror=one(mirror[0]), ymirror=one(mirror[1]),
         local_bkg=one(local_bkg), seg_method=seg_method)[0]
+
+
+def _flux_and_err(data, row, **kwargs):
+    """
+    Return the flux of _forced and its error with the weight held
+    fixed, ``2 * sqrt(sum((W * error)**2))``.
+    """
+    return _forced(data, row, **kwargs)[:2]
 
 
 def _flux(data, row, **kwargs):
@@ -791,6 +802,99 @@ def test_forced_flux_error_none_and_nan():
         assert np.isnan(flux_err)
 
 
+def _reference_error_sums(data, error, row, bad):
+    """
+    Compute the sums of ``W * data`` and ``(W * error)**2`` times the
+    monomials of ADAPTIVE_MONOMIALS by brute force over the pixels
+    inside the weight window that are not flagged in ``bad``.
+    """
+    x, y, mxx, myy, mxy = row[:5]
+    det = mxx * myy - mxy**2
+    yy, xx = np.mgrid[0:data.shape[0], 0:data.shape[1]]
+    dx = xx - x
+    dy = yy - y
+    rho2 = (myy * dx * dx - 2.0 * mxy * dx * dy + mxx * dy * dy) / det
+    inside = (rho2 <= -2.0 * np.log(1.0e-7)) & ~bad
+    weight = np.exp(-0.5 * rho2[inside])
+    dx = dx[inside]
+    dy = dy[inside]
+    monomials = np.array([dx**p * dy**q for p, q in ADAPTIVE_MONOMIALS])
+    wi_sums = np.sum(weight * data[inside] * monomials, axis=1)
+    ew_sums = np.sum((weight * error[inside])**2 * monomials, axis=1)
+    return wi_sums, ew_sums
+
+
+@pytest.mark.parametrize('dtype', [np.float64, np.float32])
+def test_forced_error_sums(dtype):
+    data = _make_reference_image('noisy').astype(dtype)
+    row = _fit(data, xcen0=31.7, ycen0=32.4, sigma0=3.0)[0]
+    rng = np.random.default_rng(5)
+    error = rng.uniform(0.3, 0.7, data.shape).astype(dtype)
+    mask = np.zeros(data.shape, dtype=np.uint8)
+    mask[30:34, 27:30] = 1
+
+    result = _forced(data, row, error=error, mask=mask)
+    assert result.shape == (32,)
+    assert result[0] == _flux(data, row, mask=mask)
+    wi_sums, ew_sums = _reference_error_sums(
+        data.astype(float), error.astype(float), row, mask != 0)
+    assert_allclose(result[2:17], wi_sums, rtol=1e-10, atol=1e-9)
+    assert_allclose(result[17:32], ew_sums, rtol=1e-10)
+    assert_allclose(result[0], 2.0 * result[2], rtol=1e-12)
+    assert_allclose(result[1], 2.0 * np.sqrt(result[17]), rtol=1e-12)
+
+
+def test_forced_error_sums_nan():
+    data = _make_reference_image('gauss')
+    row = _fit(data, xcen0=31.7, ycen0=32.4, sigma0=3.0)[0]
+    error = np.ones(data.shape)
+    assert np.all(np.isfinite(_forced(data, row, error=error)))
+
+    # No error array
+    result = _forced(data, row)
+    assert np.isfinite(result[0])
+    assert np.all(np.isnan(result[1:]))
+
+    # Nonfinite moments
+    result = _forced(data, [31.7, 32.4, np.nan, 5.0, 0.0], error=error)
+    assert np.all(np.isnan(result))
+
+
+@pytest.mark.parametrize('name', ['gauss', 'exponential'])
+def test_adaptive_errors_monte_carlo(name):
+    """
+    Test that the errors propagated from the error sums match the
+    scatter of the fitted centroids and fluxes over noise
+    realizations, for a Gaussian and a non-Gaussian source.
+
+    The weight of each flux is the fit to the same noisy data. With
+    400 realizations, a standard deviation is measured to about 3.5
+    percent.
+    """
+    model = _make_reference_image(name)
+    model = 20.0 * model / model.max()
+    rng = np.random.default_rng(7)
+    error = np.ones(model.shape)
+    values = []
+    reported = []
+    for _ in range(400):
+        data = model + rng.normal(0.0, 1.0, model.shape)
+        row = _fit(data, xcen0=31.7, ycen0=32.4, sigma0=3.0)[0]
+        if row[6] not in (0, 1):
+            continue
+        result = _forced(data, row, error=error)
+        cov = np.array([[[row[2], row[4]], [row[4], row[3]]]])
+        flux_var, param_cov = adaptive_moments_errors(
+            result[np.newaxis, 2:17], result[np.newaxis, 17:32], cov)
+        values.append((row[0], row[1], result[0]))
+        reported.append((param_cov[0, 0, 0], param_cov[0, 1, 1],
+                         flux_var[0]))
+    values = np.array(values)
+    assert len(values) > 390
+    ratio = values.std(axis=0, ddof=1) / np.sqrt(np.mean(reported, axis=0))
+    assert_allclose(ratio, 1.0, atol=0.12)
+
+
 @pytest.mark.parametrize('method', ['none', 'mask', 'correct'])
 def test_batch_scene(scene, method):
     cat = make_catalog(scene, aperture_mask_method=method)
@@ -802,7 +906,7 @@ def test_batch_scene(scene, method):
     fit = _call_fit(inp, seg_method=seg_method)
     flux = _call_flux(inp, fit, seg_method=seg_method)
     assert fit.shape == (len(inp['labels']), 8)
-    assert flux.shape == (len(inp['labels']), 2)
+    assert flux.shape == (len(inp['labels']), 32)
 
     status = fit[:, 6]
     assert status[0] == 7

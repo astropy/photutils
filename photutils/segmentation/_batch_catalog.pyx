@@ -765,6 +765,127 @@ cdef Py_ssize_t _adaptive_accumulate(const real_t *data,
     return n_pixels
 
 
+cdef Py_ssize_t _adaptive_error_sums(const real_t *data,
+                                     const real_t *error,
+                                     const unsigned char *mask,
+                                     const seg_t *segm,
+                                     Py_ssize_t nx_data,
+                                     Py_ssize_t ny_data,
+                                     Py_ssize_t label, int seg_method,
+                                     double local_bkg, double x0,
+                                     double y0, double mxx, double mxy,
+                                     double myy, Py_ssize_t ccx,
+                                     Py_ssize_t ccy, double *wi_sums,
+                                     double *ew_sums) noexcept nogil:
+    """
+    Accumulate the sums for the errors of the adaptive moments fit of
+    one source.
+
+    The pixels, weights, masking, neighbor handling, and local
+    background subtraction are those of `_adaptive_accumulate` with
+    ``rho2_max = _ADAPTIVE_RHO2_MAX``. Writes the sums of ``W * I`` and
+    of ``(W * error)**2`` times the 15 monomials ``dx**p * dy**q`` with
+    ``p + q <= 4`` into ``wi_sums`` and ``ew_sums``, in the order
+    ``1, dx, dy, dx**2, dx*dy, dy**2, dx**3, dx**2*dy, dx*dy**2, dy**3,
+    dx**4, dx**3*dy, dx**2*dy**2, dx*dy**3, dy**4``, where ``dx`` and
+    ``dy`` are the pixel offsets from ``(x0, y0)``. The first element
+    of ``wi_sums`` equals the first sum of `_adaptive_accumulate`. The
+    sums are NaN if ``M`` is not positive definite.
+
+    This is a separate function, rather than an option of
+    `_adaptive_accumulate`, because any change to the inner loop of
+    `_adaptive_accumulate` can slow the fit, even when the new work is
+    skipped at run time.
+
+    Returns
+    -------
+    n_pixels : Py_ssize_t
+        The number of contributing pixels.
+    """
+    cdef Py_ssize_t k
+    cdef _EllipseWindow win
+
+    for k in range(15):
+        wi_sums[k] = 0.0
+        ew_sums[k] = 0.0
+    if not _ellipse_window(x0, y0, mxx, mxy, myy, _ADAPTIVE_RHO2_MAX,
+                           &win):
+        for k in range(15):
+            wi_sums[k] = NAN
+            ew_sums[k] = NAN
+        return 0
+
+    # The window and the mirror limits are those of _adaptive_accumulate
+    cdef double fy0 = fmax(0.0, win.ry0)
+    cdef double fy1 = fmin(<double>ny_data, win.ry1)
+    if not (fmax(0.0, win.rx0) < fmin(<double>nx_data, win.rx1)
+            and fy0 < fy1):
+        return 0
+    cdef Py_ssize_t iy0 = <Py_ssize_t>fy0
+    cdef Py_ssize_t iy1 = <Py_ssize_t>fy1
+    cdef double hx = sqrt(_ADAPTIVE_RHO2_MAX * mxx)
+    cdef double hy = sqrt(_ADAPTIVE_RHO2_MAX * myy)
+    cdef Py_ssize_t mx0 = <Py_ssize_t>fmax(0.0, ceil(x0 - hx))
+    cdef Py_ssize_t mx1 = <Py_ssize_t>fmin(<double>nx_data,
+                                           floor(x0 + hx) + 1.0)
+    cdef Py_ssize_t my0 = <Py_ssize_t>fmax(0.0, ceil(y0 - hy))
+    cdef Py_ssize_t my1 = <Py_ssize_t>fmin(<double>ny_data,
+                                           floor(y0 + hy) + 1.0)
+
+    cdef Py_ssize_t n_pixels = 0
+    cdef Py_ssize_t ix, iy, six, siy
+    cdef double ddx, ddy, bq, fxa, fxb, minv_yy_ddy2, rho2, weight
+    cdef double wv, werr2
+    cdef double mono[15]
+
+    for iy in range(iy0, iy1):
+        ddy = iy - y0
+        if not _ellipse_row_span(&win, ddy, &bq, &minv_yy_ddy2, &fxa,
+                                 &fxb):
+            continue
+        fxa = fmax(0.0, fxa)
+        fxb = fmin(nx_data - 1.0, fxb)
+        if fxa > fxb:
+            continue
+        for ix in range(<Py_ssize_t>fxa, <Py_ssize_t>fxb + 1):
+            if mask[iy * nx_data + ix] != 0:
+                continue
+            six = ix
+            siy = iy
+            if (seg_method != 0
+                    and not _seg_pixel_contributes(
+                        segm, mask, nx_data, seg_method, label,
+                        ix, iy, mx0, mx1, my0, my1, ccx, ccy,
+                        &six, &siy)):
+                continue
+            ddx = ix - x0
+            rho2 = minv_yy_ddy2 + bq * ddx + win.minv_xx * ddx * ddx
+            weight = exp(-0.5 * rho2)
+            wv = weight * (data[siy * nx_data + six] - local_bkg)
+            werr2 = weight * error[siy * nx_data + six]
+            werr2 *= werr2
+            mono[0] = 1.0
+            mono[1] = ddx
+            mono[2] = ddy
+            mono[3] = ddx * ddx
+            mono[4] = ddx * ddy
+            mono[5] = ddy * ddy
+            mono[6] = mono[3] * ddx
+            mono[7] = mono[3] * ddy
+            mono[8] = mono[4] * ddy
+            mono[9] = mono[5] * ddy
+            mono[10] = mono[3] * mono[3]
+            mono[11] = mono[3] * mono[4]
+            mono[12] = mono[3] * mono[5]
+            mono[13] = mono[4] * mono[5]
+            mono[14] = mono[5] * mono[5]
+            for k in range(15):
+                wi_sums[k] += wv * mono[k]
+                ew_sums[k] += werr2 * mono[k]
+            n_pixels += 1
+    return n_pixels
+
+
 cdef double _ellipse_pixel_count(double x0, double y0, double mxx,
                                  double mxy, double myy,
                                  double rho2_max) noexcept nogil:
@@ -1161,8 +1282,8 @@ def batch_adaptive_flux(const real_t[:, ::1] data, *,
                         const double[::1] local_bkg,
                         int seg_method):
     """
-    Compute forced adaptive fluxes and their errors for many sources
-    in one call.
+    Compute forced adaptive fluxes, and the sums for their errors, for
+    many sources in one call.
 
     For each source, the pixels are weighted by the fixed elliptical
     Gaussian ``W = exp(-rho**2 / 2)``, with ``rho**2 = (x - mu)^T M^-1
@@ -1172,9 +1293,16 @@ def batch_adaptive_flux(const real_t[:, ::1] data, *,
     moments of the source (see `batch_adaptive_moments`). The window,
     masking, neighbor handling, and local background subtraction are
     those of one `batch_adaptive_moments` iteration when ``xmirror``
-    and ``ymirror`` are the starting centers of the fit. The flux
-    error is ``2 * sqrt(sum((W * error)**2))`` over the same pixels,
-    with the weight treated as fixed.
+    and ``ymirror`` are the starting centers of the fit.
+
+    If ``error`` is input, the flux error with the weight held fixed,
+    ``2 * sqrt(sum((W * error)**2))``, is returned, along with the sums
+    of ``W * I`` and ``(W * error)**2`` times the 15 monomials of the
+    pixel offsets from ``mu`` up to the fourth order (see
+    `_adaptive_error_sums`). When ``mu`` and ``M`` are the fit to the
+    same data, the sums determine the flux error and the centroid
+    error covariance by linear propagation through the fit (see
+    ``adaptive_moments_errors`` in ``photutils.utils._moments``).
 
     Parameters
     ----------
@@ -1183,7 +1311,7 @@ def batch_adaptive_flux(const real_t[:, ::1] data, *,
 
     error : 2D ndarray (C-contiguous) or `None`
         The 1-sigma error array with the same dtype and shape as
-        ``data``. If `None`, the flux errors are NaN.
+        ``data``. If `None`, the error sums are NaN.
 
     mask : 2D ndarray of uint8 (C-contiguous)
         A mask array where nonzero values indicate masked (excluded)
@@ -1223,12 +1351,16 @@ def batch_adaptive_flux(const real_t[:, ::1] data, *,
     Returns
     -------
     result : 2D ndarray of float64
-        The forced flux and its error for each source, with shape
-        ``(n_sources, 2)`` and columns ``(flux, flux_err)``. The row
-        is NaN where any per-source input is not finite, where the
-        covariance is not positive definite, or where no pixel
-        contributes. The flux is not required to be positive. The
-        error column is NaN if ``error`` is `None`.
+        The forced flux, its error with the weight held fixed, and the
+        error sums for each source, with shape ``(n_sources, 32)``. The
+        first two columns are ``(flux, flux_err)``, the next 15 are the
+        ``W * I`` sums, and the last 15 are the ``(W * error)**2``
+        sums, with the monomials in the order of
+        `_adaptive_error_sums`. The row is NaN where any per-source
+        input is not finite, where the covariance is not positive
+        definite, or where no pixel contributes. The flux is not
+        required to be positive. The error columns are NaN if
+        ``error`` is `None`.
 
     Raises
     ------
@@ -1258,37 +1390,48 @@ def batch_adaptive_flux(const real_t[:, ::1] data, *,
         _check_shape(error.shape[0], error.shape[1], ny_data, nx_data,
                      'error', 'data')
 
-    flux_arr = np.empty((n_src, 2))
+    flux_arr = np.empty((n_src, 32))
     cdef double[:, ::1] flux = flux_arr
     cdef const real_t *err_ptr = NULL
     if has_error:
         err_ptr = &error[0, 0]
     cdef double sums[7]
+    cdef double wi_sums[15]
+    cdef double ew_sums[15]
     cdef double var_sum = NAN
-    cdef Py_ssize_t n_pixels
+    cdef Py_ssize_t n_pixels, ccx, ccy
 
-    cdef Py_ssize_t i
+    cdef Py_ssize_t i, k
     with nogil:
         for i in range(n_src):
-            flux[i, 0] = NAN
-            flux[i, 1] = NAN
+            for k in range(32):
+                flux[i, k] = NAN
             if not (isfinite(xcen[i]) and isfinite(ycen[i])
                     and isfinite(mxx[i]) and isfinite(myy[i])
                     and isfinite(mxy[i]) and isfinite(xmirror[i])
                     and isfinite(ymirror[i]) and isfinite(local_bkg[i])):
                 continue
+            ccx = _adaptive_mirror_center(xmirror[i], nx_data)
+            ccy = _adaptive_mirror_center(ymirror[i], ny_data)
             n_pixels = _adaptive_accumulate(
                 &data[0, 0], err_ptr, &mask[0, 0], &segm[0, 0], nx_data,
                 ny_data, labels[i], seg_method, local_bkg[i], xcen[i],
-                ycen[i], mxx[i], mxy[i], myy[i], _ADAPTIVE_RHO2_MAX,
-                _adaptive_mirror_center(xmirror[i], nx_data),
-                _adaptive_mirror_center(ymirror[i], ny_data), sums,
-                &var_sum, NULL)
+                ycen[i], mxx[i], mxy[i], myy[i], _ADAPTIVE_RHO2_MAX, ccx,
+                ccy, sums, &var_sum, NULL)
             # A flux summed over no pixels is undefined, not zero
             if n_pixels == 0:
                 continue
             flux[i, 0] = 2.0 * sums[0]
-            flux[i, 1] = 2.0 * sqrt(var_sum)
+            if has_error:
+                flux[i, 1] = 2.0 * sqrt(var_sum)
+                _adaptive_error_sums(
+                    &data[0, 0], err_ptr, &mask[0, 0], &segm[0, 0],
+                    nx_data, ny_data, labels[i], seg_method,
+                    local_bkg[i], xcen[i], ycen[i], mxx[i], mxy[i],
+                    myy[i], ccx, ccy, wi_sums, ew_sums)
+                for k in range(15):
+                    flux[i, 2 + k] = wi_sums[k]
+                    flux[i, 17 + k] = ew_sums[k]
     return flux_arr
 
 

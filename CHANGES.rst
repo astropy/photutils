@@ -133,7 +133,10 @@ New Features
     method of Bernstein & Jarvis (2002) and GalSim's
     ``FindAdaptiveMom``. The new properties are ``centroid_adaptive``,
     ``x_centroid_adaptive``, ``y_centroid_adaptive``,
-    ``cutout_centroid_adaptive``, ``sky_centroid_adaptive``,
+    ``centroid_adaptive_err``, ``x_centroid_adaptive_err``,
+    ``y_centroid_adaptive_err``, ``cutout_centroid_adaptive``,
+    ``sky_centroid_adaptive``, ``sky_centroid_adaptive_err``,
+    ``sky_centroid_adaptive_ra_err``, ``sky_centroid_adaptive_dec_err``,
     ``covariance_adaptive``, ``sigma_adaptive``,
     ``semimajor_axis_adaptive``, ``semiminor_axis_adaptive``,
     ``orientation_adaptive``, ``sky_orientation_adaptive``,

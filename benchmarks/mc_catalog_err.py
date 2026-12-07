@@ -14,14 +14,14 @@ Two checks are run:
   and their East and North scatter about the center is compared with
   the errors that ``SourceCatalog`` transports to the sky with the
   local WCS Jacobian, for several WCS types. The same transport serves
-  the isophotal, windowed, and quadratic sky centroid errors.
+  the isophotal, windowed, quadratic, and adaptive sky centroid errors.
 
 * end to end: a Gaussian source is simulated many times with Gaussian
   noise and measured with ``SourceCatalog`` given an ``error`` array
   and a sheared, anisotropic WCS. The scatter of the measured values
   is compared with the mean reported error for the isophotal,
-  windowed, and quadratic centroids in pixel and sky coordinates, and
-  for the segment and Kron fluxes.
+  windowed, quadratic, and adaptive centroids in pixel and sky
+  coordinates, and for the segment, Kron, and adaptive fluxes.
 
 The end-to-end check is sensitive to the handling of negative pixels.
 ``SourceCatalog`` zeroes negative data values within a segment before
@@ -43,6 +43,14 @@ itself, whose center, shape, and radius are measured from each
 realization. The reported error propagates the ``error`` array over
 the aperture of that realization only. At the default signal-to-noise
 ratio, the aperture varies little and the ratio stays close to one.
+
+The adaptive centroid and flux errors are the linear propagation of
+the ``error`` array through the converged adaptive moments fit,
+including the response of the fitted weight function to the noise.
+They agree at the default amplitude and at ``--amplitude 20``. With a
+``detection_catalog``, the forced ``flux_adaptive_err`` instead holds
+the weight fixed, like the Kron apertures of a detection catalog, so
+it does not include the noise of the detection image.
 
 Run ``python benchmarks/mc_catalog_err.py --help`` to see the
 available options.
@@ -74,11 +82,13 @@ PIX_XY = np.array([12.3, 27.6])
 # with East/North errors.
 CENTROID_KINDS = (('centroid', 'isophotal'),
                   ('centroid_win', 'windowed'),
-                  ('centroid_quad', 'quadratic'))
+                  ('centroid_quad', 'quadratic'),
+                  ('centroid_adaptive', 'adaptive'))
 
 # The (value, error) flux property pairs checked end to end
 FLUX_KINDS = (('segment_flux', 'segment_flux_err'),
-              ('kron_flux', 'kron_flux_err'))
+              ('kron_flux', 'kron_flux_err'),
+              ('flux_adaptive', 'flux_adaptive_err'))
 
 
 def make_tan_wcs(cd_arcsec, *, ctype=('RA---TAN', 'DEC--TAN'),

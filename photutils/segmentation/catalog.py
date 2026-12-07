@@ -54,7 +54,8 @@ from photutils.utils._flags import update_flag_docstring
 from photutils.utils._misc import (_get_meta, deepcopy_instance,
                                    get_cached_property_names,
                                    split_masked_array)
-from photutils.utils._moments import (PIXEL_VARIANCE, centroid_from_moments,
+from photutils.utils._moments import (PIXEL_VARIANCE, adaptive_moments_errors,
+                                      centroid_from_moments,
                                       covariance_determinant,
                                       covariance_from_moments,
                                       eigvals_from_covariance,
@@ -111,6 +112,12 @@ _ADAPTIVE_MAX_ITER_LIMIT = 2**31 - 1
 # is sliced per source when a catalog is indexed.
 _ADAPTIVE_DTYPE = np.dtype([('moments', np.float64, (6,)),
                             ('status', np.intp), ('n_iter', np.intp)])
+
+# The record of one source in the propagated errors of the adaptive
+# moments fit, with the flux variance and the covariance matrix of the
+# fit parameters ``(x, y, mxx, mxy, myy)``
+_ADAPTIVE_ERROR_DTYPE = np.dtype([('flux_var', np.float64),
+                                  ('param_cov', np.float64, (5, 5))])
 
 
 class _SegmentValues:
@@ -3387,6 +3394,71 @@ class SourceCatalog:
 
     @cached_property
     @use_detcat
+    def centroid_adaptive_err(self):
+        """
+        The ``(x, y)`` 1-sigma errors on the adaptive moments centroid
+        (`centroid_adaptive`) position.
+
+        The errors are the linear propagation of the input ``error``
+        array through the converged fit of the center and covariance
+        of the weight function. For a symmetric source, the error
+        covariance is ``4 * sum((W * error)**2 * d d^T) / sum(W * (I -
+        local_bkg))**2``, where ``W`` is the weight function and ``d``
+        is the offset of each pixel from `centroid_adaptive`. For other
+        sources it also includes the coupling of the centroid to the
+        fitted covariance. The pixel errors are assumed to be
+        independent, and the error of the local background is not
+        propagated. Unlike `centroid_win_err`, no pixel-size variance
+        term is added.
+
+        If ``error`` was not input, then the errors are NaN. The errors
+        are also NaN where the fit failed (see `adaptive_status`) and
+        where the ``error`` array is not finite at a pixel that
+        contributes. If a ``detection_catalog`` was input, then the
+        errors are those of the detection catalog, computed from its
+        ``error`` array.
+        """
+        cov = self._centroid_adaptive_err_cov
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore', RuntimeWarning)
+            return np.sqrt(np.transpose((cov[:, 0, 0], cov[:, 1, 1])))
+
+    @cached_property
+    @use_detcat
+    def _centroid_adaptive_err_cov(self):
+        """
+        The ``(n_labels, 2, 2)`` pixel error covariance matrices of the
+        adaptive moments centroid, ``[[var_x, cov_xy], [cov_xy,
+        var_y]]``.
+        """
+        return self._adaptive_error_results['param_cov'][:, :2, :2].copy()
+
+    @cached_property
+    @use_detcat
+    def x_centroid_adaptive_err(self):
+        """
+        The 1-sigma error on the ``x`` coordinate of the adaptive
+        moments centroid (`centroid_adaptive`).
+
+        See `centroid_adaptive_err` for details. If ``error`` was not
+        input, then the errors are NaN.
+        """
+        return self._array('centroid_adaptive_err')[:, 0]
+
+    @cached_property
+    @use_detcat
+    def y_centroid_adaptive_err(self):
+        """
+        The 1-sigma error on the ``y`` coordinate of the adaptive
+        moments centroid (`centroid_adaptive`).
+
+        See `centroid_adaptive_err` for details. If ``error`` was not
+        input, then the errors are NaN.
+        """
+        return self._array('centroid_adaptive_err')[:, 1]
+
+    @cached_property
+    @use_detcat
     def cutout_centroid_adaptive(self):
         """
         The ``(x, y)`` coordinate, relative to the cutout data, of the
@@ -3413,6 +3485,68 @@ class SourceCatalog:
             return self._null_objects
         return self.wcs.pixel_to_world(self.x_centroid_adaptive,
                                        self.y_centroid_adaptive)
+
+    @cached_property
+    @use_detcat
+    def sky_centroid_adaptive_err(self):
+        """
+        The 1-sigma errors on the `sky_centroid_adaptive` position as
+        an ``(east, north)`` `~astropy.units.Quantity` in arcsec.
+
+        The pixel error covariance of the `centroid_adaptive` (see
+        `centroid_adaptive_err`) is transported to the local tangent
+        plane with the WCS Jacobian evaluated at each source position.
+        The first column is the error along East (the Right Ascension
+        direction as a great-circle angle, i.e., including the cos(dec)
+        factor) and the second is along North (Declination).
+
+        The directions are those of the longitude and latitude axes
+        of the celestial frame of the ``wcs``. They are Right Ascension
+        and Declination only for an equatorial frame (e.g., ICRS).
+        For another frame (e.g., Galactic), the errors are along the
+        longitude and latitude of that frame.
+
+        `None` if ``wcs`` is not input. NaN where the pixel errors are
+        unavailable (e.g., no ``error`` input or a failed fit).
+        """
+        if self.wcs is None:
+            return self._null_objects
+        xycen = self._array('centroid_adaptive')
+        return self._sky_err_from_cov(self._centroid_adaptive_err_cov,
+                                      xycen)
+
+    @cached_property
+    @use_detcat
+    def sky_centroid_adaptive_ra_err(self):
+        """
+        The 1-sigma error on the `sky_centroid_adaptive` position along
+        the Right Ascension direction, as a great-circle angle in arcsec
+        (i.e., including the cos(dec) factor).
+
+        If the celestial frame of the ``wcs`` is not equatorial, this is
+        the error along the longitude direction of that frame.
+
+        `None` if ``wcs`` is not input.
+        """
+        if self.wcs is None:
+            return self._null_objects
+        return self._array('sky_centroid_adaptive_err')[:, 0]
+
+    @cached_property
+    @use_detcat
+    def sky_centroid_adaptive_dec_err(self):
+        """
+        The 1-sigma error on the `sky_centroid_adaptive` position along
+        the Declination direction, in arcsec.
+
+        If the celestial frame of the ``wcs`` is not equatorial, this is
+        the error along the latitude direction of that frame.
+
+        `None` if ``wcs`` is not input.
+        """
+        if self.wcs is None:
+            return self._null_objects
+        return self._array('sky_centroid_adaptive_err')[:, 1]
 
     @cached_property
     @use_detcat
@@ -3685,12 +3819,18 @@ class SourceCatalog:
     @cached_property
     def _adaptive_flux_results(self):
         """
-        The forced adaptive moments flux and its error as a 2D array
-        with columns ``(flux, flux_err)`` and shape ``(n_labels, 2)``.
+        The forced adaptive moments flux and the sums for its errors
+        as a 2D array with shape ``(n_labels, 32)``.
 
-        This is the single computation behind `flux_adaptive` and
-        `flux_adaptive_err`. The error column is NaN if ``error`` was
-        not input.
+        The first two columns are the flux and its error with the
+        weight function held fixed. The next 15 columns are the sums of
+        ``W * (I - local_bkg)`` and the last 15 are the sums of ``(W *
+        error)**2``, each times the monomials of the pixel offsets in
+        ``ADAPTIVE_MONOMIALS`` (see ``photutils.utils._moments``).
+        This is the single computation behind `flux_adaptive`,
+        `flux_adaptive_err`, and the adaptive centroid errors (see
+        `centroid_adaptive_err`). The sum columns are NaN if ``error``
+        was not input.
         """
         arrays = self._get_batch_arrays()
         return self._threaded_batch(
@@ -3701,6 +3841,28 @@ class SourceCatalog:
             data=arrays['data'], error=arrays['error'],
             mask=arrays['mask'], segm=arrays['segm'],
             seg_method=SEG_METHOD_CODES[self.aperture_mask_method])
+
+    @cached_property
+    def _adaptive_error_results(self):
+        """
+        The errors of the adaptive moments fit, propagated from the
+        ``error`` array (see ``adaptive_moments_errors`` in
+        ``photutils.utils._moments``).
+
+        A structured array of length ``n_labels`` with the fields
+        ``'flux_var'``, the variance of `flux_adaptive`, and
+        ``'param_cov'``, the ``(5, 5)`` covariance matrix of the fit
+        parameters ``(x, y, mxx, mxy, myy)``. They are valid only for
+        a catalog whose weight function was fit on its own data, i.e.,
+        without a ``detection_catalog``.
+        """
+        results = self._adaptive_flux_results
+        flux_var, param_cov = adaptive_moments_errors(
+            results[:, 2:17], results[:, 17:32], self._covariance_adaptive)
+        errors = np.empty(len(results), dtype=_ADAPTIVE_ERROR_DTYPE)
+        errors['flux_var'] = flux_var
+        errors['param_cov'] = param_cov
+        return errors
 
     @cached_property
     def flux_adaptive(self):
@@ -3741,21 +3903,36 @@ class SourceCatalog:
     @cached_property
     def flux_adaptive_err(self):
         """
-        The error of the adaptive moments flux (`flux_adaptive`), ``2 *
-        sqrt(sum((W * error)**2))``.
+        The 1-sigma error of the adaptive moments flux
+        (`flux_adaptive`).
 
-        The sum is over the pixels that contribute to `flux_adaptive`,
-        with the input ``error`` values of this catalog. If ``error``
-        was not input, then the errors are NaN. The error is NaN where
-        `flux_adaptive` is NaN.
+        The weight function ``W`` is fit on the same data, so its
+        center and covariance also respond to the noise. The error is
+        the linear propagation of the input ``error`` array through the
+        whole fit, including the change of the flux with the fitted
+        covariance. It is larger than the error with ``W`` held fixed,
+        ``2 * sqrt(sum((W * error)**2))``, by a factor of about sqrt(2)
+        for a Gaussian source and more for a source with extended
+        wings. The pixel errors are assumed to be independent, and the
+        error of the local background is not propagated.
 
-        The weight function ``W`` is treated as fixed. Its center and
-        covariance are themselves measured from the data, and the flux
-        variation from that uncertainty is not propagated. The
-        uncertainty of the local background is also not propagated. The
-        error is therefore a lower bound.
+        If a ``detection_catalog`` was input, then ``W`` comes from the
+        fit of the detection catalog and is treated as fixed, as are
+        its Kron apertures for `kron_flux_err`. The error is then ``2 *
+        sqrt(sum((W * error)**2))`` with the ``error`` values of this
+        catalog, and it does not include the noise of the detection
+        image.
+
+        If ``error`` was not input, then the errors are NaN. The error
+        is also NaN where `flux_adaptive` is NaN and where the ``error``
+        array is not finite at a pixel that contributes.
         """
-        flux_err = self._adaptive_flux_results[:, 1].copy()
+        if self._detection_catalog is None:
+            with warnings.catch_warnings():
+                warnings.simplefilter('ignore', RuntimeWarning)
+                flux_err = np.sqrt(self._adaptive_error_results['flux_var'])
+        else:
+            flux_err = self._adaptive_flux_results[:, 1].copy()
         if self._data_unit is not None:
             flux_err <<= self._data_unit
         return flux_err

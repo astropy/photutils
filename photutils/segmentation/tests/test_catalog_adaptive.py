@@ -27,10 +27,13 @@ from photutils.segmentation.tests._batch_scene import (make_batch_scene,
                                                        make_catalog,
                                                        make_gaussian_image)
 from photutils.segmentation.utils import make_2dgaussian_kernel
+from photutils.utils._moments import adaptive_moments_errors
 from photutils.utils._optional_deps import HAS_GWCS, HAS_MATPLOTLIB
 
 PROPERTY_NAMES = (
     'centroid_adaptive', 'x_centroid_adaptive', 'y_centroid_adaptive',
+    'centroid_adaptive_err', 'x_centroid_adaptive_err',
+    'y_centroid_adaptive_err',
     'cutout_centroid_adaptive', 'covariance_adaptive', 'sigma_adaptive',
     'semimajor_axis_adaptive', 'semiminor_axis_adaptive',
     'orientation_adaptive', 'e1_adaptive', 'e2_adaptive', 'flux_adaptive',
@@ -103,6 +106,12 @@ def _driver_values(cat):
     cov[:, 0, 0] = mxx
     cov[:, 1, 1] = myy
     cov[:, 0, 1] = cov[:, 1, 0] = mxy
+    flux_var, param_cov = adaptive_moments_errors(flux[:, 2:17],
+                                                  flux[:, 17:32], cov)
+    with np.errstate(invalid='ignore'):
+        centroid_err = np.sqrt(np.transpose((param_cov[:, 0, 0],
+                                             param_cov[:, 1, 1])))
+        flux_err = np.sqrt(flux_var)
     half_trace = 0.5 * (mxx + myy)
     radius = np.sqrt(0.25 * (mxx - myy)**2 + mxy**2)
     origin = np.transpose((cat.bbox_xmin, cat.bbox_ymin))
@@ -110,6 +119,9 @@ def _driver_values(cat):
         'centroid_adaptive': fit[:, 0:2],
         'x_centroid_adaptive': fit[:, 0],
         'y_centroid_adaptive': fit[:, 1],
+        'centroid_adaptive_err': centroid_err,
+        'x_centroid_adaptive_err': centroid_err[:, 0],
+        'y_centroid_adaptive_err': centroid_err[:, 1],
         'cutout_centroid_adaptive': fit[:, 0:2] - origin,
         'covariance_adaptive': cov,
         'sigma_adaptive': (mxx * myy - mxy**2)**0.25,
@@ -120,7 +132,7 @@ def _driver_values(cat):
         'e1_adaptive': (mxx - myy) / (mxx + myy),
         'e2_adaptive': 2 * mxy / (mxx + myy),
         'flux_adaptive': flux[:, 0],
-        'flux_adaptive_err': flux[:, 1],
+        'flux_adaptive_err': flux_err,
         'rho4_adaptive': fit[:, 5],
         'adaptive_status': status,
         'masked_fraction_adaptive': masked_fraction,
@@ -135,6 +147,7 @@ def test_catalog_adaptive_matches_driver(scene, method):
     assert set(expected) == set(PROPERTY_NAMES)
     assert np.any(np.isfinite(expected['sigma_adaptive']))
     assert np.any(np.isfinite(expected['flux_adaptive_err']))
+    assert np.any(np.isfinite(expected['centroid_adaptive_err']))
     for name in PROPERTY_NAMES:
         value = _value(getattr(cat, name))
         if name == 'orientation_adaptive':
@@ -708,7 +721,13 @@ def test_catalog_adaptive_limits_detcat_and_slicing(scene):
 def test_catalog_flux_adaptive_err():
     """
     Test the flux error of a well-sampled Gaussian with a constant
-    error, ``2 * error * sqrt(pi) * sigma_adaptive``.
+    error.
+
+    With the weight held fixed, the error is ``2 * error * sqrt(pi) *
+    sigma_adaptive``. The response of the fitted weight to the noise
+    makes the error sqrt(2) times larger. The centroid error variance
+    along ``x`` is ``8 * pi * error**2 * sqrt(det(M)) * Mxx /
+    flux**2``.
     """
     cov = np.array([[9.0, 2.0], [2.0, 5.0]])
     data = _gaussian_image(cov)
@@ -718,15 +737,97 @@ def test_catalog_flux_adaptive_err():
 
     error = np.full(data.shape, 0.7)
     cat = SourceCatalog(data, segm, error=error)
-    expected = 2.0 * 0.7 * np.sqrt(np.pi) * cat.sigma_adaptive.value
-    assert_allclose(cat.flux_adaptive_err, expected, rtol=1e-6)
+    fixed = 2.0 * 0.7 * np.sqrt(np.pi) * cat.sigma_adaptive.value
+    assert_allclose(cat.flux_adaptive_err, np.sqrt(2.0) * fixed, rtol=1e-6)
+    fit_cov = cat.covariance_adaptive[0].value
+    var = (8.0 * np.pi * 0.7**2 * np.sqrt(np.linalg.det(fit_cov))
+           * np.diag(fit_cov) / cat.flux_adaptive[0]**2)
+    assert_allclose(cat.centroid_adaptive_err[0], np.sqrt(var), rtol=1e-6)
+
+    # With a detection catalog, the weight is held fixed
+    cat_det = SourceCatalog(data, segm)
+    cat2 = SourceCatalog(data, segm, error=error, detection_catalog=cat_det)
+    assert_allclose(cat2.flux_adaptive_err, fixed, rtol=1e-6)
 
     cat = SourceCatalog(data * u.Jy, segm, error=error * u.Jy)
     assert cat.flux_adaptive_err.unit == u.Jy
-    assert_allclose(cat.flux_adaptive_err.value, expected, rtol=1e-6)
+    assert_allclose(cat.flux_adaptive_err.value, np.sqrt(2.0) * fixed,
+                    rtol=1e-6)
     scalar = cat[0]
     assert scalar.flux_adaptive_err.unit == u.Jy
     assert np.ndim(scalar.flux_adaptive_err.value) == 0
+
+
+def test_catalog_centroid_adaptive_err(scene):
+    cat = make_catalog(scene)
+    err = cat.centroid_adaptive_err
+    assert err.shape == (cat.n_labels, 2)
+    # The scene has a nonfinite error inside one source, which gives
+    # NaN errors, as for flux_adaptive_err
+    good = np.isfinite(cat.flux_adaptive_err)
+    assert np.count_nonzero(good) == cat.n_labels - 1
+    assert np.all(err[good] > 0)
+    assert np.all(np.isnan(err[~good]))
+    assert_array_equal(cat.x_centroid_adaptive_err, err[:, 0])
+    assert_array_equal(cat.y_centroid_adaptive_err, err[:, 1])
+    assert_allclose(cat[1].centroid_adaptive_err, err[1])
+
+    # The errors scale with the input error
+    cat2 = SourceCatalog(scene['data'], scene['segm'], mask=scene['mask'],
+                         error=2.0 * scene['error'])
+    assert_allclose(cat2.centroid_adaptive_err, 2.0 * err, rtol=1e-12)
+
+    # No error input
+    cat3 = make_catalog(scene, with_error=False)
+    assert np.all(np.isnan(cat3.centroid_adaptive_err))
+
+    # A detection catalog supplies the errors
+    cat4 = SourceCatalog(2.0 * scene['data'], scene['segm'],
+                         error=3.0 * scene['error'], detection_catalog=cat)
+    assert cat4.centroid_adaptive_err is err
+
+
+def _check_sky_centroid_adaptive_err(wcs, scene):
+    """
+    Check the sky errors of the adaptive moments centroids against the
+    transport of their pixel error covariance.
+    """
+    cat = SourceCatalog(scene['data'], scene['segm'], mask=scene['mask'],
+                        error=scene['error'], wcs=wcs)
+    sky_err = cat.sky_centroid_adaptive_err
+    assert sky_err.unit == u.arcsec
+    assert sky_err.shape == (cat.n_labels, 2)
+    expected = cat._sky_err_from_cov(cat._centroid_adaptive_err_cov,
+                                     cat.centroid_adaptive)
+    assert_allclose(sky_err, expected)
+    good = np.isfinite(cat.flux_adaptive_err)
+    assert np.all(sky_err[good] > 0)
+    assert_array_equal(cat.sky_centroid_adaptive_ra_err, sky_err[:, 0])
+    assert_array_equal(cat.sky_centroid_adaptive_dec_err, sky_err[:, 1])
+
+    # A detection catalog supplies the errors
+    cat2 = SourceCatalog(2.0 * scene['data'], scene['segm'],
+                         detection_catalog=cat)
+    assert cat2.sky_centroid_adaptive_err is sky_err
+
+
+def test_sky_centroid_adaptive_err(scene):
+    _check_sky_centroid_adaptive_err(make_wcs(scene['data'].shape), scene)
+
+
+@pytest.mark.skipif(not HAS_GWCS, reason='gwcs is required')
+def test_sky_centroid_adaptive_err_gwcs(scene):
+    _check_sky_centroid_adaptive_err(make_gwcs(scene['data'].shape), scene)
+
+
+def test_sky_centroid_adaptive_err_no_wcs(scene):
+    cat = make_catalog(scene)
+    for name in ('sky_centroid_adaptive_err', 'sky_centroid_adaptive_ra_err',
+                 'sky_centroid_adaptive_dec_err'):
+        values = getattr(cat, name)
+        assert len(values) == cat.n_labels
+        assert all(value is None for value in values)
+    assert cat[1].sky_centroid_adaptive_err is None
 
 
 def test_catalog_adaptive_local_bkg():
