@@ -232,8 +232,8 @@ def check_transport(*, n_draw=400_000, seed=0):
     worst = 0.0
     for name, wcs in make_wcs_cases(shape):
         cat = SourceCatalog(data, segm, wcs=wcs)
-        err = cat._sky_err_from_cov(PIX_COV[np.newaxis], PIX_XY[np.newaxis])
-        err = err.to_value(u.arcsec)[0]
+        cov = cat._sky_covariance(PIX_COV[np.newaxis], PIX_XY[np.newaxis])
+        err = np.sqrt(np.diag(cov.to_value(u.arcsec**2)[0]))
         draws = rng.multivariate_normal(PIX_XY, PIX_COV, size=n_draw)
         center = wcs.pixel_to_world(*PIX_XY)
         coords = wcs.pixel_to_world(draws[:, 0], draws[:, 1])

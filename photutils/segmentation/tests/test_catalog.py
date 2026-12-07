@@ -4904,7 +4904,7 @@ def test_centroid_quad_err_covariance_xy():
     assert_allclose(tbl['centroid_quad_err_covariance_xy'], cov_xy)
 
 
-def test_sky_err_from_cov():
+def test_sky_covariance():
     """
     Test the pixel-to-sky error covariance transport against a
     hand-rotated covariance for a rotated TAN WCS.
@@ -4927,7 +4927,8 @@ def test_sky_err_from_cov():
 
     pix_cov = np.array([[[0.04, 0.01], [0.01, 0.09]]])
     xycen = np.array([[10.0, 10.0]])
-    sky_err = cat._sky_err_from_cov(pix_cov, xycen)
+    sky_cov_out = cat._sky_covariance(pix_cov, xycen)
+    assert sky_cov_out.unit == u.arcsec**2
 
     # Reference: compare against the vectorized Jacobian helper
     # directly (transport identity), and check the isotropic invariant
@@ -4935,15 +4936,14 @@ def test_sky_err_from_cov():
     jac = compute_pixel_to_sky_jacobians(wcs, xycen[:, 0],
                                          xycen[:, 1])
     sky_cov = jac[0] @ pix_cov[0] @ jac[0].T
-    assert_allclose(sky_err.to_value('arcsec')[0],
-                    np.sqrt(np.diag(sky_cov)))
+    assert_allclose(sky_cov_out.to_value('arcsec2')[0], sky_cov)
     assert_allclose(np.trace(sky_cov),
                     scale**2 * np.trace(pix_cov[0]), rtol=1e-3)
 
-    # NaN positions give NaN errors
+    # NaN positions give NaN covariances
     xycen_nan = np.array([[np.nan, np.nan]])
-    sky_err_nan = cat._sky_err_from_cov(pix_cov, xycen_nan)
-    assert np.all(np.isnan(sky_err_nan.value))
+    sky_cov_nan = cat._sky_covariance(pix_cov, xycen_nan)
+    assert np.all(np.isnan(sky_cov_nan.value))
 
 
 def test_sky_centroid_err():
@@ -4999,7 +4999,8 @@ def test_sky_centroid_err_no_wcs():
     for prefix in ('sky_centroid', 'sky_centroid_win',
                    'sky_centroid_quad'):
         names.extend([f'{prefix}_err', f'{prefix}_ra_err',
-                      f'{prefix}_dec_err'])
+                      f'{prefix}_dec_err', f'{prefix}_err_covariance',
+                      f'{prefix}_err_covariance_ra_dec'])
     for name in names:
         # A length-1 (nonscalar) catalog returns an array of None
         value = getattr(cat, name)
@@ -5036,6 +5037,67 @@ def test_sky_centroid_err_columns():
     sky_err = single.sky_centroid_err
     assert sky_err.shape == (2,)
     assert single.sky_centroid_ra_err == sky_err[0]
+
+
+def test_sky_centroid_err_covariance():
+    """
+    Test the sky centroid error covariance properties for a rotated
+    WCS, for the isophotal, windowed, and quadratic centroids.
+
+    A rotation and a uniform pixel scale keep the eigenvalues of the
+    covariance, scaled by the square of the pixel scale.
+    """
+    scale = 0.25
+    wcs = _make_rotated_tan_wcs(-1, 30.0, scale=scale)
+    yy, xx = np.mgrid[0:31, 0:31]
+    data = Gaussian2D(500.0, 15.2, 15.6, 3.0, 1.5, 0.0)(xx, yy)
+    error = np.full(data.shape, 5.0)
+    segment_map = detect_sources(data, 10.0, n_pixels=10)
+    cat = SourceCatalog(data, segment_map, convolved_data=data,
+                        error=error, wcs=wcs, aperture_mask_method='none')
+
+    for prefix in ('centroid', 'centroid_win', 'centroid_quad'):
+        pix_cov = getattr(cat, f'{prefix}_err_covariance')
+        xycen = getattr(cat, prefix)
+        sky_cov = getattr(cat, f'sky_{prefix}_err_covariance')
+        assert sky_cov.unit == u.arcsec**2
+        assert sky_cov.shape == (1, 2, 2)
+
+        jac = compute_pixel_to_sky_jacobians(wcs, xycen[:, 0],
+                                             xycen[:, 1])
+        expected = jac[0] @ pix_cov[0] @ jac[0].T
+        assert_allclose(sky_cov.to_value('arcsec2')[0], expected)
+        assert_allclose(np.linalg.eigvalsh(sky_cov.value[0]),
+                        scale**2 * np.linalg.eigvalsh(pix_cov[0]),
+                        rtol=1e-3)
+
+        ra_dec = getattr(cat, f'sky_{prefix}_err_covariance_ra_dec')
+        assert ra_dec.unit == u.arcsec**2
+        assert_allclose(ra_dec, sky_cov[:, 0, 1])
+
+        # The rotation correlates the anisotropic errors of an
+        # axis-aligned source. The windowed errors of this source are
+        # isotropic, so the rotation does not correlate them.
+        if prefix != 'centroid_win':
+            pix_rho = pix_cov[0, 0, 1] / np.sqrt(pix_cov[0, 0, 0]
+                                                 * pix_cov[0, 1, 1])
+            sky_rho = ra_dec[0] / np.sqrt(sky_cov[0, 0, 0]
+                                          * sky_cov[0, 1, 1])
+            assert abs(sky_rho) > abs(pix_rho) + 0.3
+
+        sky_err = getattr(cat, f'sky_{prefix}_err')
+        assert_allclose(sky_err**2, np.diagonal(sky_cov, axis1=1,
+                                                axis2=2))
+
+    single = cat[0]
+    assert single.sky_centroid_err_covariance.shape == (2, 2)
+    assert (single.sky_centroid_err_covariance_ra_dec
+            == cat.sky_centroid_err_covariance_ra_dec[0])
+
+    columns = ['label', 'sky_centroid_err_covariance_ra_dec']
+    tbl = cat.to_table(columns=columns)
+    assert tbl.colnames == columns
+    assert tbl['sky_centroid_err_covariance_ra_dec'].unit == u.arcsec**2
 
 
 def _make_rotated_tan_wcs(parity, rotation_deg, *, scale=0.25,

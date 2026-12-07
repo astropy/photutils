@@ -840,9 +840,14 @@ def _check_sky_centroid_adaptive_err(wcs, scene):
     sky_err = cat.sky_centroid_adaptive_err
     assert sky_err.unit == u.arcsec
     assert sky_err.shape == (cat.n_labels, 2)
-    expected = cat._sky_err_from_cov(cat.centroid_adaptive_err_covariance,
-                                     cat.centroid_adaptive)
-    assert_allclose(sky_err, expected)
+    sky_cov = cat.sky_centroid_adaptive_err_covariance
+    assert sky_cov.unit == u.arcsec**2
+    expected = cat._sky_covariance(cat.centroid_adaptive_err_covariance,
+                                   cat.centroid_adaptive)
+    assert_allclose(sky_cov, expected)
+    assert_allclose(sky_err**2, np.diagonal(sky_cov, axis1=1, axis2=2))
+    assert_array_equal(cat.sky_centroid_adaptive_err_covariance_ra_dec,
+                       sky_cov[:, 0, 1])
     good = np.isfinite(cat.flux_adaptive_err)
     assert np.all(sky_err[good] > 0)
     assert_array_equal(cat.sky_centroid_adaptive_ra_err, sky_err[:, 0])
@@ -866,7 +871,9 @@ def test_sky_centroid_adaptive_err_gwcs(scene):
 def test_sky_centroid_adaptive_err_no_wcs(scene):
     cat = make_catalog(scene)
     for name in ('sky_centroid_adaptive_err', 'sky_centroid_adaptive_ra_err',
-                 'sky_centroid_adaptive_dec_err'):
+                 'sky_centroid_adaptive_dec_err',
+                 'sky_centroid_adaptive_err_covariance',
+                 'sky_centroid_adaptive_err_covariance_ra_dec'):
         values = getattr(cat, name)
         assert len(values) == cat.n_labels
         assert all(value is None for value in values)

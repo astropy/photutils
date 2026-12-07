@@ -2795,13 +2795,11 @@ class SourceCatalog:
         """
         return self._array('centroid_err_covariance')[:, 0, 1]
 
-    def _sky_err_from_cov(self, pix_cov, xycen):
+    def _sky_covariance(self, pix_cov, xycen):
         """
-        Transport pixel error covariances to sky position errors.
+        Transport pixel error covariances to the local tangent plane.
 
-        The returned errors are the square roots of the tangent-plane
-        variances along East and North (see ``pixel_to_sky_covariance``
-        in ``photutils.utils._moments``).
+        See ``pixel_to_sky_covariance`` in ``photutils.utils._moments``.
 
         Parameters
         ----------
@@ -2814,15 +2812,13 @@ class SourceCatalog:
 
         Returns
         -------
-        sky_err : `~astropy.units.Quantity`
-            The ``(N, 2)`` array of 1-sigma errors in arcsec, with
-            columns ``(east_err, north_err)``. Rows are NaN where the
-            position or covariance is not finite.
+        sky_cov : `~astropy.units.Quantity`
+            The ``(N, 2, 2)`` error covariance matrices in arcsec**2,
+            with rows and columns ordered ``(east, north)``. Matrices
+            are NaN where the position or covariance is not finite.
         """
         sky_cov = pixel_to_sky_covariance(self.wcs, pix_cov, xycen)
-        sky_err = np.sqrt(np.stack((sky_cov[:, 0, 0], sky_cov[:, 1, 1]),
-                                   axis=1))
-        return sky_err << u.arcsec
+        return sky_cov << u.arcsec**2
 
     @cached_property
     @use_detcat
@@ -3569,9 +3565,8 @@ class SourceCatalog:
         """
         if self.wcs is None:
             return self._null_objects
-        xycen = self._array('centroid_adaptive')
-        return self._sky_err_from_cov(
-            self._array('centroid_adaptive_err_covariance'), xycen)
+        cov = self._array('sky_centroid_adaptive_err_covariance')
+        return np.sqrt(np.stack((cov[:, 0, 0], cov[:, 1, 1]), axis=1))
 
     @cached_property
     @use_detcat
@@ -3605,6 +3600,51 @@ class SourceCatalog:
         if self.wcs is None:
             return self._null_objects
         return self._array('sky_centroid_adaptive_err')[:, 1]
+
+    @cached_property
+    @use_detcat
+    def sky_centroid_adaptive_err_covariance(self):
+        """
+        The ``(2, 2)`` error covariance matrix of the
+        `sky_centroid_adaptive` position in the local tangent plane, in
+        units of arcsec squared.
+
+        The rows and columns are ordered ``(east, north)``. The pixel
+        `centroid_adaptive_err_covariance` is transported to the local
+        tangent plane with the WCS Jacobian evaluated at each source
+        position. The diagonal elements are the squares of
+        `sky_centroid_adaptive_ra_err` and
+        `sky_centroid_adaptive_dec_err`. See `sky_centroid_err` for the
+        directions.
+
+        `None` if ``wcs`` is not input. NaN where the pixel errors are
+        unavailable (e.g., no ``error`` input).
+        """
+        if self.wcs is None:
+            return self._null_objects
+        pix_cov = self._array('centroid_adaptive_err_covariance')
+        return self._sky_covariance(pix_cov, self._array('centroid_adaptive'))
+
+    @cached_property
+    @use_detcat
+    def sky_centroid_adaptive_err_covariance_ra_dec(self):
+        """
+        The covariance between the Right Ascension and Declination
+        errors of the `sky_centroid_adaptive` position, in units of
+        arcsec squared.
+
+        This is the off-diagonal element of
+        `sky_centroid_adaptive_err_covariance`. The Right Ascension
+        error is a great-circle angle (i.e., it includes the cos(dec)
+        factor). If the celestial frame of the ``wcs`` is not
+        equatorial, this is the covariance of the errors along the
+        longitude and latitude directions of that frame.
+
+        `None` if ``wcs`` is not input.
+        """
+        if self.wcs is None:
+            return self._null_objects
+        return self._array('sky_centroid_adaptive_err_covariance')[:, 0, 1]
 
     @cached_property
     @use_detcat
@@ -4554,9 +4594,8 @@ class SourceCatalog:
         """
         if self.wcs is None:
             return self._null_objects
-        xycen = self._array('centroid')
-        return self._sky_err_from_cov(
-            self._array('centroid_err_covariance'), xycen)
+        cov = self._array('sky_centroid_err_covariance')
+        return np.sqrt(np.stack((cov[:, 0, 0], cov[:, 1, 1]), axis=1))
 
     @cached_property
     @use_detcat
@@ -4590,6 +4629,50 @@ class SourceCatalog:
         if self.wcs is None:
             return self._null_objects
         return self._array('sky_centroid_err')[:, 1]
+
+    @cached_property
+    @use_detcat
+    def sky_centroid_err_covariance(self):
+        """
+        The ``(2, 2)`` error covariance matrix of the `sky_centroid`
+        position in the local tangent plane, in units of arcsec squared.
+
+        The rows and columns are ordered ``(east, north)``. The pixel
+        `centroid_err_covariance` is transported to the local tangent
+        plane with the WCS Jacobian evaluated at each source position.
+        The diagonal elements are the squares of `sky_centroid_ra_err`
+        and `sky_centroid_dec_err`. See `sky_centroid_err` for the
+        directions.
+
+        `None` if ``wcs`` is not input. NaN where the pixel errors are
+        unavailable (e.g., no ``error`` input).
+        """
+        if self.wcs is None:
+            return self._null_objects
+        pix_cov = self._array('centroid_err_covariance')
+        return self._sky_covariance(pix_cov, self._array('centroid'))
+
+    @cached_property
+    @use_detcat
+    def sky_centroid_err_covariance_ra_dec(self):
+        """
+        The covariance between the Right Ascension and Declination
+        errors of the `sky_centroid` position, in units of arcsec
+        squared.
+
+        This is the off-diagonal element of
+        `sky_centroid_err_covariance`. It is the analog of
+        `SourceExtractor`_'s ERRXY_WORLD parameter. The Right Ascension
+        error is a great-circle angle (i.e., it includes the cos(dec)
+        factor). If the celestial frame of the ``wcs`` is not
+        equatorial, this is the covariance of the errors along the
+        longitude and latitude directions of that frame.
+
+        `None` if ``wcs`` is not input.
+        """
+        if self.wcs is None:
+            return self._null_objects
+        return self._array('sky_centroid_err_covariance')[:, 0, 1]
 
     @cached_property
     @use_detcat
@@ -4648,9 +4731,8 @@ class SourceCatalog:
         """
         if self.wcs is None:
             return self._null_objects
-        xycen = self._array('centroid_win')
-        return self._sky_err_from_cov(
-            self._array('centroid_win_err_covariance'), xycen)
+        cov = self._array('sky_centroid_win_err_covariance')
+        return np.sqrt(np.stack((cov[:, 0, 0], cov[:, 1, 1]), axis=1))
 
     @cached_property
     @use_detcat
@@ -4684,6 +4766,50 @@ class SourceCatalog:
         if self.wcs is None:
             return self._null_objects
         return self._array('sky_centroid_win_err')[:, 1]
+
+    @cached_property
+    @use_detcat
+    def sky_centroid_win_err_covariance(self):
+        """
+        The ``(2, 2)`` error covariance matrix of the `sky_centroid_win`
+        position in the local tangent plane, in units of arcsec squared.
+
+        The rows and columns are ordered ``(east, north)``. The pixel
+        `centroid_win_err_covariance` is transported to the local
+        tangent plane with the WCS Jacobian evaluated at each source
+        position. The diagonal elements are the squares of
+        `sky_centroid_win_ra_err` and `sky_centroid_win_dec_err`. See
+        `sky_centroid_err` for the directions.
+
+        `None` if ``wcs`` is not input. NaN where the pixel errors are
+        unavailable (e.g., no ``error`` input).
+        """
+        if self.wcs is None:
+            return self._null_objects
+        pix_cov = self._array('centroid_win_err_covariance')
+        return self._sky_covariance(pix_cov, self._array('centroid_win'))
+
+    @cached_property
+    @use_detcat
+    def sky_centroid_win_err_covariance_ra_dec(self):
+        """
+        The covariance between the Right Ascension and Declination
+        errors of the `sky_centroid_win` position, in units of arcsec
+        squared.
+
+        This is the off-diagonal element of
+        `sky_centroid_win_err_covariance`. It is the analog of
+        `SourceExtractor`_'s ERRXYWIN_WORLD parameter. The Right
+        Ascension error is a great-circle angle (i.e., it includes the
+        cos(dec) factor). If the celestial frame of the ``wcs`` is not
+        equatorial, this is the covariance of the errors along the
+        longitude and latitude directions of that frame.
+
+        `None` if ``wcs`` is not input.
+        """
+        if self.wcs is None:
+            return self._null_objects
+        return self._array('sky_centroid_win_err_covariance')[:, 0, 1]
 
     @cached_property
     @use_detcat
@@ -4731,9 +4857,8 @@ class SourceCatalog:
         """
         if self.wcs is None:
             return self._null_objects
-        xycen = self._array('centroid_quad')
-        return self._sky_err_from_cov(
-            self._array('centroid_quad_err_covariance'), xycen)
+        cov = self._array('sky_centroid_quad_err_covariance')
+        return np.sqrt(np.stack((cov[:, 0, 0], cov[:, 1, 1]), axis=1))
 
     @cached_property
     @use_detcat
@@ -4767,6 +4892,50 @@ class SourceCatalog:
         if self.wcs is None:
             return self._null_objects
         return self._array('sky_centroid_quad_err')[:, 1]
+
+    @cached_property
+    @use_detcat
+    def sky_centroid_quad_err_covariance(self):
+        """
+        The ``(2, 2)`` error covariance matrix of the
+        `sky_centroid_quad` position in the local tangent plane, in
+        units of arcsec squared.
+
+        The rows and columns are ordered ``(east, north)``. The pixel
+        `centroid_quad_err_covariance` is transported to the local
+        tangent plane with the WCS Jacobian evaluated at each source
+        position. The diagonal elements are the squares of
+        `sky_centroid_quad_ra_err` and `sky_centroid_quad_dec_err`. See
+        `sky_centroid_err` for the directions.
+
+        `None` if ``wcs`` is not input. NaN where the pixel errors are
+        unavailable (e.g., no ``error`` input).
+        """
+        if self.wcs is None:
+            return self._null_objects
+        pix_cov = self._array('centroid_quad_err_covariance')
+        return self._sky_covariance(pix_cov, self._array('centroid_quad'))
+
+    @cached_property
+    @use_detcat
+    def sky_centroid_quad_err_covariance_ra_dec(self):
+        """
+        The covariance between the Right Ascension and Declination
+        errors of the `sky_centroid_quad` position, in units of arcsec
+        squared.
+
+        This is the off-diagonal element of
+        `sky_centroid_quad_err_covariance`. The Right Ascension error is
+        a great-circle angle (i.e., it includes the cos(dec) factor). If
+        the celestial frame of the ``wcs`` is not equatorial, this is
+        the covariance of the errors along the longitude and latitude
+        directions of that frame.
+
+        `None` if ``wcs`` is not input.
+        """
+        if self.wcs is None:
+            return self._null_objects
+        return self._array('sky_centroid_quad_err_covariance')[:, 0, 1]
 
     @cached_property
     @use_detcat

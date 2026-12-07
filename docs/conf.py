@@ -317,7 +317,8 @@ SOURCECATALOG_ATTRIBUTE_GROUPS = {
         'sky_centroid', 'sky_centroid_icrs', 'centroid_err',
         'x_centroid_err', 'y_centroid_err', 'centroid_err_covariance',
         'centroid_err_covariance_xy', 'sky_centroid_err',
-        'sky_centroid_ra_err', 'sky_centroid_dec_err'),
+        'sky_centroid_ra_err', 'sky_centroid_dec_err',
+        'sky_centroid_err_covariance', 'sky_centroid_err_covariance_ra_dec'),
     'Windowed centroids': (
         'centroid_win', 'x_centroid_win', 'y_centroid_win',
         'cutout_centroid_win', 'sky_centroid_win', 'centroid_win_err',
@@ -325,6 +326,8 @@ SOURCECATALOG_ATTRIBUTE_GROUPS = {
         'centroid_win_err_covariance', 'centroid_win_err_covariance_xy',
         'sky_centroid_win_err',
         'sky_centroid_win_ra_err', 'sky_centroid_win_dec_err',
+        'sky_centroid_win_err_covariance',
+        'sky_centroid_win_err_covariance_ra_dec',
         'centroid_win_fallback'),
     'Quadratic centroids': (
         'centroid_quad', 'x_centroid_quad', 'y_centroid_quad',
@@ -332,7 +335,8 @@ SOURCECATALOG_ATTRIBUTE_GROUPS = {
         'x_centroid_quad_err', 'y_centroid_quad_err',
         'centroid_quad_err_covariance', 'centroid_quad_err_covariance_xy',
         'sky_centroid_quad_err', 'sky_centroid_quad_ra_err',
-        'sky_centroid_quad_dec_err', 'centroid_quad_fallback'),
+        'sky_centroid_quad_dec_err', 'sky_centroid_quad_err_covariance',
+        'sky_centroid_quad_err_covariance_ra_dec', 'centroid_quad_fallback'),
     'Isophotal shape': (
         'moments', 'moments_central', 'covariance', 'covariance_xx',
         'covariance_xy', 'covariance_yy', 'covariance_eigvals',
@@ -353,6 +357,8 @@ SOURCECATALOG_ATTRIBUTE_GROUPS = {
         'centroid_adaptive_err_covariance_xy', 'cutout_centroid_adaptive',
         'sky_centroid_adaptive', 'sky_centroid_adaptive_err',
         'sky_centroid_adaptive_ra_err', 'sky_centroid_adaptive_dec_err',
+        'sky_centroid_adaptive_err_covariance',
+        'sky_centroid_adaptive_err_covariance_ra_dec',
         'covariance_adaptive', 'sigma_adaptive', 'semimajor_axis_adaptive',
         'semiminor_axis_adaptive', 'orientation_adaptive',
         'sky_orientation_adaptive', 'e1_adaptive', 'e2_adaptive',
