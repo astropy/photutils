@@ -315,7 +315,8 @@ SOURCECATALOG_ATTRIBUTE_GROUPS = {
     'Isophotal centroids': (
         'centroid', 'x_centroid', 'y_centroid', 'cutout_centroid',
         'sky_centroid', 'sky_centroid_icrs', 'centroid_err',
-        'x_centroid_err', 'y_centroid_err', 'sky_centroid_err',
+        'x_centroid_err', 'y_centroid_err', 'centroid_err_covariance',
+        'centroid_err_covariance_xy', 'sky_centroid_err',
         'sky_centroid_ra_err', 'sky_centroid_dec_err'),
     'Windowed centroids': (
         'centroid_win', 'x_centroid_win', 'y_centroid_win',

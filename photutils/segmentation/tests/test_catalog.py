@@ -4292,7 +4292,7 @@ def test_centroid_win_err_cov_fallback():
     # existing test_centroid_win_err test)
     assert_allclose(cat.centroid_win[1], cat.centroid[1])
     assert_allclose(cat._centroid_win_err_cov[1],
-                    cat._centroid_err_cov[1])
+                    cat.centroid_err_covariance[1])
 
 
 def test_centroid_err():
@@ -4486,7 +4486,7 @@ def test_centroid_err_tilted_line():
     floor = 9.0 / 12.0
     expected = scale * np.array([[60.0 + floor / 2, 60.0 - floor / 2],
                                  [60.0 - floor / 2, 60.0 + floor / 2]])
-    cov = cat._centroid_err_cov[0]
+    cov = cat.centroid_err_covariance[0]
     assert_allclose(cov, expected)
     assert_allclose(np.linalg.eigvalsh(cov), scale * np.array([floor, 120.0]))
     assert_allclose(np.ravel(cat.centroid_err),
@@ -4575,7 +4575,7 @@ def test_centroid_err_columns():
     assert_allclose(tbl['y_centroid_win_err'], cat.y_centroid_win_err)
 
 
-def test_centroid_err_cov():
+def test_centroid_err_covariance():
     """
     Test that the isophotal pixel error covariance matches the analytic
     formulas, including the off-diagonal term cov = sum(sigma^2 * (x -
@@ -4591,7 +4591,7 @@ def test_centroid_err_cov():
     cat = SourceCatalog(data, segment_map, convolved_data=data,
                         error=error, aperture_mask_method='none')
 
-    cov = cat._centroid_err_cov
+    cov = cat.centroid_err_covariance
     assert cov.shape == (1, 2, 2)
     assert_allclose(cov[0, 0, 1], cov[0, 1, 0])
 
@@ -4609,7 +4609,7 @@ def test_centroid_err_cov():
     assert_allclose(cat.centroid_err[0], np.sqrt((var_x, var_y)))
 
 
-def test_centroid_err_cov_no_error():
+def test_centroid_err_covariance_no_error():
     """
     Test that the covariance is NaN when error is not input.
     """
@@ -4620,7 +4620,38 @@ def test_centroid_err_cov_no_error():
     segment_map = SegmentationImage(segment_data)
     cat = SourceCatalog(data, segment_map, convolved_data=data,
                         aperture_mask_method='none')
-    assert np.all(np.isnan(cat._centroid_err_cov))
+    assert np.all(np.isnan(cat.centroid_err_covariance))
+
+
+def test_centroid_err_covariance_xy():
+    """
+    Test the scalar x-y error covariance against the matrix property,
+    the scalar-catalog collapse, and the to_table column.
+    """
+    yy, xx = np.mgrid[0:25, 0:25]
+    data = Gaussian2D(100.0, 12.2, 12.6, 2.5, 1.5, 0.7)(xx, yy)
+    error = np.full(data.shape, 3.0)
+
+    segment_data = np.zeros(data.shape, dtype=int)
+    segment_data[4:22, 4:22] = 1
+    segment_map = SegmentationImage(segment_data)
+    cat = SourceCatalog(data, segment_map, convolved_data=data,
+                        error=error, aperture_mask_method='none')
+
+    cov = cat.centroid_err_covariance
+    cov_xy = cat.centroid_err_covariance_xy
+    assert cov_xy.shape == (1,)
+    assert_allclose(cov_xy, cov[:, 0, 1])
+    assert cov_xy[0] != 0.0
+
+    single = cat[0]
+    assert single.centroid_err_covariance.shape == (2, 2)
+    assert single.centroid_err_covariance_xy == cov_xy[0]
+
+    columns = ['label', 'centroid_err_covariance_xy']
+    tbl = cat.to_table(columns=columns)
+    assert tbl.colnames == columns
+    assert_allclose(tbl['centroid_err_covariance_xy'], cov_xy)
 
 
 def _quad_peak(box):
@@ -4818,7 +4849,7 @@ def test_centroid_quad_err_cov_fallback():
                         error=error, aperture_mask_method='none')
     assert_allclose(cat.centroid_quad, cat.centroid)
     assert_allclose(cat._centroid_quad_err_cov,
-                    cat._centroid_err_cov)
+                    cat.centroid_err_covariance)
 
 
 def test_sky_err_from_cov():

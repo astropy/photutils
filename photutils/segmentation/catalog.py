@@ -2708,14 +2708,18 @@ class SourceCatalog:
 
     @cached_property
     @use_detcat
-    def _centroid_err_cov(self):
+    def centroid_err_covariance(self):
         """
-        The ``(n_labels, 2, 2)`` pixel error covariance matrices of the
-        isophotal centroid, ``[[var_x, cov_xy], [cov_xy, var_y]]``.
+        The ``(2, 2)`` pixel error covariance matrix of the `centroid`
+        position, ``[[var_x, cov_xy], [cov_xy, var_y]]``, in units of
+        pixels squared.
 
-        The matrices are all-NaN where the errors cannot be computed (no
-        ``error`` input or nonpositive total flux). See `centroid_err`
-        for the propagation details.
+        See `centroid_err` for the propagation details. The diagonal
+        elements are the squares of `x_centroid_err` and
+        `y_centroid_err`. The elements are the analogs of
+        `SourceExtractor`_'s ERRX2_IMAGE, ERRY2_IMAGE, and ERRXY_IMAGE
+        parameters. The matrices are NaN where the errors cannot be
+        computed (no ``error`` input or nonpositive total flux).
         """
         if self._error is None:
             return np.full((self.n_labels, 2, 2), np.nan)
@@ -2778,6 +2782,19 @@ class SourceCatalog:
         cov[bad] = np.nan
         return cov
 
+    @cached_property
+    @use_detcat
+    def centroid_err_covariance_xy(self):
+        """
+        The covariance between the ``x`` and ``y`` errors of the
+        `centroid` position, in units of pixels squared.
+
+        This is the off-diagonal element of `centroid_err_covariance`
+        and is the analog of `SourceExtractor`_'s ERRXY_IMAGE parameter.
+        If ``error`` was not input, then the values are NaN.
+        """
+        return self._array('centroid_err_covariance')[:, 0, 1]
+
     def _sky_err_from_cov(self, pix_cov, xycen):
         """
         Transport pixel error covariances to sky position errors.
@@ -2836,7 +2853,7 @@ class SourceCatalog:
         the error span less than a pixel (e.g., an unresolved source).
         An error variance that already exceeds this value is unchanged.
         """
-        cov = self._centroid_err_cov
+        cov = self._array('centroid_err_covariance')
         return np.sqrt(np.stack((cov[:, 0, 0], cov[:, 1, 1]), axis=1))
 
     @cached_property
@@ -2872,10 +2889,10 @@ class SourceCatalog:
         nonfinite ``weighted_flux`` have ``np.nan`` variances.
 
         No separate singularity correction is needed (compare
-        ``_centroid_err_cov``). The pixel-size correction is added to
-        both variances of a positive semidefinite matrix, so the error
-        variance along every principal axis is already at least that
-        correction.
+        `centroid_err_covariance`). The pixel-size correction is added
+        to both variances of a positive semidefinite matrix, so the
+        error variance along every principal axis is already at least
+        that correction.
 
         Parameters
         ----------
@@ -3020,7 +3037,7 @@ class SourceCatalog:
             ycen_win[reset] = y_centroid[reset]
             # Fallback sources use the isophotal centroid, so also
             # use the isophotal centroid error covariance
-            iso_cov = self._centroid_err_cov
+            iso_cov = self._array('centroid_err_covariance')
             win_err_var_x[reset] = iso_cov[reset, 0, 0]
             win_err_var_y[reset] = iso_cov[reset, 1, 1]
             win_err_cov_xy[reset] = iso_cov[reset, 0, 1]
@@ -3201,7 +3218,7 @@ class SourceCatalog:
         windowed centroid, ``[[var_x, cov_xy], [cov_xy, var_y]]``.
 
         Fallback sources hold the isophotal covariance (see
-        ``_centroid_err_cov``). The matrices are all-NaN where errors
+        `centroid_err_covariance`). The matrices are all-NaN where errors
         are unavailable.
         """
         results = self._centroid_win_results
@@ -4232,7 +4249,7 @@ class SourceCatalog:
         if np.any(nan_mask):
             cutout_centroid = self._array('cutout_centroid')
             results[nan_mask, 0:2] = cutout_centroid[nan_mask]
-            iso_cov = self._centroid_err_cov
+            iso_cov = self._array('centroid_err_covariance')
             results[nan_mask, 2] = iso_cov[nan_mask, 0, 0]
             results[nan_mask, 3] = iso_cov[nan_mask, 1, 1]
             results[nan_mask, 4] = iso_cov[nan_mask, 0, 1]
@@ -4402,7 +4419,7 @@ class SourceCatalog:
         quadratic centroid, ``[[var_x, cov_xy], [cov_xy, var_y]]``.
 
         Sources whose centroid fell back to the isophotal centroid hold
-        the isophotal covariance (see ``_centroid_err_cov``). The
+        the isophotal covariance (see `centroid_err_covariance`). The
         matrices are all-NaN where the errors are unavailable, including
         sources whose peak pixel position is returned instead of a fit.
         """
@@ -4479,7 +4496,8 @@ class SourceCatalog:
         if self.wcs is None:
             return self._null_objects
         xycen = self._array('centroid')
-        return self._sky_err_from_cov(self._centroid_err_cov, xycen)
+        return self._sky_err_from_cov(
+            self._array('centroid_err_covariance'), xycen)
 
     @cached_property
     @use_detcat
