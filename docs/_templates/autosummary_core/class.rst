@@ -2,8 +2,9 @@
   A copy of the class template of sphinx-automodapi 0.22.1
   (sphinx_automodapi/templates/autosummary_core/class.rst). The only
   change is that the attribute and method summaries of SourceCatalog
-  are grouped by family. The grouped summaries are written by
-  _write_sourcecatalog_summaries in conf.py.
+  are grouped by family, followed by the usual alphabetical summaries.
+  The grouped summaries are written by _write_sourcecatalog_summaries
+  in conf.py.
 #}
 {% if referencefile %}
 .. include:: {{ referencefile }}
@@ -25,13 +26,16 @@
    {% endif %}
 
    {% block attributes_summary %}
+   {% if attributes or properties %}
    {% if fullname == 'photutils.segmentation.SourceCatalog' %}
 
    .. include:: /api/photutils.segmentation.SourceCatalog.attributes.inc
 
-   {% elif attributes or properties %}
+   **All attributes (alphabetical)**
+   {% else %}
 
    .. rubric:: Attributes Summary
+   {% endif %}
 
    .. autosummary::
    {% for item in attributes %}
@@ -46,13 +50,16 @@
    {% endblock %}
 
    {% block methods_summary %}
+   {% if methods %}
    {% if fullname == 'photutils.segmentation.SourceCatalog' %}
 
    .. include:: /api/photutils.segmentation.SourceCatalog.methods.inc
 
-   {% elif methods %}
+   **All methods (alphabetical)**
+   {% else %}
 
    .. rubric:: Methods Summary
+   {% endif %}
 
    .. autosummary::
    {% for item in methods %}

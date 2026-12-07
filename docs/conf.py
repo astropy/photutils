@@ -287,10 +287,11 @@ def _hide_private_bases(app, name, obj, options, bases):  # noqa: ARG001
 
 # -- Grouped API summaries of SourceCatalog ----------------------------------
 # The attribute and method summaries of the SourceCatalog API page are
-# grouped by family, in this order. The class template in
-# _templates/autosummary_core/class.rst includes the files written by
-# _write_sourcecatalog_summaries. Every public attribute and method must
-# be in exactly one family, otherwise the build fails.
+# grouped by family, in this order, before the alphabetical summaries.
+# The class template in _templates/autosummary_core/class.rst includes
+# the files written by _write_sourcecatalog_summaries. Every public
+# attribute and method must be in exactly one family, otherwise the
+# build fails.
 SOURCECATALOG_ATTRIBUTE_GROUPS = {
     'Catalog': (
         'label', 'labels', 'n_labels', 'isscalar', 'slices', 'properties',
