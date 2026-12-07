@@ -19,6 +19,7 @@ from photutils.segmentation._batch_catalog import (
     batch_adaptive_flux, batch_adaptive_masked_fraction,
     batch_adaptive_moments)
 from photutils.segmentation.catalog import (_ADAPTIVE_MAX_ITER,
+                                            _ADAPTIVE_MAX_ITER_LIMIT,
                                             _ADAPTIVE_MAX_MOMENT,
                                             _ADAPTIVE_MAX_SHIFT)
 from photutils.segmentation.tests._batch_scene import (make_batch_scene,
@@ -530,6 +531,170 @@ def test_catalog_adaptive_not_converged():
         if name in ('adaptive_status', 'n_iter_adaptive'):
             continue
         assert np.all(np.isnan(_value(getattr(cat, name)))), name
+
+
+def _elongated_source():
+    """
+    Make a Gaussian source with standard deviations of 95 and 9.5
+    pixels along the x and y axes.
+
+    Its second moment along x is 9025 pixels**2, which is larger than
+    the default limit of 8000.
+    """
+    cov = np.diag([95.0**2, 9.5**2])
+    data = _gaussian_image(cov, shape=(140, 1300), center=(650.3, 70.2),
+                           flux=1.0e6)
+    segm = detect_sources(data, 0.02 * data.max(), n_pixels=10)
+    return data, segm
+
+
+def test_catalog_adaptive_limit_defaults(scene):
+    cat = make_catalog(scene)
+    assert cat.adaptive_max_iter == _ADAPTIVE_MAX_ITER == 400
+    assert cat.adaptive_max_shift == _ADAPTIVE_MAX_SHIFT == 15.0
+    assert cat.adaptive_max_moment == _ADAPTIVE_MAX_MOMENT == 8000.0
+
+    # The limits are recorded in the catalog and table metadata
+    for meta in (cat.meta, cat.to_table().meta):
+        assert meta['adaptive_max_iter'] == 400
+        assert meta['adaptive_max_shift'] == 15.0
+        assert meta['adaptive_max_moment'] == 8000.0
+
+
+def test_catalog_adaptive_max_moment():
+    """
+    Test that a source larger than the default second moment limit is
+    fit when the limit is raised.
+    """
+    data, segm = _elongated_source()
+    cat = SourceCatalog(data, segm)
+    assert_array_equal(cat.adaptive_status, 4)
+    assert np.all(np.isnan(cat.sigma_adaptive.value))
+
+    cat = SourceCatalog(data, segm, adaptive_max_moment=1.0e4)
+    assert cat.adaptive_max_moment == 1.0e4
+    assert_array_equal(cat.adaptive_status, 0)
+    assert_allclose(cat.semimajor_axis_adaptive.value, 95.0, rtol=1e-5)
+    assert_allclose(cat.semiminor_axis_adaptive.value, 9.5, rtol=1e-5)
+    assert_allclose(cat.flux_adaptive, 1.0e6, rtol=1e-5)
+
+
+def test_catalog_adaptive_max_iter():
+    """
+    Test that the fit stops at the input number of iterations.
+
+    The elongated source needs more than 300 iterations to converge
+    from the circular starting weight.
+    """
+    data, segm = _elongated_source()
+    cat = SourceCatalog(data, segm, adaptive_max_moment=1.0e4)
+    assert_array_equal(cat.adaptive_status, 0)
+    n_iter = int(cat.n_iter_adaptive[0])
+    assert 300 < n_iter <= 400
+
+    cat = SourceCatalog(data, segm, adaptive_max_moment=1.0e4,
+                        adaptive_max_iter=50)
+    assert cat.adaptive_max_iter == 50
+    assert_array_equal(cat.adaptive_status, 2)
+    assert_array_equal(cat.n_iter_adaptive, 50)
+
+    cat = SourceCatalog(data, segm, adaptive_max_moment=1.0e4,
+                        adaptive_max_iter=np.int64(n_iter))
+    assert_array_equal(cat.adaptive_status, 0)
+    assert_array_equal(cat.n_iter_adaptive, n_iter)
+
+
+def test_catalog_adaptive_max_shift():
+    """
+    Test that the fit fails when its center moves farther than the
+    input limit.
+
+    The source is a Gaussian with a fainter and smaller Gaussian next
+    to it, so the center of the fit is not at the isophotal centroid.
+    """
+    shape = (101, 101)
+    data = (_gaussian_image(np.eye(2) * 16.0, shape=shape,
+                            center=(50.3, 49.6))
+            + _gaussian_image(np.eye(2) * 4.0, shape=shape,
+                              center=(57.3, 49.6), flux=3.0e3))
+    segm = detect_sources(data, 0.01 * data.max(), n_pixels=10)
+    cat = SourceCatalog(data, segm)
+    assert cat.n_labels == 1
+    assert_array_equal(cat.adaptive_status, 0)
+    drift = np.max(np.abs(cat.centroid_adaptive - cat.centroid))
+    assert 0.2 < drift < 15.0
+
+    cat = SourceCatalog(data, segm, adaptive_max_shift=0.5 * drift)
+    assert_array_equal(cat.adaptive_status, 3)
+    for max_shift in (2.0 * drift, np.inf):
+        cat = SourceCatalog(data, segm, adaptive_max_shift=max_shift)
+        assert cat.adaptive_max_shift == max_shift
+        assert_array_equal(cat.adaptive_status, 0)
+
+
+@pytest.mark.parametrize(('name', 'value', 'match'), [
+    ('adaptive_max_iter', 0, 'must be a positive integer'),
+    ('adaptive_max_iter', -3, 'must be a positive integer'),
+    ('adaptive_max_iter', 400.0, 'must be a positive integer'),
+    ('adaptive_max_iter', True, 'must be a positive integer'),
+    ('adaptive_max_iter', None, 'must be a positive integer'),
+    ('adaptive_max_iter', 2**31, 'must be a positive integer no larger'),
+    ('adaptive_max_shift', 0.0, 'must be a positive number'),
+    ('adaptive_max_shift', -15.0, 'must be a positive number'),
+    ('adaptive_max_shift', np.nan, 'must be a positive number'),
+    ('adaptive_max_shift', '15', 'must be a positive number'),
+    ('adaptive_max_shift', True, 'must be a positive number'),
+    ('adaptive_max_shift', 15.0 * u.pix, 'must be a positive number'),
+    ('adaptive_max_shift', (15.0, 15.0), 'must be a positive number'),
+    ('adaptive_max_moment', 0.0, 'must be a finite positive number'),
+    ('adaptive_max_moment', np.inf, 'must be a finite positive number'),
+    ('adaptive_max_moment', np.nan, 'must be a finite positive number'),
+    ('adaptive_max_moment', None, 'must be a finite positive number'),
+    ('adaptive_max_moment', 8000j, 'must be a finite positive number'),
+])
+def test_catalog_adaptive_limits_invalid(scene, name, value, match):
+    with pytest.raises(ValueError, match=f'{name} {match}'):
+        SourceCatalog(scene['data'], scene['segm'], **{name: value})
+
+
+def test_catalog_adaptive_max_iter_limit():
+    """
+    Test that the largest valid ``adaptive_max_iter`` is accepted by
+    the kernel, which takes it as a C int.
+    """
+    assert _ADAPTIVE_MAX_ITER_LIMIT == 2**31 - 1
+    cat = _single_source_catalog(_gaussian_image(np.eye(2) * 9.0),
+                                 adaptive_max_iter=_ADAPTIVE_MAX_ITER_LIMIT)
+    assert cat.adaptive_max_iter == _ADAPTIVE_MAX_ITER_LIMIT
+    assert_array_equal(cat.adaptive_status, 0)
+
+
+def test_catalog_adaptive_limits_detcat_and_slicing(scene):
+    """
+    Test that the limits are those of the detection catalog, if input,
+    and that a sliced catalog keeps them.
+    """
+    limits = {'adaptive_max_iter': 5, 'adaptive_max_shift': 3.0,
+              'adaptive_max_moment': 50.0}
+    cat_det = SourceCatalog(scene['data'], scene['segm'], **limits)
+    cat = SourceCatalog(2 * scene['data'], scene['segm'],
+                        detection_catalog=cat_det, adaptive_max_iter=9)
+    for obj in (cat_det, cat, cat[1:4], cat[2], cat_det[[0, 3]]):
+        for name, value in limits.items():
+            assert getattr(obj, name) == value
+
+        if not obj.isscalar:
+            tbl = obj.to_table(columns=['label', 'sigma_adaptive'])
+            for name, value in limits.items():
+                assert obj.meta[name] == value
+                assert tbl.meta[name] == value
+
+    # The fits stop at the limit of the detection catalog
+    assert np.any(cat_det.adaptive_status == 2)
+    assert cat_det.n_iter_adaptive.max() == 5
+    assert_array_equal(cat.adaptive_status, cat_det.adaptive_status)
+    assert_array_equal(cat[1:4].n_iter_adaptive,
+                       cat_det.n_iter_adaptive[1:4])
 
 
 def test_catalog_flux_adaptive_err():
