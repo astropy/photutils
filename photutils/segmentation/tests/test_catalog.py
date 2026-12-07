@@ -4818,7 +4818,7 @@ def test_centroid_quad_err_columns():
     assert single.y_centroid_quad_err == errors[1]
 
 
-def test_centroid_quad_err_cov():
+def test_centroid_quad_err_covariance():
     """
     Test the quadratic-centroid error covariance against a
     numerical-Jacobian propagation (cov = sum(Jx * Jy * sigma^2)).
@@ -4834,7 +4834,7 @@ def test_centroid_quad_err_cov():
     cat = SourceCatalog(data, segment_map, convolved_data=data,
                         error=error, aperture_mask_method='none')
 
-    cov = cat._centroid_quad_err_cov
+    cov = cat.centroid_quad_err_covariance
     assert cov.shape == (1, 2, 2)
     assert_allclose(cov[0, 0, 1], cov[0, 1, 0])
 
@@ -4859,7 +4859,7 @@ def test_centroid_quad_err_cov():
                      [cov_expected, var_expected[1]]], rtol=1e-6)
 
 
-def test_centroid_quad_err_cov_fallback():
+def test_centroid_quad_err_covariance_fallback():
     """
     Test that quad fallback sources use the isophotal covariance.
     """
@@ -4872,8 +4872,36 @@ def test_centroid_quad_err_cov_fallback():
     cat = SourceCatalog(data, segment_map, convolved_data=data,
                         error=error, aperture_mask_method='none')
     assert_allclose(cat.centroid_quad, cat.centroid)
-    assert_allclose(cat._centroid_quad_err_cov,
+    assert_allclose(cat.centroid_quad_err_covariance,
                     cat.centroid_err_covariance)
+
+
+def test_centroid_quad_err_covariance_xy():
+    """
+    Test the quadratic scalar x-y error covariance against the matrix
+    property and the to_table column.
+    """
+    yy, xx = np.mgrid[0:25, 0:25]
+    data = Gaussian2D(100.0, 12.2, 12.6, 2.0, 1.5, 0.5)(xx, yy)
+    rng = np.random.default_rng(42)
+    error = rng.uniform(1.0, 3.0, data.shape)
+
+    segment_data = np.zeros(data.shape, dtype=int)
+    segment_data[6:20, 6:20] = 1
+    segment_map = SegmentationImage(segment_data)
+    cat = SourceCatalog(data, segment_map, convolved_data=data,
+                        error=error, aperture_mask_method='none')
+
+    cov = cat.centroid_quad_err_covariance
+    cov_xy = cat.centroid_quad_err_covariance_xy
+    assert cov_xy.shape == (1,)
+    assert_allclose(cov_xy, cov[:, 0, 1])
+    assert cov_xy[0] != 0.0
+
+    columns = ['label', 'centroid_quad_err_covariance_xy']
+    tbl = cat.to_table(columns=columns)
+    assert tbl.colnames == columns
+    assert_allclose(tbl['centroid_quad_err_covariance_xy'], cov_xy)
 
 
 def test_sky_err_from_cov():

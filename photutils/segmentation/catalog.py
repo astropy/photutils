@@ -4434,15 +4434,19 @@ class SourceCatalog:
 
     @cached_property
     @use_detcat
-    def _centroid_quad_err_cov(self):
+    def centroid_quad_err_covariance(self):
         """
-        The ``(n_labels, 2, 2)`` pixel error covariance matrices of the
-        quadratic centroid, ``[[var_x, cov_xy], [cov_xy, var_y]]``.
+        The ``(2, 2)`` pixel error covariance matrix of the quadratic
+        centroid (`centroid_quad`) position, ``[[var_x, cov_xy],
+        [cov_xy, var_y]]``, in units of pixels squared.
 
-        Sources whose centroid fell back to the isophotal centroid hold
-        the isophotal covariance (see `centroid_err_covariance`). The
-        matrices are all-NaN where the errors are unavailable, including
-        sources whose peak pixel position is returned instead of a fit.
+        See `centroid_quad_err` for the propagation details. The
+        diagonal elements are the squares of `x_centroid_quad_err` and
+        `y_centroid_quad_err`. Sources where the quadratic centroid
+        fell back to the isophotal `centroid` hold the isophotal
+        covariance (see `centroid_err_covariance`). The matrices are
+        NaN where the errors are unavailable, including sources where
+        the position of the peak pixel is returned instead of a fit.
         """
         results = self._centroid_quad_results
         cov = np.empty((len(results), 2, 2))
@@ -4451,6 +4455,20 @@ class SourceCatalog:
         cov[:, 0, 1] = results[:, 4]
         cov[:, 1, 0] = results[:, 4]
         return cov
+
+    @cached_property
+    @use_detcat
+    def centroid_quad_err_covariance_xy(self):
+        """
+        The covariance between the ``x`` and ``y`` errors of the
+        quadratic centroid (`centroid_quad`) position, in units of
+        pixels squared.
+
+        This is the off-diagonal element of
+        `centroid_quad_err_covariance`. If ``error`` was not input,
+        then the values are NaN.
+        """
+        return self._array('centroid_quad_err_covariance')[:, 0, 1]
 
     @cached_property
     @use_detcat
@@ -4694,8 +4712,8 @@ class SourceCatalog:
         if self.wcs is None:
             return self._null_objects
         xycen = self._array('centroid_quad')
-        return self._sky_err_from_cov(self._centroid_quad_err_cov,
-                                      xycen)
+        return self._sky_err_from_cov(
+            self._array('centroid_quad_err_covariance'), xycen)
 
     @cached_property
     @use_detcat

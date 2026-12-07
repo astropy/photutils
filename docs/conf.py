@@ -330,6 +330,7 @@ SOURCECATALOG_ATTRIBUTE_GROUPS = {
         'centroid_quad', 'x_centroid_quad', 'y_centroid_quad',
         'cutout_centroid_quad', 'sky_centroid_quad', 'centroid_quad_err',
         'x_centroid_quad_err', 'y_centroid_quad_err',
+        'centroid_quad_err_covariance', 'centroid_quad_err_covariance_xy',
         'sky_centroid_quad_err', 'sky_centroid_quad_ra_err',
         'sky_centroid_quad_dec_err', 'centroid_quad_fallback'),
     'Isophotal shape': (
