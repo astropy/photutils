@@ -3353,7 +3353,26 @@ class ApertureStats:
 
         where :math:`a` and :math:`b` are the 1-sigma lengths of the
         semimajor (`semimajor_axis`) and semiminor (`semiminor_axis`)
-        axes, respectively.
+        axes, respectively. The FWHM is circularized with the quadratic
+        mean of the two axes, not with their geometric mean, ``sqrt(a *
+        b)``, which gives the circle with the same area as the ellipse.
+        For an elongated source, it is therefore larger than the
+        equal-area FWHM.
+
+        This is the width of the source at half its peak value only for
+        a Gaussian source in an aperture that contains nearly all of its
+        light. The moments are computed from the pixels in the aperture,
+        so the value depends on the aperture size. The extended wings of
+        a star-like profile and any residual background increase it, and
+        truncation at the aperture edge decreases it. For example, for a
+        Moffat profile with a beta of 3, it is larger than the true FWHM
+        by a factor of about 1.35 in a circular aperture with a radius
+        of twice the FWHM. For a Gaussian source, it is smaller by about
+        11% in a circular aperture with a radius equal to the FWHM, and
+        larger by about 20% on a residual background of 1% of its peak
+        value in a circular aperture with a radius of twice the FWHM. To
+        measure the FWHM of star-like sources, fit a PSF model to their
+        cores instead, for example with `~photutils.psf.fit_fwhm`.
         """
         return 2.0 * np.sqrt(np.log(2.0) * (self.semimajor_axis**2
                                             + self.semiminor_axis**2))
