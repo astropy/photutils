@@ -849,9 +849,11 @@ the unmasked area in the input ``data``. For
 circular-aperture and Kron photometry, the aperture centers are based on
 the centroids from the detection catalog. For Kron photometry, the Kron
 apertures are based on the shape properties from the detection catalog.
-The ``wcs``, ``aperture_mask_method``, and ``kron_params`` keywords
-are inherited from the ``detection_catalog`` and are therefore ignored
-when ``detection_catalog`` is input. Note that the segmentation image
+The ``wcs``, ``aperture_mask_method``, ``kron_params``,
+``adaptive_max_iter``, ``adaptive_max_shift``, and
+``adaptive_max_moment`` keywords are inherited from the
+``detection_catalog`` and are therefore ignored when
+``detection_catalog`` is input. Note that the segmentation image
 used to create the detection catalog must be the same one input to the
 measurement catalog::
 
@@ -863,6 +865,181 @@ measurement catalog::
 In this example, ``measurement_cat`` uses the centroids and shape
 properties (and Kron apertures) from ``det_cat`` while measuring
 photometry on ``data``.
+
+
+.. _photutils-segmentation-adaptive-moments:
+
+Adaptive Moments
+^^^^^^^^^^^^^^^^
+
+The adaptive moments of a source are the centroid, size, and shape of
+the elliptical Gaussian weight that best matches the source. They
+are measured by iteration with the method of `Bernstein & Jarvis
+(2002, AJ, 123, 583)
+<https://scixplorer.org/abs/2002AJ....123..583B/abstract>`_ and
+`Hirata & Seljak (2003, MNRAS, 343, 459)
+<https://scixplorer.org/abs/2003MNRAS.343..459H/abstract>`_. At each
+step, the pixel values are weighted by the current elliptical Gaussian,
+and the weighted centroid and second moments define the next Gaussian.
+The iteration stops when the Gaussian no longer changes.
+
+The adaptive properties are:
+
+* `~photutils.segmentation.SourceCatalog.centroid_adaptive`
+* `~photutils.segmentation.SourceCatalog.x_centroid_adaptive`
+* `~photutils.segmentation.SourceCatalog.y_centroid_adaptive`
+* `~photutils.segmentation.SourceCatalog.cutout_centroid_adaptive`
+* `~photutils.segmentation.SourceCatalog.sky_centroid_adaptive`
+* `~photutils.segmentation.SourceCatalog.covariance_adaptive`
+* `~photutils.segmentation.SourceCatalog.sigma_adaptive`
+* `~photutils.segmentation.SourceCatalog.semimajor_axis_adaptive`
+* `~photutils.segmentation.SourceCatalog.semiminor_axis_adaptive`
+* `~photutils.segmentation.SourceCatalog.orientation_adaptive`
+* `~photutils.segmentation.SourceCatalog.sky_orientation_adaptive`
+* `~photutils.segmentation.SourceCatalog.e1_adaptive`
+* `~photutils.segmentation.SourceCatalog.e2_adaptive`
+* `~photutils.segmentation.SourceCatalog.flux_adaptive`
+* `~photutils.segmentation.SourceCatalog.flux_adaptive_err`
+* `~photutils.segmentation.SourceCatalog.rho4_adaptive`
+* `~photutils.segmentation.SourceCatalog.masked_fraction_adaptive`
+* `~photutils.segmentation.SourceCatalog.n_iter_adaptive`
+
+These properties differ from the isophotal shape properties, such as
+`~photutils.segmentation.SourceCatalog.covariance` and
+`~photutils.segmentation.SourceCatalog.semimajor_axis`. The isophotal
+moments are measured with a flat weight inside the segment, so they
+depend on the detection threshold and are truncated at the segment
+edge. The adaptive weight falls off smoothly, so it does not depend on
+the segment edge, and it is matched to the shape of each source, which
+gives less biased and less noisy sizes and shapes. The adaptive moments
+are also measured on the unconvolved ``data``, so the detection kernel
+is not blended into the shape. Use them when you need a shape that is
+stable against the detection settings, for example as input to
+moment-based PSF corrections for weak lensing.
+
+For a source that is not Gaussian, the adaptive moments describe
+the Gaussian that best matches the core of the source. The size
+`~photutils.segmentation.SourceCatalog.sigma_adaptive` is then
+not the FWHM divided by 2.355 or the half-light radius divided by
+1.177, and `~photutils.segmentation.SourceCatalog.flux_adaptive`
+is less than the total flux. The ratios of
+`~photutils.segmentation.SourceCatalog.sigma_adaptive`
+to the FWHM and to the half-light radius, and of
+`~photutils.segmentation.SourceCatalog.flux_adaptive` to the total
+flux, depend only on the profile. They are the same for all sources
+with the same profile, such as stars that share a PSF. A non-Gaussian
+profile does not bias the adaptive shape if all the isophotes of the
+source are ellipses with the same center, axis ratio, and orientation.
+The adaptive ellipticity and orientation are then those of the
+isophotes. See `~photutils.segmentation.SourceCatalog.sigma_adaptive`
+and `~photutils.segmentation.SourceCatalog.flux_adaptive` for typical
+values.
+
+The adaptive properties are not default table columns. Here we
+use the deblended segmentation image (``segment_map``) made with
+`~photutils.segmentation.SourceFinder` above. We measure the first three
+sources whose fits converged with a status of 0::
+
+    >>> import numpy as np
+    >>> adaptive_cat = SourceCatalog(data, segment_map,
+    ...                              convolved_data=convolved_data)
+    >>> converged = adaptive_cat.labels[adaptive_cat.adaptive_status == 0]
+    >>> converged_cat = adaptive_cat.select_labels(converged[:3])
+    >>> print(converged_cat.labels)
+    [6 7 8]
+    >>> print(np.round(converged_cat.sigma_adaptive.value, 2))
+    [2.28 3.49 2.21]
+    >>> print(np.round(converged_cat.e1_adaptive, 2))
+    [ 0.65 -0.6  -0.11]
+    >>> print(np.round(converged_cat.e2_adaptive, 2))
+    [ 0.12 -0.02  0.32]
+    >>> print(converged_cat.adaptive_status)
+    [0 0 0]
+
+Check `~photutils.segmentation.SourceCatalog.adaptive_status` before
+using the results. A status of 0 means that the fit converged, and a
+status of 1 means that it converged but its weight window extends past
+the image edge. The other codes mean that the fit failed, and the
+adaptive properties are then NaN. The
+`~photutils.segmentation.SourceCatalog.masked_fraction_adaptive`
+property identifies converged fits that are biased by the image edge or
+by masked pixels. The fit needs a well-sampled source, with a FWHM
+larger than about 2 pixels. Very large sources can need larger values
+of the ``adaptive_max_iter``, ``adaptive_max_shift``, and
+``adaptive_max_moment`` keywords of
+`~photutils.segmentation.SourceCatalog`. See
+`~photutils.segmentation.SourceCatalog.covariance_adaptive` for
+details about the algorithm and its limits.
+
+The `~photutils.segmentation.SourceCatalog.flux_adaptive` property is
+the flux of the best-fit Gaussian. It is a forced measurement, like the
+Kron flux. With a ``detection_catalog``, it is measured in the input
+``data`` with the weight of the detection catalog, which gives
+consistent fluxes across bands.
+
+The ellipse of the fitted Gaussian of each source is available as an
+`~photutils.aperture.EllipticalAperture` from
+`~photutils.segmentation.SourceCatalog.make_adaptive_apertures` and
+can be plotted with
+`~photutils.segmentation.SourceCatalog.plot_adaptive_apertures`. Here
+we compare the 3-sigma ellipses of the converged fits (status 0 and 1)
+with the Kron apertures, which have similar sizes for a Gaussian
+source:
+
+.. doctest-skip::
+
+    >>> import matplotlib.pyplot as plt
+    >>> from astropy.visualization import simple_norm
+    >>> good = adaptive_cat.adaptive_status <= 1
+    >>> fit_cat = adaptive_cat.select_labels(adaptive_cat.labels[good])
+    >>> norm = simple_norm(data, 'sqrt', percent=99.5)
+    >>> fig, ax = plt.subplots(figsize=(10, 6.5))
+    >>> ax.imshow(data, norm=norm, origin='lower')
+    >>> kron = fit_cat.plot_kron_apertures(ax=ax, color='white', lw=1.5)
+    >>> adaptive = fit_cat.plot_adaptive_apertures(ax=ax, scale=3.0,
+    ...                                            color='C1', lw=1.5)
+    >>> ax.legend(handles=[kron[0], adaptive[0]],
+    ...           labels=['Kron aperture', 'Adaptive 3-sigma ellipse'])
+
+.. plot::
+
+    import matplotlib.pyplot as plt
+    from astropy.convolution import convolve
+    from astropy.visualization import simple_norm
+    from photutils.background import Background2D, MedianBackground
+    from photutils.datasets import make_100gaussians_image
+    from photutils.segmentation import (SourceCatalog, SourceFinder,
+                                        make_2dgaussian_kernel)
+
+    data = make_100gaussians_image()
+    bkg_estimator = MedianBackground()
+    bkg = Background2D(data, (50, 50), filter_size=(3, 3),
+                       bkg_estimator=bkg_estimator)
+    data -= bkg.background  # subtract the background
+    threshold = 1.5 * bkg.background_rms
+    kernel = make_2dgaussian_kernel(3.0, size=5)
+    convolved_data = convolve(data, kernel)
+    finder = SourceFinder(n_pixels=10)
+    segment_map = finder(convolved_data, threshold)
+    adaptive_cat = SourceCatalog(data, segment_map,
+                                 convolved_data=convolved_data)
+    good = adaptive_cat.adaptive_status <= 1
+    fit_cat = adaptive_cat.select_labels(adaptive_cat.labels[good])
+    norm = simple_norm(data, 'sqrt', percent=99.5)
+
+    fig, (ax1, ax2) = plt.subplots(nrows=2, figsize=(10, 13))
+    for ax in (ax1, ax2):
+        ax.imshow(data, norm=norm, origin='lower')
+        kron = fit_cat.plot_kron_apertures(ax=ax, color='white', lw=1.5)
+        adaptive = fit_cat.plot_adaptive_apertures(ax=ax, scale=3.0,
+                                                   color='C1', lw=1.5)
+    ax1.legend(handles=[kron[0], adaptive[0]],
+               labels=['Kron aperture', 'Adaptive 3-sigma ellipse'])
+    ax1.set_title('Kron apertures and adaptive moments ellipses')
+    ax2.set_xlim(150, 330)
+    ax2.set_ylim(80, 200)
+    ax2.set_title('Zoomed view')
+    fig.tight_layout()
 
 
 Quality Flags
