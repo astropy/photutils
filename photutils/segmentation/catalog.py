@@ -3293,6 +3293,25 @@ class SourceCatalog:
 
     @cached_property
     @use_detcat
+    def sky_centroid_adaptive(self):
+        """
+        The sky coordinate of the adaptive moments centroid
+        (`centroid_adaptive`), returned as a
+        `~astropy.coordinates.SkyCoord` object.
+
+        The output coordinate frame is the same as the input ``wcs``.
+        The coordinate is NaN where the fit failed (see
+        `adaptive_status`).
+
+        `None` if ``wcs`` is not input.
+        """
+        if self.wcs is None:
+            return self._null_objects
+        return self.wcs.pixel_to_world(self.x_centroid_adaptive,
+                                       self.y_centroid_adaptive)
+
+    @cached_property
+    @use_detcat
     def _covariance_adaptive(self):
         """
         The ``(n_labels, 2, 2)`` adaptive moments covariance matrices
@@ -3458,6 +3477,31 @@ class SourceCatalog:
         details about the algorithm.
         """
         return orientation_from_covariance(self._covariance_adaptive) * u.deg
+
+    @cached_property
+    @use_detcat
+    def sky_orientation_adaptive(self):
+        """
+        The position angle on the sky of the major axis of the adaptive
+        moments Gaussian weight function.
+
+        The pixel `covariance_adaptive` matrix is transported to the
+        local tangent plane with the WCS Jacobian evaluated at each
+        source `centroid_adaptive`, which accounts for the WCS
+        rotation, parity, and any local distortion. The position angle
+        is measured from North toward East (i.e., counterclockwise on
+        the sky) in the celestial frame of the input ``wcs`` and is in
+        the range (-90, 90] degrees. It is NaN where the fit failed
+        (see `adaptive_status`).
+
+        `None` if ``wcs`` is not input.
+        """
+        if self.wcs is None:
+            return self._null_objects
+        sky_cov = pixel_to_sky_covariance(
+            self.wcs, self._covariance_adaptive,
+            self._array('centroid_adaptive'))
+        return sky_orientation_from_covariance(sky_cov) * u.deg
 
     @cached_property
     @use_detcat
