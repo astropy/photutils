@@ -349,7 +349,8 @@ SOURCECATALOG_ATTRIBUTE_GROUPS = {
     'Adaptive moments': (
         'centroid_adaptive', 'x_centroid_adaptive', 'y_centroid_adaptive',
         'centroid_adaptive_err', 'x_centroid_adaptive_err',
-        'y_centroid_adaptive_err', 'cutout_centroid_adaptive',
+        'y_centroid_adaptive_err', 'centroid_adaptive_err_covariance',
+        'centroid_adaptive_err_covariance_xy', 'cutout_centroid_adaptive',
         'sky_centroid_adaptive', 'sky_centroid_adaptive_err',
         'sky_centroid_adaptive_ra_err', 'sky_centroid_adaptive_dec_err',
         'covariance_adaptive', 'sigma_adaptive', 'semimajor_axis_adaptive',

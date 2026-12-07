@@ -33,7 +33,8 @@ from photutils.utils._optional_deps import HAS_GWCS, HAS_MATPLOTLIB
 PROPERTY_NAMES = (
     'centroid_adaptive', 'x_centroid_adaptive', 'y_centroid_adaptive',
     'centroid_adaptive_err', 'x_centroid_adaptive_err',
-    'y_centroid_adaptive_err',
+    'y_centroid_adaptive_err', 'centroid_adaptive_err_covariance',
+    'centroid_adaptive_err_covariance_xy',
     'cutout_centroid_adaptive', 'covariance_adaptive', 'sigma_adaptive',
     'semimajor_axis_adaptive', 'semiminor_axis_adaptive',
     'orientation_adaptive', 'e1_adaptive', 'e2_adaptive', 'flux_adaptive',
@@ -122,6 +123,8 @@ def _driver_values(cat):
         'centroid_adaptive_err': centroid_err,
         'x_centroid_adaptive_err': centroid_err[:, 0],
         'y_centroid_adaptive_err': centroid_err[:, 1],
+        'centroid_adaptive_err_covariance': param_cov[:, :2, :2],
+        'centroid_adaptive_err_covariance_xy': param_cov[:, 0, 1],
         'cutout_centroid_adaptive': fit[:, 0:2] - origin,
         'covariance_adaptive': cov,
         'sigma_adaptive': (mxx * myy - mxy**2)**0.25,
@@ -758,6 +761,46 @@ def test_catalog_flux_adaptive_err():
     assert np.ndim(scalar.flux_adaptive_err.value) == 0
 
 
+def test_catalog_centroid_adaptive_err_covariance():
+    """
+    Test the centroid error covariance of a well-sampled, tilted
+    Gaussian with a constant error.
+
+    The covariance is ``8 * pi * error**2 * sqrt(det(M)) * M /
+    flux**2``, so its off-diagonal element is nonzero.
+    """
+    cov = np.array([[9.0, 2.0], [2.0, 5.0]])
+    data = _gaussian_image(cov)
+    segm = detect_sources(data, 0.01 * data.max(), n_pixels=10)
+    cat = SourceCatalog(data, segm)
+    assert np.all(np.isnan(cat.centroid_adaptive_err_covariance))
+    assert np.all(np.isnan(cat.centroid_adaptive_err_covariance_xy))
+
+    cat = SourceCatalog(data, segm, error=np.full(data.shape, 0.7))
+    fit_cov = cat.covariance_adaptive[0].value
+    expected = (8.0 * np.pi * 0.7**2 * np.sqrt(np.linalg.det(fit_cov))
+                * fit_cov / cat.flux_adaptive[0]**2)
+    err_cov = cat.centroid_adaptive_err_covariance
+    assert err_cov.shape == (1, 2, 2)
+    assert_allclose(err_cov[0], expected, rtol=1e-6)
+    assert_allclose(np.diagonal(err_cov, axis1=1, axis2=2),
+                    cat.centroid_adaptive_err**2)
+    assert_allclose(cat.centroid_adaptive_err_covariance_xy,
+                    err_cov[:, 0, 1])
+    assert cat.centroid_adaptive_err_covariance_xy[0] > 0
+
+    single = cat[0]
+    assert single.centroid_adaptive_err_covariance.shape == (2, 2)
+    assert (single.centroid_adaptive_err_covariance_xy
+            == err_cov[0, 0, 1])
+
+    columns = ['label', 'centroid_adaptive_err_covariance_xy']
+    tbl = cat.to_table(columns=columns)
+    assert tbl.colnames == columns
+    assert_allclose(tbl['centroid_adaptive_err_covariance_xy'],
+                    err_cov[:, 0, 1])
+
+
 def test_catalog_centroid_adaptive_err(scene):
     cat = make_catalog(scene)
     err = cat.centroid_adaptive_err
@@ -797,7 +840,7 @@ def _check_sky_centroid_adaptive_err(wcs, scene):
     sky_err = cat.sky_centroid_adaptive_err
     assert sky_err.unit == u.arcsec
     assert sky_err.shape == (cat.n_labels, 2)
-    expected = cat._sky_err_from_cov(cat._centroid_adaptive_err_cov,
+    expected = cat._sky_err_from_cov(cat.centroid_adaptive_err_covariance,
                                      cat.centroid_adaptive)
     assert_allclose(sky_err, expected)
     good = np.isfinite(cat.flux_adaptive_err)

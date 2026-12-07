@@ -3456,20 +3456,40 @@ class SourceCatalog:
         errors are those of the detection catalog, computed from its
         ``error`` array.
         """
-        cov = self._centroid_adaptive_err_cov
+        cov = self._array('centroid_adaptive_err_covariance')
         with warnings.catch_warnings():
             warnings.simplefilter('ignore', RuntimeWarning)
             return np.sqrt(np.transpose((cov[:, 0, 0], cov[:, 1, 1])))
 
     @cached_property
     @use_detcat
-    def _centroid_adaptive_err_cov(self):
+    def centroid_adaptive_err_covariance(self):
         """
-        The ``(n_labels, 2, 2)`` pixel error covariance matrices of the
-        adaptive moments centroid, ``[[var_x, cov_xy], [cov_xy,
-        var_y]]``.
+        The ``(2, 2)`` pixel error covariance matrix of the adaptive
+        moments centroid (`centroid_adaptive`) position, ``[[var_x,
+        cov_xy], [cov_xy, var_y]]``, in units of pixels squared.
+
+        See `centroid_adaptive_err` for the propagation details. The
+        diagonal elements are the squares of `x_centroid_adaptive_err`
+        and `y_centroid_adaptive_err`. The matrices are NaN where the
+        errors are unavailable (e.g., no ``error`` input or a failed
+        fit).
         """
         return self._adaptive_error_results['param_cov'][:, :2, :2].copy()
+
+    @cached_property
+    @use_detcat
+    def centroid_adaptive_err_covariance_xy(self):
+        """
+        The covariance between the ``x`` and ``y`` errors of the
+        adaptive moments centroid (`centroid_adaptive`) position, in
+        units of pixels squared.
+
+        This is the off-diagonal element of
+        `centroid_adaptive_err_covariance`. If ``error`` was not input,
+        then the values are NaN.
+        """
+        return self._array('centroid_adaptive_err_covariance')[:, 0, 1]
 
     @cached_property
     @use_detcat
@@ -3550,8 +3570,8 @@ class SourceCatalog:
         if self.wcs is None:
             return self._null_objects
         xycen = self._array('centroid_adaptive')
-        return self._sky_err_from_cov(self._centroid_adaptive_err_cov,
-                                      xycen)
+        return self._sky_err_from_cov(
+            self._array('centroid_adaptive_err_covariance'), xycen)
 
     @cached_property
     @use_detcat
