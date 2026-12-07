@@ -308,6 +308,44 @@ surface brightness of each source is::
     >>> surface_brightness = cat.segment_flux / cat.segment_flux_area
 
 
+Adaptive Moments in SourceCatalog
+=================================
+
+`~photutils.segmentation.SourceCatalog` can now measure the adaptive
+moments of each source, using the same method as GalSim's
+``FindAdaptiveMom``. These are the centroid, size, and shape of the
+elliptical Gaussian weight that best matches the source. Unlike the
+isophotal shape properties, they do not depend on the segment edge
+and they are measured on the unconvolved data. They are suitable
+as input to moment-based PSF corrections. The new properties are
+`~photutils.segmentation.SourceCatalog.centroid_adaptive`,
+`~photutils.segmentation.SourceCatalog.sigma_adaptive`,
+`~photutils.segmentation.SourceCatalog.e1_adaptive`,
+`~photutils.segmentation.SourceCatalog.e2_adaptive`,
+`~photutils.segmentation.SourceCatalog.flux_adaptive`,
+`~photutils.segmentation.SourceCatalog.flux_adaptive_err`, and others,
+along with an `~photutils.segmentation.SourceCatalog.adaptive_status`
+code that reports sources that could not be fit. For a
+`~photutils.segmentation.SourceCatalog` ``cat``::
+
+    >>> sigma = cat.sigma_adaptive
+    >>> e1, e2 = cat.e1_adaptive, cat.e2_adaptive
+    >>> status = cat.adaptive_status
+
+When a ``detection_catalog`` is input, the fit is made on the
+detection image, and ``flux_adaptive`` and ``flux_adaptive_err`` are
+measured on the input data and its ``error`` array. The ellipses of
+the fitted Gaussians can be made as elliptical apertures with
+`~photutils.segmentation.SourceCatalog.make_adaptive_apertures` and
+plotted with
+`~photutils.segmentation.SourceCatalog.plot_adaptive_apertures`.
+The limits of the fit are set with the new ``adaptive_max_iter``,
+``adaptive_max_shift``, and ``adaptive_max_moment`` keywords. They
+default to the GalSim values, and can be increased to fit very large
+sources. See :ref:`photutils-segmentation-adaptive-moments` for more
+details.
+
+
 Dependency Version Updates
 ==========================
 
