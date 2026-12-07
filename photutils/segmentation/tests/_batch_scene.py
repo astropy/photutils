@@ -8,7 +8,8 @@ import numpy as np
 from photutils.segmentation import SourceCatalog, detect_sources
 from photutils.segmentation.utils import _mask_to_mirrored_value
 
-__all__ = ['make_batch_scene', 'make_catalog', 'reference_aperture_data']
+__all__ = ['make_batch_scene', 'make_catalog', 'make_gaussian_image',
+           'reference_aperture_data']
 
 
 def make_batch_scene(*, seed=0):
@@ -56,6 +57,41 @@ def make_batch_scene(*, seed=0):
     data[75, 83] = np.inf
     segm = detect_sources(data, 1.0, n_pixels=5)
     return {'data': data, 'error': error, 'mask': mask, 'segm': segm}
+
+
+def make_gaussian_image(shape, xcen, ycen, cov, flux):
+    """
+    Make a point-sampled elliptical Gaussian from its covariance matrix.
+
+    Parameters
+    ----------
+    shape : 2-tuple of int
+        The ``(ny, nx)`` shape of the image.
+
+    xcen, ycen : float
+        The center of the Gaussian in pixels.
+
+    cov : 2x2 array_like
+        The covariance matrix of the Gaussian in pixels squared, with
+        elements ``[[xx, xy], [xy, yy]]``.
+
+    flux : float
+        The total flux of the Gaussian.
+
+    Returns
+    -------
+    result : 2D `~numpy.ndarray`
+        The Gaussian evaluated at the pixel centers.
+    """
+    yy, xx = np.mgrid[0:shape[0], 0:shape[1]].astype(float)
+    dx = xx - xcen
+    dy = yy - ycen
+    cov = np.asarray(cov, dtype=float)
+    icov = np.linalg.inv(cov)
+    rho2 = (icov[0, 0] * dx**2 + 2 * icov[0, 1] * dx * dy
+            + icov[1, 1] * dy**2)
+    norm = flux / (2 * np.pi * np.sqrt(np.linalg.det(cov)))
+    return norm * np.exp(-0.5 * rho2)
 
 
 def make_catalog(scene, *, aperture_mask_method='correct',
