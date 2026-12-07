@@ -285,6 +285,175 @@ def _hide_private_bases(app, name, obj, options, bases):  # noqa: ARG001
     bases[:] = public
 
 
+# -- Grouped API summaries of SourceCatalog ----------------------------------
+# The attribute and method summaries of the SourceCatalog API page are
+# grouped by family, in this order. The class template in
+# _templates/autosummary_core/class.rst includes the files written by
+# _write_sourcecatalog_summaries. Every public attribute and method must
+# be in exactly one family, otherwise the build fails.
+SOURCECATALOG_ATTRIBUTE_GROUPS = {
+    'Catalog': (
+        'label', 'labels', 'n_labels', 'isscalar', 'slices', 'properties',
+        'custom_properties', 'flags'),
+    'Bounding boxes': (
+        'bbox', 'bbox_xmin', 'bbox_xmax', 'bbox_ymin', 'bbox_ymax',
+        'sky_bbox_ll', 'sky_bbox_lr', 'sky_bbox_ul', 'sky_bbox_ur'),
+    'Cutouts': (
+        'data_cutout', 'data_cutout_masked', 'conv_data_cutout',
+        'conv_data_cutout_masked', 'error_cutout', 'error_cutout_masked',
+        'background_cutout', 'background_cutout_masked', 'segment_cutout',
+        'segment_cutout_masked'),
+    'Pixel values': (
+        'min_value', 'max_value', 'min_value_index', 'max_value_index',
+        'min_value_xindex', 'min_value_yindex', 'max_value_xindex',
+        'max_value_yindex', 'cutout_min_value_index',
+        'cutout_max_value_index'),
+    'Background': (
+        'background_sum', 'background_mean', 'background_centroid',
+        'local_background', 'local_background_aperture'),
+    'Isophotal centroids': (
+        'centroid', 'x_centroid', 'y_centroid', 'cutout_centroid',
+        'sky_centroid', 'sky_centroid_icrs', 'centroid_err',
+        'x_centroid_err', 'y_centroid_err', 'sky_centroid_err',
+        'sky_centroid_ra_err', 'sky_centroid_dec_err'),
+    'Windowed centroids': (
+        'centroid_win', 'x_centroid_win', 'y_centroid_win',
+        'cutout_centroid_win', 'sky_centroid_win', 'centroid_win_err',
+        'x_centroid_win_err', 'y_centroid_win_err', 'sky_centroid_win_err',
+        'sky_centroid_win_ra_err', 'sky_centroid_win_dec_err',
+        'centroid_win_fallback'),
+    'Quadratic centroids': (
+        'centroid_quad', 'x_centroid_quad', 'y_centroid_quad',
+        'cutout_centroid_quad', 'sky_centroid_quad', 'centroid_quad_err',
+        'x_centroid_quad_err', 'y_centroid_quad_err',
+        'sky_centroid_quad_err', 'sky_centroid_quad_ra_err',
+        'sky_centroid_quad_dec_err', 'centroid_quad_fallback'),
+    'Isophotal shape': (
+        'moments', 'moments_central', 'covariance', 'covariance_xx',
+        'covariance_xy', 'covariance_yy', 'covariance_eigvals',
+        'inertia_tensor', 'semimajor_axis', 'semiminor_axis', 'fwhm',
+        'orientation', 'sky_orientation', 'eccentricity', 'elongation',
+        'ellipticity', 'ellipse_cxx', 'ellipse_cxy', 'ellipse_cyy'),
+    'Size and morphology': (
+        'area', 'segment_area', 'equivalent_radius', 'perimeter', 'gini'),
+    'Segment photometry': (
+        'segment_flux', 'segment_flux_err', 'segment_flux_area'),
+    'Kron photometry': (
+        'kron_radius', 'kron_radius_measured', 'kron_aperture', 'kron_flux',
+        'kron_flux_err'),
+    'Adaptive moments': (
+        'centroid_adaptive', 'x_centroid_adaptive', 'y_centroid_adaptive',
+        'centroid_adaptive_err', 'x_centroid_adaptive_err',
+        'y_centroid_adaptive_err', 'cutout_centroid_adaptive',
+        'sky_centroid_adaptive', 'sky_centroid_adaptive_err',
+        'sky_centroid_adaptive_ra_err', 'sky_centroid_adaptive_dec_err',
+        'covariance_adaptive', 'sigma_adaptive', 'semimajor_axis_adaptive',
+        'semiminor_axis_adaptive', 'orientation_adaptive',
+        'sky_orientation_adaptive', 'e1_adaptive', 'e2_adaptive',
+        'flux_adaptive', 'flux_adaptive_err', 'rho4_adaptive',
+        'adaptive_status', 'masked_fraction_adaptive', 'n_iter_adaptive'),
+}
+SOURCECATALOG_METHOD_GROUPS = {
+    'Catalog': (
+        'to_table', 'select_label', 'select_labels', 'copy', 'add_property',
+        'remove_property', 'remove_properties', 'rename_property',
+        'release_cache', 'decode_flags', 'make_cutouts'),
+    'Circular aperture photometry': (
+        'circular_photometry', 'make_circular_apertures',
+        'plot_circular_apertures'),
+    'Kron photometry': (
+        'kron_photometry', 'make_kron_apertures', 'plot_kron_apertures'),
+    'Flux radius': (
+        'flux_radius',),
+    'Adaptive moments': (
+        'make_adaptive_apertures', 'plot_adaptive_apertures'),
+}
+
+
+def _check_groups(groups, names, kind):
+    """
+    Check that every name is in exactly one group.
+
+    Parameters
+    ----------
+    groups : dict
+        The groups, as a mapping of group title to a tuple of names.
+
+    names : set of str
+        The public names of the class.
+
+    kind : str
+        The kind of the names (e.g., ``'attribute'``), for the error
+        message.
+
+    Raises
+    ------
+    sphinx.errors.ExtensionError
+        If a name is missing from the groups, is in more than one
+        group, or is not a public name of the class.
+    """
+    from sphinx.errors import ExtensionError
+
+    grouped = [name for members in groups.values() for name in members]
+    duplicates = sorted({name for name in grouped if grouped.count(name) > 1})
+    missing = sorted(names - set(grouped))
+    unknown = sorted(set(grouped) - names)
+    problems = []
+    if missing:
+        problems.append(f'Missing from the groups: {missing}.')
+    if duplicates:
+        problems.append(f'In more than one group: {duplicates}.')
+    if unknown:
+        problems.append(f'Not public {kind}s of SourceCatalog: {unknown}.')
+    if problems:
+        msg = (f'The SourceCatalog {kind} groups in conf.py are out of '
+               'date. ' + ' '.join(problems))
+        raise ExtensionError(msg)
+
+
+def _write_sourcecatalog_summaries(app):
+    """
+    Write the grouped attribute and method summaries of SourceCatalog.
+
+    The summaries are included by the class template of the
+    SourceCatalog API page. The attributes and methods are found as in
+    sphinx-automodapi, which treats the public callable class members
+    as methods and the others as attributes.
+
+    Parameters
+    ----------
+    app : `sphinx.application.Sphinx`
+        The Sphinx application object.
+    """
+    from photutils.segmentation import SourceCatalog
+
+    attributes = set()
+    methods = set()
+    for name in dir(SourceCatalog):
+        if not name.startswith('_'):
+            is_method = callable(getattr(SourceCatalog, name))
+            (methods if is_method else attributes).add(name)
+    _check_groups(SOURCECATALOG_ATTRIBUTE_GROUPS, attributes, 'attribute')
+    _check_groups(SOURCECATALOG_METHOD_GROUPS, methods, 'method')
+
+    # The entries are relative to the current module of the class page
+    api_dir = Path(app.srcdir) / 'api'
+    api_dir.mkdir(exist_ok=True)
+    for kind, groups in (('attributes', SOURCECATALOG_ATTRIBUTE_GROUPS),
+                         ('methods', SOURCECATALOG_METHOD_GROUPS)):
+        lines = [f'.. rubric:: {kind.capitalize()} Summary', '']
+        for title, members in groups.items():
+            lines += [f'**{title}**', '', '.. autosummary::', '']
+            lines += [f'   ~SourceCatalog.{member}' for member in members]
+            lines.append('')
+        path = api_dir / f'photutils.segmentation.SourceCatalog.{kind}.inc'
+        text = '\n'.join(lines)
+        # Rewrite the file only if it changed, so that Sphinx does not
+        # rebuild the page on every run
+        if not path.exists() or path.read_text() != text:
+            path.write_text(text)
+
+
 def setup(app):
     """
     Connect the photutils-specific Sphinx event handlers.
@@ -295,3 +464,4 @@ def setup(app):
         The Sphinx application object.
     """
     app.connect('autodoc-process-bases', _hide_private_bases)
+    app.connect('builder-inited', _write_sourcecatalog_summaries)
