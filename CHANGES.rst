@@ -153,6 +153,14 @@ New Features
     which default to the GalSim values and are recorded in the catalog
     ``meta``. [#2593]
 
+  - Added ``centroid_err_covariance``, ``centroid_err_covariance_xy``,
+    ``sky_centroid_err_covariance``, and
+    ``sky_centroid_err_covariance_ra_dec`` properties to
+    ``SourceCatalog``, and the corresponding properties of the
+    windowed, quadratic, and adaptive moments centroids. They are the
+    pixel and sky error covariance matrices of the centroid positions
+    and their off-diagonal covariance terms. [#2594]
+
 Bug Fixes
 ^^^^^^^^^
 

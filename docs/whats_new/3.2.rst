@@ -125,6 +125,49 @@ sources. See :ref:`photutils-segmentation-adaptive-moments` for more
 details.
 
 
+Centroid Error Covariance in SourceCatalog
+==========================================
+
+`~photutils.segmentation.SourceCatalog` has new properties for the
+pixel error covariance matrix of each centroid position, ``[[var_x,
+cov_xy], [cov_xy, var_y]]``, and for its x-y covariance term:
+
+* `~photutils.segmentation.SourceCatalog.centroid_err_covariance` and
+  `~photutils.segmentation.SourceCatalog.centroid_err_covariance_xy`
+* `~photutils.segmentation.SourceCatalog.centroid_win_err_covariance` and
+  `~photutils.segmentation.SourceCatalog.centroid_win_err_covariance_xy`
+* `~photutils.segmentation.SourceCatalog.centroid_quad_err_covariance` and
+  `~photutils.segmentation.SourceCatalog.centroid_quad_err_covariance_xy`
+* `~photutils.segmentation.SourceCatalog.centroid_adaptive_err_covariance` and
+  `~photutils.segmentation.SourceCatalog.centroid_adaptive_err_covariance_xy`
+
+When a ``wcs`` is input, the sky error covariance matrices, in arcsec
+squared with rows and columns ordered (East, North), and their RA-Dec
+covariance terms are also available:
+
+* `~photutils.segmentation.SourceCatalog.sky_centroid_err_covariance` and
+  `~photutils.segmentation.SourceCatalog.sky_centroid_err_covariance_ra_dec`
+* `~photutils.segmentation.SourceCatalog.sky_centroid_win_err_covariance` and
+  `~photutils.segmentation.SourceCatalog.sky_centroid_win_err_covariance_ra_dec`
+* `~photutils.segmentation.SourceCatalog.sky_centroid_quad_err_covariance` and
+  `~photutils.segmentation.SourceCatalog.sky_centroid_quad_err_covariance_ra_dec`
+* `~photutils.segmentation.SourceCatalog.sky_centroid_adaptive_err_covariance` and
+  `~photutils.segmentation.SourceCatalog.sky_centroid_adaptive_err_covariance_ra_dec`
+
+The x and y errors of a centroid are correlated for an elongated
+source whose axes are not aligned with the pixel grid, so the
+per-axis errors (e.g.,
+`~photutils.segmentation.SourceCatalog.x_centroid_err` and
+`~photutils.segmentation.SourceCatalog.y_centroid_err`) do not fully
+describe the position error. A rotated WCS also correlates the RA and
+Dec errors. For a `~photutils.segmentation.SourceCatalog` ``cat``::
+
+    >>> columns = ['label', 'x_centroid_err', 'y_centroid_err',
+    ...            'centroid_err_covariance_xy',
+    ...            'sky_centroid_err_covariance_ra_dec']
+    >>> tbl = cat.to_table(columns=columns)
+
+
 Isophote Improvements
 =====================
 

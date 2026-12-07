@@ -792,6 +792,21 @@ position errors are available in arcsec via the
 errors are expressed as great-circle angles along the East direction
 (i.e., they include the cos(dec) factor).
 
+The x and y errors of a centroid are correlated for an elongated
+source whose axes are not aligned with the pixel grid. The full pixel
+error covariance matrices of the centroid positions are available via
+the `~photutils.segmentation.SourceCatalog.centroid_err_covariance`
+property and their x-y covariance terms via the
+`~photutils.segmentation.SourceCatalog.centroid_err_covariance_xy`
+property. When a ``wcs`` is input, the sky error covariance matrices,
+in arcsec squared with rows and columns ordered (East, North), are
+available via the
+`~photutils.segmentation.SourceCatalog.sky_centroid_err_covariance`
+property and their RA-Dec covariance terms via the
+`~photutils.segmentation.SourceCatalog.sky_centroid_err_covariance_ra_dec`
+property. These properties also have ``_win``, ``_quad``, and
+``_adaptive`` variants.
+
 A ``wcs`` also enables the
 `~photutils.segmentation.SourceCatalog.sky_orientation`
 property, the position angle on the sky of the source major
@@ -891,11 +906,15 @@ The adaptive properties are:
 * `~photutils.segmentation.SourceCatalog.centroid_adaptive_err`
 * `~photutils.segmentation.SourceCatalog.x_centroid_adaptive_err`
 * `~photutils.segmentation.SourceCatalog.y_centroid_adaptive_err`
+* `~photutils.segmentation.SourceCatalog.centroid_adaptive_err_covariance`
+* `~photutils.segmentation.SourceCatalog.centroid_adaptive_err_covariance_xy`
 * `~photutils.segmentation.SourceCatalog.cutout_centroid_adaptive`
 * `~photutils.segmentation.SourceCatalog.sky_centroid_adaptive`
 * `~photutils.segmentation.SourceCatalog.sky_centroid_adaptive_err`
 * `~photutils.segmentation.SourceCatalog.sky_centroid_adaptive_ra_err`
 * `~photutils.segmentation.SourceCatalog.sky_centroid_adaptive_dec_err`
+* `~photutils.segmentation.SourceCatalog.sky_centroid_adaptive_err_covariance`
+* `~photutils.segmentation.SourceCatalog.sky_centroid_adaptive_err_covariance_ra_dec`
 * `~photutils.segmentation.SourceCatalog.covariance_adaptive`
 * `~photutils.segmentation.SourceCatalog.sigma_adaptive`
 * `~photutils.segmentation.SourceCatalog.semimajor_axis_adaptive`
