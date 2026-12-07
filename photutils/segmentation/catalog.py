@@ -3650,6 +3650,13 @@ class SourceCatalog:
         The adaptive moments size, ``det(M)**0.25``, where ``M`` is
         the `covariance_adaptive` matrix.
 
+        This is the geometric mean of `semimajor_axis_adaptive` and
+        `semiminor_axis_adaptive`. The `fwhm` property instead uses the
+        quadratic mean of the unweighted `semimajor_axis` and
+        `semiminor_axis`. For an elongated Gaussian source, ``2.355 *
+        sigma_adaptive`` is therefore smaller than `fwhm`, for example
+        by a factor of 1.12 for an axis ratio of 0.5.
+
         This is GalSim's ``moments_sigma``. See `covariance_adaptive`
         for details about the algorithm.
 
@@ -5475,7 +5482,24 @@ class SourceCatalog:
 
         where :math:`a` and :math:`b` are the 1-sigma lengths of the
         semimajor (`semimajor_axis`) and semiminor (`semiminor_axis`)
-        axes, respectively.
+        axes, respectively. The FWHM is circularized with the quadratic
+        mean of the two axes, not with their geometric mean, ``sqrt(a *
+        b)``, which gives the circle with the same area as the ellipse.
+        For an elongated source, it is therefore larger than the
+        equal-area FWHM.
+
+        This is the width of the source at half its peak value only for
+        a Gaussian source whose segment contains nearly all of its
+        light. The moments are computed from the pixels in the source
+        segment, so the value depends on the detection threshold and
+        the signal-to-noise ratio. The extended wings of a star-like
+        profile increase it, and truncation at the segment edge
+        decreases it. For example, it is larger than the true FWHM by
+        a factor of about 1.6 for an untruncated Moffat profile with a
+        beta of 3, and it is smaller by about 12% for a Gaussian source
+        whose segment is cut at 10% of its peak value. To measure the
+        FWHM of star-like sources, fit a PSF model to their cores
+        instead, for example with `~photutils.psf.fit_fwhm`.
         """
         return 2.0 * np.sqrt(np.log(2.0) * (self.semimajor_axis**2
                                             + self.semiminor_axis**2))
