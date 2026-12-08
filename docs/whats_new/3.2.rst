@@ -86,8 +86,8 @@ corrections. The new properties are:
 * `~photutils.segmentation.SourceCatalog.cutout_centroid_adaptive`
 * `~photutils.segmentation.SourceCatalog.sky_centroid_adaptive`
 * `~photutils.segmentation.SourceCatalog.sky_centroid_adaptive_err`
-* `~photutils.segmentation.SourceCatalog.sky_centroid_adaptive_ra_err`
-* `~photutils.segmentation.SourceCatalog.sky_centroid_adaptive_dec_err`
+* `~photutils.segmentation.SourceCatalog.sky_centroid_adaptive_lon_err`
+* `~photutils.segmentation.SourceCatalog.sky_centroid_adaptive_lat_err`
 * `~photutils.segmentation.SourceCatalog.covariance_adaptive`
 * `~photutils.segmentation.SourceCatalog.sigma_adaptive`
 * `~photutils.segmentation.SourceCatalog.semimajor_axis_adaptive`
@@ -142,29 +142,30 @@ cov_xy], [cov_xy, var_y]]``, and for its x-y covariance term:
   `~photutils.segmentation.SourceCatalog.centroid_adaptive_err_covariance_xy`
 
 When a ``wcs`` is input, the sky error covariance matrices, in arcsec
-squared with rows and columns ordered (East, North), and their RA-Dec
-covariance terms are also available:
+squared with rows and columns ordered (longitude, latitude), and their
+longitude-latitude covariance terms are also available:
 
 * `~photutils.segmentation.SourceCatalog.sky_centroid_err_covariance` and
-  `~photutils.segmentation.SourceCatalog.sky_centroid_err_covariance_ra_dec`
+  `~photutils.segmentation.SourceCatalog.sky_centroid_err_covariance_lon_lat`
 * `~photutils.segmentation.SourceCatalog.sky_centroid_win_err_covariance` and
-  `~photutils.segmentation.SourceCatalog.sky_centroid_win_err_covariance_ra_dec`
+  `~photutils.segmentation.SourceCatalog.sky_centroid_win_err_covariance_lon_lat`
 * `~photutils.segmentation.SourceCatalog.sky_centroid_quad_err_covariance` and
-  `~photutils.segmentation.SourceCatalog.sky_centroid_quad_err_covariance_ra_dec`
+  `~photutils.segmentation.SourceCatalog.sky_centroid_quad_err_covariance_lon_lat`
 * `~photutils.segmentation.SourceCatalog.sky_centroid_adaptive_err_covariance` and
-  `~photutils.segmentation.SourceCatalog.sky_centroid_adaptive_err_covariance_ra_dec`
+  `~photutils.segmentation.SourceCatalog.sky_centroid_adaptive_err_covariance_lon_lat`
 
 The x and y errors of a centroid are correlated for an elongated
 source whose axes are not aligned with the pixel grid, so the
 per-axis errors (e.g.,
 `~photutils.segmentation.SourceCatalog.x_centroid_err` and
 `~photutils.segmentation.SourceCatalog.y_centroid_err`) do not fully
-describe the position error. A rotated WCS also correlates the RA and
-Dec errors. For a `~photutils.segmentation.SourceCatalog` ``cat``::
+describe the position error. A rotated WCS also correlates the
+longitude and latitude errors. For a
+`~photutils.segmentation.SourceCatalog` ``cat``::
 
     >>> columns = ['label', 'x_centroid_err', 'y_centroid_err',
     ...            'centroid_err_covariance_xy',
-    ...            'sky_centroid_err_covariance_ra_dec']
+    ...            'sky_centroid_err_covariance_lon_lat']
     >>> tbl = cat.to_table(columns=columns)
 
 
@@ -857,6 +858,29 @@ an aperture parameter)::
 The ``to_table`` columns of these properties remain dimensionless
 `~astropy.units.Quantity` columns until version 4.0, when they will
 become plain columns.
+
+Sky Centroid Error Names
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+The sky centroid error properties of
+`~photutils.segmentation.SourceCatalog` have been renamed from Right
+Ascension and Declination to longitude and latitude. The errors are
+along the longitude and latitude directions of the celestial frame of
+the ``wcs``, which are Right Ascension and Declination only for an
+equatorial frame. For example, they are the Galactic longitude and
+latitude errors for a Galactic frame. The old names still work with a
+`~photutils.utils.exceptions.PhotutilsDeprecationWarning` and will be
+removed in version 4.0:
+
+* ``sky_centroid_ra_err`` -> `~photutils.segmentation.SourceCatalog.sky_centroid_lon_err`
+* ``sky_centroid_dec_err`` -> `~photutils.segmentation.SourceCatalog.sky_centroid_lat_err`
+* ``sky_centroid_win_ra_err`` -> `~photutils.segmentation.SourceCatalog.sky_centroid_win_lon_err`
+* ``sky_centroid_win_dec_err`` -> `~photutils.segmentation.SourceCatalog.sky_centroid_win_lat_err`
+* ``sky_centroid_quad_ra_err`` -> `~photutils.segmentation.SourceCatalog.sky_centroid_quad_lon_err`
+* ``sky_centroid_quad_dec_err`` -> `~photutils.segmentation.SourceCatalog.sky_centroid_quad_lat_err`
+
+The old names are also accepted as ``to_table`` column names until
+version 4.0, and the table columns have the new names.
 
 
 .. _whatsnew-3.2-breaking-changes:

@@ -5012,9 +5012,9 @@ def test_sky_centroid_err():
         # Axis-aligned WCS at dec=0: sky error = scale * pixel error
         assert_allclose(sky_err.to_value('arcsec')[0],
                         scale * pix_err[0], rtol=1e-3)
-        assert_allclose(getattr(cat, f'{prefix}_ra_err'),
+        assert_allclose(getattr(cat, f'{prefix}_lon_err'),
                         sky_err[:, 0])
-        assert_allclose(getattr(cat, f'{prefix}_dec_err'),
+        assert_allclose(getattr(cat, f'{prefix}_lat_err'),
                         sky_err[:, 1])
 
 
@@ -5031,9 +5031,9 @@ def test_sky_centroid_err_no_wcs():
     names = []
     for prefix in ('sky_centroid', 'sky_centroid_win',
                    'sky_centroid_quad'):
-        names.extend([f'{prefix}_err', f'{prefix}_ra_err',
-                      f'{prefix}_dec_err', f'{prefix}_err_covariance',
-                      f'{prefix}_err_covariance_ra_dec'])
+        names.extend([f'{prefix}_err', f'{prefix}_lon_err',
+                      f'{prefix}_lat_err', f'{prefix}_err_covariance',
+                      f'{prefix}_err_covariance_lon_lat'])
     for name in names:
         # A length-1 (nonscalar) catalog returns an array of None
         value = getattr(cat, name)
@@ -5061,15 +5061,15 @@ def test_sky_centroid_err_columns():
                         error=error, wcs=wcs,
                         aperture_mask_method='none')
 
-    columns = ['label', 'sky_centroid_ra_err', 'sky_centroid_dec_err']
+    columns = ['label', 'sky_centroid_lon_err', 'sky_centroid_lat_err']
     tbl = cat.to_table(columns=columns)
     assert tbl.colnames == columns
-    assert tbl['sky_centroid_ra_err'].unit == u.arcsec
+    assert tbl['sky_centroid_lon_err'].unit == u.arcsec
 
     single = cat[0]
     sky_err = single.sky_centroid_err
     assert sky_err.shape == (2,)
-    assert single.sky_centroid_ra_err == sky_err[0]
+    assert single.sky_centroid_lon_err == sky_err[0]
 
 
 def test_sky_centroid_err_covariance():
@@ -5104,9 +5104,9 @@ def test_sky_centroid_err_covariance():
                         scale**2 * np.linalg.eigvalsh(pix_cov[0]),
                         rtol=1e-3)
 
-        ra_dec = getattr(cat, f'sky_{prefix}_err_covariance_ra_dec')
-        assert ra_dec.unit == u.arcsec**2
-        assert_allclose(ra_dec, sky_cov[:, 0, 1])
+        lon_lat = getattr(cat, f'sky_{prefix}_err_covariance_lon_lat')
+        assert lon_lat.unit == u.arcsec**2
+        assert_allclose(lon_lat, sky_cov[:, 0, 1])
 
         # The rotation correlates the anisotropic errors of an
         # axis-aligned source. The windowed errors of this source are
@@ -5114,8 +5114,8 @@ def test_sky_centroid_err_covariance():
         if prefix != 'centroid_win':
             pix_rho = pix_cov[0, 0, 1] / np.sqrt(pix_cov[0, 0, 0]
                                                  * pix_cov[0, 1, 1])
-            sky_rho = ra_dec[0] / np.sqrt(sky_cov[0, 0, 0]
-                                          * sky_cov[0, 1, 1])
+            sky_rho = lon_lat[0] / np.sqrt(sky_cov[0, 0, 0]
+                                           * sky_cov[0, 1, 1])
             assert abs(sky_rho) > abs(pix_rho) + 0.3
 
         sky_err = getattr(cat, f'sky_{prefix}_err')
@@ -5124,13 +5124,13 @@ def test_sky_centroid_err_covariance():
 
     single = cat[0]
     assert single.sky_centroid_err_covariance.shape == (2, 2)
-    assert (single.sky_centroid_err_covariance_ra_dec
-            == cat.sky_centroid_err_covariance_ra_dec[0])
+    assert (single.sky_centroid_err_covariance_lon_lat
+            == cat.sky_centroid_err_covariance_lon_lat[0])
 
-    columns = ['label', 'sky_centroid_err_covariance_ra_dec']
+    columns = ['label', 'sky_centroid_err_covariance_lon_lat']
     tbl = cat.to_table(columns=columns)
     assert tbl.colnames == columns
-    assert tbl['sky_centroid_err_covariance_ra_dec'].unit == u.arcsec**2
+    assert tbl['sky_centroid_err_covariance_lon_lat'].unit == u.arcsec**2
 
 
 def test_sky_centroid_err_covariance_no_error():
@@ -5148,7 +5148,7 @@ def test_sky_centroid_err_covariance_no_error():
     for prefix in ('sky_centroid', 'sky_centroid_win',
                    'sky_centroid_quad'):
         for name in (f'{prefix}_err_covariance',
-                     f'{prefix}_err_covariance_ra_dec'):
+                     f'{prefix}_err_covariance_lon_lat'):
             value = getattr(cat, name)
             assert value.unit == u.arcsec**2
             assert np.all(np.isnan(value))
@@ -5176,8 +5176,73 @@ def test_centroid_err_covariance_detcat():
         for name in (f'{prefix}_err_covariance',
                      f'{prefix}_err_covariance_xy',
                      f'sky_{prefix}_err_covariance',
-                     f'sky_{prefix}_err_covariance_ra_dec'):
+                     f'sky_{prefix}_err_covariance_lon_lat'):
             assert getattr(cat, name) is getattr(cat_det, name)
+
+
+def test_sky_centroid_err_galactic():
+    """
+    Test that the sky centroid errors are along the longitude and
+    latitude directions of a Galactic wcs.
+
+    The wcs has no rotation, so the Galactic longitude and latitude
+    errors are the x and y errors scaled by the pixel scale. The
+    longitude increases toward -x, which flips the sign of the
+    covariance.
+    """
+    scale = 0.25
+    wcs = WCS(naxis=2)
+    wcs.wcs.ctype = ['GLON-TAN', 'GLAT-TAN']
+    wcs.wcs.crpix = [16.0, 16.0]
+    wcs.wcs.crval = [0.0, 0.0]
+    wcs.wcs.cdelt = [-scale / 3600.0, scale / 3600.0]
+
+    yy, xx = np.mgrid[0:31, 0:31]
+    data = Gaussian2D(500.0, 15.2, 15.6, 3.0, 1.5, 0.5)(xx, yy)
+    error = np.full(data.shape, 5.0)
+    segment_map = detect_sources(data, 10.0, n_pixels=10)
+    cat = SourceCatalog(data, segment_map, convolved_data=data,
+                        error=error, wcs=wcs, aperture_mask_method='none')
+    assert cat.sky_centroid.frame.name == 'galactic'
+
+    pix_cov = cat.centroid_err_covariance[0]
+    assert_allclose(cat.sky_centroid_lon_err.to_value(u.arcsec),
+                    scale * cat.x_centroid_err, rtol=1e-4)
+    assert_allclose(cat.sky_centroid_lat_err.to_value(u.arcsec),
+                    scale * cat.y_centroid_err, rtol=1e-4)
+    assert_allclose(cat.sky_centroid_err_covariance_lon_lat.to_value(
+        u.arcsec**2), -scale**2 * pix_cov[0, 1], rtol=1e-4)
+
+
+@pytest.mark.parametrize('prefix', ['sky_centroid', 'sky_centroid_win',
+                                    'sky_centroid_quad'])
+@pytest.mark.parametrize(('old', 'new'), [('ra', 'lon'), ('dec', 'lat')])
+def test_sky_centroid_err_deprecated_names(prefix, old, new):
+    """
+    Test that the deprecated Right Ascension and Declination error
+    names return the longitude and latitude errors and are accepted as
+    table column names.
+    """
+    wcs = _make_rotated_tan_wcs(-1, 30.0)
+    yy, xx = np.mgrid[0:31, 0:31]
+    data = Gaussian2D(500.0, 15.2, 15.6, 3.0, 1.5, 0.0)(xx, yy)
+    error = np.full(data.shape, 5.0)
+    segment_map = detect_sources(data, 10.0, n_pixels=10)
+    cat = SourceCatalog(data, segment_map, convolved_data=data,
+                        error=error, wcs=wcs, aperture_mask_method='none')
+
+    old_name = f'{prefix}_{old}_err'
+    new_name = f'{prefix}_{new}_err'
+    match = (f"'{old_name}' attribute was deprecated in version 3.2. "
+             f"Use '{new_name}' instead")
+    with pytest.warns(PhotutilsDeprecationWarning, match=match):
+        value = getattr(cat, old_name)
+    assert_equal(value, getattr(cat, new_name))
+
+    with pytest.warns(PhotutilsDeprecationWarning, match=match):
+        tbl = cat.to_table(columns=['label', old_name])
+    assert tbl.colnames == ['label', new_name]
+    assert_equal(tbl[new_name], getattr(cat, new_name))
 
 
 def _make_rotated_tan_wcs(parity, rotation_deg, *, scale=0.25,

@@ -423,12 +423,27 @@ _DEPRECATED_ATTRIBUTES = {
     'segment_ma': 'segment_cutout_masked',
     'semimajor_sigma': 'semimajor_axis',
     'semiminor_sigma': 'semiminor_axis',
+    'sky_centroid_dec_err': 'sky_centroid_lat_err',
+    'sky_centroid_quad_dec_err': 'sky_centroid_quad_lat_err',
+    'sky_centroid_quad_ra_err': 'sky_centroid_quad_lon_err',
+    'sky_centroid_ra_err': 'sky_centroid_lon_err',
+    'sky_centroid_win_dec_err': 'sky_centroid_win_lat_err',
+    'sky_centroid_win_ra_err': 'sky_centroid_win_lon_err',
     'xcentroid': 'x_centroid',
     'xcentroid_quad': 'x_centroid_quad',
     'xcentroid_win': 'x_centroid_win',
     'ycentroid': 'y_centroid',
     'ycentroid_quad': 'y_centroid_quad',
     'ycentroid_win': 'y_centroid_win',
+}
+
+# The version in which each attribute name was deprecated
+_DEPRECATED_SINCE = {
+    **dict.fromkeys(_DEPRECATED_ATTRIBUTES, '3.0'),
+    **dict.fromkeys(('sky_centroid_dec_err', 'sky_centroid_quad_dec_err',
+                     'sky_centroid_quad_ra_err', 'sky_centroid_ra_err',
+                     'sky_centroid_win_dec_err', 'sky_centroid_win_ra_err'),
+                    '3.2'),
 }
 
 _DEPRECATED_META_KEYS = {
@@ -1256,7 +1271,7 @@ class SourceCatalog:
     # Remove in 4.0
     def __getattr__(self, name):
         return deprecated_getattr(self, name, _DEPRECATED_ATTRIBUTES,
-                                  since='3.0', until='4.0')
+                                  since=_DEPRECATED_SINCE, until='4.0')
 
     def __getattribute__(self, name):
         # Centralized scalar collapse. For a scalar (single-source)
@@ -2061,7 +2076,7 @@ class SourceCatalog:
 
         # Replace with QTable() in 4.0
         tbl = create_empty_deprecated_qtable(
-            _DEPRECATED_ATTRIBUTES, since='3.0', until='4.0')
+            _DEPRECATED_ATTRIBUTES, since=_DEPRECATED_SINCE, until='4.0')
 
         tbl.meta.update(self.meta)  # keep tbl.meta type
         for column in table_columns:
@@ -2716,11 +2731,9 @@ class SourceCatalog:
         position, ``[[var_x, cov_xy], [cov_xy, var_y]]``, in units of
         pixels squared.
 
-        See `centroid_err` for the propagation details. The diagonal
-        elements are the squares of `x_centroid_err` and
-        `y_centroid_err`. The elements are the analogs of
-        `SourceExtractor`_'s ERRX2_IMAGE, ERRY2_IMAGE, and ERRXY_IMAGE
-        parameters. The matrix is NaN where the errors cannot be
+        See `centroid_err` for the propagation details. The
+        diagonal elements are the squares of `x_centroid_err` and
+        `y_centroid_err`. The matrix is NaN where the errors cannot be
         computed (no ``error`` input or a nonpositive or nonfinite total
         flux).
         """
@@ -2792,8 +2805,7 @@ class SourceCatalog:
         The covariance between the ``x`` and ``y`` errors of the
         `centroid` position, in units of pixels squared.
 
-        This is the off-diagonal element of `centroid_err_covariance`
-        and is the analog of `SourceExtractor`_'s ERRXY_IMAGE parameter.
+        This is the off-diagonal element of `centroid_err_covariance`.
         If ``error`` was not input, then the values are NaN.
         """
         return self._array('centroid_err_covariance')[:, 0, 1]
@@ -2817,8 +2829,10 @@ class SourceCatalog:
         -------
         sky_cov : `~astropy.units.Quantity`
             The ``(N, 2, 2)`` error covariance matrices in arcsec**2,
-            with rows and columns ordered ``(east, north)``. Matrices
-            are NaN where the position or covariance is not finite.
+            with rows and columns ordered ``(lon, lat)``, the longitude
+            and latitude directions of the celestial frame of the
+            ``wcs``. Matrices are NaN where the position or covariance
+            is not finite.
         """
         sky_cov = pixel_to_sky_covariance(self.wcs, pix_cov, xycen)
         return sky_cov << u.arcsec**2
@@ -3217,14 +3231,12 @@ class SourceCatalog:
         centroid (`centroid_win`) position, ``[[var_x, cov_xy], [cov_xy,
         var_y]]``, in units of pixels squared.
 
-        See `centroid_win_err` for the propagation details. The diagonal
-        elements are the squares of `x_centroid_win_err` and
-        `y_centroid_win_err`. The elements are the analogs of
-        `SourceExtractor`_'s ERRX2WIN_IMAGE, ERRY2WIN_IMAGE, and
-        ERRXYWIN_IMAGE parameters. Sources where the windowed centroid
-        fell back to the isophotal `centroid` hold the isophotal
-        covariance (see `centroid_err_covariance`). The matrix is NaN
-        where the errors are unavailable.
+        See `centroid_win_err` for the propagation details. The
+        diagonal elements are the squares of `x_centroid_win_err` and
+        `y_centroid_win_err`. Sources where the windowed centroid fell
+        back to the isophotal `centroid` hold the isophotal covariance
+        (see `centroid_err_covariance`). The matrix is NaN where the
+        errors are unavailable.
         """
         results = self._centroid_win_results
         cov = np.empty((len(results), 2, 2))
@@ -3243,9 +3255,8 @@ class SourceCatalog:
         pixels squared.
 
         This is the off-diagonal element of
-        `centroid_win_err_covariance` and is the analog of
-        `SourceExtractor`_'s ERRXYWIN_IMAGE parameter. If ``error`` was
-        not input, then the values are NaN.
+        `centroid_win_err_covariance`. If ``error`` was not input, then
+        the values are NaN.
         """
         return self._array('centroid_win_err_covariance')[:, 0, 1]
 
@@ -3545,21 +3556,18 @@ class SourceCatalog:
     @use_detcat
     def sky_centroid_adaptive_err(self):
         """
-        The 1-sigma errors on the `sky_centroid_adaptive` position as
-        an ``(east, north)`` `~astropy.units.Quantity` in arcsec.
+        The 1-sigma errors on the `sky_centroid_adaptive` position as a
+        ``(lon, lat)`` `~astropy.units.Quantity` in arcsec.
 
         The pixel error covariance of the `centroid_adaptive` (see
         `centroid_adaptive_err`) is transported to the local tangent
         plane with the WCS Jacobian evaluated at each source position.
-        The first column is the error along East (the Right Ascension
-        direction as a great-circle angle, i.e., including the cos(dec)
-        factor) and the second is along North (Declination).
-
-        The directions are those of the longitude and latitude axes
-        of the celestial frame of the ``wcs``. They are Right Ascension
-        and Declination only for an equatorial frame (e.g., ICRS).
-        For another frame (e.g., Galactic), the errors are along the
-        longitude and latitude of that frame.
+        The first column is the error along the longitude direction of
+        the celestial frame of the ``wcs``, as a great-circle angle
+        (i.e., including the cos(lat) factor), and the second column is
+        the error along its latitude direction. For an equatorial frame
+        (e.g., ICRS), these are the Right Ascension and Declination
+        directions.
 
         `None` if ``wcs`` is not input. NaN where the pixel errors are
         unavailable (e.g., no ``error`` input or a failed fit).
@@ -3571,14 +3579,15 @@ class SourceCatalog:
 
     @cached_property
     @use_detcat
-    def sky_centroid_adaptive_ra_err(self):
+    def sky_centroid_adaptive_lon_err(self):
         """
         The 1-sigma error on the `sky_centroid_adaptive` position along
-        the Right Ascension direction, as a great-circle angle in arcsec
-        (i.e., including the cos(dec) factor).
+        the longitude direction of the celestial frame of the ``wcs``,
+        as a great-circle angle in arcsec (i.e., including the cos(lat)
+        factor).
 
-        If the celestial frame of the ``wcs`` is not equatorial, this is
-        the error along the longitude direction of that frame.
+        For an equatorial frame (e.g., ICRS), this is the error along
+        the Right Ascension direction.
 
         `None` if ``wcs`` is not input.
         """
@@ -3588,13 +3597,14 @@ class SourceCatalog:
 
     @cached_property
     @use_detcat
-    def sky_centroid_adaptive_dec_err(self):
+    def sky_centroid_adaptive_lat_err(self):
         """
         The 1-sigma error on the `sky_centroid_adaptive` position along
-        the Declination direction, in arcsec.
+        the latitude direction of the celestial frame of the ``wcs``, in
+        arcsec.
 
-        If the celestial frame of the ``wcs`` is not equatorial, this is
-        the error along the latitude direction of that frame.
+        For an equatorial frame (e.g., ICRS), this is the error along
+        the Declination direction.
 
         `None` if ``wcs`` is not input.
         """
@@ -3610,15 +3620,14 @@ class SourceCatalog:
         `sky_centroid_adaptive` position in the local tangent plane, in
         units of arcsec squared.
 
-        The rows and columns are ordered ``(east, north)``. East and
-        North are the directions of the longitude and latitude axes of
-        the celestial frame of the ``wcs`` (e.g., Right Ascension and
-        Declination for an equatorial frame). The pixel
-        `centroid_adaptive_err_covariance` is transported to the local
-        tangent plane with the WCS Jacobian evaluated at each source
-        position. The diagonal elements are the squares of
-        `sky_centroid_adaptive_ra_err` and
-        `sky_centroid_adaptive_dec_err`.
+        The rows and columns are ordered ``(lon, lat)``, the longitude
+        and latitude directions of the celestial frame of the ``wcs``
+        (e.g., Right Ascension and Declination for an equatorial frame).
+        The pixel `centroid_adaptive_err_covariance` is transported to
+        the local tangent plane with the WCS Jacobian evaluated at each
+        source position. The diagonal elements are the squares of
+        `sky_centroid_adaptive_lon_err` and
+        `sky_centroid_adaptive_lat_err`.
 
         `None` if ``wcs`` is not input. NaN where the pixel errors are
         unavailable (e.g., no ``error`` input).
@@ -3630,18 +3639,17 @@ class SourceCatalog:
 
     @cached_property
     @use_detcat
-    def sky_centroid_adaptive_err_covariance_ra_dec(self):
+    def sky_centroid_adaptive_err_covariance_lon_lat(self):
         """
-        The covariance between the Right Ascension and Declination
-        errors of the `sky_centroid_adaptive` position, in units of
-        arcsec squared.
+        The covariance between the longitude and latitude errors of the
+        `sky_centroid_adaptive` position, in units of arcsec squared.
 
         This is the off-diagonal element of
-        `sky_centroid_adaptive_err_covariance`. The Right Ascension
-        error is a great-circle angle (i.e., it includes the cos(dec)
-        factor). If the celestial frame of the ``wcs`` is not
-        equatorial, this is the covariance of the errors along the
-        longitude and latitude directions of that frame.
+        `sky_centroid_adaptive_err_covariance`. The longitude and
+        latitude are those of the celestial frame of the ``wcs`` (e.g.,
+        Right Ascension and Declination for an equatorial frame), and
+        the longitude error is a great-circle angle (i.e., it includes
+        the cos(lat) factor).
 
         `None` if ``wcs`` is not input. NaN where the pixel errors are
         unavailable (e.g., no ``error`` input).
@@ -4577,21 +4585,17 @@ class SourceCatalog:
     @use_detcat
     def sky_centroid_err(self):
         """
-        The 1-sigma errors on the `sky_centroid` position as a ``(east,
-        north)`` `~astropy.units.Quantity` in arcsec.
+        The 1-sigma errors on the `sky_centroid` position as a ``(lon,
+        lat)`` `~astropy.units.Quantity` in arcsec.
 
-        The pixel error covariance of the `centroid` is transported
-        to the local tangent plane with the WCS Jacobian evaluated
-        at each source position. The first column is the error
-        along East (the Right Ascension direction as a great-circle
-        angle, i.e., including the cos(dec) factor) and the second
-        is along North (Declination).
-
-        The directions are those of the longitude and latitude axes
-        of the celestial frame of the ``wcs``. They are Right Ascension
-        and Declination only for an equatorial frame (e.g., ICRS).
-        For another frame (e.g., Galactic), the errors are along the
-        longitude and latitude of that frame.
+        The pixel error covariance of the `centroid` is transported to
+        the local tangent plane with the WCS Jacobian evaluated at each
+        source position. The first column is the error along the
+        longitude direction of the celestial frame of the ``wcs``, as a
+        great-circle angle (i.e., including the cos(lat) factor), and
+        the second column is the error along its latitude direction. For
+        an equatorial frame (e.g., ICRS), these are the Right Ascension
+        and Declination directions.
 
         `None` if ``wcs`` is not input. NaN where the pixel errors are
         unavailable (e.g., no ``error`` input).
@@ -4603,14 +4607,15 @@ class SourceCatalog:
 
     @cached_property
     @use_detcat
-    def sky_centroid_ra_err(self):
+    def sky_centroid_lon_err(self):
         """
-        The 1-sigma error on the `sky_centroid` position along the Right
-        Ascension direction, as a great-circle angle in arcsec (i.e.,
-        including the cos(dec) factor).
+        The 1-sigma error on the `sky_centroid` position along the
+        longitude direction of the celestial frame of the ``wcs``, as a
+        great-circle angle in arcsec (i.e., including the cos(lat)
+        factor).
 
-        If the celestial frame of the ``wcs`` is not equatorial, this is
-        the error along the longitude direction of that frame.
+        For an equatorial frame (e.g., ICRS), this is the error along
+        the Right Ascension direction.
 
         `None` if ``wcs`` is not input.
         """
@@ -4620,13 +4625,14 @@ class SourceCatalog:
 
     @cached_property
     @use_detcat
-    def sky_centroid_dec_err(self):
+    def sky_centroid_lat_err(self):
         """
         The 1-sigma error on the `sky_centroid` position along the
-        Declination direction, in arcsec.
+        latitude direction of the celestial frame of the ``wcs``, in
+        arcsec.
 
-        If the celestial frame of the ``wcs`` is not equatorial, this is
-        the error along the latitude direction of that frame.
+        For an equatorial frame (e.g., ICRS), this is the error along
+        the Declination direction.
 
         `None` if ``wcs`` is not input.
         """
@@ -4641,14 +4647,13 @@ class SourceCatalog:
         The ``(2, 2)`` error covariance matrix of the `sky_centroid`
         position in the local tangent plane, in units of arcsec squared.
 
-        The rows and columns are ordered ``(east, north)``. East and
-        North are the directions of the longitude and latitude axes of
-        the celestial frame of the ``wcs`` (e.g., Right Ascension and
-        Declination for an equatorial frame). The pixel
-        `centroid_err_covariance` is transported to the local tangent
-        plane with the WCS Jacobian evaluated at each source position.
-        The diagonal elements are the squares of `sky_centroid_ra_err`
-        and `sky_centroid_dec_err`.
+        The rows and columns are ordered ``(lon, lat)``, the longitude
+        and latitude directions of the celestial frame of the ``wcs``
+        (e.g., Right Ascension and Declination for an equatorial frame).
+        The pixel `centroid_err_covariance` is transported to the local
+        tangent plane with the WCS Jacobian evaluated at each source
+        position. The diagonal elements are the squares of
+        `sky_centroid_lon_err` and `sky_centroid_lat_err`.
 
         `None` if ``wcs`` is not input. NaN where the pixel errors are
         unavailable (e.g., no ``error`` input).
@@ -4660,20 +4665,17 @@ class SourceCatalog:
 
     @cached_property
     @use_detcat
-    def sky_centroid_err_covariance_ra_dec(self):
+    def sky_centroid_err_covariance_lon_lat(self):
         """
-        The covariance between the Right Ascension and Declination
-        errors of the `sky_centroid` position, in units of arcsec
-        squared.
+        The covariance between the longitude and latitude errors of the
+        `sky_centroid` position, in units of arcsec squared.
 
         This is the off-diagonal element of
-        `sky_centroid_err_covariance`. It is the analog of
-        `SourceExtractor`_'s ERRXY_WORLD parameter, which is in units of
-        degrees squared. The Right Ascension error is a great-circle
-        angle (i.e., it includes the cos(dec) factor). If the celestial
-        frame of the ``wcs`` is not equatorial, this is the covariance
-        of the errors along the longitude and latitude directions of
-        that frame.
+        `sky_centroid_err_covariance`. The longitude and latitude
+        are those of the celestial frame of the ``wcs`` (e.g., Right
+        Ascension and Declination for an equatorial frame), and the
+        longitude error is a great-circle angle (i.e., it includes the
+        cos(lat) factor).
 
         `None` if ``wcs`` is not input. NaN where the pixel errors are
         unavailable (e.g., no ``error`` input).
@@ -4718,21 +4720,17 @@ class SourceCatalog:
     def sky_centroid_win_err(self):
         """
         The 1-sigma errors on the `sky_centroid_win` position as a
-        ``(east, north)`` `~astropy.units.Quantity` in arcsec.
+        ``(lon, lat)`` `~astropy.units.Quantity` in arcsec.
 
         The pixel error covariance of the `centroid_win` is transported
         to the local tangent plane with the WCS Jacobian evaluated at
-        each source position. The first column is the error along East
-        (the Right Ascension direction as a great-circle angle, i.e.,
-        including the cos(dec) factor) and the second is along North
-        (Declination). Fallback sources use the isophotal centroid error
-        covariance.
-
-        The directions are those of the longitude and latitude axes
-        of the celestial frame of the ``wcs``. They are Right Ascension
-        and Declination only for an equatorial frame (e.g., ICRS).
-        For another frame (e.g., Galactic), the errors are along the
-        longitude and latitude of that frame.
+        each source position. The first column is the error along the
+        longitude direction of the celestial frame of the ``wcs``, as a
+        great-circle angle (i.e., including the cos(lat) factor), and
+        the second column is the error along its latitude direction. For
+        an equatorial frame (e.g., ICRS), these are the Right Ascension
+        and Declination directions. Fallback sources use the isophotal
+        centroid error covariance.
 
         `None` if ``wcs`` is not input. NaN where the pixel errors are
         unavailable (e.g., no ``error`` input).
@@ -4744,14 +4742,15 @@ class SourceCatalog:
 
     @cached_property
     @use_detcat
-    def sky_centroid_win_ra_err(self):
+    def sky_centroid_win_lon_err(self):
         """
         The 1-sigma error on the `sky_centroid_win` position along the
-        Right Ascension direction, as a great-circle angle in arcsec
-        (i.e., including the cos(dec) factor).
+        longitude direction of the celestial frame of the ``wcs``, as a
+        great-circle angle in arcsec (i.e., including the cos(lat)
+        factor).
 
-        If the celestial frame of the ``wcs`` is not equatorial, this is
-        the error along the longitude direction of that frame.
+        For an equatorial frame (e.g., ICRS), this is the error along
+        the Right Ascension direction.
 
         `None` if ``wcs`` is not input.
         """
@@ -4761,13 +4760,14 @@ class SourceCatalog:
 
     @cached_property
     @use_detcat
-    def sky_centroid_win_dec_err(self):
+    def sky_centroid_win_lat_err(self):
         """
         The 1-sigma error on the `sky_centroid_win` position along the
-        Declination direction, in arcsec.
+        latitude direction of the celestial frame of the ``wcs``, in
+        arcsec.
 
-        If the celestial frame of the ``wcs`` is not equatorial, this is
-        the error along the latitude direction of that frame.
+        For an equatorial frame (e.g., ICRS), this is the error along
+        the Declination direction.
 
         `None` if ``wcs`` is not input.
         """
@@ -4782,14 +4782,13 @@ class SourceCatalog:
         The ``(2, 2)`` error covariance matrix of the `sky_centroid_win`
         position in the local tangent plane, in units of arcsec squared.
 
-        The rows and columns are ordered ``(east, north)``. East and
-        North are the directions of the longitude and latitude axes of
-        the celestial frame of the ``wcs`` (e.g., Right Ascension and
-        Declination for an equatorial frame). The pixel
-        `centroid_win_err_covariance` is transported to the local
-        tangent plane with the WCS Jacobian evaluated at each source
-        position. The diagonal elements are the squares of
-        `sky_centroid_win_ra_err` and `sky_centroid_win_dec_err`.
+        The rows and columns are ordered ``(lon, lat)``, the longitude
+        and latitude directions of the celestial frame of the ``wcs``
+        (e.g., Right Ascension and Declination for an equatorial frame).
+        The pixel `centroid_win_err_covariance` is transported to the
+        local tangent plane with the WCS Jacobian evaluated at each
+        source position. The diagonal elements are the squares of
+        `sky_centroid_win_lon_err` and `sky_centroid_win_lat_err`.
 
         `None` if ``wcs`` is not input. NaN where the pixel errors are
         unavailable (e.g., no ``error`` input).
@@ -4801,20 +4800,17 @@ class SourceCatalog:
 
     @cached_property
     @use_detcat
-    def sky_centroid_win_err_covariance_ra_dec(self):
+    def sky_centroid_win_err_covariance_lon_lat(self):
         """
-        The covariance between the Right Ascension and Declination
-        errors of the `sky_centroid_win` position, in units of arcsec
-        squared.
+        The covariance between the longitude and latitude errors of the
+        `sky_centroid_win` position, in units of arcsec squared.
 
         This is the off-diagonal element of
-        `sky_centroid_win_err_covariance`. It is the analog of
-        `SourceExtractor`_'s ERRXYWIN_WORLD parameter, which is in units
-        of degrees squared. The Right Ascension error is a great-circle
-        angle (i.e., it includes the cos(dec) factor). If the celestial
-        frame of the ``wcs`` is not equatorial, this is the covariance
-        of the errors along the longitude and latitude directions of
-        that frame.
+        `sky_centroid_win_err_covariance`. The longitude and latitude
+        are those of the celestial frame of the ``wcs`` (e.g., Right
+        Ascension and Declination for an equatorial frame), and the
+        longitude error is a great-circle angle (i.e., it includes the
+        cos(lat) factor).
 
         `None` if ``wcs`` is not input. NaN where the pixel errors are
         unavailable (e.g., no ``error`` input).
@@ -4846,23 +4842,19 @@ class SourceCatalog:
     def sky_centroid_quad_err(self):
         """
         The 1-sigma errors on the `sky_centroid_quad` position as a
-        ``(east, north)`` `~astropy.units.Quantity` in arcsec.
+        ``(lon, lat)`` `~astropy.units.Quantity` in arcsec.
 
         The pixel error covariance of the `centroid_quad` is transported
         to the local tangent plane with the WCS Jacobian evaluated at
-        each source position. The first column is the error along East
-        (the Right Ascension direction as a great-circle angle, i.e.,
-        including the cos(dec) factor) and the second is along North
-        (Declination). Sources where the quadratic centroid fell back
-        to the isophotal `centroid` use the isophotal centroid error
-        covariance. The errors are NaN for sources where the peak pixel
-        position is returned instead of a fit.
-
-        The directions are those of the longitude and latitude axes
-        of the celestial frame of the ``wcs``. They are Right Ascension
-        and Declination only for an equatorial frame (e.g., ICRS).
-        For another frame (e.g., Galactic), the errors are along the
-        longitude and latitude of that frame.
+        each source position. The first column is the error along the
+        longitude direction of the celestial frame of the ``wcs``, as a
+        great-circle angle (i.e., including the cos(lat) factor), and
+        the second column is the error along its latitude direction. For
+        an equatorial frame (e.g., ICRS), these are the Right Ascension
+        and Declination directions. Sources where the quadratic centroid
+        fell back to the isophotal `centroid` use the isophotal centroid
+        error covariance. The errors are NaN for sources where the peak
+        pixel position is returned instead of a fit.
 
         `None` if ``wcs`` is not input. NaN where the pixel errors are
         unavailable (e.g., no ``error`` input).
@@ -4874,14 +4866,15 @@ class SourceCatalog:
 
     @cached_property
     @use_detcat
-    def sky_centroid_quad_ra_err(self):
+    def sky_centroid_quad_lon_err(self):
         """
         The 1-sigma error on the `sky_centroid_quad` position along the
-        Right Ascension direction, as a great-circle angle in arcsec
-        (i.e., including the cos(dec) factor).
+        longitude direction of the celestial frame of the ``wcs``, as a
+        great-circle angle in arcsec (i.e., including the cos(lat)
+        factor).
 
-        If the celestial frame of the ``wcs`` is not equatorial, this is
-        the error along the longitude direction of that frame.
+        For an equatorial frame (e.g., ICRS), this is the error along
+        the Right Ascension direction.
 
         `None` if ``wcs`` is not input.
         """
@@ -4891,13 +4884,14 @@ class SourceCatalog:
 
     @cached_property
     @use_detcat
-    def sky_centroid_quad_dec_err(self):
+    def sky_centroid_quad_lat_err(self):
         """
         The 1-sigma error on the `sky_centroid_quad` position along the
-        Declination direction, in arcsec.
+        latitude direction of the celestial frame of the ``wcs``, in
+        arcsec.
 
-        If the celestial frame of the ``wcs`` is not equatorial, this is
-        the error along the latitude direction of that frame.
+        For an equatorial frame (e.g., ICRS), this is the error along
+        the Declination direction.
 
         `None` if ``wcs`` is not input.
         """
@@ -4913,14 +4907,13 @@ class SourceCatalog:
         `sky_centroid_quad` position in the local tangent plane, in
         units of arcsec squared.
 
-        The rows and columns are ordered ``(east, north)``. East and
-        North are the directions of the longitude and latitude axes of
-        the celestial frame of the ``wcs`` (e.g., Right Ascension and
-        Declination for an equatorial frame). The pixel
-        `centroid_quad_err_covariance` is transported to the local
-        tangent plane with the WCS Jacobian evaluated at each source
-        position. The diagonal elements are the squares of
-        `sky_centroid_quad_ra_err` and `sky_centroid_quad_dec_err`.
+        The rows and columns are ordered ``(lon, lat)``, the longitude
+        and latitude directions of the celestial frame of the ``wcs``
+        (e.g., Right Ascension and Declination for an equatorial frame).
+        The pixel `centroid_quad_err_covariance` is transported to the
+        local tangent plane with the WCS Jacobian evaluated at each
+        source position. The diagonal elements are the squares of
+        `sky_centroid_quad_lon_err` and `sky_centroid_quad_lat_err`.
 
         `None` if ``wcs`` is not input. NaN where the pixel errors are
         unavailable (e.g., no ``error`` input).
@@ -4932,18 +4925,17 @@ class SourceCatalog:
 
     @cached_property
     @use_detcat
-    def sky_centroid_quad_err_covariance_ra_dec(self):
+    def sky_centroid_quad_err_covariance_lon_lat(self):
         """
-        The covariance between the Right Ascension and Declination
-        errors of the `sky_centroid_quad` position, in units of arcsec
-        squared.
+        The covariance between the longitude and latitude errors of the
+        `sky_centroid_quad` position, in units of arcsec squared.
 
         This is the off-diagonal element of
-        `sky_centroid_quad_err_covariance`. The Right Ascension error is
-        a great-circle angle (i.e., it includes the cos(dec) factor). If
-        the celestial frame of the ``wcs`` is not equatorial, this is
-        the covariance of the errors along the longitude and latitude
-        directions of that frame.
+        `sky_centroid_quad_err_covariance`. The longitude and latitude
+        are those of the celestial frame of the ``wcs`` (e.g., Right
+        Ascension and Declination for an equatorial frame), and the
+        longitude error is a great-circle angle (i.e., it includes the
+        cos(lat) factor).
 
         `None` if ``wcs`` is not input. NaN where the pixel errors are
         unavailable (e.g., no ``error`` input).
@@ -5712,7 +5704,6 @@ class SourceCatalog:
         moments as the source.
         """
         eigvals = self._array('covariance_eigvals')
-        # This matches SourceExtractor's A parameter
         return np.sqrt(eigvals[:, 0])
 
     @cached_property
@@ -5724,7 +5715,6 @@ class SourceCatalog:
         moments as the source.
         """
         eigvals = self._array('covariance_eigvals')
-        # This matches SourceExtractor's B parameter
         return np.sqrt(eigvals[:, 1])
 
     @cached_property
@@ -5925,8 +5915,8 @@ class SourceCatalog:
         where :math:`R` is a parameter which scales the ellipse (in
         units of the axes lengths).
 
-        `SourceExtractor`_ reports that the isophotal limit of a source
-        is well represented by :math:`R \approx 3`.
+        Generally, the isophotal limit of a source is well represented
+        by :math:`R \approx 3`.
         """
         return ((np.cos(self.orientation) / self.semimajor_axis)**2
                 + (np.sin(self.orientation) / self.semiminor_axis)**2)
@@ -5948,8 +5938,8 @@ class SourceCatalog:
         where :math:`R` is a parameter which scales the ellipse (in
         units of the axes lengths).
 
-        `SourceExtractor`_ reports that the isophotal limit of a source
-        is well represented by :math:`R \approx 3`.
+        Generally, the isophotal limit of a source is well represented
+        by :math:`R \approx 3`.
         """
         return ((np.sin(self.orientation) / self.semimajor_axis)**2
                 + (np.cos(self.orientation) / self.semiminor_axis)**2)
@@ -5971,8 +5961,8 @@ class SourceCatalog:
         where :math:`R` is a parameter which scales the ellipse (in
         units of the axes lengths).
 
-        `SourceExtractor`_ reports that the isophotal limit of a source
-        is well represented by :math:`R \approx 3`.
+        Generally, the isophotal limit of a source is well represented
+        by :math:`R \approx 3`.
         """
         return (2.0 * np.cos(self.orientation) * np.sin(self.orientation)
                 * ((1.0 / self.semimajor_axis**2)

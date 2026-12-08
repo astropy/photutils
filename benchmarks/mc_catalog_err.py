@@ -286,8 +286,8 @@ def measure(cat):
                     skycoord.ra.deg, skycoord.dec.deg,
                     getattr(cat, f'x_{kind}_err')[0],
                     getattr(cat, f'y_{kind}_err')[0],
-                    getattr(cat, f'sky_{kind}_ra_err')[0].to_value(u.arcsec),
-                    getattr(cat, f'sky_{kind}_dec_err')[0].to_value(u.arcsec)))
+                    getattr(cat, f'sky_{kind}_lon_err')[0].to_value(u.arcsec),
+                    getattr(cat, f'sky_{kind}_lat_err')[0].to_value(u.arcsec)))
     for value, err in FLUX_KINDS:
         row.extend((getattr(cat, value)[0], getattr(cat, err)[0]))
     return row

@@ -850,26 +850,26 @@ def _check_sky_centroid_adaptive_err(wcs, scene):
                                    cat.centroid_adaptive)
     assert_allclose(sky_cov, expected)
     assert_allclose(sky_err**2, np.diagonal(sky_cov, axis1=1, axis2=2))
-    assert_array_equal(cat.sky_centroid_adaptive_err_covariance_ra_dec,
+    assert_array_equal(cat.sky_centroid_adaptive_err_covariance_lon_lat,
                        sky_cov[:, 0, 1])
     good = np.isfinite(cat.flux_adaptive_err)
     assert np.all(sky_err[good] > 0)
-    assert_array_equal(cat.sky_centroid_adaptive_ra_err, sky_err[:, 0])
-    assert_array_equal(cat.sky_centroid_adaptive_dec_err, sky_err[:, 1])
+    assert_array_equal(cat.sky_centroid_adaptive_lon_err, sky_err[:, 0])
+    assert_array_equal(cat.sky_centroid_adaptive_lat_err, sky_err[:, 1])
 
     # A detection catalog supplies the errors
     cat2 = SourceCatalog(2.0 * scene['data'], scene['segm'],
                          detection_catalog=cat)
     assert cat2.sky_centroid_adaptive_err is sky_err
     assert cat2.sky_centroid_adaptive_err_covariance is sky_cov
-    assert (cat2.sky_centroid_adaptive_err_covariance_ra_dec
-            is cat.sky_centroid_adaptive_err_covariance_ra_dec)
+    assert (cat2.sky_centroid_adaptive_err_covariance_lon_lat
+            is cat.sky_centroid_adaptive_err_covariance_lon_lat)
 
     # No error input gives NaN sky covariances
     cat3 = SourceCatalog(scene['data'], scene['segm'], mask=scene['mask'],
                          wcs=wcs)
     for name in ('sky_centroid_adaptive_err_covariance',
-                 'sky_centroid_adaptive_err_covariance_ra_dec'):
+                 'sky_centroid_adaptive_err_covariance_lon_lat'):
         value = getattr(cat3, name)
         assert value.unit == u.arcsec**2
         assert np.all(np.isnan(value))
@@ -886,10 +886,10 @@ def test_sky_centroid_adaptive_err_gwcs(scene):
 
 def test_sky_centroid_adaptive_err_no_wcs(scene):
     cat = make_catalog(scene)
-    for name in ('sky_centroid_adaptive_err', 'sky_centroid_adaptive_ra_err',
-                 'sky_centroid_adaptive_dec_err',
+    for name in ('sky_centroid_adaptive_err', 'sky_centroid_adaptive_lon_err',
+                 'sky_centroid_adaptive_lat_err',
                  'sky_centroid_adaptive_err_covariance',
-                 'sky_centroid_adaptive_err_covariance_ra_dec'):
+                 'sky_centroid_adaptive_err_covariance_lon_lat'):
         values = getattr(cat, name)
         assert len(values) == cat.n_labels
         assert all(value is None for value in values)

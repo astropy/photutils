@@ -786,11 +786,14 @@ equivalents::
 When a ``wcs`` is also input, the corresponding sky
 position errors are available in arcsec via the
 `~photutils.segmentation.SourceCatalog.sky_centroid_err`,
-`~photutils.segmentation.SourceCatalog.sky_centroid_ra_err`, and
-`~photutils.segmentation.SourceCatalog.sky_centroid_dec_err` properties
-(and their ``_win``, ``_quad``, and ``_adaptive`` variants). The RA
-errors are expressed as great-circle angles along the East direction
-(i.e., they include the cos(dec) factor).
+`~photutils.segmentation.SourceCatalog.sky_centroid_lon_err`, and
+`~photutils.segmentation.SourceCatalog.sky_centroid_lat_err` properties
+(and their ``_win``, ``_quad``, and ``_adaptive`` variants). The errors
+are along the longitude and latitude directions of the celestial
+frame of the ``wcs`` (e.g., Right Ascension and Declination for an
+equatorial frame or Galactic longitude and latitude for a Galactic
+frame). The longitude errors are expressed as great-circle angles
+(i.e., they include the cos(lat) factor).
 
 The x and y errors of a centroid are correlated for an elongated
 source whose axes are not aligned with the pixel grid. The full pixel
@@ -799,11 +802,11 @@ the `~photutils.segmentation.SourceCatalog.centroid_err_covariance`
 property and their x-y covariance terms via the
 `~photutils.segmentation.SourceCatalog.centroid_err_covariance_xy`
 property. When a ``wcs`` is input, the sky error covariance matrices,
-in arcsec squared with rows and columns ordered (East, North), are
-available via the
+in arcsec squared with rows and columns ordered (longitude, latitude),
+are available via the
 `~photutils.segmentation.SourceCatalog.sky_centroid_err_covariance`
-property and their RA-Dec covariance terms via the
-`~photutils.segmentation.SourceCatalog.sky_centroid_err_covariance_ra_dec`
+property and their longitude-latitude covariance terms via the
+`~photutils.segmentation.SourceCatalog.sky_centroid_err_covariance_lon_lat`
 property. These properties also have ``_win``, ``_quad``, and
 ``_adaptive`` variants.
 
@@ -911,10 +914,10 @@ The adaptive properties are:
 * `~photutils.segmentation.SourceCatalog.cutout_centroid_adaptive`
 * `~photutils.segmentation.SourceCatalog.sky_centroid_adaptive`
 * `~photutils.segmentation.SourceCatalog.sky_centroid_adaptive_err`
-* `~photutils.segmentation.SourceCatalog.sky_centroid_adaptive_ra_err`
-* `~photutils.segmentation.SourceCatalog.sky_centroid_adaptive_dec_err`
+* `~photutils.segmentation.SourceCatalog.sky_centroid_adaptive_lon_err`
+* `~photutils.segmentation.SourceCatalog.sky_centroid_adaptive_lat_err`
 * `~photutils.segmentation.SourceCatalog.sky_centroid_adaptive_err_covariance`
-* `~photutils.segmentation.SourceCatalog.sky_centroid_adaptive_err_covariance_ra_dec`
+* `~photutils.segmentation.SourceCatalog.sky_centroid_adaptive_err_covariance_lon_lat`
 * `~photutils.segmentation.SourceCatalog.covariance_adaptive`
 * `~photutils.segmentation.SourceCatalog.sigma_adaptive`
 * `~photutils.segmentation.SourceCatalog.semimajor_axis_adaptive`

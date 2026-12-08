@@ -1071,8 +1071,7 @@ quadratic-fit centroid
 When a ``wcs`` is also input, the corresponding 1-sigma
 sky position errors are available in arcsec via the
 `~photutils.segmentation.SourceCatalog.sky_centroid_err`,
-`~photutils.segmentation.SourceCatalog.sky_centroid_ra_err`, and
-`~photutils.segmentation.SourceCatalog.sky_centroid_dec_err` properties
+``sky_centroid_ra_err``, and ``sky_centroid_dec_err`` properties
 (and their ``_win`` and ``_quad`` variants), computed by transporting
 the pixel centroid error covariance through the local WCS Jacobian. The
 RA errors are expressed as great-circle angles along the East direction
