@@ -607,3 +607,162 @@ def sky_orientation_from_covariance(sky_covariance):
     # first axis and East the role of the second axis.
     return major_axis_angle(sky_covariance[:, 1, 1], sky_covariance[:, 0, 0],
                             sky_covariance[:, 0, 1])
+
+
+# The monomials ``dx**p * dy**q`` of the adaptive moments error sums,
+# as ``(p, q)`` pairs in the order of the ``batch_adaptive_flux``
+# kernel
+ADAPTIVE_MONOMIALS = ((0, 0), (1, 0), (0, 1), (2, 0), (1, 1), (0, 2),
+                      (3, 0), (2, 1), (1, 2), (0, 3), (4, 0), (3, 1),
+                      (2, 2), (1, 3), (0, 4))
+ADAPTIVE_MONOMIAL_INDEX = {pq: i for i, pq in enumerate(ADAPTIVE_MONOMIALS)}
+
+
+def poly_mul(poly1, poly2):
+    """
+    Multiply two polynomials in ``dx`` and ``dy``.
+
+    A polynomial is a dict that maps ``(p, q)`` to the coefficient of
+    ``dx**p * dy**q``. The coefficients may be arrays with a leading
+    source axis.
+
+    Parameters
+    ----------
+    poly1, poly2 : dict
+        The polynomials.
+
+    Returns
+    -------
+    result : dict
+        The product.
+    """
+    result = {}
+    for (p1, q1), coeff1 in poly1.items():
+        for (p2, q2), coeff2 in poly2.items():
+            key = (p1 + p2, q1 + q2)
+            result[key] = result.get(key, 0.0) + coeff1 * coeff2
+    return result
+
+
+def poly_sum(poly, sums):
+    """
+    Evaluate the sum of a polynomial over pixels from monomial sums.
+
+    Parameters
+    ----------
+    poly : dict
+        The polynomial (see `poly_mul`), of degree 4 or less.
+
+    sums : `~numpy.ndarray`
+        The ``(N, 15)`` sums of a pixel quantity times the monomials of
+        `ADAPTIVE_MONOMIALS`.
+
+    Returns
+    -------
+    result : `~numpy.ndarray`
+        The ``(N,)`` sums of the pixel quantity times the polynomial.
+    """
+    return sum(coeff * sums[:, ADAPTIVE_MONOMIAL_INDEX[key]]
+               for key, coeff in poly.items())
+
+
+def adaptive_moments_errors(wi_sums, ew_sums, covariance):
+    """
+    Propagate pixel errors through converged adaptive moments fits.
+
+    The fit of the center ``mu`` and covariance ``M`` solves the five
+    equations ``sum(W * I * f) = 0``, where ``W = exp(-rho**2 / 2)``
+    is the weight, ``I`` is the pixel value, and ``f`` holds ``dx``,
+    ``dy``, ``dx**2 - Mxx / 2``, ``dx * dy - Mxy / 2``, and ``dy**2 -
+    Myy / 2`` for the pixel offsets ``(dx, dy)`` from ``mu``. A pixel
+    noise ``delta_I`` changes the parameters by ``-J^-1 sum(W * f *
+    delta_I)``, where ``J`` is the Jacobian of the equations with
+    respect to ``(mu_x, mu_y, Mxx, Mxy, Myy)``. The flux ``2 *
+    sum(W * I)`` changes through ``delta_I`` and through the
+    parameters. Every term is a sum of a pixel quantity times a
+    polynomial of degree 4 or less in ``(dx, dy)``, so the monomial
+    sums of ``W * I`` and ``(W * error)**2`` determine the errors.
+    The pixel errors are assumed to be independent.
+
+    Parameters
+    ----------
+    wi_sums, ew_sums : `~numpy.ndarray`
+        The ``(N, 15)`` sums of ``W * I`` and ``(W * error)**2`` times
+        the monomials of `ADAPTIVE_MONOMIALS`, with the offsets from
+        the fitted center.
+
+    covariance : `~numpy.ndarray`
+        The ``(N, 2, 2)`` fitted covariance matrices ``M``.
+
+    Returns
+    -------
+    flux_variance : `~numpy.ndarray`
+        The ``(N,)`` variances of the flux ``2 * sum(W * I)``.
+
+    param_covariance : `~numpy.ndarray`
+        The ``(N, 5, 5)`` covariance matrices of ``(mu_x, mu_y, Mxx,
+        Mxy, Myy)``.
+    """
+    mxx = covariance[:, 0, 0]
+    myy = covariance[:, 1, 1]
+    mxy = covariance[:, 0, 1]
+    det = mxx * myy - mxy**2
+    with np.errstate(invalid='ignore', divide='ignore'):
+        n11 = myy / det
+        n12 = -mxy / det
+        n22 = mxx / det
+
+    # The components of M^-1 (dx, dy). The derivatives of W with respect
+    # to the parameters are W times these polynomials.
+    ux = {(1, 0): n11, (0, 1): n12}
+    uy = {(1, 0): n12, (0, 1): n22}
+    dweight = [ux, uy,
+               {key: 0.5 * value for key, value in poly_mul(ux, ux).items()},
+               poly_mul(ux, uy),
+               {key: 0.5 * value for key, value in poly_mul(uy, uy).items()}]
+    funcs = [{(1, 0): 1.0}, {(0, 1): 1.0},
+             {(2, 0): 1.0, (0, 0): -0.5 * mxx},
+             {(1, 1): 1.0, (0, 0): -0.5 * mxy},
+             {(0, 2): 1.0, (0, 0): -0.5 * myy}]
+    # The derivatives of the functions with respect to the parameters
+    dfuncs = {(0, 0): {(0, 0): -1.0}, (1, 1): {(0, 0): -1.0},
+              (2, 0): {(1, 0): -2.0}, (2, 2): {(0, 0): -0.5},
+              (3, 0): {(0, 1): -1.0}, (3, 1): {(1, 0): -1.0},
+              (3, 3): {(0, 0): -0.5}, (4, 1): {(0, 1): -2.0},
+              (4, 4): {(0, 0): -0.5}}
+
+    n_src = len(wi_sums)
+    jac = np.empty((n_src, 5, 5))
+    cov_eqs = np.empty((n_src, 5, 5))
+    cross = np.empty((n_src, 5))
+    flux_grad = np.empty((n_src, 5))
+    for i in range(5):
+        cross[:, i] = poly_sum(funcs[i], ew_sums)
+        flux_grad[:, i] = poly_sum(dweight[i], wi_sums)
+        for j in range(5):
+            term = poly_mul(dweight[j], funcs[i])
+            for key, coeff in dfuncs.get((i, j), {}).items():
+                term[key] = term.get(key, 0.0) + coeff
+            jac[:, i, j] = poly_sum(term, wi_sums)
+            cov_eqs[:, i, j] = poly_sum(poly_mul(funcs[i], funcs[j]),
+                                        ew_sums)
+
+    flux_variance = np.full(n_src, np.nan)
+    param_covariance = np.full((n_src, 5, 5), np.nan)
+    finite = (np.all(np.isfinite(jac), axis=(1, 2))
+              & np.all(np.isfinite(cov_eqs), axis=(1, 2)))
+    good = np.zeros(n_src, dtype=bool)
+    good[finite] = np.abs(np.linalg.det(jac[finite])) > 0
+    if not np.any(good):
+        return flux_variance, param_covariance
+
+    jac_inv = np.linalg.inv(jac[good])
+    param_covariance[good] = np.einsum('nij,njk,nlk->nil', jac_inv,
+                                       cov_eqs[good], jac_inv)
+    # The flux changes by 2 * (sum(W * delta_I) - c^T sum(W * f *
+    # delta_I)), where c = J^-T b and b is the flux gradient
+    coeffs = np.einsum('nji,nj->ni', jac_inv, flux_grad[good])
+    flux_variance[good] = 4.0 * (
+        ew_sums[good, 0] - 2.0 * np.sum(coeffs * cross[good], axis=1)
+        + np.einsum('ni,nij,nj->n', coeffs, cov_eqs[good], coeffs))
+    return flux_variance, param_covariance

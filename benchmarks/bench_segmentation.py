@@ -102,7 +102,7 @@ def make_source_image(n_sources, *, spacing=25, fwhm=FWHM, offset=6.0,
     return data
 
 
-def make_inputs(n_sources, *, seed=0):
+def make_inputs(n_sources, *, deblend=True, seed=0):
     """
     Return the image, convolved image, and segmentation image.
 
@@ -110,6 +110,12 @@ def make_inputs(n_sources, *, seed=0):
     ----------
     n_sources : int
         The total number of Gaussian sources.
+
+    deblend : bool, optional
+        Whether to deblend the detected segments. Each detected segment
+        contains a blended pair of sources, so the deblended
+        segmentation image has ``n_sources`` segments and the
+        undeblended one has half as many.
 
     seed : int, optional
         The random number generator seed.
@@ -123,12 +129,15 @@ def make_inputs(n_sources, *, seed=0):
         The convolved image.
 
     segm : `~photutils.segmentation.SegmentationImage`
-        The segmentation image from detect_sources.
+        The segmentation image from detect_sources, deblended with
+        deblend_sources if ``deblend`` is `True`.
     """
     data = make_source_image(n_sources, seed=seed)
     kernel = make_2dgaussian_kernel(3.0, size=5)
     convolved_data = convolve(data, kernel)
     segm = detect_sources(convolved_data, THRESHOLD, N_PIXELS)
+    if deblend:
+        segm = deblend_sources(convolved_data, segm, N_PIXELS)
     return data, convolved_data, segm
 
 
@@ -189,7 +198,8 @@ def bench_deblend(*, n_sources=1000, thread_counts=(1, 4), repeats=3,
     seed : int, optional
         The random number generator seed.
     """
-    data, convolved_data, segm = make_inputs(n_sources, seed=seed)
+    data, convolved_data, segm = make_inputs(n_sources, deblend=False,
+                                             seed=seed)
 
     print(f'\n== deblend_sources ({n_sources} sources, '
           f'{segm.n_labels} segments, {data.shape[0]}x{data.shape[1]} '
@@ -538,6 +548,12 @@ def bench_catalog_n_threads(*, n_sources=1000, thread_counts=(1, 2, 4, 8),
         ('flux_radius(0.5)', lambda cat: cat.flux_radius(0.5),
          ('kron_flux',)),
         ('centroid_win', attrgetter('centroid_win'), half_light),
+        ('adaptive_moments', attrgetter('sigma_adaptive'),
+         ('centroid', 'semimajor_axis', 'semiminor_axis')),
+        ('flux_adaptive', attrgetter('flux_adaptive'),
+         ('sigma_adaptive',)),
+        ('masked_fraction_adaptive',
+         attrgetter('masked_fraction_adaptive'), ('sigma_adaptive',)),
         ('to_table (default columns)', lambda cat: cat.to_table(), ()),
     ]
 

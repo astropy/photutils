@@ -45,6 +45,86 @@ new `~photutils.background.make_morans_i_map` function.
 See :ref:`morans_i_mask` for more details.
 
 
+Segment Flux Area in SourceCatalog
+==================================
+
+`~photutils.segmentation.SourceCatalog` has a new
+`~photutils.segmentation.SourceCatalog.segment_flux_area` property,
+the area of the unmasked pixels that are summed in
+`~photutils.segmentation.SourceCatalog.segment_flux`. It is always
+measured from the mask of the catalog. The
+`~photutils.segmentation.SourceCatalog.area` property is instead the
+area in the ``detection_catalog`` when one is input, so it does not
+match the measured flux where the two catalogs have different masked
+pixels. For a `~photutils.segmentation.SourceCatalog` ``cat``, the mean
+surface brightness of each source is::
+
+    >>> surface_brightness = cat.segment_flux / cat.segment_flux_area
+
+
+Adaptive Moments in SourceCatalog
+=================================
+
+`~photutils.segmentation.SourceCatalog` can now measure the adaptive
+moments of each source. They are measured by iteration with the
+method of `Bernstein & Jarvis (2002, AJ, 123, 583)
+<https://scixplorer.org/abs/2002AJ....123..583B/abstract>`_ and
+`Hirata & Seljak (2003, MNRAS, 343, 459)
+<https://scixplorer.org/abs/2003MNRAS.343..459H/abstract>`_. These
+are the centroid, size, and shape of the elliptical Gaussian weight
+that best matches the source. Unlike the isophotal shape properties,
+they do not depend on the segment edge and they are measured on the
+unconvolved data. They are suitable as input to moment-based PSF
+corrections. The new properties are:
+
+* `~photutils.segmentation.SourceCatalog.centroid_adaptive`
+* `~photutils.segmentation.SourceCatalog.x_centroid_adaptive`
+* `~photutils.segmentation.SourceCatalog.y_centroid_adaptive`
+* `~photutils.segmentation.SourceCatalog.centroid_adaptive_err`
+* `~photutils.segmentation.SourceCatalog.x_centroid_adaptive_err`
+* `~photutils.segmentation.SourceCatalog.y_centroid_adaptive_err`
+* `~photutils.segmentation.SourceCatalog.cutout_centroid_adaptive`
+* `~photutils.segmentation.SourceCatalog.sky_centroid_adaptive`
+* `~photutils.segmentation.SourceCatalog.sky_centroid_adaptive_err`
+* `~photutils.segmentation.SourceCatalog.sky_centroid_adaptive_ra_err`
+* `~photutils.segmentation.SourceCatalog.sky_centroid_adaptive_dec_err`
+* `~photutils.segmentation.SourceCatalog.covariance_adaptive`
+* `~photutils.segmentation.SourceCatalog.sigma_adaptive`
+* `~photutils.segmentation.SourceCatalog.semimajor_axis_adaptive`
+* `~photutils.segmentation.SourceCatalog.semiminor_axis_adaptive`
+* `~photutils.segmentation.SourceCatalog.orientation_adaptive`
+* `~photutils.segmentation.SourceCatalog.sky_orientation_adaptive`
+* `~photutils.segmentation.SourceCatalog.e1_adaptive`
+* `~photutils.segmentation.SourceCatalog.e2_adaptive`
+* `~photutils.segmentation.SourceCatalog.flux_adaptive`
+* `~photutils.segmentation.SourceCatalog.flux_adaptive_err`
+* `~photutils.segmentation.SourceCatalog.rho4_adaptive`
+* `~photutils.segmentation.SourceCatalog.adaptive_status`
+* `~photutils.segmentation.SourceCatalog.masked_fraction_adaptive`
+* `~photutils.segmentation.SourceCatalog.n_iter_adaptive`
+
+The `~photutils.segmentation.SourceCatalog.adaptive_status`
+code reports the sources that could not be fit. For a
+`~photutils.segmentation.SourceCatalog` ``cat``::
+
+    >>> sigma = cat.sigma_adaptive
+    >>> e1, e2 = cat.e1_adaptive, cat.e2_adaptive
+    >>> status = cat.adaptive_status
+
+When a ``detection_catalog`` is input, the fit is made on the
+detection image, and ``flux_adaptive`` and ``flux_adaptive_err`` are
+measured on the input data and its ``error`` array. The ellipses
+of the fitted Gaussians can be made as elliptical apertures with
+`~photutils.segmentation.SourceCatalog.make_adaptive_apertures`
+and plotted with
+`~photutils.segmentation.SourceCatalog.plot_adaptive_apertures`.
+The limits of the fit are set with the new ``adaptive_max_iter``,
+``adaptive_max_shift``, and ``adaptive_max_moment`` keywords. They
+default to the GalSim values, and can be increased to fit very large
+sources. See :ref:`photutils-segmentation-adaptive-moments` for more
+details.
+
+
 Isophote Improvements
 =====================
 
@@ -289,23 +369,6 @@ in the full image. For a full-frame image ``data``, a gridded PSF model
 
 The cutout model shares the ePSF grid data with the input model, so the
 data are not copied. See :ref:`psf-gridded-cutout` for more details.
-
-
-Segment Flux Area in SourceCatalog
-==================================
-
-`~photutils.segmentation.SourceCatalog` has a new
-`~photutils.segmentation.SourceCatalog.segment_flux_area` property,
-the area of the unmasked pixels that are summed in
-`~photutils.segmentation.SourceCatalog.segment_flux`. It is always
-measured from the mask of the catalog. The
-`~photutils.segmentation.SourceCatalog.area` property is instead the
-area in the ``detection_catalog`` when one is input, so it does not
-match the measured flux where the two catalogs have different masked
-pixels. For a `~photutils.segmentation.SourceCatalog` ``cat``, the mean
-surface brightness of each source is::
-
-    >>> surface_brightness = cat.segment_flux / cat.segment_flux_area
 
 
 Dependency Version Updates
