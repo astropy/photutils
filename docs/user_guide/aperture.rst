@@ -229,11 +229,10 @@ Pill Apertures
 
 The `~photutils.aperture.PillAperture` and
 `~photutils.aperture.SkyPillAperture` classes define a pill-shaped
-aperture, also called a stadium. A pill is a rectangle with a
-semicircular cap on each end. It is the region within a fixed
-distance of a line segment, so it matches the shape of a point source
-that trails, for example, a moving object or a star trailed by tracking
-errors, much better than an ellipse does.
+aperture. A pill is a rectangle with a semicircular cap on each end. It
+is the region within a fixed distance of a line segment, so it matches
+the shape of a point source that trails, for example, a moving object or
+a star trailed by tracking errors, much better than an ellipse does.
 
 The ``length`` is the full tip-to-tip length along the long axis,
 including both round ends. The ``width`` is the full width across the
@@ -280,7 +279,7 @@ annulus, scales it by the aperture area, and subtracts it from the
 aperture sum::
 
     >>> import numpy as np
-    >>> from photutils.aperture import ApertureStats, aperture_photometry
+    >>> from photutils.aperture import AperturePhotometry, ApertureStats
     >>> data = np.full((60, 60), 5.0)
     >>> data[30, 30] += 100.0
     >>> aperture = PillAperture((30, 30), length=16.0, width=4.0,
@@ -288,8 +287,8 @@ aperture sum::
     >>> annulus = PillAnnulus((30, 30), length_in=20.0, length_out=28.0,
     ...                       width_out=16.0, theta=0.5)
     >>> bkg_median = ApertureStats(data, annulus).median
-    >>> phot = aperture_photometry(data, aperture)
-    >>> flux = phot['aperture_sum'][0] - bkg_median * aperture.area
+    >>> phot = AperturePhotometry(data, aperture)
+    >>> flux = phot.flux - bkg_median * aperture.area
     >>> print(f'{flux:.4f}')
     100.0000
 
@@ -302,14 +301,18 @@ a pill annulus.
 The following example simulates a source trailed over 14 pixels at an
 angle of 30 degrees and overplots a pill aperture with the same trail
 length and orientation. The ``length`` of the aperture is the trail
-length plus the ``width``:
+length plus the ``width``. It also overplots a background pill annulus
+that shares the trail of the aperture. The annulus starts 3 pixels
+outside the aperture and is 5 pixels thick, so each of its inner and
+outer sizes is the matching aperture size plus twice the distance from
+the aperture:
 
 .. plot::
     :include-source: true
 
     import matplotlib.pyplot as plt
     import numpy as np
-    from photutils.aperture import PillAperture
+    from photutils.aperture import PillAnnulus, PillAperture
 
     # Sum a Gaussian over closely spaced points along the trail.
     ny, nx = 41, 61
@@ -327,12 +330,24 @@ length plus the ``width``:
     data = data * 100.0 / 57 + rng.normal(0.0, 1.0, data.shape)
 
     width = 4.0 * sigma
-    aperture = PillAperture((x0, y0), length=trail_length + width,
-                            width=width, theta=theta)
+    length = trail_length + width
+    aperture = PillAperture((x0, y0), length=length, width=width,
+                            theta=theta)
+
+    gap = 3.0
+    thickness = 5.0
+    annulus = PillAnnulus((x0, y0), length_in=length + 2 * gap,
+                          length_out=length + 2 * (gap + thickness),
+                          width_out=width + 2 * (gap + thickness),
+                          theta=theta)
 
     fig, ax = plt.subplots()
     ax.imshow(data, origin='lower')
-    aperture.plot(ax=ax, color='white', lw=2)
+    ap_patches = aperture.plot(ax=ax, color='white', lw=2,
+                               label='Photometry aperture')
+    ann_patches = annulus.plot(ax=ax, color='red', lw=2,
+                               label='Background annulus')
+    ax.legend(handles=(ap_patches[0], ann_patches[0]), loc='upper left')
 
 
 Polygon Apertures
