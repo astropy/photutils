@@ -1188,9 +1188,11 @@ annuli (red) overlaid on a cutout containing the three sources:
     ax.set_xlim(0, 170)
     ax.set_ylim(130, 250)
 
-    ap_patches = aperture.plot(color='white', lw=2,
-                               label='Photometry aperture')
-    ann_patches = annulus_aperture.plot(color='red', lw=2,
+    ap_patches = aperture.plot(edgecolor='white', facecolor=(1, 1, 1, 0.25),
+                               fill=True, lw=2, label='Photometry aperture')
+    ann_patches = annulus_aperture.plot(edgecolor='red',
+                                        facecolor=(1, 0, 0, 0.25),
+                                        fill=True, lw=2,
                                         label='Background annulus')
     handles = (ap_patches[0], ann_patches[0])
     ax.legend(loc=(0.17, 0.05), facecolor='#458989', labelcolor='white',
