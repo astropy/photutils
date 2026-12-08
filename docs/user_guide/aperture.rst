@@ -299,17 +299,14 @@ sums always use the mask-based code path. The ``n_threads`` keyword of
 `~photutils.aperture.AperturePhotometry` therefore has no effect for
 a pill annulus.
 
-The following example simulates a source trailed over 14 pixels at an
-angle of 30 degrees and overplots a pill aperture with the same trail
-length and orientation. The ``length`` of the aperture is the trail
-length plus the ``width``. It also overplots a background pill annulus
-that shares the trail of the aperture. The annulus starts 3 pixels
-outside the aperture and is 5 pixels thick, so each of its inner and
-outer sizes is the matching aperture size plus twice the distance from
-the aperture:
+The following plot shows a simulated source trailed over 14 pixels at
+an angle of 30 degrees with a pill aperture of the same trail length and
+orientation. The ``length`` of the aperture is the trail length plus the
+``width``. The plot also shows a background pill annulus that shares
+the trail of the aperture. The annulus starts 3 pixels outside the
+aperture and is 5 pixels thick.
 
 .. plot::
-    :include-source: true
 
     import matplotlib.pyplot as plt
     import numpy as np
@@ -344,9 +341,11 @@ the aperture:
 
     fig, ax = plt.subplots()
     ax.imshow(data, origin='lower')
-    ap_patches = aperture.plot(ax=ax, color='white', lw=2,
+    ap_patches = aperture.plot(ax=ax, edgecolor='white',
+                               facecolor=(1, 1, 1, 0.2), fill=True, lw=2,
                                label='Photometry aperture')
-    ann_patches = annulus.plot(ax=ax, color='red', lw=2,
+    ann_patches = annulus.plot(ax=ax, edgecolor='red',
+                               facecolor=(1, 0, 0, 0.2), fill=True, lw=2,
                                label='Background annulus')
     ax.legend(handles=(ap_patches[0], ann_patches[0]), loc='upper left')
 

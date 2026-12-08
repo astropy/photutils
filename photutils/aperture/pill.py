@@ -1,6 +1,6 @@
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
 """
-Pill-shaped (stadium) apertures in both pixel and sky coordinates.
+Pill-shaped apertures in both pixel and sky coordinates.
 """
 
 import math
@@ -96,10 +96,10 @@ class PillAperture(_RotatableApertureMixin, PixelAperture):
     """
     A pill-shaped aperture defined in pixel coordinates.
 
-    A pill, also called a stadium, is a rectangle with a semicircular
-    cap on each end. It is the region within a fixed distance of a line
-    segment. The aperture has a single fixed size/shape, but it can
-    have multiple positions (see the ``positions`` input).
+    A pill is a rectangle with a semicircular cap on each end. It is
+    the region within a fixed distance of a line segment. The aperture
+    has a single fixed size/shape, but it can have multiple positions
+    (see the ``positions`` input).
 
     Parameters
     ----------
@@ -147,6 +147,51 @@ class PillAperture(_RotatableApertureMixin, PixelAperture):
     >>> pos3 = (50.0, 60.0)
     >>> aper = PillAperture([pos1, pos2, pos3], 8.0, 3.0)
     >>> aper = PillAperture((pos1, pos2, pos3), 8.0, 3.0, theta=theta)
+
+    The following plot shows the ``length``, ``width``, and
+    ``theta`` of a pill aperture:
+
+    .. plot::
+
+        import matplotlib.pyplot as plt
+        import numpy as np
+        from matplotlib.patches import Arc
+        from photutils.aperture import PillAperture
+
+        theta = 30.0  # degrees
+        aperture = PillAperture((10, 9), length=14, width=6,
+                                theta=np.deg2rad(theta))
+
+        # Unit vectors along and across the long axis
+        center = np.array((10, 9))
+        angle = np.deg2rad(theta)
+        along = np.array((np.cos(angle), np.sin(angle)))
+        across = np.array((-along[1], along[0]))
+
+        fig, ax = plt.subplots()
+        aperture.plot(ax=ax, edgecolor='C0', facecolor='0.92',
+                      fill=True, lw=2)
+        arrow = {'arrowstyle': '<->'}
+        ax.annotate('', xy=center - 7 * along, xytext=center + 7 * along,
+                    arrowprops=arrow)
+        ax.annotate('', xy=center - 3 * across, xytext=center + 3 * across,
+                    arrowprops=arrow)
+        text = {'rotation': theta, 'rotation_mode': 'anchor',
+                'ha': 'center', 'va': 'center'}
+        ax.text(*(center - 3.5 * along - 0.8 * across), 'length', **text)
+        ax.text(*(center + 1.6 * across + 1.2 * along), 'width', **text)
+
+        # Mark the rotation angle from the positive x-axis
+        ax.plot((10, 20), (9, 9), color='gray', ls='--')
+        axis_end = center + 10 * along
+        ax.plot((center[0], axis_end[0]), (center[1], axis_end[1]),
+                color='gray', ls='--')
+        ax.add_patch(Arc(center, 18, 18, theta2=theta, color='gray'))
+        ax.text(19.6, 11.3, 'theta')
+
+        ax.set_xlim(0, 23)
+        ax.set_ylim(2, 16)
+        ax.set_aspect('equal')
     """
 
     _params = ('positions', 'length', 'width', 'theta')
@@ -380,6 +425,55 @@ class PillAnnulus(_PillAnnulusMixin, _RotatableApertureMixin, PixelAperture):
     >>> aper = PillAnnulus([pos1, pos2, pos3], 8.0, 12.0, 2.0)
     >>> aper = PillAnnulus((pos1, pos2, pos3), 8.0, 12.0, 2.0,
     ...                    theta=theta)
+
+    The following plot shows the ``length_in``, ``width_in``,
+    ``length_out``, and ``theta`` of a pill annulus:
+
+    .. plot::
+
+        import matplotlib.pyplot as plt
+        import numpy as np
+        from matplotlib.patches import Arc
+        from photutils.aperture import PillAnnulus
+
+        theta = 30.0  # degrees
+        annulus = PillAnnulus((14, 12), length_in=16, length_out=22,
+                              width_in=8, theta=np.deg2rad(theta))
+
+        # Unit vectors along and across the long axis
+        center = np.array((14, 12))
+        angle = np.deg2rad(theta)
+        along = np.array((np.cos(angle), np.sin(angle)))
+        across = np.array((-along[1], along[0]))
+
+        fig, ax = plt.subplots()
+        annulus.plot(ax=ax, edgecolor='C0', facecolor='0.92',
+                     fill=True, lw=2)
+        arrow = {'arrowstyle': '<->'}
+        ax.annotate('', xy=center - 8 * along, xytext=center + 8 * along,
+                    arrowprops=arrow)
+        ax.annotate('', xy=center - 4 * across, xytext=center + 4 * across,
+                    arrowprops=arrow)
+        offset = center - 8.5 * across
+        ax.annotate('', xy=offset - 11 * along, xytext=offset + 11 * along,
+                    arrowprops=arrow)
+        text = {'rotation': theta, 'rotation_mode': 'anchor',
+                'ha': 'center', 'va': 'center'}
+        ax.text(*(center - 4.0 * along - 0.8 * across), 'length_in', **text)
+        ax.text(*(center + 2.3 * across + 2.6 * along), 'width_in', **text)
+        ax.text(*(offset - 0.8 * across), 'length_out', **text)
+
+        # Mark the rotation angle from the positive x-axis
+        ax.plot((14, 28), (12, 12), color='gray', ls='--')
+        axis_end = center + 14 * along
+        ax.plot((center[0], axis_end[0]), (center[1], axis_end[1]),
+                color='gray', ls='--')
+        ax.add_patch(Arc(center, 26, 26, theta2=theta, color='gray'))
+        ax.text(27.3, 15.3, 'theta')
+
+        ax.set_xlim(0, 31)
+        ax.set_ylim(-2, 26)
+        ax.set_aspect('equal')
     """
 
     _params = ('positions', 'length_in', 'length_out', 'width_in', 'theta')
@@ -559,10 +653,10 @@ class SkyPillAperture(_RotatableApertureMixin, SkyAperture):
     """
     A pill-shaped aperture defined in sky coordinates.
 
-    A pill, also called a stadium, is a rectangle with a semicircular
-    cap on each end. It is the region within a fixed distance of a line
-    segment. The aperture has a single fixed size/shape, but it can
-    have multiple positions (see the ``positions`` input).
+    A pill is a rectangle with a semicircular cap on each end. It is
+    the region within a fixed distance of a line segment. The aperture
+    has a single fixed size/shape, but it can have multiple positions
+    (see the ``positions`` input).
 
     Parameters
     ----------
@@ -609,6 +703,71 @@ class SkyPillAperture(_RotatableApertureMixin, SkyAperture):
     >>> from photutils.aperture import SkyPillAperture
     >>> positions = SkyCoord(ra=[10.0, 20.0], dec=[30.0, 40.0], unit='deg')
     >>> aper = SkyPillAperture(positions, 1.0*u.arcsec, 0.5*u.arcsec)
+
+    The following plot shows the ``length``, ``width``, and
+    ``theta`` of a sky pill aperture. The position angle ``theta`` is
+    measured from North toward East:
+
+    .. plot::
+
+        import astropy.units as u
+        import matplotlib.pyplot as plt
+        import numpy as np
+        from astropy.coordinates import SkyCoord
+        from astropy.wcs import WCS
+        from matplotlib.patches import Arc
+        from photutils.aperture import SkyPillAperture
+
+        # Create a simple WCS with North up, East to the left, and
+        # 0.1 arcsec pixels
+        wcs = WCS(naxis=2)
+        wcs.wcs.ctype = ['RA---TAN', 'DEC--TAN']
+        wcs.wcs.crval = [150.0, 2.0]
+        wcs.wcs.crpix = [23.5, 23.5]
+        wcs.wcs.cdelt = [-0.1 / 3600, 0.1 / 3600]
+
+        position = SkyCoord(150.0, 2.0, unit='deg')
+        theta = 30.0  # degrees
+        aperture = SkyPillAperture(position, length=2.8 * u.arcsec,
+                                   width=1.0 * u.arcsec, theta=theta * u.deg)
+
+        fig = plt.figure(figsize=(5, 5), layout='constrained')
+        ax = fig.add_subplot(projection=wcs, aspect='equal')
+        ax.set_xlim(-0.5, 45.5)
+        ax.set_ylim(-0.5, 45.5)
+        ax.set_xlabel('Right Ascension')
+        ax.set_ylabel('Declination')
+        ax.coords[0].set_ticks(number=3)
+        ax.coords.grid(color='gray', ls=':')
+        aperture.to_pixel(wcs).plot(ax=ax, edgecolor='C0', facecolor='0.92',
+                                    fill=True, lw=2)
+
+        # Unit vectors (in pixels) along and across the long axis, which
+        # points theta East of North
+        center = np.array((22.5, 22.5))
+        angle = np.deg2rad(theta)
+        along = np.array((-np.sin(angle), np.cos(angle)))
+        across = np.array((-along[1], along[0]))
+
+        arrow = {'arrowstyle': '<->'}
+        ax.annotate('', xy=center - 14 * along, xytext=center + 14 * along,
+                    arrowprops=arrow)
+        ax.annotate('', xy=center - 5 * across, xytext=center + 5 * across,
+                    arrowprops=arrow)
+        text = {'rotation': theta - 90, 'rotation_mode': 'anchor',
+                'ha': 'center', 'va': 'center'}
+        ax.text(*(center - 7 * along + 2 * across), 'length', **text)
+        ax.text(*(center - 2.6 * across - 4 * along), 'width', **text)
+
+        # Mark the position angle from North
+        ax.plot((22.5, 22.5), (22.5, 42), color='gray', ls='--')
+        axis_end = center + 19 * along
+        ax.plot((center[0], axis_end[0]), (center[1], axis_end[1]),
+                color='gray', ls='--')
+        ax.add_patch(Arc(center, 34, 34, theta1=90, theta2=90 + theta,
+                         color='gray'))
+        ax.text(22.5, 43, 'North', ha='center')
+        ax.text(18.5, 41, 'theta', ha='center')
     """
 
     _params = ('positions', 'length', 'width', 'theta')
@@ -740,6 +899,76 @@ class SkyPillAnnulus(_PillAnnulusMixin, _RotatableApertureMixin,
     >>> positions = SkyCoord(ra=[10.0, 20.0], dec=[30.0, 40.0], unit='deg')
     >>> aper = SkyPillAnnulus(positions, 0.8*u.arcsec, 1.2*u.arcsec,
     ...                       0.2*u.arcsec)
+
+    The following plot shows the ``length_in``, ``width_in``,
+    ``length_out``, and ``theta`` of a sky pill annulus. The position
+    angle ``theta`` is measured from North toward East:
+
+    .. plot::
+
+        import astropy.units as u
+        import matplotlib.pyplot as plt
+        import numpy as np
+        from astropy.coordinates import SkyCoord
+        from astropy.wcs import WCS
+        from matplotlib.patches import Arc
+        from photutils.aperture import SkyPillAnnulus
+
+        # Create a simple WCS with North up, East to the left, and
+        # 0.1 arcsec pixels
+        wcs = WCS(naxis=2)
+        wcs.wcs.ctype = ['RA---TAN', 'DEC--TAN']
+        wcs.wcs.crval = [150.0, 2.0]
+        wcs.wcs.crpix = [23.5, 23.5]
+        wcs.wcs.cdelt = [-0.1 / 3600, 0.1 / 3600]
+
+        position = SkyCoord(150.0, 2.0, unit='deg')
+        theta = 30.0  # degrees
+        annulus = SkyPillAnnulus(position, length_in=2.6 * u.arcsec,
+                                 length_out=3.4 * u.arcsec,
+                                 width_in=1.2 * u.arcsec, theta=theta * u.deg)
+
+        fig = plt.figure(figsize=(5, 5), layout='constrained')
+        ax = fig.add_subplot(projection=wcs, aspect='equal')
+        ax.set_xlim(-0.5, 45.5)
+        ax.set_ylim(-0.5, 45.5)
+        ax.set_xlabel('Right Ascension')
+        ax.set_ylabel('Declination')
+        ax.coords[0].set_ticks(number=3)
+        ax.coords.grid(color='gray', ls=':')
+        annulus.to_pixel(wcs).plot(ax=ax, edgecolor='C0', facecolor='0.92',
+                                   fill=True, lw=2)
+
+        # Unit vectors (in pixels) along and across the long axis, which
+        # points theta East of North
+        center = np.array((22.5, 22.5))
+        angle = np.deg2rad(theta)
+        along = np.array((-np.sin(angle), np.cos(angle)))
+        across = np.array((-along[1], along[0]))
+
+        arrow = {'arrowstyle': '<->'}
+        ax.annotate('', xy=center - 13 * along, xytext=center + 13 * along,
+                    arrowprops=arrow)
+        ax.annotate('', xy=center - 6 * across, xytext=center + 6 * across,
+                    arrowprops=arrow)
+        offset = center + 11.5 * across
+        ax.annotate('', xy=offset - 17 * along, xytext=offset + 17 * along,
+                    arrowprops=arrow)
+        text = {'rotation': theta - 90, 'rotation_mode': 'anchor',
+                'ha': 'center', 'va': 'center'}
+        ax.text(*(center - 6.5 * along + 2 * across), 'length_in', **text)
+        ax.text(*(center - 3 * across - 4.5 * along), 'width_in', **text)
+        ax.text(*(offset + 2 * across), 'length_out', **text)
+
+        # Mark the position angle from North
+        ax.plot((22.5, 22.5), (22.5, 43), color='gray', ls='--')
+        axis_end = center + 20.5 * along
+        ax.plot((center[0], axis_end[0]), (center[1], axis_end[1]),
+                color='gray', ls='--')
+        ax.add_patch(Arc(center, 37, 37, theta1=90, theta2=90 + theta,
+                         color='gray'))
+        ax.text(22.5, 44, 'North', ha='center')
+        ax.text(17.3, 42, 'theta', ha='center')
     """
 
     _params = ('positions', 'length_in', 'length_out', 'width_in', 'theta')

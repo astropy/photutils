@@ -12,9 +12,9 @@ New Features
 - ``photutils.aperture``
 
   - Added the ``PillAperture`` and ``SkyPillAperture`` classes, which
-    define a pill-shaped (stadium) aperture. A pill is the region
-    within a fixed distance of a line segment, so it matches the shape
-    of a trailed source. The apertures support the ``'exact'``,
+    define a pill-shaped aperture. A pill is the region within a fixed
+    distance of a line segment, so it matches the shape of a trailed
+    source. The apertures support the ``'exact'``,
     ``'center'``, and ``'subpixel'`` methods, batch photometry, and
     ASDF serialization. [#2596]
 

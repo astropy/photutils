@@ -2,8 +2,8 @@
 # cython: language_level=3, boundscheck=False, wraparound=False, cdivision=True
 # cython: freethreading_compatible=True
 """
-Tools to calculate the area of overlap between a pill (stadium) and a
-pixel grid.
+Tools to calculate the area of overlap between a pill and a pixel
+grid.
 
 A pill is the set of points within a given radius of a line segment.
 It is a rectangle capped by two half disks.
