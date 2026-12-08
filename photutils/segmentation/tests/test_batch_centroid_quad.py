@@ -149,7 +149,7 @@ def _reference_centroid_quad_results(cat):
     if np.any(nan_mask):
         cutout_centroid = cat._array('cutout_centroid')
         results[nan_mask, 0:2] = cutout_centroid[nan_mask]
-        iso_cov = cat.centroid_err_covariance
+        iso_cov = cat._array('centroid_err_covariance')
         results[nan_mask, 2] = iso_cov[nan_mask, 0, 0]
         results[nan_mask, 3] = iso_cov[nan_mask, 1, 1]
         results[nan_mask, 4] = iso_cov[nan_mask, 0, 1]

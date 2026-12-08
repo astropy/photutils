@@ -1303,8 +1303,8 @@ class SourceCatalog:
         applies the scalar collapse performed by `__getattribute__`
         (e.g., ``moments`` becomes a ``(4, 4)`` array and ``centroid`` a
         length-2 array). A single leading length-1 axis is then restored
-        (``ndarray`` values are reshaped, while other objects are
-        wrapped in a length-1 list).
+        (``ndarray`` values and NumPy scalars are returned as arrays,
+        while other objects are wrapped in a length-1 list).
 
         Reading the collapsed value rather than the raw stored value
         is important. A per-source array can be stored either with
@@ -1320,6 +1320,8 @@ class SourceCatalog:
             return value
         if isinstance(value, np.ndarray):
             return value[np.newaxis, ...]
+        if isinstance(value, np.generic):
+            return np.asarray(value)[np.newaxis]
         return [value]
 
     def _get_batch_arrays(self):

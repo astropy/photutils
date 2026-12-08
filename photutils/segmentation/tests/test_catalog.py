@@ -4245,6 +4245,31 @@ def test_centroid_win_err_peak_pixel_error():
     assert_allclose(errors[0], errors[1])
 
 
+def test_array_scalar_catalog():
+    """
+    Test that ``_array`` restores the source axis of the scalar float
+    values of a scalar catalog as an array, with and without a
+    detection catalog.
+    """
+    yy, xx = np.mgrid[0:25, 0:25]
+    data = Gaussian2D(100.0, 12.2, 12.6, 2.5, 1.5, 0.7)(xx, yy)
+    error = np.full(data.shape, 3.0)
+    segment_map = detect_sources(data, 1.0, n_pixels=5)
+    cat = SourceCatalog(data, segment_map, error=error)
+    cat_det = SourceCatalog(2.0 * data, segment_map, error=error,
+                            detection_catalog=cat)
+
+    for scalar in (cat[0], cat_det[0]):
+        for name in ('x_centroid_err', 'centroid_err_covariance_xy'):
+            value = scalar._array(name)
+            assert isinstance(value, np.ndarray)
+            assert value.shape == (1,)
+            assert value[0] == getattr(scalar, name)
+
+        # Objects that are not numbers are wrapped in a list
+        assert scalar._array('sky_centroid') == [None]
+
+
 def test_centroid_win_err_covariance():
     """
     Test the windowed pixel error covariance. It is symmetric for
