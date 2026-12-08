@@ -11,10 +11,12 @@ Two checks are run:
 
 * the covariance transport alone: pixel positions are drawn from a
   known pixel covariance, converted with the high-level WCS interface,
-  and their East and North scatter about the center is compared with
-  the errors that ``SourceCatalog`` transports to the sky with the
+  and their East and North scatter and East-North correlation about
+  the center are compared with the errors and correlation of the
+  covariance that ``SourceCatalog`` transports to the sky with the
   local WCS Jacobian, for several WCS types. The same transport serves
-  the isophotal, windowed, quadratic, and adaptive sky centroid errors.
+  the isophotal, windowed, quadratic, and adaptive sky centroid errors
+  and error covariances.
 
 * end to end: a Gaussian source is simulated many times with Gaussian
   noise and measured with ``SourceCatalog`` given an ``error`` array
@@ -209,7 +211,8 @@ def tangent_offsets(center, coords):
 
 def check_transport(*, n_draw=400_000, seed=0):
     """
-    Compare the transported sky errors with a Monte Carlo scatter.
+    Compare the transported sky errors and East-North correlation with
+    a Monte Carlo scatter.
 
     Parameters
     ----------
@@ -227,13 +230,17 @@ def check_transport(*, n_draw=400_000, seed=0):
 
     print('\n== Covariance transport (reported vs Monte Carlo, arcsec) ==')
     print(f'{"WCS":>14}{"East":>10}{"MC":>10}{"ratio":>8}'
-          f'{"North":>10}{"MC":>10}{"ratio":>8}')
+          f'{"North":>10}{"MC":>10}{"ratio":>8}'
+          f'{"rho":>8}{"MC":>8}{"diff":>8}')
     precision = 1.0 / np.sqrt(2.0 * n_draw)
     worst = 0.0
+    worst_rho = 0.0
     for name, wcs in make_wcs_cases(shape):
         cat = SourceCatalog(data, segm, wcs=wcs)
         cov = cat._sky_covariance(PIX_COV[np.newaxis], PIX_XY[np.newaxis])
-        err = np.sqrt(np.diag(cov.to_value(u.arcsec**2)[0]))
+        cov = cov.to_value(u.arcsec**2)[0]
+        err = np.sqrt(np.diag(cov))
+        rho = cov[0, 1] / (err[0] * err[1])
         draws = rng.multivariate_normal(PIX_XY, PIX_COV, size=n_draw)
         center = wcs.pixel_to_world(*PIX_XY)
         coords = wcs.pixel_to_world(draws[:, 0], draws[:, 1])
@@ -241,10 +248,17 @@ def check_transport(*, n_draw=400_000, seed=0):
         mc = np.array([east.std(ddof=1), north.std(ddof=1)])
         ratio = mc / err
         worst = max(worst, np.abs(ratio - 1.0).max())
+        mc_rho = np.corrcoef(east, north)[0, 1]
+        # The standard error of a sample correlation coefficient
+        rho_precision = (1.0 - rho**2) / np.sqrt(n_draw)
+        worst_rho = max(worst_rho, abs(mc_rho - rho) / rho_precision)
         print(f'{name:>14}{err[0]:10.5f}{mc[0]:10.5f}{ratio[0]:8.4f}'
-              f'{err[1]:10.5f}{mc[1]:10.5f}{ratio[1]:8.4f}')
+              f'{err[1]:10.5f}{mc[1]:10.5f}{ratio[1]:8.4f}'
+              f'{rho:8.4f}{mc_rho:8.4f}{mc_rho - rho:8.4f}')
     print(f'Monte Carlo precision of a standard deviation: {precision:.4f}. '
           f'Worst |ratio - 1|: {worst:.4f} ({worst / precision:.1f} sigma).')
+    print('Worst East-North correlation difference: '
+          f'{worst_rho:.1f} sigma.')
 
 
 def measure(cat):
