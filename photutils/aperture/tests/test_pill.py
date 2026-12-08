@@ -228,7 +228,7 @@ class TestPillAnnulusBatch:
     data = np.random.default_rng(0).normal(10.0, 1.0, (60, 60))
     positions = ((25.3, 24.6), (2.2, 30.1), (58.9, 58.2), (-20.0, 5.0))
     sizes = {'length_in': 8.0, 'length_out': 12.0,  # noqa: RUF012
-             'width_out': 7.0}
+             'width_in': 3.0}
 
     def test_batch_sums_supported(self):
         assert PillAnnulus._batch_sums_supported is False
@@ -267,8 +267,8 @@ class TestPillAnnulusBatch:
             pytest.skip('installed astropy keeps all values when sigma '
                         'clipping rejects every value')
 
-        aper = PillAnnulus((20, 20), 8, 12, 7, theta=0.5)
-        nobatch = NoBatchPillAnnulus((20, 20), 8, 12, 7, theta=0.5)
+        aper = PillAnnulus((20, 20), 8, 12, 3, theta=0.5)
+        nobatch = NoBatchPillAnnulus((20, 20), 8, 12, 3, theta=0.5)
         stats = ApertureStats(data, aper, sigma_clip=sigma_clip,
                               sum_method=sum_method)
         stats_nobatch = ApertureStats(data, nobatch, sigma_clip=sigma_clip,
@@ -336,7 +336,7 @@ class TestSkyPillAperture(BaseTestAperture):
 
 class TestSkyPillAnnulus(BaseTestAperture):
     aperture = SkyPillAnnulus(SKYCOORD, length_in=10.0 * UNIT,
-                              length_out=14.0 * UNIT, width_out=9.0 * UNIT,
+                              length_out=14.0 * UNIT, width_in=5.0 * UNIT,
                               theta=30 * u.deg)
     copy_param = 'length_out'
     copy_value = 15.0 * UNIT
@@ -347,75 +347,68 @@ class TestSkyPillAnnulus(BaseTestAperture):
         match = "'length_in' must be greater than zero"
         with pytest.raises(ValueError, match=match):
             SkyPillAnnulus(SKYCOORD, length_in=radius * UNIT,
-                           length_out=14.0 * UNIT, width_out=9.0 * UNIT)
+                           length_out=14.0 * UNIT, width_in=5.0 * UNIT)
         match = "'length_out' must be greater than zero"
         with pytest.raises(ValueError, match=match):
             SkyPillAnnulus(SKYCOORD, length_in=10.0 * UNIT,
-                           length_out=radius * UNIT, width_out=9.0 * UNIT)
-        match = "'width_out' must be greater than zero"
+                           length_out=radius * UNIT, width_in=5.0 * UNIT)
+        match = "'width_in' must be greater than zero"
         with pytest.raises(ValueError, match=match):
             SkyPillAnnulus(SKYCOORD, length_in=10.0 * UNIT,
-                           length_out=14.0 * UNIT, width_out=radius * UNIT)
+                           length_out=14.0 * UNIT, width_in=radius * UNIT)
 
     def test_length_ordering(self):
         match = "'length_out' must be greater than 'length_in'"
         with pytest.raises(ValueError, match=match):
             SkyPillAnnulus(SKYCOORD, length_in=14.0 * UNIT,
-                           length_out=14.0 * UNIT, width_out=9.0 * UNIT)
+                           length_out=14.0 * UNIT, width_in=5.0 * UNIT)
 
-    def test_width_out_greater_than_length_out(self):
-        match = "'length_out' must be greater than or equal to 'width_out'"
+    def test_width_in_greater_than_length_in(self):
+        match = "'length_in' must be greater than or equal to 'width_in'"
         with pytest.raises(ValueError, match=match):
             SkyPillAnnulus(SKYCOORD, length_in=4.0 * UNIT,
-                           length_out=6.0 * UNIT, width_out=7.0 * UNIT)
-
-    @pytest.mark.parametrize('width_out', [6.0, 5.0])
-    def test_nonpositive_inner_width(self, width_out):
-        match = 'the inner width must be positive'
-        with pytest.raises(ValueError, match=match):
-            SkyPillAnnulus(SKYCOORD, length_in=4.0 * UNIT,
-                           length_out=10.0 * UNIT,
-                           width_out=width_out * UNIT)
+                           length_out=6.0 * UNIT, width_in=5.0 * UNIT)
 
     def test_validation_on_mutation(self):
         aper = SkyPillAnnulus(SKYCOORD, length_in=10.0 * UNIT,
-                              length_out=14.0 * UNIT, width_out=9.0 * UNIT)
-        match = 'the inner width must be positive'
+                              length_out=14.0 * UNIT, width_in=5.0 * UNIT)
+        match = "'length_in' must be greater than or equal to 'width_in'"
         with pytest.raises(ValueError, match=match):
             aper.length_in = 4.0 * UNIT
         assert aper.length_in == 10.0 * UNIT
         with pytest.raises(ValueError, match=match):
-            aper.length_out = 20.0 * UNIT
-        assert aper.length_out == 14.0 * UNIT
+            aper.width_in = 11.0 * UNIT
+        assert aper.width_in == 5.0 * UNIT
+        match = "'length_out' must be greater than 'length_in'"
         with pytest.raises(ValueError, match=match):
-            aper.width_out = 4.0 * UNIT
-        assert aper.width_out == 9.0 * UNIT
+            aper.length_out = 10.0 * UNIT
+        assert aper.length_out == 14.0 * UNIT
         aper.length_out = 16.0 * UNIT
-        assert_allclose(aper.width_in.to_value(UNIT), 3.0)
+        assert_allclose(aper.width_out.to_value(UNIT), 11.0)
 
     def test_mixed_angular_units(self):
-        aper = SkyPillAnnulus(SKYCOORD, length_in=10.0 * u.arcsec,
-                              length_out=0.005 * u.deg,
-                              width_out=0.004 * u.deg)
-        assert_allclose(aper.width_in.to_value(u.arcsec), 14.4 - 8.0)
+        aper = SkyPillAnnulus(SKYCOORD, length_in=0.004 * u.deg,
+                              length_out=20.0 * u.arcsec,
+                              width_in=10.0 * u.arcsec)
+        assert_allclose(aper.width_out.to_value(u.arcsec), 10.0 + 5.6)
 
-        match = 'the inner width must be positive'
+        match = "'length_in' must be greater than or equal to 'width_in'"
         with pytest.raises(ValueError, match=match):
-            SkyPillAnnulus(SKYCOORD, length_in=1.0 * u.arcsec,
-                           length_out=0.005 * u.deg,
-                           width_out=0.004 * u.deg)
+            SkyPillAnnulus(SKYCOORD, length_in=0.002 * u.deg,
+                           length_out=20.0 * u.arcsec,
+                           width_in=10.0 * u.arcsec)
 
-    def test_width_in(self):
+    def test_width_out(self):
         aper = SkyPillAnnulus(SKYCOORD, length_in=24.0 * UNIT,
-                              length_out=30.0 * UNIT, width_out=16.0 * UNIT)
-        assert_allclose(aper.width_in.to_value(UNIT), 10.0)
+                              length_out=30.0 * UNIT, width_in=10.0 * UNIT)
+        assert_allclose(aper.width_out.to_value(UNIT), 16.0)
         with pytest.raises(AttributeError):
-            aper.width_in = 5.0 * UNIT
+            aper.width_out = 5.0 * UNIT
 
 
 class TestPillAnnulus(BaseTestRotatedPixelAperture):
     aperture = PillAnnulus(POSITIONS, length_in=10.0, length_out=14.0,
-                           width_out=9.0, theta=np.pi / 2.0)
+                           width_in=5.0, theta=np.pi / 2.0)
     copy_param = 'length_out'
     copy_value = 15.0
 
@@ -425,65 +418,59 @@ class TestPillAnnulus(BaseTestRotatedPixelAperture):
         match = "'length_in' must be a positive scalar"
         with pytest.raises(ValueError, match=match):
             PillAnnulus(POSITIONS, length_in=radius, length_out=14.0,
-                        width_out=9.0)
+                        width_in=5.0)
         match = "'length_out' must be a positive scalar"
         with pytest.raises(ValueError, match=match):
             PillAnnulus(POSITIONS, length_in=10.0, length_out=radius,
-                        width_out=9.0)
-        match = "'width_out' must be a positive scalar"
+                        width_in=5.0)
+        match = "'width_in' must be a positive scalar"
         with pytest.raises(ValueError, match=match):
             PillAnnulus(POSITIONS, length_in=10.0, length_out=14.0,
-                        width_out=radius)
+                        width_in=radius)
 
     def test_length_ordering(self):
         match = "'length_out' must be greater than 'length_in'"
         with pytest.raises(ValueError, match=match):
             PillAnnulus(POSITIONS, length_in=14.0, length_out=14.0,
-                        width_out=9.0)
+                        width_in=5.0)
 
-    def test_width_out_greater_than_length_out(self):
-        match = "'length_out' must be greater than or equal to 'width_out'"
+    def test_width_in_greater_than_length_in(self):
+        match = "'length_in' must be greater than or equal to 'width_in'"
         with pytest.raises(ValueError, match=match):
             PillAnnulus(POSITIONS, length_in=4.0, length_out=6.0,
-                        width_out=7.0)
-
-    @pytest.mark.parametrize('width_out', [6.0, 5.0])
-    def test_nonpositive_inner_width(self, width_out):
-        match = 'the inner width must be positive'
-        with pytest.raises(ValueError, match=match):
-            PillAnnulus(POSITIONS, length_in=4.0, length_out=10.0,
-                        width_out=width_out)
+                        width_in=5.0)
 
     def test_validation_on_mutation(self):
         aper = PillAnnulus(POSITIONS, length_in=10.0, length_out=14.0,
-                           width_out=9.0)
-        match = 'the inner width must be positive'
+                           width_in=5.0)
+        match = "'length_in' must be greater than or equal to 'width_in'"
         with pytest.raises(ValueError, match=match):
             aper.length_in = 4.0
         assert aper.length_in == 10.0
         with pytest.raises(ValueError, match=match):
-            aper.length_out = 20.0
-        assert aper.length_out == 14.0
+            aper.width_in = 11.0
+        assert aper.width_in == 5.0
+        match = "'length_out' must be greater than 'length_in'"
         with pytest.raises(ValueError, match=match):
-            aper.width_out = 4.0
-        assert aper.width_out == 9.0
+            aper.length_out = 10.0
+        assert aper.length_out == 14.0
         area = aper.area
         bbox = aper.bbox
         aper.length_out = 16.0
-        assert_allclose(aper.width_in, 3.0)
+        assert_allclose(aper.width_out, 11.0)
         assert aper.area != area
         assert aper.bbox != bbox
 
-    def test_width_in(self):
+    def test_width_out(self):
         aper = PillAnnulus((10, 20), length_in=24.0, length_out=30.0,
-                           width_out=16.0)
-        assert_allclose(aper.width_in, 10.0)
+                           width_in=10.0)
+        assert_allclose(aper.width_out, 16.0)
         with pytest.raises(AttributeError):
-            aper.width_in = 5.0
+            aper.width_out = 5.0
 
     def test_area(self):
         aper = PillAnnulus((10, 20), length_in=24.0, length_out=30.0,
-                           width_out=16.0)
+                           width_in=10.0)
         assert_allclose(aper.area, 84.0 + 39.0 * np.pi)
 
     @pytest.mark.parametrize('theta', [0.0, 0.6, 2.1, -1.0])
@@ -491,7 +478,7 @@ class TestPillAnnulus(BaseTestRotatedPixelAperture):
         xypos = (30.3, 29.6)
         shape = (60, 60)
         annulus = PillAnnulus(xypos, length_in=24.0, length_out=30.0,
-                              width_out=16.0, theta=theta)
+                              width_in=10.0, theta=theta)
         outer = PillAperture(xypos, length=30.0, width=16.0, theta=theta)
         inner = PillAperture(xypos, length=24.0, width=10.0, theta=theta)
         assert annulus.bbox == outer.bbox
@@ -502,22 +489,22 @@ class TestPillAnnulus(BaseTestRotatedPixelAperture):
 
     def test_circle_limit(self):
         pill = PillAnnulus((10.3, 20.6), length_in=6.0, length_out=10.0,
-                           width_out=10.0, theta=0.4)
+                           width_in=6.0, theta=0.4)
         circ = CircularAnnulus((10.3, 20.6), r_in=3.0, r_out=5.0)
         assert pill.bbox == circ.bbox
         assert_allclose(pill.to_mask().data, circ.to_mask().data,
                         atol=1e-12)
 
     @pytest.mark.parametrize(
-        ('length_in', 'length_out', 'width_out'),
-        [(24.0, 30.0, 16.0), (12.0, 12.2, 5.0), (7.01, 12.0, 5.0)])
+        ('length_in', 'length_out', 'width_in'),
+        [(24.0, 30.0, 10.0), (12.0, 12.2, 4.8), (7.01, 12.0, 0.01)])
     @pytest.mark.parametrize('theta', [0.0, 0.6, 2.1, -1.0])
     def test_exact_mask_sum(self, theta, length_in, length_out,
-                            width_out):
+                            width_in):
         # The second case is a ring far thinner than a pixel and the
         # third has an inner width far below one pixel.
         aper = PillAnnulus((35.3, 34.6), length_in=length_in,
-                           length_out=length_out, width_out=width_out,
+                           length_out=length_out, width_in=width_in,
                            theta=theta)
         data = aper.to_mask().data
         assert_allclose(data.sum(), aper.area, rtol=1e-9)
@@ -525,16 +512,16 @@ class TestPillAnnulus(BaseTestRotatedPixelAperture):
         assert data.max() <= 1.0 + 1e-14
 
     @pytest.mark.parametrize(
-        ('length_in', 'length_out', 'width_out', 'theta'),
-        [(4.0, 6.0, 6.0, 45 * u.deg),
-         (np.hypot(2, 2) + 1, np.hypot(2, 2) + 3, 3.0, np.arctan2(2, 2)),
-         (np.hypot(6, 6) + 2, np.hypot(6, 6) + 6, 6.0, np.arctan2(6, 6))])
+        ('length_in', 'length_out', 'width_in', 'theta'),
+        [(4.0, 6.0, 4.0, 45 * u.deg),
+         (np.hypot(2, 2) + 1, np.hypot(2, 2) + 3, 1.0, np.arctan2(2, 2)),
+         (np.hypot(6, 6) + 2, np.hypot(6, 6) + 6, 2.0, np.arctan2(6, 6))])
     def test_exact_junction_on_corners(self, length_in, length_out,
-                                       width_out, theta):
+                                       width_in, theta):
         # Pixel corners lie on the junction lines of both pills.
         data = np.ones((41, 41))
         aper = PillAnnulus((20, 20), length_in=length_in,
-                           length_out=length_out, width_out=width_out,
+                           length_out=length_out, width_in=width_in,
                            theta=theta)
         mask = aper.to_mask()
         assert mask.data.min() >= 0.0
@@ -549,7 +536,7 @@ class TestPillAnnulus(BaseTestRotatedPixelAperture):
                              [('center', 0.05), ('subpixel', 0.01)])
     def test_approximate_methods(self, method, rtol):
         aper = PillAnnulus((35.3, 34.6), length_in=24.0, length_out=30.0,
-                           width_out=16.0, theta=0.6)
+                           width_in=10.0, theta=0.6)
         mask = aper.to_mask(method=method, subpixels=5)
         assert_allclose(mask.data.sum(), aper.area, rtol=rtol)
 
@@ -562,7 +549,7 @@ class TestPillAnnulus(BaseTestRotatedPixelAperture):
         origin = np.array((1.5, -2.0))
         theta = 0.6
         aper = PillAnnulus(position, length_in=24.0, length_out=30.0,
-                           width_out=16.0, theta=theta)
+                           width_in=10.0, theta=theta)
         path = aper._to_patch(origin=origin).get_path()
         center = position - origin
         across = np.array((-np.sin(theta), np.cos(theta)))

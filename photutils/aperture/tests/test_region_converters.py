@@ -586,7 +586,7 @@ class TestApertureToRegion:
         Test that a pill annulus has no regions equivalent.
         """
         aperture = PillAnnulus((10, 20), length_in=6.0, length_out=8.0,
-                               width_out=5.0)
+                               width_in=3.0)
         match = 'Cannot convert input aperture to a Region object'
         with pytest.raises(TypeError, match=match):
             aperture_to_region(aperture)

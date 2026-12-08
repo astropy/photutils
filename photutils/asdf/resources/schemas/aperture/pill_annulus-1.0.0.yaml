@@ -6,15 +6,14 @@ title: Pill annulus aperture
 description: |
   ASDF schema for serializing a pill annulus aperture with one or more
   positions, in pixel or sky coordinates. The annulus has a constant
-  thickness. The inner width is derived from the three stored sizes and
-  is not serialized. The sizes must satisfy ``length_in < length_out``,
-  ``width_out <= length_out``, and
-  ``length_out - length_in < width_out``.
+  thickness. The outer width is derived from the three stored sizes and
+  is not serialized. The sizes must satisfy ``length_in < length_out``
+  and ``width_in <= length_in``.
 
 examples:
   - - |
       A PillAnnulus with a single position, an inner length of 5
-      pixels, an outer length of 7 pixels, an outer width of 4 pixels,
+      pixels, an outer length of 7 pixels, an inner width of 2 pixels,
       and a rotation angle of 80 degrees.
     - |
       !<tag:astropy.org:photutils/aperture/pill_annulus-1.0.0>
@@ -25,10 +24,10 @@ examples:
           datatype: float64
           unit: !unit/unit-1.0.0 deg
           value: 80.0
-        width_out: 4.0
+        width_in: 2.0
   - - |
       A SkyPillAnnulus with a single position, an inner length of 1
-      arcsec, an outer length of 1.4 arcsec, an outer width of 0.8
+      arcsec, an outer length of 1.4 arcsec, an inner width of 0.4
       arcsec, and a position angle of 0 degrees.
     - |
       !<tag:astropy.org:photutils/aperture/pill_annulus-1.0.0>
@@ -59,10 +58,10 @@ examples:
           datatype: float64
           unit: !unit/unit-1.0.0 deg
           value: 0.0
-        width_out: !unit/quantity-1.3.0
+        width_in: !unit/quantity-1.3.0
           datatype: float64
           unit: !unit/unit-1.0.0 arcsec
-          value: 0.8
+          value: 0.4
 
 type: object
 properties:
@@ -97,7 +96,8 @@ properties:
       SkyPillAnnulus: the full length of the inner pill in angular
       units, measured tip to tip along the long axis. For ``theta=0``
       the long axis is along the North-South axis.
-      The inner length must be less than the outer length.
+      The inner length must be less than the outer length and greater
+      than or equal to the inner width.
     anyOf:
       - type: number
       - tag: 'tag:stsci.edu:asdf/unit/quantity-1.*'
@@ -108,22 +108,18 @@ properties:
       measured tip to tip along the long axis.
       SkyPillAnnulus: the full length of the outer pill in angular
       units, measured tip to tip along the long axis.
-      The outer length must be greater than or equal to the outer
-      width.
     anyOf:
       - type: number
       - tag: 'tag:stsci.edu:asdf/unit/quantity-1.*'
-  width_out:
-    title: Outer width.
+  width_in:
+    title: Inner width.
     description: |
-      PillAnnulus: the full width of the outer pill in pixels, measured
-      across the long axis. This is the diameter of the outer
+      PillAnnulus: the full width of the inner pill in pixels, measured
+      across the long axis. This is the diameter of the inner
       semicircular ends.
-      SkyPillAnnulus: the full width of the outer pill in angular
+      SkyPillAnnulus: the full width of the inner pill in angular
       units, measured across the long axis. This is the diameter of the
-      outer semicircular ends.
-      The difference between the outer and inner lengths must be less
-      than the outer width.
+      inner semicircular ends.
     anyOf:
       - type: number
       - tag: 'tag:stsci.edu:asdf/unit/quantity-1.*'
@@ -140,7 +136,7 @@ properties:
       - type: number
       - tag: 'tag:stsci.edu:asdf/unit/quantity-1.*'
       - tag: 'tag:astropy.org:astropy/coordinates/angle-1.*'
-required: [positions, length_in, length_out, width_out]
+required: [positions, length_in, length_out, width_in]
 additionalProperties: false
 # PillAnnulus and SkyPillAnnulus share a tag, so this requires a file to
 # use pixel values or angular quantities consistently. ``theta`` is
@@ -157,7 +153,7 @@ oneOf:
         type: number
       length_out:
         type: number
-      width_out:
+      width_in:
         type: number
   - title: Sky coordinates
     properties:
@@ -167,7 +163,7 @@ oneOf:
         tag: 'tag:stsci.edu:asdf/unit/quantity-1.*'
       length_out:
         tag: 'tag:stsci.edu:asdf/unit/quantity-1.*'
-      width_out:
+      width_in:
         tag: 'tag:stsci.edu:asdf/unit/quantity-1.*'
       theta:
         anyOf:

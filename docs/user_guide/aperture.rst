@@ -258,25 +258,26 @@ The `~photutils.aperture.PillAnnulus` and
 two pills that share one trail segment. The ring therefore has a
 constant thickness of ``(length_out - length_in) / 2`` all the way
 around the trail. The annulus is defined by ``length_in``,
-``length_out``, and ``width_out``, and the inner width, ``width_in``,
-is a read-only property equal to ``width_out - (length_out -
-length_in)``. This makes it a natural background annulus for a pill
-aperture. The ``length_in`` must be less than ``length_out``, the
-``width_out`` must be less than or equal to ``length_out``, and
-``length_out - length_in`` must be less than ``width_out``::
+``length_out``, and ``width_in``. The inner pill, with ``length_in``
+and ``width_in``, is defined like a pill aperture, and ``length_out``
+sets the thickness. The outer width, ``width_out``, is a read-only
+property equal to ``width_in + (length_out - length_in)``. The
+``length_in`` must be less than ``length_out`` and greater than or
+equal to ``width_in``::
 
     >>> from photutils.aperture import PillAnnulus
     >>> annulus = PillAnnulus((31.4, 32.9), length_in=26.0,
-    ...                       length_out=34.0, width_out=20.0,
+    ...                       length_out=34.0, width_in=12.0,
     ...                       theta=0.5)
-    >>> print(annulus.width_in)
-    12.0
+    >>> print(annulus.width_out)
+    20.0
 
-An annulus shares the trail of a pill aperture when its ``length_out -
-width_out`` equals the ``length - width`` of the aperture. The following
-example estimates the local background as the median in such an
-annulus, scales it by the aperture area, and subtracts it from the
-aperture sum::
+This makes it a natural background annulus for a pill aperture. To
+start the annulus a distance ``gap`` outside a pill aperture with the
+same trail, set ``length_in`` to ``length + 2 * gap`` and ``width_in``
+to ``width + 2 * gap``. The following example estimates the local
+background as the median in such an annulus, scales it by the aperture
+area, and subtracts it from the aperture sum::
 
     >>> import numpy as np
     >>> from photutils.aperture import AperturePhotometry, ApertureStats
@@ -285,7 +286,7 @@ aperture sum::
     >>> aperture = PillAperture((30, 30), length=16.0, width=4.0,
     ...                         theta=0.5)
     >>> annulus = PillAnnulus((30, 30), length_in=20.0, length_out=28.0,
-    ...                       width_out=16.0, theta=0.5)
+    ...                       width_in=8.0, theta=0.5)
     >>> bkg_median = ApertureStats(data, annulus).median
     >>> phot = AperturePhotometry(data, aperture)
     >>> flux = phot.flux - bkg_median * aperture.area
@@ -338,7 +339,7 @@ the aperture:
     thickness = 5.0
     annulus = PillAnnulus((x0, y0), length_in=length + 2 * gap,
                           length_out=length + 2 * (gap + thickness),
-                          width_out=width + 2 * (gap + thickness),
+                          width_in=width + 2 * gap,
                           theta=theta)
 
     fig, ax = plt.subplots()

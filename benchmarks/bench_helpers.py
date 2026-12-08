@@ -249,7 +249,7 @@ def make_apertures(positions):
          PillAperture(positions, length=14.0, width=10.0, theta=theta)),
         ('PillAnnulus',
          PillAnnulus(positions, length_in=14.0, length_out=20.0,
-                     width_out=16.0, theta=theta)),
+                     width_in=10.0, theta=theta)),
         ('PolygonAperture',
          PolygonAperture.from_regular_polygon(positions, n_vertices=6,
                                               radius=8.0)),

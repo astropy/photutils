@@ -443,10 +443,10 @@ which makes a background annulus for a pill aperture::
 
     >>> from photutils.aperture import PillAnnulus
     >>> annulus = PillAnnulus((31.4, 32.9), length_in=20.0,
-    ...                       length_out=28.0, width_out=16.0,
+    ...                       length_out=28.0, width_in=8.0,
     ...                       theta=np.deg2rad(30.0))
-    >>> print(annulus.width_in)
-    8.0
+    >>> print(annulus.width_out)
+    16.0
 
 See :ref:`pill-apertures` for more details.
 

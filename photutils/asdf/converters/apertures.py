@@ -144,7 +144,7 @@ class PillAnnulusConverter(_ApertureConverter):
     types = ('photutils.aperture.PillAnnulus',
              'photutils.aperture.SkyPillAnnulus',
              )
-    aperture_params = ('length_in', 'length_out', 'width_out')
+    aperture_params = ('length_in', 'length_out', 'width_in')
     optional_aperture_params = ('theta',)
 
 

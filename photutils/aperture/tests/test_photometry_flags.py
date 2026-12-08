@@ -30,7 +30,7 @@ APERTURE_FACTORIES = [
                                          theta=0.3),
                  id='pill'),
     pytest.param(lambda xy: PillAnnulus(xy, length_in=3.0, length_out=5.0,
-                                        width_out=4.0, theta=0.3),
+                                        width_in=2.0, theta=0.3),
                  id='pill_annulus'),
 ]
 

@@ -290,44 +290,22 @@ class PillAperture(_RotatableApertureMixin, PixelAperture):
 
 class _PillAnnulusMixin:
     """
-    Mixin that provides the derived inner width and the cross-parameter
-    validation of a constant-thickness pill annulus.
+    Mixin that provides the derived outer width of a constant-thickness
+    pill annulus.
 
-    The annulus is the region between an outer pill and an inner pill
+    The annulus is the region between an inner pill and an outer pill
     that share the same straight section and are offset by a constant
-    thickness. The inner width is ``width_out - (length_out -
+    thickness. The outer width is ``width_in + (length_out -
     length_in)``.
     """
 
     @property
-    def width_in(self):
+    def width_out(self):
         """
-        The full width of the inner pill, which is the diameter of its
+        The full width of the outer pill, which is the diameter of its
         semicircular ends.
         """
-        return self.width_out - (self.length_out - self.length_in)
-
-    def _validate_assignment(self, name, value):
-        """
-        Validate that the inner width stays positive.
-
-        The check is skipped until ``length_in``, ``length_out``, and
-        ``width_out`` are all set.
-        """
-        sizes = ('length_in', 'length_out', 'width_out')
-        if name not in sizes:
-            return
-
-        values = {key: self.__dict__.get(key) for key in sizes}
-        values[name] = value
-        if any(val is None for val in values.values()):
-            return
-
-        thickness = values['length_out'] - values['length_in']
-        if not thickness < values['width_out']:
-            msg = ("'length_out' - 'length_in' must be less than "
-                   "'width_out' (the inner width must be positive)")
-            raise ValueError(msg)
+        return self.width_in + (self.length_out - self.length_in)
 
 
 @_enable_batch_photometry
@@ -335,10 +313,10 @@ class PillAnnulus(_PillAnnulusMixin, _RotatableApertureMixin, PixelAperture):
     """
     A pill-shaped annulus aperture defined in pixel coordinates.
 
-    The annulus is the region between an outer pill and a smaller inner
+    The annulus is the region between an inner pill and a larger outer
     pill. Both pills share the same center, orientation, and straight
     section, so the annulus has a constant thickness of ``(length_out -
-    length_in) / 2``. The inner width is derived as ``width_out -
+    length_in) / 2``. The outer width is derived as ``width_in +
     (length_out - length_in)``. The aperture has a single fixed
     size/shape, but it can have multiple positions (see the
     ``positions`` input).
@@ -354,17 +332,17 @@ class PillAnnulus(_PillAnnulusMixin, _RotatableApertureMixin, PixelAperture):
 
     length_in : float
         The full length of the inner pill in pixels, measured from tip
-        to tip. For ``theta=0`` the long axis is along the x-axis.
+        to tip. For ``theta=0`` the long axis is along the x-axis. It
+        must be greater than or equal to ``width_in``.
 
     length_out : float
         The full length of the outer pill in pixels, measured from tip
-        to tip. It must be greater than ``length_in`` and greater than
-        or equal to ``width_out``.
+        to tip. It must be greater than ``length_in``.
 
-    width_out : float
-        The full width of the outer pill in pixels. The difference
-        ``length_out - length_in`` must be less than ``width_out`` so
-        that the inner width is positive.
+    width_in : float
+        The full width of the inner pill in pixels, which is also the
+        diameter of its semicircular ends. For ``theta=0`` the width is
+        along the y-axis.
 
     theta : float or `~astropy.units.Quantity`, optional
         The rotation angle of the long axis as an angular quantity
@@ -375,10 +353,9 @@ class PillAnnulus(_PillAnnulusMixin, _RotatableApertureMixin, PixelAperture):
     Raises
     ------
     ValueError : `ValueError`
-        If any of ``length_in``, ``length_out``, or ``width_out`` is
-        not positive, if ``length_in`` is not less than ``length_out``,
-        if ``length_out`` is less than ``width_out``, or if
-        ``length_out - length_in`` is not less than ``width_out``.
+        If any of ``length_in``, ``length_out``, or ``width_in`` is not
+        positive, if ``length_in`` is not less than ``length_out``, or
+        if ``length_in`` is less than ``width_in``.
 
     Notes
     -----
@@ -388,46 +365,43 @@ class PillAnnulus(_PillAnnulusMixin, _RotatableApertureMixin, PixelAperture):
     `~photutils.aperture.AperturePhotometry` therefore has no effect
     for this aperture.
 
-    Each size is validated when it is assigned, so to change several
-    sizes at once it is simplest to create a new aperture.
-
     Examples
     --------
     >>> from astropy.coordinates import Angle
     >>> from photutils.aperture import PillAnnulus
 
     >>> theta = Angle(80, 'deg')
-    >>> aper = PillAnnulus([10.0, 20.0], 8.0, 12.0, 6.0)
-    >>> aper = PillAnnulus((10.0, 20.0), 8.0, 12.0, 6.0, theta=theta)
+    >>> aper = PillAnnulus([10.0, 20.0], 8.0, 12.0, 2.0)
+    >>> aper = PillAnnulus((10.0, 20.0), 8.0, 12.0, 2.0, theta=theta)
 
     >>> pos1 = (10.0, 20.0)  # (x, y)
     >>> pos2 = (30.0, 40.0)
     >>> pos3 = (50.0, 60.0)
-    >>> aper = PillAnnulus([pos1, pos2, pos3], 8.0, 12.0, 6.0)
-    >>> aper = PillAnnulus((pos1, pos2, pos3), 8.0, 12.0, 6.0,
+    >>> aper = PillAnnulus([pos1, pos2, pos3], 8.0, 12.0, 2.0)
+    >>> aper = PillAnnulus((pos1, pos2, pos3), 8.0, 12.0, 2.0,
     ...                    theta=theta)
     """
 
-    _params = ('positions', 'length_in', 'length_out', 'width_out', 'theta')
+    _params = ('positions', 'length_in', 'length_out', 'width_in', 'theta')
     _ordered_pairs = (('length_in', 'length_out'),)
-    _ordered_pairs_inclusive = (('width_out', 'length_out'),)
+    _ordered_pairs_inclusive = (('width_in', 'length_in'),)
     _batch_sums_supported = False
     positions = PixelPositions('The center pixel position(s).')
     length_in = PositiveScalar('The inner full length in pixels, tip to '
                                'tip.')
     length_out = PositiveScalar('The outer full length in pixels, tip to '
                                 'tip.')
-    width_out = PositiveScalar('The outer full width in pixels.')
+    width_in = PositiveScalar('The inner full width in pixels.')
     theta = ScalarAngleOrValue('The counterclockwise rotation angle as an '
                                'angular Quantity or a value in radians from '
                                'the positive x-axis.')
 
-    def __init__(self, positions, length_in, length_out, width_out, *,
+    def __init__(self, positions, length_in, length_out, width_in, *,
                  theta=0.0):
         self.positions = positions
         self.length_in = length_in
         self.length_out = length_out
-        self.width_out = width_out
+        self.width_in = width_in
         self.theta = theta
 
     @cached_property
@@ -551,12 +525,12 @@ class PillAnnulus(_PillAnnulusMixin, _RotatableApertureMixin, PixelAperture):
         WCS that has spatially-varying distortions, this may produce
         inaccurate results for positions far from the first position.
 
-        Only the outer pill is converted. The inner width keeps its
-        ratio to the outer width, and the inner length follows from the
-        constant thickness. The inverse conversion then recovers the
-        inner shape.
+        The inner pill is converted like a pill aperture. The
+        thickness is scaled by the ratio of the converted inner width
+        to the inner width, which is the scale across the long axis.
+        The inverse conversion then recovers the outer length.
 
-        The converted outer length is raised to the converted outer
+        The converted inner length is raised to the converted inner
         width when the WCS would make it smaller. This can happen when
         the length is equal or close to the width and the WCS has
         unequal pixel scales or shear. The round trip between pixel and
@@ -568,16 +542,16 @@ class PillAnnulus(_PillAnnulusMixin, _RotatableApertureMixin, PixelAperture):
         first_pos = np.atleast_2d(self.positions)[0]
         pixcoord = (float(first_pos[0]), float(first_pos[1]))
         sky_length, sky_width, sky_angle = pixel_shape_to_sky_svd(
-            wcs, pixcoord, self.length_out, self.width_out,
+            wcs, pixcoord, self.length_in, self.width_in,
             self._theta_rad)
 
-        length_out = max(sky_length, sky_width)
-        width_in = sky_width * (self.width_in / self.width_out)
-        length_in = length_out - (sky_width - width_in)
+        length_in = max(sky_length, sky_width)
+        scale = sky_width / self.width_in
+        length_out = length_in + (self.length_out - self.length_in) * scale
         return SkyPillAnnulus(positions=positions,
                               length_in=Angle(length_in, 'arcsec'),
                               length_out=Angle(length_out, 'arcsec'),
-                              width_out=Angle(sky_width, 'arcsec'),
+                              width_in=Angle(sky_width, 'arcsec'),
                               theta=sky_angle)
 
 
@@ -707,10 +681,10 @@ class SkyPillAnnulus(_PillAnnulusMixin, _RotatableApertureMixin,
     """
     A pill-shaped annulus aperture defined in sky coordinates.
 
-    The annulus is the region between an outer pill and a smaller inner
+    The annulus is the region between an inner pill and a larger outer
     pill. Both pills share the same center, orientation, and straight
     section, so the annulus has a constant thickness of ``(length_out -
-    length_in) / 2``. The inner width is derived as ``width_out -
+    length_in) / 2``. The outer width is derived as ``width_in +
     (length_out - length_in)``. The aperture has a single fixed
     size/shape, but it can have multiple positions (see the
     ``positions`` input).
@@ -724,18 +698,17 @@ class SkyPillAnnulus(_PillAnnulusMixin, _RotatableApertureMixin,
     length_in : scalar `~astropy.units.Quantity`
         The full length of the inner pill in angular units, measured
         from tip to tip. For ``theta=0`` the long axis is along the
-        North-South axis.
+        North-South axis. It must be greater than or equal to
+        ``width_in``.
 
     length_out : scalar `~astropy.units.Quantity`
         The full length of the outer pill in angular units, measured
-        from tip to tip. It must be greater than ``length_in`` and
-        greater than or equal to ``width_out``.
+        from tip to tip. It must be greater than ``length_in``.
 
-    width_out : scalar `~astropy.units.Quantity`
-        The full width of the outer pill in angular units. The
-        difference ``length_out - length_in`` must be less than
-        ``width_out`` so that the inner width is positive. For
-        ``theta=0`` the width is along the East-West axis.
+    width_in : scalar `~astropy.units.Quantity`
+        The full width of the inner pill in angular units, which is
+        also the diameter of its semicircular ends. For ``theta=0`` the
+        width is along the East-West axis.
 
     theta : scalar `~astropy.units.Quantity`, optional
         The position angle (in angular units) of the pill "long axis",
@@ -751,19 +724,13 @@ class SkyPillAnnulus(_PillAnnulusMixin, _RotatableApertureMixin,
     Raises
     ------
     TypeError : `TypeError`
-        If any of ``length_in``, ``length_out``, or ``width_out`` is
+        If any of ``length_in``, ``length_out``, or ``width_in`` is
         not a `~astropy.units.Quantity`.
 
     ValueError : `ValueError`
-        If any of ``length_in``, ``length_out``, or ``width_out`` is
-        not positive, if ``length_in`` is not less than ``length_out``,
-        if ``length_out`` is less than ``width_out``, or if
-        ``length_out - length_in`` is not less than ``width_out``.
-
-    Notes
-    -----
-    Each size is validated when it is assigned, so to change several
-    sizes at once it is simplest to create a new aperture.
+        If any of ``length_in``, ``length_out``, or ``width_in`` is not
+        positive, if ``length_in`` is not less than ``length_out``, or
+        if ``length_in`` is less than ``width_in``.
 
     Examples
     --------
@@ -772,28 +739,28 @@ class SkyPillAnnulus(_PillAnnulusMixin, _RotatableApertureMixin,
     >>> from photutils.aperture import SkyPillAnnulus
     >>> positions = SkyCoord(ra=[10.0, 20.0], dec=[30.0, 40.0], unit='deg')
     >>> aper = SkyPillAnnulus(positions, 0.8*u.arcsec, 1.2*u.arcsec,
-    ...                       0.6*u.arcsec)
+    ...                       0.2*u.arcsec)
     """
 
-    _params = ('positions', 'length_in', 'length_out', 'width_out', 'theta')
+    _params = ('positions', 'length_in', 'length_out', 'width_in', 'theta')
     _ordered_pairs = (('length_in', 'length_out'),)
-    _ordered_pairs_inclusive = (('width_out', 'length_out'),)
+    _ordered_pairs_inclusive = (('width_in', 'length_in'),)
     positions = SkyCoordPositions('The center position(s) in sky coordinates.')
     length_in = PositiveScalarAngle('The inner full length in angular '
                                     'units, tip to tip.')
     length_out = PositiveScalarAngle('The outer full length in angular '
                                      'units, tip to tip.')
-    width_out = PositiveScalarAngle('The outer full width in angular '
-                                    'units.')
+    width_in = PositiveScalarAngle('The inner full width in angular '
+                                   'units.')
     theta = ScalarAngle('The position angle (in angular units) of the '
                         'pill long axis.')
 
-    def __init__(self, positions, length_in, length_out, width_out, *,
+    def __init__(self, positions, length_in, length_out, width_in, *,
                  theta=0.0 * u.deg):
         self.positions = positions
         self.length_in = length_in
         self.length_out = length_out
-        self.width_out = width_out
+        self.width_in = width_in
         self.theta = theta
 
     def to_pixel(self, wcs):
@@ -824,12 +791,12 @@ class SkyPillAnnulus(_PillAnnulusMixin, _RotatableApertureMixin,
         WCS that has spatially-varying distortions, this may produce
         inaccurate results for positions far from the first position.
 
-        Only the outer pill is converted. The inner width keeps its
-        ratio to the outer width, and the inner length follows from the
-        constant thickness. The inverse conversion then recovers the
-        inner shape.
+        The inner pill is converted like a pill aperture. The
+        thickness is scaled by the ratio of the converted inner width
+        to the inner width, which is the scale across the long axis.
+        The inverse conversion then recovers the outer length.
 
-        The converted outer length is raised to the converted outer
+        The converted inner length is raised to the converted inner
         width when the WCS would make it smaller. This can happen when
         the length is equal or close to the width and the WCS has
         unequal pixel scales or shear. The round trip between pixel and
@@ -840,15 +807,14 @@ class SkyPillAnnulus(_PillAnnulusMixin, _RotatableApertureMixin,
 
         skypos = self.positions if self.isscalar else self.positions[0]
         first_pixcoord = tuple(np.atleast_2d(positions)[0])
+        width_in = self.width_in.to_value(u.arcsec)
         _, pix_length, pix_width, pix_angle = sky_shape_to_pixel_svd(
-            wcs, skypos,
-            self.length_out.to_value(u.arcsec),
-            self.width_out.to_value(u.arcsec),
+            wcs, skypos, self.length_in.to_value(u.arcsec), width_in,
             self._theta_rad, pixcoord=first_pixcoord)
 
-        length_out = max(pix_length, pix_width)
-        width_in = pix_width * float(self.width_in / self.width_out)
-        length_in = length_out - (pix_width - width_in)
+        length_in = max(pix_length, pix_width)
+        scale = pix_width / width_in
+        length_diff = (self.length_out - self.length_in).to_value(u.arcsec)
         return PillAnnulus(positions=positions, length_in=length_in,
-                           length_out=length_out, width_out=pix_width,
-                           theta=pix_angle)
+                           length_out=length_in + length_diff * scale,
+                           width_in=pix_width, theta=pix_angle)
