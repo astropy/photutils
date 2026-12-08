@@ -76,13 +76,11 @@ cdef extern from "math.h" nogil:
 
 
 # The parameters of the adaptive-moments fit, which are the defaults of
-# ``galsim.hsm.HSMParams``. The weight is truncated where it falls
-# below one tenth of the convergence threshold. The iteration, centroid
-# drift, and second moment limits are arguments of
-# batch_adaptive_moments.
+# ``galsim.hsm.HSMParams``. The weight is truncated where it falls below
+# one tenth of the convergence threshold. The iteration, centroid drift,
+# and second moment limits are arguments of batch_adaptive_moments.
 cdef double _ADAPTIVE_CONV_THRESHOLD = 1.0e-6
-cdef double _ADAPTIVE_RHO2_MAX = -2.0 * log(
-    _ADAPTIVE_CONV_THRESHOLD / 10.0)
+cdef double _ADAPTIVE_RHO2_MAX = -2.0 * log(_ADAPTIVE_CONV_THRESHOLD / 10.0)
 cdef double _ADAPTIVE_BOUND_CORRECT = 0.25
 cdef double _ADAPTIVE_MIN_MOMENT = 1.0e-8
 # The rho**2 limit of the 3-sigma ellipse used for the masked fraction
@@ -559,13 +557,13 @@ cdef inline bint _ellipse_row_span(const _EllipseWindow *win, double ddy,
     Find the columns of one row of an ellipse window (see
     `_ellipse_window`).
 
-    The row is at the offset ``ddy`` from the window center. Its
-    columns are the integer solutions of the quadratic ``rho**2 <=
-    rho2_max`` in the column offset ``ddx``, where ``rho**2 =
-    minv_yy_ddy2 + bq * ddx + minv_xx * ddx**2``. The row terms ``bq``
-    and ``minv_yy_ddy2`` are written for the caller that evaluates
-    ``rho**2``. The first and last columns are written to ``fxa`` and
-    ``fxb`` as whole-number doubles. They are not clipped to the image.
+    The row is at the offset ``ddy`` from the window center. Its columns
+    are the integer solutions of the quadratic ``rho**2 <= rho2_max`` in
+    the column offset ``ddx``, where ``rho**2 = minv_yy_ddy2 + bq * ddx
+    + minv_xx * ddx**2``. The row terms ``bq`` and ``minv_yy_ddy2`` are
+    written for the caller that evaluates ``rho**2``. The first and last
+    columns are written to ``fxa`` and ``fxb`` as whole-number doubles.
+    They are not clipped to the image.
 
     Returns
     -------
@@ -783,14 +781,14 @@ cdef Py_ssize_t _adaptive_error_sums(const real_t *data,
 
     The pixels, weights, masking, neighbor handling, and local
     background subtraction are those of `_adaptive_accumulate` with
-    ``rho2_max = _ADAPTIVE_RHO2_MAX``. Writes the sums of ``W * I`` and
-    of ``(W * error)**2`` times the 15 monomials ``dx**p * dy**q`` with
-    ``p + q <= 4`` into ``wi_sums`` and ``ew_sums``, in the order
+    ``rho2_max = _ADAPTIVE_RHO2_MAX``. Writes the sums of ``W * I``
+    and of ``(W * error)**2`` times the 15 monomials ``dx**p * dy**q``
+    with ``p + q <= 4`` into ``wi_sums`` and ``ew_sums``, in the order
     ``1, dx, dy, dx**2, dx*dy, dy**2, dx**3, dx**2*dy, dx*dy**2, dy**3,
     dx**4, dx**3*dy, dx**2*dy**2, dx*dy**3, dy**4``, where ``dx`` and
-    ``dy`` are the pixel offsets from ``(x0, y0)``. The first element
-    of ``wi_sums`` equals the first sum of `_adaptive_accumulate`. The
-    sums are NaN if ``M`` is not positive definite.
+    ``dy`` are the pixel offsets from ``(x0, y0)``. The first element of
+    ``wi_sums`` equals the first sum of `_adaptive_accumulate`. The sums
+    are NaN if ``M`` is not positive definite.
 
     This is a separate function, rather than an option of
     `_adaptive_accumulate`, because any change to the inner loop of
@@ -840,8 +838,7 @@ cdef Py_ssize_t _adaptive_error_sums(const real_t *data,
 
     for iy in range(iy0, iy1):
         ddy = iy - y0
-        if not _ellipse_row_span(&win, ddy, &bq, &minv_yy_ddy2, &fxa,
-                                 &fxb):
+        if not _ellipse_row_span(&win, ddy, &bq, &minv_yy_ddy2, &fxa, &fxb):
             continue
         fxa = fmax(0.0, fxa)
         fxb = fmin(nx_data - 1.0, fxb)
@@ -894,10 +891,10 @@ cdef double _ellipse_pixel_count(double x0, double y0, double mxx,
     elliptical Gaussian with center ``(x0, y0)`` and covariance ``M``,
     without clipping to the image.
 
-    The rows and the columns of each row come from `_ellipse_window`
-    and `_ellipse_row_span`, as in ``_adaptive_accumulate``, so the
-    pixels that it visits are the pixels counted here that lie on the
-    image. Zero is returned if ``M`` is not positive definite.
+    The rows and the columns of each row come from `_ellipse_window` and
+    `_ellipse_row_span`, as in ``_adaptive_accumulate``, so the pixels
+    that it visits are the pixels counted here that lie on the image.
+    Zero is returned if ``M`` is not positive definite.
 
     The rows are not clipped to the image, so the run time grows with
     the square root of ``myy``. The moments must therefore be bounded,
@@ -950,11 +947,11 @@ cdef int _adaptive_moments_source(const real_t *data,
     The iteration (see `batch_adaptive_moments`) starts from the center
     ``(xcen0, ycen0)`` and the circular covariance ``sigma0**2``. The
     symmetric ``'correct'`` method mirrors the neighbor-source pixels
-    across the rounded starting center in every iteration. Writes the
-    6 output columns ``(x, y, mxx, myy, mxy, rho4)`` into ``out`` and
-    the number of iterations completed into ``n_iter_out``. The
-    columns are NaN unless the status is 0 (converged) or 1 (converged
-    with a window that extends past the image edge).
+    across the rounded starting center in every iteration. Writes the 6
+    output columns ``(x, y, mxx, myy, mxy, rho4)`` into ``out`` and the
+    number of iterations completed into ``n_iter_out``. The columns are
+    NaN unless the status is 0 (converged) or 1 (converged with a window
+    that extends past the image edge).
 
     Returns
     -------
@@ -1099,24 +1096,24 @@ def batch_adaptive_moments(const real_t[:, ::1] data, *,
     sources in one call.
 
     For each source, the center ``mu`` and covariance ``M`` of an
-    elliptical Gaussian weight ``exp(-rho**2 / 2)``, with ``rho**2 =
-    (x - mu)^T M^-1 (x - mu)``, are iterated until the weight matches
-    the source. The iteration is that of ``galsim.hsm.FindAdaptiveMom``,
+    elliptical Gaussian weight ``exp(-rho**2 / 2)``, with ``rho**2 = (x
+    - mu)^T M^-1 (x - mu)``, are iterated until the weight matches the
+    source. The iteration is that of ``galsim.hsm.FindAdaptiveMom``,
     including its step bounds, convergence factor, and window cutoff,
     so a converged fit agrees with GalSim to within the convergence
     tolerance of 1e-6. The weight is truncated at ``rho**2 = -2
     ln(1e-7)`` (about 32.2) and the window is clipped to the image. A
-    converged source whose final window extends past the image edge
-    has status 1.
+    converged source whose final window extends past the image edge has
+    status 1.
 
     The failure checks are the same, except that a fit whose weighted
     flux is not positive stops at once with status 5, where GalSim
     continues the iteration. The pixel sums are accumulated in the same
     pixel order, but the pixel offsets and ``rho**2`` are computed with
     a different order of operations, so the sums differ by rounding. A
-    fit that needs hundreds of iterations is sensitive to this
-    rounding, so its number of iterations, and in rare cases whether
-    it converges, can differ.
+    fit that needs hundreds of iterations is sensitive to this rounding,
+    so its number of iterations, and in rare cases whether it converges,
+    can differ.
 
     Parameters
     ----------
@@ -1145,8 +1142,8 @@ def batch_adaptive_moments(const real_t[:, ::1] data, *,
 
     sigma0 : 1D ndarray of float64 (C-contiguous)
         The starting circular weight sigma for each source, with shape
-        ``(n_sources,)``. The starting covariance is ``sigma0**2``
-        times the identity matrix.
+        ``(n_sources,)``. The starting covariance is ``sigma0**2`` times
+        the identity matrix.
 
     local_bkg : 1D ndarray of float64 (C-contiguous)
         The local background for each source, with shape
@@ -1288,17 +1285,17 @@ def batch_adaptive_flux(const real_t[:, ::1] data, *,
     For each source, the pixels are weighted by the fixed elliptical
     Gaussian ``W = exp(-rho**2 / 2)``, with ``rho**2 = (x - mu)^T M^-1
     (x - mu)``, center ``mu = (xcen, ycen)``, and covariance ``M``, and
-    the flux is twice the weighted sum. This is the flux of the
-    best-fit elliptical Gaussian when ``mu`` and ``M`` are the adaptive
-    moments of the source (see `batch_adaptive_moments`). The window,
-    masking, neighbor handling, and local background subtraction are
-    those of one `batch_adaptive_moments` iteration when ``xmirror``
-    and ``ymirror`` are the starting centers of the fit.
+    the flux is twice the weighted sum. This is the flux of the best-fit
+    elliptical Gaussian when ``mu`` and ``M`` are the adaptive moments
+    of the source (see `batch_adaptive_moments`). The window, masking,
+    neighbor handling, and local background subtraction are those of one
+    `batch_adaptive_moments` iteration when ``xmirror`` and ``ymirror``
+    are the starting centers of the fit.
 
     If ``error`` is input, the flux error with the weight held fixed,
-    ``2 * sqrt(sum((W * error)**2))``, is returned, along with the sums
-    of ``W * I`` and ``(W * error)**2`` times the 15 monomials of the
-    pixel offsets from ``mu`` up to the fourth order (see
+    ``2 * sqrt(sum((W * error)**2))``, is returned, along with the
+    sums of ``W * I`` and ``(W * error)**2`` times the 15 monomials
+    of the pixel offsets from ``mu`` up to the fourth order (see
     `_adaptive_error_sums`). When ``mu`` and ``M`` are the fit to the
     same data, the sums determine the flux error and the centroid
     error covariance by linear propagation through the fit (see
@@ -1326,8 +1323,7 @@ def batch_adaptive_flux(const real_t[:, ::1] data, *,
         The source label for each source, with shape ``(n_sources,)``.
 
     xcen, ycen : 1D ndarray of float64 (C-contiguous)
-        The weight centers for each source, with shape
-        ``(n_sources,)``.
+        The weight centers for each source, with shape ``(n_sources,)``.
 
     mxx, myy, mxy : 1D ndarray of float64 (C-contiguous)
         The weight covariance elements for each source, with shape
@@ -1345,22 +1341,20 @@ def batch_adaptive_flux(const real_t[:, ::1] data, *,
         ``(n_sources,)``. It is subtracted from every pixel value.
 
     seg_method : int
-        The segmentation masking method (see
-        `batch_adaptive_moments`).
+        The segmentation masking method (see `batch_adaptive_moments`).
 
     Returns
     -------
     result : 2D ndarray of float64
         The forced flux, its error with the weight held fixed, and the
         error sums for each source, with shape ``(n_sources, 32)``. The
-        first two columns are ``(flux, flux_err)``, the next 15 are the
-        ``W * I`` sums, and the last 15 are the ``(W * error)**2``
-        sums, with the monomials in the order of
-        `_adaptive_error_sums`. The row is NaN where any per-source
-        input is not finite, where the covariance is not positive
-        definite, or where no pixel contributes. The flux is not
-        required to be positive. The error columns are NaN if
-        ``error`` is `None`.
+        first two columns are ``(flux, flux_err)``, the next 15 are
+        the ``W * I`` sums, and the last 15 are the ``(W * error)**2``
+        sums, with the monomials in the order of `_adaptive_error_sums`.
+        The row is NaN where any per-source input is not finite, where
+        the covariance is not positive definite, or where no pixel
+        contributes. The flux is not required to be positive. The error
+        columns are NaN if ``error`` is `None`.
 
     Raises
     ------
@@ -1452,14 +1446,13 @@ def batch_adaptive_masked_fraction(const real_t[:, ::1] data, *,
     of the adaptive moments Gaussian for many sources in one call.
 
     For each source, the pixel centers with ``rho**2 <= 9``, with
-    ``rho**2 = (x - mu)^T M^-1 (x - mu)``, center ``mu = (xcen,
-    ycen)``, and covariance ``M``, are counted with and without
-    clipping to the image. The unusable pixels are those outside the
-    image, those that are nonzero in ``mask``, and the neighbor-source
-    pixels that ``seg_method`` excludes. With the symmetric
-    ``'correct'`` method, a neighbor pixel replaced by its mirrored
-    value is usable. Its mirror pixel may lie outside the ellipse, as
-    in the fit and the flux.
+    ``rho**2 = (x - mu)^T M^-1 (x - mu)``, center ``mu = (xcen, ycen)``,
+    and covariance ``M``, are counted with and without clipping to
+    the image. The unusable pixels are those outside the image, those
+    that are nonzero in ``mask``, and the neighbor-source pixels that
+    ``seg_method`` excludes. With the symmetric ``'correct'`` method, a
+    neighbor pixel replaced by its mirrored value is usable. Its mirror
+    pixel may lie outside the ellipse, as in the fit and the flux.
 
     Parameters
     ----------
@@ -1489,10 +1482,10 @@ def batch_adaptive_masked_fraction(const real_t[:, ::1] data, *,
 
     xmirror, ymirror : 1D ndarray of float64 (C-contiguous)
         The centers that ``seg_method`` 4 mirrors the neighbor-source
-        pixels across for each source, with shape ``(n_sources,)``.
-        They are rounded to a pixel. Use the starting centers of the
-        fit (``xcen0`` and ``ycen0`` of `batch_adaptive_moments`), so
-        that the same pixels are replaced as in the fit.
+        pixels across for each source, with shape ``(n_sources,)``. They
+        are rounded to a pixel. Use the starting centers of the fit
+        (``xcen0`` and ``ycen0`` of `batch_adaptive_moments`), so that
+        the same pixels are replaced as in the fit.
 
     seg_method : int
         The segmentation masking method (see
@@ -1576,15 +1569,15 @@ cdef void _kron_radius_source(const real_t *data,
     Accumulate the Kron radius numerator and denominator for a single
     source.
 
-    The numerator and denominator are the sums of ``data * r`` and
-    ``data`` over the pixels whose centers fall inside the ellipse of
-    elliptical radius ``scale`` (or the circle of radius
+    The numerator and denominator are the sums of ``data * r``
+    and ``data`` over the pixels whose centers fall inside the
+    ellipse of elliptical radius ``scale`` (or the circle of radius
     ``min_circ_radius`` when both axes are zero), excluding masked
     pixels and handling neighbor-source pixels per ``seg_method``.
     Writes ``(numerator, denominator)`` into ``out``, or NaN for an
     undefined measurement (no minimum circular radius for a degenerate
-    ellipse, an unreasonably large bounding box, or no overlap with
-    the data).
+    ellipse, an unreasonably large bounding box, or no overlap with the
+    data).
     """
     out[0] = NAN
     out[1] = NAN
@@ -1727,12 +1720,10 @@ def batch_kron_radius(const real_t[:, ::1] data, *,
         form the measurement ellipse.
 
     theta : 1D ndarray of float64 (C-contiguous)
-        The ellipse orientation in radians, with shape
-        ``(n_sources,)``.
+        The ellipse orientation in radians, with shape ``(n_sources,)``.
 
     cxx, cxy, cyy : 1D ndarray of float64 (C-contiguous)
-        The isophotal ellipse coefficients, with shape
-        ``(n_sources,)``.
+        The isophotal ellipse coefficients, with shape ``(n_sources,)``.
 
     skip : 1D ndarray of uint8 (C-contiguous)
         Nonzero for sources that cannot have a measured Kron radius
@@ -1750,8 +1741,8 @@ def batch_kron_radius(const real_t[:, ::1] data, *,
         * 4: replaces neighbor-source pixels with the values mirrored
           across the (rounded) aperture center (the symmetric
           ``'correct'`` method). A neighbor pixel whose mirror falls
-          outside the clipped bounding box, is itself a neighbor,
-          or is masked contributes zero instead.
+          outside the clipped bounding box, is itself a neighbor, or is
+          masked contributes zero instead.
 
     scale : float
         The elliptical radius of the measurement ellipse, in units of
@@ -1759,13 +1750,13 @@ def batch_kron_radius(const real_t[:, ::1] data, *,
 
     min_circ_radius : float
         The radius of the measurement circle for sources whose
-        elliptical axes are both zero. Such sources are undefined if
-        it is not positive.
+        elliptical axes are both zero. Such sources are undefined if it
+        is not positive.
 
     max_aper_size : Py_ssize_t
         The maximum number of pixels in the (unclipped) bounding box.
-        Sources with a larger bounding box are undefined
-        (out-of-memory guard).
+        Sources with a larger bounding box are undefined (out-of-memory
+        guard).
 
     Returns
     -------
@@ -1773,8 +1764,8 @@ def batch_kron_radius(const real_t[:, ::1] data, *,
         The per-source sums with shape ``(n_sources, 2)`` and columns
         ``(numerator, denominator)``. Skipped and undefined sources
         (including those rejected by ``max_aper_size`` and those whose
-        bounding box does not overlap the data) get the row
-        ``(nan, nan)``.
+        bounding box does not overlap the data) get the row ``(nan,
+        nan)``.
 
     Raises
     ------
@@ -1839,6 +1830,7 @@ cdef void _flux_radius_cutout(const real_t *data,
     uncorrectable neighbor pixel is zero), and every other pixel is
     ``data - local_bkg``. Nonfinite pixels are zero only where the
     caller has folded them into ``mask``.
+
     Writes the ``(y1 - y0, x1 - x0)`` cutout in row-major order into
     ``out``.
     """
@@ -1873,16 +1865,16 @@ def batch_flux_radius_prepare(const real_t[:, ::1] data, *,
                               int seg_method, int use_exact,
                               int subpixels, Py_ssize_t max_aper_size):
     """
-    Prepare the per-source inputs of the flux-radius root-find for
-    many sources in one call.
+    Prepare the per-source inputs of the flux-radius root-find for many
+    sources in one call.
 
-    For each source, the cutout of the data within the bounding box
-    of the circle of radius ``max_radius`` (clipped to the data) is
-    cleaned and background-subtracted (see ``_flux_radius_cutout``)
-    and the `~photutils.geometry.circular_overlap_grid` grid
-    parameters of that cutout, relative to the source centroid, are
-    computed. The cutouts of all sources are packed into one buffer,
-    and the source loops run without the GIL.
+    For each source, the cutout of the data within the bounding box of
+    the circle of radius ``max_radius`` (clipped to the data) is cleaned
+    and background-subtracted (see ``_flux_radius_cutout``) and the
+    `~photutils.geometry.circular_overlap_grid` grid parameters of that
+    cutout, relative to the source centroid, are computed. The cutouts
+    of all sources are packed into one buffer, and the source loops run
+    without the GIL.
 
     Parameters
     ----------
@@ -1929,14 +1921,13 @@ def batch_flux_radius_prepare(const real_t[:, ::1] data, *,
 
         * 0: disables masking
 
-        * 1: zeroes neighbor-source pixels
-          (``(seg > 0) & (seg != label)``)
+        * 1: zeroes neighbor-source pixels (``(seg > 0) & (seg != label)``)
 
         * 4: replaces neighbor-source pixels with the values mirrored
           across the (rounded) cutout center (the symmetric
           ``'correct'`` method). A neighbor pixel whose mirror falls
-          outside the clipped cutout, is itself a neighbor, or is
-          masked is zeroed instead.
+          outside the clipped cutout, is itself a neighbor, or is masked
+          is zeroed instead.
 
     use_exact : int
         Whether the root-find computes exact overlap fractions (1) or
@@ -1955,14 +1946,14 @@ def batch_flux_radius_prepare(const real_t[:, ::1] data, *,
     -------
     args : `~photutils.segmentation._batch_results.BatchFluxRadiusArgs`
         The prepared per-source inputs consumed by
-        ``batch_flux_radius_solve``. The cleaned cutouts are packed
-        into the ``values`` buffer, located by the per-source
-        ``starts`` and ``counts``. A skipped source (including those
-        rejected by ``max_aper_size`` and those whose bounding box
-        does not overlap the data) has a zero count. The
-        ``grid_edges`` are the ``(xmin, xmax, ymin, ymax)`` cutout
-        grid edges relative to the source centroid, and ``kronflux``
-        and ``max_radius`` are copies of the inputs.
+        ``batch_flux_radius_solve``. The cleaned cutouts are packed into
+        the ``values`` buffer, located by the per-source ``starts``
+        and ``counts``. A skipped source (including those rejected by
+        ``max_aper_size`` and those whose bounding box does not overlap
+        the data) has a zero count. The ``grid_edges`` are the ``(xmin,
+        xmax, ymin, ymax)`` cutout grid edges relative to the source
+        centroid, and ``kronflux`` and ``max_radius`` are copies of the
+        inputs.
 
     Raises
     ------
@@ -2111,15 +2102,15 @@ cdef void _bin_flux_radius_pixels(_FluxRadiusArgs *p, Py_ssize_t *order,
 
     This lets ``_flux_radius_objective`` add the fully-enclosed pixels
     of a circle in one step and evaluate the overlap fraction only for
-    the pixels in the bins that straddle the circle boundary, instead
-    of classifying every cutout pixel on every root-finder iteration.
+    the pixels in the bins that straddle the circle boundary, instead of
+    classifying every cutout pixel on every root-finder iteration.
 
     Parameters
     ----------
     p : _FluxRadiusArgs *
-        The per-source arguments. On input the grid and data members
-        are set. On output the ``order``, ``bin_starts``, and
-        ``bin_cumsum`` members point at the filled arrays.
+        The per-source arguments. On input the grid and data members are
+        set. On output the ``order``, ``bin_starts``, and ``bin_cumsum``
+        members point at the filled arrays.
 
     order : Py_ssize_t *
         Output of length ``nx * ny``: the flat pixel indices grouped by
@@ -2182,18 +2173,18 @@ cdef void _bin_flux_radius_pixels(_FluxRadiusArgs *p, Py_ssize_t *order,
 cdef double _flux_radius_objective(double r,
                                    void *args) noexcept nogil:
     """
-    Fraction-of-flux residual ``1 - flux(r) / normflux`` for the
-    brentq root-find.
+    Fraction-of-flux residual ``1 - flux(r) / normflux`` for the brentq
+    root-find.
 
-    The flux is ``sum(data * overlap)`` with the same per-pixel
-    overlap arithmetic as ``circular_overlap_grid`` (grid edges
-    relative to the source centroid). The pixels are visited through
-    the radial bins of ``_bin_flux_radius_pixels``. Bins whose pixels
-    all lie within ``r - pixel_radius`` of the centroid are fully
-    enclosed (overlap fraction exactly 1, as in the interior fast path
-    of ``circle_frac_from_d2``) and are added from the prefix sums.
-    Bins beyond ``r + pixel_radius`` have zero overlap. The pixels of
-    the remaining bins are evaluated individually.
+    The flux is ``sum(data * overlap)`` with the same per-pixel overlap
+    arithmetic as ``circular_overlap_grid`` (grid edges relative to the
+    source centroid). The pixels are visited through the radial bins of
+    ``_bin_flux_radius_pixels``. Bins whose pixels all lie within ``r -
+    pixel_radius`` of the centroid are fully enclosed (overlap fraction
+    exactly 1, as in the interior fast path of ``circle_frac_from_d2``)
+    and are added from the prefix sums. Bins beyond ``r + pixel_radius``
+    have zero overlap. The pixels of the remaining bins are evaluated
+    individually.
     """
     cdef _FluxRadiusArgs *p = <_FluxRadiusArgs *>args
     cdef Py_ssize_t b, b_lo, b_hi, k, idx
@@ -2241,28 +2232,28 @@ def batch_flux_radius_solve(const double[::1] values, *,
     Solve the fractional-flux radius for many prepared sources in one
     call.
 
-    For each source, the circular radius enclosing ``fraction`` of the
-    Kron flux is the root of ``1 - flux(r) / (kronflux * fraction)``,
-    found by a bracketed Brent root-find over ``[0.1, max_radius]``.
-    The root-find uses the SciPy ``brentq`` C routine with the
-    `scipy.optimize.root_scalar` default tolerances (``xtol`` = 2e-12
-    pixels). The cutout pixels are binned once per source by their
+    For each source, the circular radius enclosing ``fraction``
+    of the Kron flux is the root of ``1 - flux(r) / (kronflux *
+    fraction)``, found by a bracketed Brent root-find over ``[0.1,
+    max_radius]``. The root-find uses the SciPy ``brentq`` C routine
+    with the `scipy.optimize.root_scalar` default tolerances (``xtol`` =
+    2e-12 pixels). The cutout pixels are binned once per source by their
     distance from the centroid, so that each root-finder evaluation
-    adds the fully enclosed pixels from prefix sums and evaluates the
-    overlap only for the pixels near the circle boundary (see
-    ``_flux_radius_objective``). The enclosed flux is therefore
-    summed in distance-binned order rather than raster order, so the
-    root is reproducible across summation orders only to within
-    ``xtol``, not to rounding.
+    adds the fully enclosed pixels from prefix sums and evaluates
+    the overlap only for the pixels near the circle boundary (see
+    ``_flux_radius_objective``). The enclosed flux is therefore summed
+    in distance-binned order rather than raster order, so the root is
+    reproducible across summation orders only to within ``xtol``, not to
+    rounding.
 
     A bracket whose endpoints have the same sign has no (or multiple)
-    solutions. The maximum radius is then reduced by 10% of its
-    original value and the root-find is retried, until either a root
-    is found or the maximum radius drops to the minimum radius (0.1),
-    in which case NaN is returned.
+    solutions. The maximum radius is then reduced by 10% of its original
+    value and the root-find is retried, until either a root is found or
+    the maximum radius drops to the minimum radius (0.1), in which case
+    NaN is returned.
 
-    The source loop runs without the GIL, and the scratch buffers are
-    local to the call, so disjoint source ranges can be solved
+    The source loop runs without the GIL, and the scratch buffers
+    are local to the call, so disjoint source ranges can be solved
     concurrently.
 
     Parameters
@@ -3039,8 +3030,7 @@ def batch_raw_moments(const real_t[:, ::1] convdata, *,
         shape as ``convdata``.
 
     labels : 1D ndarray of intp (C-contiguous)
-        The source label for each source, with shape
-        ``(n_sources,)``.
+        The source label for each source, with shape ``(n_sources,)``.
 
     bbox_iymin, bbox_iymax, bbox_ixmin, bbox_ixmax : 1D ndarray of intp
         The segment bounding box of each source, as C-contiguous
@@ -3154,8 +3144,7 @@ def batch_central_moments(const real_t[:, ::1] convdata, *,
         shape as ``convdata``.
 
     labels : 1D ndarray of intp (C-contiguous)
-        The source label for each source, with shape
-        ``(n_sources,)``.
+        The source label for each source, with shape ``(n_sources,)``.
 
     bbox_iymin, bbox_iymax, bbox_ixmin, bbox_ixmax : 1D ndarray of intp
         The segment bounding box of each source, as C-contiguous
@@ -3294,8 +3283,7 @@ def batch_moment_err(const real_t[:, ::1] error, *,
         shape as ``convdata``.
 
     labels : 1D ndarray of intp (C-contiguous)
-        The source label for each source, with shape
-        ``(n_sources,)``.
+        The source label for each source, with shape ``(n_sources,)``.
 
     bbox_iymin, bbox_iymax, bbox_ixmin, bbox_ixmax : 1D ndarray of intp
         The segment bounding box of each source, as C-contiguous
