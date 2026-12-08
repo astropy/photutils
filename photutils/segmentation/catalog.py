@@ -2718,8 +2718,9 @@ class SourceCatalog:
         elements are the squares of `x_centroid_err` and
         `y_centroid_err`. The elements are the analogs of
         `SourceExtractor`_'s ERRX2_IMAGE, ERRY2_IMAGE, and ERRXY_IMAGE
-        parameters. The matrices are NaN where the errors cannot be
-        computed (no ``error`` input or nonpositive total flux).
+        parameters. The matrix is NaN where the errors cannot be
+        computed (no ``error`` input or a nonpositive or nonfinite total
+        flux).
         """
         if self._error is None:
             return np.full((self.n_labels, 2, 2), np.nan)
@@ -3220,7 +3221,7 @@ class SourceCatalog:
         `SourceExtractor`_'s ERRX2WIN_IMAGE, ERRY2WIN_IMAGE, and
         ERRXYWIN_IMAGE parameters. Sources where the windowed centroid
         fell back to the isophotal `centroid` hold the isophotal
-        covariance (see `centroid_err_covariance`). The matrices are NaN
+        covariance (see `centroid_err_covariance`). The matrix is NaN
         where the errors are unavailable.
         """
         results = self._centroid_win_results
@@ -3467,7 +3468,7 @@ class SourceCatalog:
 
         See `centroid_adaptive_err` for the propagation details. The
         diagonal elements are the squares of `x_centroid_adaptive_err`
-        and `y_centroid_adaptive_err`. The matrices are NaN where the
+        and `y_centroid_adaptive_err`. The matrix is NaN where the
         errors are unavailable (e.g., no ``error`` input or a failed
         fit).
         """
@@ -3609,13 +3610,15 @@ class SourceCatalog:
         `sky_centroid_adaptive` position in the local tangent plane, in
         units of arcsec squared.
 
-        The rows and columns are ordered ``(east, north)``. The pixel
+        The rows and columns are ordered ``(east, north)``. East and
+        North are the directions of the longitude and latitude axes of
+        the celestial frame of the ``wcs`` (e.g., Right Ascension and
+        Declination for an equatorial frame). The pixel
         `centroid_adaptive_err_covariance` is transported to the local
         tangent plane with the WCS Jacobian evaluated at each source
         position. The diagonal elements are the squares of
         `sky_centroid_adaptive_ra_err` and
-        `sky_centroid_adaptive_dec_err`. See `sky_centroid_err` for the
-        directions.
+        `sky_centroid_adaptive_dec_err`.
 
         `None` if ``wcs`` is not input. NaN where the pixel errors are
         unavailable (e.g., no ``error`` input).
@@ -3640,7 +3643,8 @@ class SourceCatalog:
         equatorial, this is the covariance of the errors along the
         longitude and latitude directions of that frame.
 
-        `None` if ``wcs`` is not input.
+        `None` if ``wcs`` is not input. NaN where the pixel errors are
+        unavailable (e.g., no ``error`` input).
         """
         if self.wcs is None:
             return self._null_objects
@@ -4502,11 +4506,11 @@ class SourceCatalog:
 
         See `centroid_quad_err` for the propagation details. The
         diagonal elements are the squares of `x_centroid_quad_err` and
-        `y_centroid_quad_err`. Sources where the quadratic centroid
-        fell back to the isophotal `centroid` hold the isophotal
-        covariance (see `centroid_err_covariance`). The matrices are
-        NaN where the errors are unavailable, including sources where
-        the position of the peak pixel is returned instead of a fit.
+        `y_centroid_quad_err`. Sources where the quadratic centroid fell
+        back to the isophotal `centroid` hold the isophotal covariance
+        (see `centroid_err_covariance`). The matrix is NaN where the
+        errors are unavailable, including sources where the position of
+        the peak pixel is returned instead of a fit.
         """
         results = self._centroid_quad_results
         cov = np.empty((len(results), 2, 2))
@@ -4637,12 +4641,14 @@ class SourceCatalog:
         The ``(2, 2)`` error covariance matrix of the `sky_centroid`
         position in the local tangent plane, in units of arcsec squared.
 
-        The rows and columns are ordered ``(east, north)``. The pixel
+        The rows and columns are ordered ``(east, north)``. East and
+        North are the directions of the longitude and latitude axes of
+        the celestial frame of the ``wcs`` (e.g., Right Ascension and
+        Declination for an equatorial frame). The pixel
         `centroid_err_covariance` is transported to the local tangent
         plane with the WCS Jacobian evaluated at each source position.
         The diagonal elements are the squares of `sky_centroid_ra_err`
-        and `sky_centroid_dec_err`. See `sky_centroid_err` for the
-        directions.
+        and `sky_centroid_dec_err`.
 
         `None` if ``wcs`` is not input. NaN where the pixel errors are
         unavailable (e.g., no ``error`` input).
@@ -4662,13 +4668,15 @@ class SourceCatalog:
 
         This is the off-diagonal element of
         `sky_centroid_err_covariance`. It is the analog of
-        `SourceExtractor`_'s ERRXY_WORLD parameter. The Right Ascension
-        error is a great-circle angle (i.e., it includes the cos(dec)
-        factor). If the celestial frame of the ``wcs`` is not
-        equatorial, this is the covariance of the errors along the
-        longitude and latitude directions of that frame.
+        `SourceExtractor`_'s ERRXY_WORLD parameter, which is in units of
+        degrees squared. The Right Ascension error is a great-circle
+        angle (i.e., it includes the cos(dec) factor). If the celestial
+        frame of the ``wcs`` is not equatorial, this is the covariance
+        of the errors along the longitude and latitude directions of
+        that frame.
 
-        `None` if ``wcs`` is not input.
+        `None` if ``wcs`` is not input. NaN where the pixel errors are
+        unavailable (e.g., no ``error`` input).
         """
         if self.wcs is None:
             return self._null_objects
@@ -4774,12 +4782,14 @@ class SourceCatalog:
         The ``(2, 2)`` error covariance matrix of the `sky_centroid_win`
         position in the local tangent plane, in units of arcsec squared.
 
-        The rows and columns are ordered ``(east, north)``. The pixel
+        The rows and columns are ordered ``(east, north)``. East and
+        North are the directions of the longitude and latitude axes of
+        the celestial frame of the ``wcs`` (e.g., Right Ascension and
+        Declination for an equatorial frame). The pixel
         `centroid_win_err_covariance` is transported to the local
         tangent plane with the WCS Jacobian evaluated at each source
         position. The diagonal elements are the squares of
-        `sky_centroid_win_ra_err` and `sky_centroid_win_dec_err`. See
-        `sky_centroid_err` for the directions.
+        `sky_centroid_win_ra_err` and `sky_centroid_win_dec_err`.
 
         `None` if ``wcs`` is not input. NaN where the pixel errors are
         unavailable (e.g., no ``error`` input).
@@ -4799,13 +4809,15 @@ class SourceCatalog:
 
         This is the off-diagonal element of
         `sky_centroid_win_err_covariance`. It is the analog of
-        `SourceExtractor`_'s ERRXYWIN_WORLD parameter. The Right
-        Ascension error is a great-circle angle (i.e., it includes the
-        cos(dec) factor). If the celestial frame of the ``wcs`` is not
-        equatorial, this is the covariance of the errors along the
-        longitude and latitude directions of that frame.
+        `SourceExtractor`_'s ERRXYWIN_WORLD parameter, which is in units
+        of degrees squared. The Right Ascension error is a great-circle
+        angle (i.e., it includes the cos(dec) factor). If the celestial
+        frame of the ``wcs`` is not equatorial, this is the covariance
+        of the errors along the longitude and latitude directions of
+        that frame.
 
-        `None` if ``wcs`` is not input.
+        `None` if ``wcs`` is not input. NaN where the pixel errors are
+        unavailable (e.g., no ``error`` input).
         """
         if self.wcs is None:
             return self._null_objects
@@ -4901,12 +4913,14 @@ class SourceCatalog:
         `sky_centroid_quad` position in the local tangent plane, in
         units of arcsec squared.
 
-        The rows and columns are ordered ``(east, north)``. The pixel
+        The rows and columns are ordered ``(east, north)``. East and
+        North are the directions of the longitude and latitude axes of
+        the celestial frame of the ``wcs`` (e.g., Right Ascension and
+        Declination for an equatorial frame). The pixel
         `centroid_quad_err_covariance` is transported to the local
         tangent plane with the WCS Jacobian evaluated at each source
         position. The diagonal elements are the squares of
-        `sky_centroid_quad_ra_err` and `sky_centroid_quad_dec_err`. See
-        `sky_centroid_err` for the directions.
+        `sky_centroid_quad_ra_err` and `sky_centroid_quad_dec_err`.
 
         `None` if ``wcs`` is not input. NaN where the pixel errors are
         unavailable (e.g., no ``error`` input).
@@ -4931,7 +4945,8 @@ class SourceCatalog:
         the covariance of the errors along the longitude and latitude
         directions of that frame.
 
-        `None` if ``wcs`` is not input.
+        `None` if ``wcs`` is not input. NaN where the pixel errors are
+        unavailable (e.g., no ``error`` input).
         """
         if self.wcs is None:
             return self._null_objects
