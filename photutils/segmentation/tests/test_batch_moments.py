@@ -80,7 +80,7 @@ def _driver_inputs(cat):
 
 
 def _reference_moment_err(cat, xcen, ycen):
-    # The _centroid_err_cov accumulation rules, per source
+    # The centroid_err_covariance accumulation rules, per source
     result = []
     for i in range(cat.n_labels):
         slc = cat.slices[i]
@@ -299,10 +299,11 @@ def test_catalog_moments(scene):
 
 
 def test_catalog_centroid_err(scene):
-    # _centroid_err_cov = normalized batch_moment_err accumulators.
-    # Rebuild it from the reference accumulation of test_moment_err
+    # The centroid_err_covariance is the normalized batch_moment_err
+    # accumulators. Rebuild it from the reference accumulation of
+    # test_moment_err.
     cat = make_catalog(scene)
-    cov = cat._centroid_err_cov
+    cov = cat.centroid_err_covariance
     assert cov.shape == (cat.n_labels, 2, 2)
     raw = _reference_raw(cat)
     m00 = raw[:, 0, 0]

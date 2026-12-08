@@ -136,7 +136,7 @@ New Features
     ``centroid_adaptive_err``, ``x_centroid_adaptive_err``,
     ``y_centroid_adaptive_err``, ``cutout_centroid_adaptive``,
     ``sky_centroid_adaptive``, ``sky_centroid_adaptive_err``,
-    ``sky_centroid_adaptive_ra_err``, ``sky_centroid_adaptive_dec_err``,
+    ``sky_centroid_adaptive_lon_err``, ``sky_centroid_adaptive_lat_err``,
     ``covariance_adaptive``, ``sigma_adaptive``,
     ``semimajor_axis_adaptive``, ``semiminor_axis_adaptive``,
     ``orientation_adaptive``, ``sky_orientation_adaptive``,
@@ -152,6 +152,14 @@ New Features
     and ``adaptive_max_moment`` keywords set the limits of the fit,
     which default to the GalSim values and are recorded in the catalog
     ``meta``. [#2593]
+
+  - Added ``centroid_err_covariance``, ``centroid_err_covariance_xy``,
+    ``sky_centroid_err_covariance``, and
+    ``sky_centroid_err_covariance_lon_lat`` properties to
+    ``SourceCatalog``, and the corresponding properties of the
+    windowed, quadratic, and adaptive moments centroids. They are the
+    pixel and sky error covariance matrices of the centroid positions
+    and their off-diagonal covariance terms. [#2594]
 
 Bug Fixes
 ^^^^^^^^^
@@ -873,6 +881,16 @@ API Changes
     was not input). Previously, they returned an object array of
     ``None`` values, although they return a list when they are
     available. [#2591]
+
+  - The ``SourceCatalog`` ``sky_centroid_ra_err`` and
+    ``sky_centroid_dec_err`` properties, and the corresponding
+    ``sky_centroid_win_*`` and ``sky_centroid_quad_*`` properties, are
+    deprecated and renamed to ``sky_centroid_lon_err`` and
+    ``sky_centroid_lat_err`` (and the corresponding ``_win`` and
+    ``_quad`` properties). The errors are along the longitude and
+    latitude directions of the celestial frame of the ``wcs``, which
+    are Right Ascension and Declination only for an equatorial frame.
+    [#2594]
 
 - ``photutils.utils``
 

@@ -4245,7 +4245,32 @@ def test_centroid_win_err_peak_pixel_error():
     assert_allclose(errors[0], errors[1])
 
 
-def test_centroid_win_err_cov():
+def test_array_scalar_catalog():
+    """
+    Test that ``_array`` restores the source axis of the scalar float
+    values of a scalar catalog as an array, with and without a
+    detection catalog.
+    """
+    yy, xx = np.mgrid[0:25, 0:25]
+    data = Gaussian2D(100.0, 12.2, 12.6, 2.5, 1.5, 0.7)(xx, yy)
+    error = np.full(data.shape, 3.0)
+    segment_map = detect_sources(data, 1.0, n_pixels=5)
+    cat = SourceCatalog(data, segment_map, error=error)
+    cat_det = SourceCatalog(2.0 * data, segment_map, error=error,
+                            detection_catalog=cat)
+
+    for scalar in (cat[0], cat_det[0]):
+        for name in ('x_centroid_err', 'centroid_err_covariance_xy'):
+            value = scalar._array(name)
+            assert isinstance(value, np.ndarray)
+            assert value.shape == (1,)
+            assert value[0] == getattr(scalar, name)
+
+        # Objects that are not numbers are wrapped in a list
+        assert scalar._array('sky_centroid') == [None]
+
+
+def test_centroid_win_err_covariance():
     """
     Test the windowed pixel error covariance. It is symmetric for
     every source, near-zero off-diagonal for a circular source with
@@ -4258,7 +4283,7 @@ def test_centroid_win_err_cov():
     cat = SourceCatalog(data, segment_map, convolved_data=data,
                         error=error, aperture_mask_method='none')
 
-    cov = cat._centroid_win_err_cov
+    cov = cat.centroid_win_err_covariance
     assert cov.shape == (1, 2, 2)
     assert_allclose(cov[0, 0, 1], cov[0, 1, 0])
     # Circular source, uniform errors: negligible x-y covariance
@@ -4269,7 +4294,7 @@ def test_centroid_win_err_cov():
                     np.sqrt((cov[0, 0, 0], cov[0, 1, 1])))
 
 
-def test_centroid_win_err_cov_fallback():
+def test_centroid_win_err_covariance_fallback():
     """
     Test that fallback sources use the full isophotal covariance.
     """
@@ -4291,8 +4316,36 @@ def test_centroid_win_err_cov_fallback():
     # Source 1 falls back to the isophotal centroid (pinned by the
     # existing test_centroid_win_err test)
     assert_allclose(cat.centroid_win[1], cat.centroid[1])
-    assert_allclose(cat._centroid_win_err_cov[1],
-                    cat._centroid_err_cov[1])
+    assert_allclose(cat.centroid_win_err_covariance[1],
+                    cat.centroid_err_covariance[1])
+
+
+def test_centroid_win_err_covariance_xy():
+    """
+    Test the windowed scalar x-y error covariance against the matrix
+    property and the to_table column.
+    """
+    yy, xx = np.mgrid[0:31, 0:31]
+    data = Gaussian2D(500.0, 15.2, 15.6, 2.5, 2.0, 0.3)(xx, yy)
+    error = np.full(data.shape, 5.0)
+    segment_map = detect_sources(data, 10.0, n_pixels=10)
+    cat = SourceCatalog(data, segment_map, convolved_data=data,
+                        error=error, aperture_mask_method='none')
+
+    cov = cat.centroid_win_err_covariance
+    cov_xy = cat.centroid_win_err_covariance_xy
+    assert cov_xy.shape == (1,)
+    assert_allclose(cov_xy, cov[:, 0, 1])
+    assert cov_xy[0] != 0.0
+
+    single = cat[0]
+    assert single.centroid_win_err_covariance.shape == (2, 2)
+    assert single.centroid_win_err_covariance_xy == cov_xy[0]
+
+    columns = ['label', 'centroid_win_err_covariance_xy']
+    tbl = cat.to_table(columns=columns)
+    assert tbl.colnames == columns
+    assert_allclose(tbl['centroid_win_err_covariance_xy'], cov_xy)
 
 
 def test_centroid_err():
@@ -4486,7 +4539,7 @@ def test_centroid_err_tilted_line():
     floor = 9.0 / 12.0
     expected = scale * np.array([[60.0 + floor / 2, 60.0 - floor / 2],
                                  [60.0 - floor / 2, 60.0 + floor / 2]])
-    cov = cat._centroid_err_cov[0]
+    cov = cat.centroid_err_covariance[0]
     assert_allclose(cov, expected)
     assert_allclose(np.linalg.eigvalsh(cov), scale * np.array([floor, 120.0]))
     assert_allclose(np.ravel(cat.centroid_err),
@@ -4575,7 +4628,7 @@ def test_centroid_err_columns():
     assert_allclose(tbl['y_centroid_win_err'], cat.y_centroid_win_err)
 
 
-def test_centroid_err_cov():
+def test_centroid_err_covariance():
     """
     Test that the isophotal pixel error covariance matches the analytic
     formulas, including the off-diagonal term cov = sum(sigma^2 * (x -
@@ -4591,7 +4644,7 @@ def test_centroid_err_cov():
     cat = SourceCatalog(data, segment_map, convolved_data=data,
                         error=error, aperture_mask_method='none')
 
-    cov = cat._centroid_err_cov
+    cov = cat.centroid_err_covariance
     assert cov.shape == (1, 2, 2)
     assert_allclose(cov[0, 0, 1], cov[0, 1, 0])
 
@@ -4609,7 +4662,7 @@ def test_centroid_err_cov():
     assert_allclose(cat.centroid_err[0], np.sqrt((var_x, var_y)))
 
 
-def test_centroid_err_cov_no_error():
+def test_centroid_err_covariance_no_error():
     """
     Test that the covariance is NaN when error is not input.
     """
@@ -4620,7 +4673,38 @@ def test_centroid_err_cov_no_error():
     segment_map = SegmentationImage(segment_data)
     cat = SourceCatalog(data, segment_map, convolved_data=data,
                         aperture_mask_method='none')
-    assert np.all(np.isnan(cat._centroid_err_cov))
+    assert np.all(np.isnan(cat.centroid_err_covariance))
+
+
+def test_centroid_err_covariance_xy():
+    """
+    Test the scalar x-y error covariance against the matrix property,
+    the scalar-catalog collapse, and the to_table column.
+    """
+    yy, xx = np.mgrid[0:25, 0:25]
+    data = Gaussian2D(100.0, 12.2, 12.6, 2.5, 1.5, 0.7)(xx, yy)
+    error = np.full(data.shape, 3.0)
+
+    segment_data = np.zeros(data.shape, dtype=int)
+    segment_data[4:22, 4:22] = 1
+    segment_map = SegmentationImage(segment_data)
+    cat = SourceCatalog(data, segment_map, convolved_data=data,
+                        error=error, aperture_mask_method='none')
+
+    cov = cat.centroid_err_covariance
+    cov_xy = cat.centroid_err_covariance_xy
+    assert cov_xy.shape == (1,)
+    assert_allclose(cov_xy, cov[:, 0, 1])
+    assert cov_xy[0] != 0.0
+
+    single = cat[0]
+    assert single.centroid_err_covariance.shape == (2, 2)
+    assert single.centroid_err_covariance_xy == cov_xy[0]
+
+    columns = ['label', 'centroid_err_covariance_xy']
+    tbl = cat.to_table(columns=columns)
+    assert tbl.colnames == columns
+    assert_allclose(tbl['centroid_err_covariance_xy'], cov_xy)
 
 
 def _quad_peak(box):
@@ -4763,7 +4847,7 @@ def test_centroid_quad_err_columns():
     assert single.y_centroid_quad_err == errors[1]
 
 
-def test_centroid_quad_err_cov():
+def test_centroid_quad_err_covariance():
     """
     Test the quadratic-centroid error covariance against a
     numerical-Jacobian propagation (cov = sum(Jx * Jy * sigma^2)).
@@ -4779,7 +4863,7 @@ def test_centroid_quad_err_cov():
     cat = SourceCatalog(data, segment_map, convolved_data=data,
                         error=error, aperture_mask_method='none')
 
-    cov = cat._centroid_quad_err_cov
+    cov = cat.centroid_quad_err_covariance
     assert cov.shape == (1, 2, 2)
     assert_allclose(cov[0, 0, 1], cov[0, 1, 0])
 
@@ -4804,7 +4888,7 @@ def test_centroid_quad_err_cov():
                      [cov_expected, var_expected[1]]], rtol=1e-6)
 
 
-def test_centroid_quad_err_cov_fallback():
+def test_centroid_quad_err_covariance_fallback():
     """
     Test that quad fallback sources use the isophotal covariance.
     """
@@ -4817,11 +4901,43 @@ def test_centroid_quad_err_cov_fallback():
     cat = SourceCatalog(data, segment_map, convolved_data=data,
                         error=error, aperture_mask_method='none')
     assert_allclose(cat.centroid_quad, cat.centroid)
-    assert_allclose(cat._centroid_quad_err_cov,
-                    cat._centroid_err_cov)
+    assert_allclose(cat.centroid_quad_err_covariance,
+                    cat.centroid_err_covariance)
 
 
-def test_sky_err_from_cov():
+def test_centroid_quad_err_covariance_xy():
+    """
+    Test the quadratic scalar x-y error covariance against the matrix
+    property and the to_table column.
+    """
+    yy, xx = np.mgrid[0:25, 0:25]
+    data = Gaussian2D(100.0, 12.2, 12.6, 2.0, 1.5, 0.5)(xx, yy)
+    rng = np.random.default_rng(42)
+    error = rng.uniform(1.0, 3.0, data.shape)
+
+    segment_data = np.zeros(data.shape, dtype=int)
+    segment_data[6:20, 6:20] = 1
+    segment_map = SegmentationImage(segment_data)
+    cat = SourceCatalog(data, segment_map, convolved_data=data,
+                        error=error, aperture_mask_method='none')
+
+    cov = cat.centroid_quad_err_covariance
+    cov_xy = cat.centroid_quad_err_covariance_xy
+    assert cov_xy.shape == (1,)
+    assert_allclose(cov_xy, cov[:, 0, 1])
+    assert cov_xy[0] != 0.0
+
+    single = cat[0]
+    assert single.centroid_quad_err_covariance.shape == (2, 2)
+    assert single.centroid_quad_err_covariance_xy == cov_xy[0]
+
+    columns = ['label', 'centroid_quad_err_covariance_xy']
+    tbl = cat.to_table(columns=columns)
+    assert tbl.colnames == columns
+    assert_allclose(tbl['centroid_quad_err_covariance_xy'], cov_xy)
+
+
+def test_sky_covariance():
     """
     Test the pixel-to-sky error covariance transport against a
     hand-rotated covariance for a rotated TAN WCS.
@@ -4844,7 +4960,8 @@ def test_sky_err_from_cov():
 
     pix_cov = np.array([[[0.04, 0.01], [0.01, 0.09]]])
     xycen = np.array([[10.0, 10.0]])
-    sky_err = cat._sky_err_from_cov(pix_cov, xycen)
+    sky_cov_out = cat._sky_covariance(pix_cov, xycen)
+    assert sky_cov_out.unit == u.arcsec**2
 
     # Reference: compare against the vectorized Jacobian helper
     # directly (transport identity), and check the isotropic invariant
@@ -4852,15 +4969,14 @@ def test_sky_err_from_cov():
     jac = compute_pixel_to_sky_jacobians(wcs, xycen[:, 0],
                                          xycen[:, 1])
     sky_cov = jac[0] @ pix_cov[0] @ jac[0].T
-    assert_allclose(sky_err.to_value('arcsec')[0],
-                    np.sqrt(np.diag(sky_cov)))
+    assert_allclose(sky_cov_out.to_value('arcsec2')[0], sky_cov)
     assert_allclose(np.trace(sky_cov),
                     scale**2 * np.trace(pix_cov[0]), rtol=1e-3)
 
-    # NaN positions give NaN errors
+    # NaN positions give NaN covariances
     xycen_nan = np.array([[np.nan, np.nan]])
-    sky_err_nan = cat._sky_err_from_cov(pix_cov, xycen_nan)
-    assert np.all(np.isnan(sky_err_nan.value))
+    sky_cov_nan = cat._sky_covariance(pix_cov, xycen_nan)
+    assert np.all(np.isnan(sky_cov_nan.value))
 
 
 def test_sky_centroid_err():
@@ -4896,9 +5012,9 @@ def test_sky_centroid_err():
         # Axis-aligned WCS at dec=0: sky error = scale * pixel error
         assert_allclose(sky_err.to_value('arcsec')[0],
                         scale * pix_err[0], rtol=1e-3)
-        assert_allclose(getattr(cat, f'{prefix}_ra_err'),
+        assert_allclose(getattr(cat, f'{prefix}_lon_err'),
                         sky_err[:, 0])
-        assert_allclose(getattr(cat, f'{prefix}_dec_err'),
+        assert_allclose(getattr(cat, f'{prefix}_lat_err'),
                         sky_err[:, 1])
 
 
@@ -4915,8 +5031,9 @@ def test_sky_centroid_err_no_wcs():
     names = []
     for prefix in ('sky_centroid', 'sky_centroid_win',
                    'sky_centroid_quad'):
-        names.extend([f'{prefix}_err', f'{prefix}_ra_err',
-                      f'{prefix}_dec_err'])
+        names.extend([f'{prefix}_err', f'{prefix}_lon_err',
+                      f'{prefix}_lat_err', f'{prefix}_err_covariance',
+                      f'{prefix}_err_covariance_lon_lat'])
     for name in names:
         # A length-1 (nonscalar) catalog returns an array of None
         value = getattr(cat, name)
@@ -4944,15 +5061,188 @@ def test_sky_centroid_err_columns():
                         error=error, wcs=wcs,
                         aperture_mask_method='none')
 
-    columns = ['label', 'sky_centroid_ra_err', 'sky_centroid_dec_err']
+    columns = ['label', 'sky_centroid_lon_err', 'sky_centroid_lat_err']
     tbl = cat.to_table(columns=columns)
     assert tbl.colnames == columns
-    assert tbl['sky_centroid_ra_err'].unit == u.arcsec
+    assert tbl['sky_centroid_lon_err'].unit == u.arcsec
 
     single = cat[0]
     sky_err = single.sky_centroid_err
     assert sky_err.shape == (2,)
-    assert single.sky_centroid_ra_err == sky_err[0]
+    assert single.sky_centroid_lon_err == sky_err[0]
+
+
+def test_sky_centroid_err_covariance():
+    """
+    Test the sky centroid error covariance properties for a rotated
+    WCS, for the isophotal, windowed, and quadratic centroids.
+
+    A rotation and a uniform pixel scale keep the eigenvalues of the
+    covariance, scaled by the square of the pixel scale.
+    """
+    scale = 0.25
+    wcs = _make_rotated_tan_wcs(-1, 30.0, scale=scale)
+    yy, xx = np.mgrid[0:31, 0:31]
+    data = Gaussian2D(500.0, 15.2, 15.6, 3.0, 1.5, 0.0)(xx, yy)
+    error = np.full(data.shape, 5.0)
+    segment_map = detect_sources(data, 10.0, n_pixels=10)
+    cat = SourceCatalog(data, segment_map, convolved_data=data,
+                        error=error, wcs=wcs, aperture_mask_method='none')
+
+    for prefix in ('centroid', 'centroid_win', 'centroid_quad'):
+        pix_cov = getattr(cat, f'{prefix}_err_covariance')
+        xycen = getattr(cat, prefix)
+        sky_cov = getattr(cat, f'sky_{prefix}_err_covariance')
+        assert sky_cov.unit == u.arcsec**2
+        assert sky_cov.shape == (1, 2, 2)
+
+        jac = compute_pixel_to_sky_jacobians(wcs, xycen[:, 0],
+                                             xycen[:, 1])
+        expected = jac[0] @ pix_cov[0] @ jac[0].T
+        assert_allclose(sky_cov.to_value('arcsec2')[0], expected)
+        assert_allclose(np.linalg.eigvalsh(sky_cov.value[0]),
+                        scale**2 * np.linalg.eigvalsh(pix_cov[0]),
+                        rtol=1e-3)
+
+        lon_lat = getattr(cat, f'sky_{prefix}_err_covariance_lon_lat')
+        assert lon_lat.unit == u.arcsec**2
+        assert_allclose(lon_lat, sky_cov[:, 0, 1])
+
+        # The rotation correlates the anisotropic errors of an
+        # axis-aligned source. The windowed errors of this source are
+        # isotropic, so the rotation does not correlate them.
+        if prefix != 'centroid_win':
+            pix_rho = pix_cov[0, 0, 1] / np.sqrt(pix_cov[0, 0, 0]
+                                                 * pix_cov[0, 1, 1])
+            sky_rho = lon_lat[0] / np.sqrt(sky_cov[0, 0, 0]
+                                           * sky_cov[0, 1, 1])
+            assert abs(sky_rho) > abs(pix_rho) + 0.3
+
+        sky_err = getattr(cat, f'sky_{prefix}_err')
+        assert_allclose(sky_err**2, np.diagonal(sky_cov, axis1=1,
+                                                axis2=2))
+
+    single = cat[0]
+    assert single.sky_centroid_err_covariance.shape == (2, 2)
+    assert (single.sky_centroid_err_covariance_lon_lat
+            == cat.sky_centroid_err_covariance_lon_lat[0])
+
+    columns = ['label', 'sky_centroid_err_covariance_lon_lat']
+    tbl = cat.to_table(columns=columns)
+    assert tbl.colnames == columns
+    assert tbl['sky_centroid_err_covariance_lon_lat'].unit == u.arcsec**2
+
+
+def test_sky_centroid_err_covariance_no_error():
+    """
+    Test that the sky centroid error covariance properties are NaN
+    when a wcs is input without an error array.
+    """
+    wcs = _make_rotated_tan_wcs(-1, 30.0)
+    yy, xx = np.mgrid[0:31, 0:31]
+    data = Gaussian2D(500.0, 15.2, 15.6, 3.0, 1.5, 0.0)(xx, yy)
+    segment_map = detect_sources(data, 10.0, n_pixels=10)
+    cat = SourceCatalog(data, segment_map, convolved_data=data, wcs=wcs,
+                        aperture_mask_method='none')
+
+    for prefix in ('sky_centroid', 'sky_centroid_win',
+                   'sky_centroid_quad'):
+        for name in (f'{prefix}_err_covariance',
+                     f'{prefix}_err_covariance_lon_lat'):
+            value = getattr(cat, name)
+            assert value.unit == u.arcsec**2
+            assert np.all(np.isnan(value))
+
+
+def test_centroid_err_covariance_detcat():
+    """
+    Test that the pixel and sky centroid error covariance properties
+    are those of the detection catalog.
+    """
+    wcs = _make_rotated_tan_wcs(-1, 30.0)
+    yy, xx = np.mgrid[0:31, 0:31]
+    data = Gaussian2D(500.0, 15.2, 15.6, 3.0, 1.5, 0.5)(xx, yy)
+    error = np.full(data.shape, 5.0)
+    segment_map = detect_sources(data, 10.0, n_pixels=10)
+    cat_det = SourceCatalog(data, segment_map, convolved_data=data,
+                            error=error, wcs=wcs,
+                            aperture_mask_method='none')
+    cat = SourceCatalog(2.0 * data, segment_map, convolved_data=data,
+                        error=3.0 * error, wcs=wcs,
+                        detection_catalog=cat_det,
+                        aperture_mask_method='none')
+
+    for prefix in ('centroid', 'centroid_win', 'centroid_quad'):
+        for name in (f'{prefix}_err_covariance',
+                     f'{prefix}_err_covariance_xy',
+                     f'sky_{prefix}_err_covariance',
+                     f'sky_{prefix}_err_covariance_lon_lat'):
+            assert getattr(cat, name) is getattr(cat_det, name)
+
+
+def test_sky_centroid_err_galactic():
+    """
+    Test that the sky centroid errors are along the longitude and
+    latitude directions of a Galactic wcs.
+
+    The wcs has no rotation, so the Galactic longitude and latitude
+    errors are the x and y errors scaled by the pixel scale. The
+    longitude increases toward -x, which flips the sign of the
+    covariance.
+    """
+    scale = 0.25
+    wcs = WCS(naxis=2)
+    wcs.wcs.ctype = ['GLON-TAN', 'GLAT-TAN']
+    wcs.wcs.crpix = [16.0, 16.0]
+    wcs.wcs.crval = [0.0, 0.0]
+    wcs.wcs.cdelt = [-scale / 3600.0, scale / 3600.0]
+
+    yy, xx = np.mgrid[0:31, 0:31]
+    data = Gaussian2D(500.0, 15.2, 15.6, 3.0, 1.5, 0.5)(xx, yy)
+    error = np.full(data.shape, 5.0)
+    segment_map = detect_sources(data, 10.0, n_pixels=10)
+    cat = SourceCatalog(data, segment_map, convolved_data=data,
+                        error=error, wcs=wcs, aperture_mask_method='none')
+    assert cat.sky_centroid.frame.name == 'galactic'
+
+    pix_cov = cat.centroid_err_covariance[0]
+    assert_allclose(cat.sky_centroid_lon_err.to_value(u.arcsec),
+                    scale * cat.x_centroid_err, rtol=1e-4)
+    assert_allclose(cat.sky_centroid_lat_err.to_value(u.arcsec),
+                    scale * cat.y_centroid_err, rtol=1e-4)
+    assert_allclose(cat.sky_centroid_err_covariance_lon_lat.to_value(
+        u.arcsec**2), -scale**2 * pix_cov[0, 1], rtol=1e-4)
+
+
+@pytest.mark.parametrize('prefix', ['sky_centroid', 'sky_centroid_win',
+                                    'sky_centroid_quad'])
+@pytest.mark.parametrize(('old', 'new'), [('ra', 'lon'), ('dec', 'lat')])
+def test_sky_centroid_err_deprecated_names(prefix, old, new):
+    """
+    Test that the deprecated Right Ascension and Declination error
+    names return the longitude and latitude errors and are accepted as
+    table column names.
+    """
+    wcs = _make_rotated_tan_wcs(-1, 30.0)
+    yy, xx = np.mgrid[0:31, 0:31]
+    data = Gaussian2D(500.0, 15.2, 15.6, 3.0, 1.5, 0.0)(xx, yy)
+    error = np.full(data.shape, 5.0)
+    segment_map = detect_sources(data, 10.0, n_pixels=10)
+    cat = SourceCatalog(data, segment_map, convolved_data=data,
+                        error=error, wcs=wcs, aperture_mask_method='none')
+
+    old_name = f'{prefix}_{old}_err'
+    new_name = f'{prefix}_{new}_err'
+    match = (f"'{old_name}' attribute was deprecated in version 3.2. "
+             f"Use '{new_name}' instead")
+    with pytest.warns(PhotutilsDeprecationWarning, match=match):
+        value = getattr(cat, old_name)
+    assert_equal(value, getattr(cat, new_name))
+
+    with pytest.warns(PhotutilsDeprecationWarning, match=match):
+        tbl = cat.to_table(columns=['label', old_name])
+    assert tbl.colnames == ['label', new_name]
+    assert_equal(tbl[new_name], getattr(cat, new_name))
 
 
 def _make_rotated_tan_wcs(parity, rotation_deg, *, scale=0.25,
