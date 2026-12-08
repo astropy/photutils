@@ -828,6 +828,10 @@ def test_catalog_centroid_adaptive_err(scene):
     cat4 = SourceCatalog(2.0 * scene['data'], scene['segm'],
                          error=3.0 * scene['error'], detection_catalog=cat)
     assert cat4.centroid_adaptive_err is err
+    assert (cat4.centroid_adaptive_err_covariance
+            is cat.centroid_adaptive_err_covariance)
+    assert (cat4.centroid_adaptive_err_covariance_xy
+            is cat.centroid_adaptive_err_covariance_xy)
 
 
 def _check_sky_centroid_adaptive_err(wcs, scene):
@@ -857,6 +861,18 @@ def _check_sky_centroid_adaptive_err(wcs, scene):
     cat2 = SourceCatalog(2.0 * scene['data'], scene['segm'],
                          detection_catalog=cat)
     assert cat2.sky_centroid_adaptive_err is sky_err
+    assert cat2.sky_centroid_adaptive_err_covariance is sky_cov
+    assert (cat2.sky_centroid_adaptive_err_covariance_ra_dec
+            is cat.sky_centroid_adaptive_err_covariance_ra_dec)
+
+    # No error input gives NaN sky covariances
+    cat3 = SourceCatalog(scene['data'], scene['segm'], mask=scene['mask'],
+                         wcs=wcs)
+    for name in ('sky_centroid_adaptive_err_covariance',
+                 'sky_centroid_adaptive_err_covariance_ra_dec'):
+        value = getattr(cat3, name)
+        assert value.unit == u.arcsec**2
+        assert np.all(np.isnan(value))
 
 
 def test_sky_centroid_adaptive_err(scene):

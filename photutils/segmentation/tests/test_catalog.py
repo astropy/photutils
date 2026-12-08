@@ -4338,6 +4338,10 @@ def test_centroid_win_err_covariance_xy():
     assert_allclose(cov_xy, cov[:, 0, 1])
     assert cov_xy[0] != 0.0
 
+    single = cat[0]
+    assert single.centroid_win_err_covariance.shape == (2, 2)
+    assert single.centroid_win_err_covariance_xy == cov_xy[0]
+
     columns = ['label', 'centroid_win_err_covariance_xy']
     tbl = cat.to_table(columns=columns)
     assert tbl.colnames == columns
@@ -4923,6 +4927,10 @@ def test_centroid_quad_err_covariance_xy():
     assert_allclose(cov_xy, cov[:, 0, 1])
     assert cov_xy[0] != 0.0
 
+    single = cat[0]
+    assert single.centroid_quad_err_covariance.shape == (2, 2)
+    assert single.centroid_quad_err_covariance_xy == cov_xy[0]
+
     columns = ['label', 'centroid_quad_err_covariance_xy']
     tbl = cat.to_table(columns=columns)
     assert tbl.colnames == columns
@@ -5123,6 +5131,53 @@ def test_sky_centroid_err_covariance():
     tbl = cat.to_table(columns=columns)
     assert tbl.colnames == columns
     assert tbl['sky_centroid_err_covariance_ra_dec'].unit == u.arcsec**2
+
+
+def test_sky_centroid_err_covariance_no_error():
+    """
+    Test that the sky centroid error covariance properties are NaN
+    when a wcs is input without an error array.
+    """
+    wcs = _make_rotated_tan_wcs(-1, 30.0)
+    yy, xx = np.mgrid[0:31, 0:31]
+    data = Gaussian2D(500.0, 15.2, 15.6, 3.0, 1.5, 0.0)(xx, yy)
+    segment_map = detect_sources(data, 10.0, n_pixels=10)
+    cat = SourceCatalog(data, segment_map, convolved_data=data, wcs=wcs,
+                        aperture_mask_method='none')
+
+    for prefix in ('sky_centroid', 'sky_centroid_win',
+                   'sky_centroid_quad'):
+        for name in (f'{prefix}_err_covariance',
+                     f'{prefix}_err_covariance_ra_dec'):
+            value = getattr(cat, name)
+            assert value.unit == u.arcsec**2
+            assert np.all(np.isnan(value))
+
+
+def test_centroid_err_covariance_detcat():
+    """
+    Test that the pixel and sky centroid error covariance properties
+    are those of the detection catalog.
+    """
+    wcs = _make_rotated_tan_wcs(-1, 30.0)
+    yy, xx = np.mgrid[0:31, 0:31]
+    data = Gaussian2D(500.0, 15.2, 15.6, 3.0, 1.5, 0.5)(xx, yy)
+    error = np.full(data.shape, 5.0)
+    segment_map = detect_sources(data, 10.0, n_pixels=10)
+    cat_det = SourceCatalog(data, segment_map, convolved_data=data,
+                            error=error, wcs=wcs,
+                            aperture_mask_method='none')
+    cat = SourceCatalog(2.0 * data, segment_map, convolved_data=data,
+                        error=3.0 * error, wcs=wcs,
+                        detection_catalog=cat_det,
+                        aperture_mask_method='none')
+
+    for prefix in ('centroid', 'centroid_win', 'centroid_quad'):
+        for name in (f'{prefix}_err_covariance',
+                     f'{prefix}_err_covariance_xy',
+                     f'sky_{prefix}_err_covariance',
+                     f'sky_{prefix}_err_covariance_ra_dec'):
+            assert getattr(cat, name) is getattr(cat_det, name)
 
 
 def _make_rotated_tan_wcs(parity, rotation_deg, *, scale=0.25,
