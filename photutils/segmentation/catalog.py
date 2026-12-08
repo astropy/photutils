@@ -3456,9 +3456,7 @@ class SourceCatalog:
         ``error`` array.
         """
         cov = self._array('centroid_adaptive_err_covariance')
-        with warnings.catch_warnings():
-            warnings.simplefilter('ignore', RuntimeWarning)
-            return np.sqrt(np.transpose((cov[:, 0, 0], cov[:, 1, 1])))
+        return np.sqrt(np.transpose((cov[:, 0, 0], cov[:, 1, 1])))
 
     @cached_property
     @use_detcat
