@@ -438,6 +438,10 @@ class PolygonAperture(PixelAperture):
         contains nonfinite values, or does not define a simple polygon
         of nonzero area with at least 3 vertices.
 
+    See Also
+    --------
+    SkyPolygonAperture
+
     Examples
     --------
     >>> import numpy as np
@@ -1074,6 +1078,10 @@ class SkyPolygonAperture(SkyAperture):
         If ``vertex_offsets`` does not have shape ``(n_vertices, 2)``,
         contains nonfinite values, or does not define a simple polygon
         of nonzero area with at least 3 vertices.
+
+    See Also
+    --------
+    PolygonAperture
 
     Examples
     --------

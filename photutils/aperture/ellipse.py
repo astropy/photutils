@@ -218,6 +218,10 @@ class EllipticalAperture(_RotatableApertureMixin, PixelAperture):
     ValueError : `ValueError`
         If either axis (``a`` or ``b``) is not positive.
 
+    See Also
+    --------
+    EllipticalAnnulus, SkyEllipticalAperture, SkyEllipticalAnnulus
+
     Examples
     --------
     >>> from astropy.coordinates import Angle
@@ -429,6 +433,10 @@ class EllipticalAnnulus(_RotatableApertureMixin, PixelAperture):
     ValueError : `ValueError`
         If any of the axes (``a_in``, ``a_out``, ``b_in``, or ``b_out``)
         is not positive.
+
+    See Also
+    --------
+    EllipticalAperture, SkyEllipticalAperture, SkyEllipticalAnnulus
 
     Examples
     --------
@@ -652,6 +660,10 @@ class SkyEllipticalAperture(_RotatableApertureMixin, SkyAperture):
     ValueError : `ValueError`
         If either axis (``a`` or ``b``) is not positive.
 
+    See Also
+    --------
+    EllipticalAperture, EllipticalAnnulus, SkyEllipticalAnnulus
+
     Examples
     --------
     >>> from astropy.coordinates import SkyCoord
@@ -798,6 +810,10 @@ class SkyEllipticalAnnulus(_RotatableApertureMixin, SkyAperture):
     ValueError : `ValueError`
         If any of the axes (``a_in``, ``a_out``, ``b_in``, or ``b_out``)
         is not positive.
+
+    See Also
+    --------
+    EllipticalAperture, EllipticalAnnulus, SkyEllipticalAperture
 
     Examples
     --------

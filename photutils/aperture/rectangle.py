@@ -221,6 +221,10 @@ class RectangularAperture(_RotatableApertureMixin, PixelAperture):
     ValueError : `ValueError`
         If either width (``w``) or height (``h``) is not positive.
 
+    See Also
+    --------
+    RectangularAnnulus, SkyRectangularAperture, SkyRectangularAnnulus
+
     Examples
     --------
     >>> from astropy.coordinates import Angle
@@ -432,6 +436,10 @@ class RectangularAnnulus(_RotatableApertureMixin, PixelAperture):
     ValueError : `ValueError`
         If any of the widths or heights (``w_in``, ``w_out``, ``h_in``,
         or ``h_out``) is not positive.
+
+    See Also
+    --------
+    RectangularAperture, SkyRectangularAperture, SkyRectangularAnnulus
 
     Examples
     --------
@@ -665,6 +673,10 @@ class SkyRectangularAperture(_RotatableApertureMixin, SkyAperture):
     ValueError : `ValueError`
         If either width (``w``) or height (``h``) is not positive.
 
+    See Also
+    --------
+    RectangularAperture, RectangularAnnulus, SkyRectangularAnnulus
+
     Examples
     --------
     >>> from astropy.coordinates import SkyCoord
@@ -814,6 +826,10 @@ class SkyRectangularAnnulus(_RotatableApertureMixin, SkyAperture):
     ValueError : `ValueError`
         If any of the widths or heights (``w_in``, ``w_out``, ``h_in``,
         or ``h_out``) is not positive.
+
+    See Also
+    --------
+    RectangularAperture, RectangularAnnulus, SkyRectangularAperture
 
     Examples
     --------

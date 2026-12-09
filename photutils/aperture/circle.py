@@ -155,6 +155,10 @@ class CircularAperture(PixelAperture):
     ValueError : `ValueError`
         If the input radius, ``r``, is not positive.
 
+    See Also
+    --------
+    CircularAnnulus, SkyCircularAperture, SkyCircularAnnulus
+
     Examples
     --------
     >>> from photutils.aperture import CircularAperture
@@ -343,6 +347,10 @@ class CircularAnnulus(PixelAperture):
     ValueError : `ValueError`
         If either radius (``r_in`` or ``r_out``) is not positive.
 
+    See Also
+    --------
+    CircularAperture, SkyCircularAperture, SkyCircularAnnulus
+
     Examples
     --------
     >>> from photutils.aperture import CircularAnnulus
@@ -523,6 +531,10 @@ class SkyCircularAperture(SkyAperture):
     ValueError : `ValueError`
         If the input radius, ``r``, is not positive.
 
+    See Also
+    --------
+    CircularAperture, CircularAnnulus, SkyCircularAnnulus
+
     Examples
     --------
     >>> from astropy.coordinates import SkyCoord
@@ -646,6 +658,10 @@ class SkyCircularAnnulus(SkyAperture):
 
     ValueError : `ValueError`
         If either radius (``r_in`` or ``r_out``) is not positive.
+
+    See Also
+    --------
+    CircularAperture, CircularAnnulus, SkyCircularAperture
 
     Examples
     --------
