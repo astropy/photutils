@@ -10,8 +10,7 @@ import astropy.units as u
 import numpy as np
 from astropy.coordinates import Angle
 
-from photutils.aperture._batch_photometry import SHAPE_PILL
-from photutils.aperture._batch_stats import SHAPE_PILL_ANNULUS
+from photutils.aperture._batch_photometry import SHAPE_PILL, SHAPE_PILL_ANNULUS
 from photutils.aperture.attributes import (PixelPositions, PositiveScalar,
                                            PositiveScalarAngle, ScalarAngle,
                                            ScalarAngleOrValue,
@@ -410,14 +409,6 @@ class PillAnnulus(_PillAnnulusMixin, _RotatableApertureMixin, PixelAperture):
     --------
     PillAperture, SkyPillAperture, SkyPillAnnulus
 
-    Notes
-    -----
-    `~photutils.aperture.ApertureStats` uses the fast batch code path
-    for the pixel-value statistics of this aperture. The aperture sums
-    always use the mask-based code path. The ``n_threads`` keyword of
-    `~photutils.aperture.AperturePhotometry` therefore has no effect
-    for this aperture.
-
     Examples
     --------
     >>> from astropy.coordinates import Angle
@@ -487,7 +478,6 @@ class PillAnnulus(_PillAnnulusMixin, _RotatableApertureMixin, PixelAperture):
     _params = ('positions', 'length_in', 'length_out', 'width_in', 'theta')
     _ordered_pairs = (('length_in', 'length_out'),)
     _ordered_pairs_inclusive = (('width_in', 'length_in'),)
-    _batch_sums_supported = False
     positions = PixelPositions('The center pixel position(s).')
     length_in = PositiveScalar('The inner full length in pixels, tip to '
                                'tip.')

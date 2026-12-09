@@ -249,18 +249,15 @@ class TestPillAnnulusBatch:
     """
     Tests for the batch code paths of `PillAnnulus`.
 
-    The pixel-value statistics of `ApertureStats` use the batch gather
-    driver, while the aperture sums use the mask-based code path.
+    The aperture sums use the batch photometry driver and the
+    pixel-value statistics of `ApertureStats` use the batch gather
+    driver. Both are compared with the mask-based code path.
     """
 
     data = np.random.default_rng(0).normal(10.0, 1.0, (60, 60))
     positions = ((25.3, 24.6), (2.2, 30.1), (58.9, 58.2), (-20.0, 5.0))
     sizes = {'length_in': 8.0, 'length_out': 12.0,  # noqa: RUF012
              'width_in': 3.0}
-
-    def test_batch_sums_supported(self):
-        assert PillAnnulus._batch_sums_supported is False
-        assert PillAperture._batch_sums_supported is True
 
     def test_stats_match_mask_path(self):
         aper = PillAnnulus(self.positions, **self.sizes, theta=0.5)
@@ -269,7 +266,7 @@ class TestPillAnnulusBatch:
         stats = ApertureStats(self.data, aper)
         stats_nobatch = ApertureStats(self.data, nobatch)
         assert stats._batch_inputs is not None
-        assert stats._fast_sum is None
+        assert stats._fast_sum is not None
         assert stats_nobatch._batch_inputs is None
         for prop in ('median', 'mean', 'std', 'min', 'max', 'sum'):
             assert_allclose(getattr(stats, prop),
@@ -303,21 +300,42 @@ class TestPillAnnulusBatch:
                                     getattr(stats_nobatch, prop),
                                     rtol=1e-13, equal_nan=True,
                                     err_msg=f'{prop} {sizes}')
-                # The sums use the mask path and the value statistics
-                # use the batch driver, so the two footprints must hold
-                # the same pixels.
+                # The sums use the batch photometry driver and the
+                # value statistics use the batch gather driver, so the
+                # two footprints must hold the same pixels.
                 assert_array_equal(stats.sum_aper_area,
                                    stats.center_aper_area,
                                    err_msg=f'footprints {sizes}')
 
+    @pytest.mark.parametrize('sum_method', ['exact', 'center', 'subpixel'])
+    def test_sums_match_mask_path(self, sum_method):
+        error = np.full(self.data.shape, 0.5)
+        mask = np.zeros(self.data.shape, dtype=bool)
+        mask[20:30, 22:26] = True
+        aper = PillAnnulus(self.positions, **self.sizes, theta=0.5)
+        nobatch = NoBatchPillAnnulus(self.positions, **self.sizes,
+                                     theta=0.5)
+        kwargs = {'error': error, 'mask': mask, 'sum_method': sum_method,
+                  'subpixels': 5}
+        stats = ApertureStats(self.data, aper, **kwargs)
+        stats_nobatch = ApertureStats(self.data, nobatch, **kwargs)
+        assert stats._fast_sum is not None
+        assert stats_nobatch._fast_sum is None
+        for prop in ('sum', 'sum_err', 'sum_aper_area'):
+            assert_allclose(getattr(stats, prop),
+                            getattr(stats_nobatch, prop), rtol=1e-13,
+                            equal_nan=True, err_msg=prop)
+        assert_array_equal(stats.flags, stats_nobatch.flags)
+
     @pytest.mark.parametrize('sum_method', ['exact', 'center'])
     def test_sigma_clip_follows_one_rule(self, sum_method):
         # One clipping iteration removes every value of this two-valued
-        # data. The value statistics use the compiled clip kernel and
-        # the sums use SigmaClip on the mask path. Both clip every value
-        # in astropy 8.0.3 and later, while older versions keep every
-        # value, so the comparison is made only when the installed
-        # astropy clips every value.
+        # data. The batch code path uses the compiled clip kernel, which
+        # clips every value, and the mask-based code path uses
+        # SigmaClip. SigmaClip clips every value in astropy 8.0.3 and
+        # later, while older versions keep every value, so the
+        # comparison is made only when the installed astropy clips
+        # every value.
         yy, xx = np.mgrid[:41, :41]
         data = ((xx + yy) % 2).astype(float)
         sigma_clip = SigmaClip(sigma=0.9, cenfunc='mean', stdfunc='std',
@@ -359,7 +377,8 @@ class TestPillAnnulusBatch:
                                      theta=0.5)
         kwargs = {'error': None, 'mask': None, 'method': 'exact',
                   'subpixels': 5}
-        assert aper._batch_photometry(self.data, **kwargs) is None
+        assert aper._batch_photometry(self.data, **kwargs) is not None
+        assert nobatch._batch_photometry(self.data, **kwargs) is None
         assert_array_equal(AperturePhotometry(self.data, aper).flags,
                            AperturePhotometry(self.data, nobatch).flags)
 

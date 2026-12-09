@@ -10,8 +10,7 @@ arithmetic as the `photutils.geometry` grid functions (and the
 `~photutils.aperture._batch_photometry` driver), packs the unmasked
 "center"-method pixel values into a single buffer. The ``sum_method``
 aperture sum, error variance, and area are computed separately by
-``batch_aperture_sums``, except for the pill annulus, whose sums use the
-mask-based code path. The packed value buffer is then reduced lazily
+``batch_aperture_sums``. The packed value buffer is then reduced lazily
 by the higher tiers (moments, median, and other order statistics)
 without creating per-source mask arrays or making per-source Python
 calls.
@@ -33,6 +32,7 @@ import numpy as np
 
 from photutils.aperture._batch_photometry import N_FLAG_COLS
 
+from photutils.aperture._batch_fill cimport check_n_params
 from photutils.aperture._batch_overlap cimport (
     _CIRCLE, _CIRCULAR_ANNULUS, _ELLIPSE, _ELLIPTICAL_ANNULUS, _PILL,
     _PILL_ANNULUS, _POLYGON, _RECTANGLE, _RECTANGULAR_ANNULUS, _SEG_CORRECTED,
@@ -62,10 +62,6 @@ cdef extern from "math.h" nogil:
     double ceil(double x)
     bint isfinite(double x)
     const double NAN
-
-# Python-level alias of the pill annulus shape code. The pill annulus is
-# supported by the gather driver only, not by ``batch_aperture_sums``.
-SHAPE_PILL_ANNULUS = _PILL_ANNULUS
 
 # Scale factor that converts the median absolute deviation to a robust
 # estimate of the standard deviation (1 / scipy.stats.norm.ppf(0.75)).
@@ -539,17 +535,10 @@ def batch_aperture_gather(const real_t[:, ::1] data,
         The ``(x, y)`` source positions with shape ``(n_sources, 2)``.
 
     shape_code : int
-        The aperture shape code. Codes 0 to 7 are those of
-        `_batch_photometry`. Code 8 (``SHAPE_PILL_ANNULUS``) is the
-        pill annulus, which
-        `~photutils.aperture._batch_photometry.batch_aperture_sums`
-        does not accept.
+        The aperture shape code (see `_batch_photometry`).
 
     params : 1D ndarray of float64 (C-contiguous)
-        The aperture shape parameters. For codes 0 to 7 they are those
-        of `_batch_photometry`. For the pill annulus they are
-        ``(length_in, width_in, width_out, theta)``, with ``theta`` in
-        radians.
+        The aperture shape parameters (see `_batch_photometry`).
 
     ext_x, ext_y : float
         The aperture bounding-box half-extents.
@@ -714,6 +703,7 @@ def batch_aperture_gather(const real_t[:, ::1] data,
     cdef double *pedge_ny = NULL
     cdef double *pedge_c = NULL
 
+    check_n_params(shape_code, params)
     if shape_code == _CIRCLE:
         r_out = params[0]
     elif shape_code == _CIRCULAR_ANNULUS:

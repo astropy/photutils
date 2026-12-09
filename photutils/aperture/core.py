@@ -807,12 +807,11 @@ class PixelAperture(Aperture):
 
         This is the fallback code path for apertures or inputs that
         are not supported by the batch Cython driver, including
-        the segmentation masking methods for such apertures. This
-        path is reached for an unsupported input (see
-        `~photutils.aperture._common.batch_inputs_supported`), for a
-        shape whose sums the batch driver does not support (its
-        ``_batch_sums_supported`` attribute is `False`), or for an
-        `Aperture` subclass that is not decorated with
+        the segmentation masking methods for such apertures. All
+        of the built-in apertures opt in to the batch driver, so
+        this path is reached only for an unsupported input (see
+        `~photutils.aperture._common.batch_inputs_supported`) or
+        for an `Aperture` subclass that is not decorated with
         ``_enable_batch_photometry``.
 
         Parameters
@@ -958,13 +957,6 @@ class PixelAperture(Aperture):
         return (np.array(aperture_sums), np.array(aperture_sum_errs),
                 np.array(areas), flag_counts, overlap)
 
-    # Whether the batch photometry driver (``batch_aperture_sums``)
-    # supports the shape given by ``_batch_shape_params``. If `False`,
-    # the aperture sums use the mask-based code path, while the
-    # ``ApertureStats`` pixel-value statistics can still use the batch
-    # gather driver.
-    _batch_sums_supported = True
-
     def _batch_shape_params(self):
         """
         The aperture shape code and parameters for the batch Cython
@@ -973,17 +965,14 @@ class PixelAperture(Aperture):
         Returns
         -------
         spec : tuple or `None`
-            A ``(shape_code, params)`` tuple, where ``shape_code``
-            is one of the shape codes of the batch drivers and
-            ``params`` is a tuple of the aperture shape parameters
-            that the drivers expect for that shape. A shape may be
-            supported by the
-            `~photutils.aperture._batch_stats.batch_aperture_gather`
-            driver only, in which case its ``_batch_sums_supported``
-            attribute is `False` and its aperture sums use the
-            mask-based code path. `None` is returned if batch
-            photometry is not supported for this aperture, in which
-            case the slower mask-based code path is used.
+            A ``(shape_code, params)`` tuple, where
+            ``shape_code`` is one of the shape codes defined in
+            `photutils.aperture._batch_photometry` and ``params``
+            is a tuple of the aperture shape parameters expected by
+            `~photutils.aperture._batch_photometry.batch_aperture_sums`
+            for that shape. `None` is returned if batch photometry is
+            not supported for this aperture, in which case the slower
+            mask-based code path is used.
 
         Notes
         -----
@@ -1051,8 +1040,6 @@ class PixelAperture(Aperture):
             that the caller must resolve to the precise outside-weight
             test (see `_resolve_outside_weights`).
         """
-        if not self._batch_sums_supported:
-            return None
         inputs = batch_driver_inputs(
             self, data, error=error, mask=mask, method=method,
             subpixels=subpixels, segmentation=segmentation, labels=labels,

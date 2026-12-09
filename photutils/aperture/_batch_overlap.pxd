@@ -9,7 +9,7 @@ aperture shape centered on the origin, using exactly the same arithmetic
 as the corresponding `photutils.geometry` grid function (including the
 bounding-box and interior/exterior fast paths). The helpers are
 ``cdef inline`` so that they are inlined into the per-pixel loop of each
-importing module (e.g., ``_batch_photometry`` and ``_batch_stats``),
+importing module (e.g., ``_batch_fill`` and ``_batch_stats``),
 avoiding a function call per pixel.
 
 This file also declares the aperture shape codes and the once-per-source
@@ -58,8 +58,7 @@ cdef extern from "math.h" nogil:
 # Aperture shape codes. These must stay in sync with the private
 # ``_shape_params`` attributes defined by the aperture classes in
 # ``photutils.aperture`` (see also the Python-level ``SHAPE_*`` aliases
-# in ``_batch_photometry`` and the ``SHAPE_PILL_ANNULUS`` alias in
-# ``_batch_stats``).
+# in ``_batch_photometry``).
 cdef enum:
     _CIRCLE = 0
     _CIRCULAR_ANNULUS = 1

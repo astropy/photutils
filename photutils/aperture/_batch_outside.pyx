@@ -8,9 +8,9 @@ The outside-weight scan of the batch aperture photometry driver.
 is clipped by a data edge, whether the aperture has a nonzero-fraction
 pixel outside the data. The scan lives in its own extension module so
 that the per-shape pixel-overlap helpers of ``_batch_overlap.pxd``
-keep a single call site in the driver's translation unit. With more
-call sites the C compiler stops inlining the larger helpers into the
-driver's per-pixel loop, which measured up to 30% slower.
+keep a single call site in the fill functions of ``_batch_fill``. With
+more call sites the C compiler can stop inlining the larger helpers
+into those loops, which measured up to 30% slower.
 
 The scan runs without the GIL and uses no global mutable state, so it
 is safe to call from multiple threads, including on free-threaded
@@ -19,10 +19,10 @@ Python builds.
 
 from photutils.aperture._batch_overlap cimport (
     _CIRCLE, _CIRCULAR_ANNULUS, _ELLIPSE, _ELLIPTICAL_ANNULUS, _PILL,
-    _RECTANGLE, _RECTANGULAR_ANNULUS, _circle_pixel_frac,
+    _PILL_ANNULUS, _RECTANGLE, _RECTANGULAR_ANNULUS, _circle_pixel_frac,
     _circular_annulus_pixel_frac, _ellipse_pixel_frac,
-    _elliptical_annulus_pixel_frac, _pill_pixel_frac, _polygon_pixel_frac,
-    _rect_pixel_frac, _rectangular_annulus_pixel_frac)
+    _elliptical_annulus_pixel_frac, _pill_annulus_pixel_frac, _pill_pixel_frac,
+    _polygon_pixel_frac, _rect_pixel_frac, _rectangular_annulus_pixel_frac)
 
 __all__ = []
 
@@ -34,14 +34,8 @@ cdef inline double _shape_pixel_frac(const _ShapeSpec *sp, double pxmin,
     """
     Return the overlap fraction of one pixel with the aperture shape.
 
-    This is the same dispatch on the shape code that the accumulation
-    loop of ``batch_aperture_sums`` carries inline over its local
-    variables. Keep the two in step.
-
-    Neither dispatch has a pill annulus branch. ``batch_aperture_sums``
-    rejects that shape code, so it never reaches this function. A
-    caller that accepts the pill annulus must add its branch here, or
-    the pill annulus takes the polygon branch with no vertices.
+    This is the same dispatch on the shape code as the fill functions
+    of ``_batch_fill`` (see ``get_fill_func``). Keep the two in step.
     """
     if sp.shape_code == _CIRCLE:
         return _circle_pixel_frac(pxmin, pymin, dx, dy, pixel_radius,
@@ -79,6 +73,11 @@ cdef inline double _shape_pixel_frac(const _ShapeSpec *sp, double pxmin,
             pxmin, pymin, dx, dy, pixel_radius, sp.half_straight,
             sp.radius, sp.cos_theta, sp.sin_theta, sp.use_exact,
             sp.subpixels)
+    if sp.shape_code == _PILL_ANNULUS:
+        return _pill_annulus_pixel_frac(
+            pxmin, pymin, dx, dy, pixel_radius, sp.half_straight,
+            sp.radius_in, sp.radius, sp.cos_theta, sp.sin_theta,
+            sp.use_exact, sp.subpixels)
     return _polygon_pixel_frac(
         pxmin, pymin, dx, dy, pixel_radius, sp.poly_x, sp.poly_y,
         sp.n_poly, sp.pedge_nx, sp.pedge_ny, sp.pedge_c,
