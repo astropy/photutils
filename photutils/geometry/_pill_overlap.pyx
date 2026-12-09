@@ -583,40 +583,68 @@ cdef double unit_disk_triangle_signed_area(double x0, double y0,
     cdef double dx = x1 - x0
     cdef double dy = y1 - y0
     cdef double a = dx * dx + dy * dy
-    cdef double b, cross, disc, root, t_in, t_out
+    cdef double xref, yref, u_min, u_max
+    cdef double b, cross, disc, root, u_in, u_out
     cdef double xin, yin, xout, yout
     cdef double area
 
     if a == 0.0:
         return 0.0
 
-    # The edge points at parameter t are inside the circle for t
-    # between the two roots of a * t**2 + 2 * b * t + c = 0, where c
-    # is x0**2 + y0**2 - 1. The discriminant b**2 - a * c is written
-    # in terms of the cross product, which avoids the cancellation
-    # between its two terms when the edge is far from the circle.
-    b = x0 * dx + y0 * dy
-    cross = x0 * dy - y0 * dx
+    # The edge points are (xref + u * dx, yref + u * dy), where
+    # (xref, yref) is the endpoint nearer the origin and u runs from
+    # u_min at (x0, y0) to u_max at (x1, y1). Measuring from the
+    # nearer endpoint keeps the crossing points accurate when the
+    # other endpoint is far outside the circle. Measured from a far
+    # endpoint, the two terms of each sum nearly cancel, and the
+    # result then depends on whether the compiler fuses the
+    # multiplication and the addition. Two polygons that share an edge
+    # also get the same crossing points.
+    if x1 * x1 + y1 * y1 < x0 * x0 + y0 * y0:
+        xref = x1
+        yref = y1
+        u_min = -1.0
+        u_max = 0.0
+    else:
+        xref = x0
+        yref = y0
+        u_min = 0.0
+        u_max = 1.0
+
+    # The edge points at parameter u are inside the circle for u
+    # between the two roots of a * u**2 + 2 * b * u + c = 0, where c
+    # is xref**2 + yref**2 - 1. The discriminant b**2 - a * c is
+    # written in terms of the cross product, which avoids the
+    # cancellation between its two terms when the edge is far from the
+    # circle.
+    b = xref * dx + yref * dy
+    cross = xref * dy - yref * dx
     disc = a - cross * cross
-    t_in = 1.0
-    t_out = 0.0
+    u_in = u_max
+    u_out = u_min
     if disc > 0.0:
         root = sqrt(disc)
-        t_in = fmax((-b - root) / a, 0.0)
-        t_out = fmin((-b + root) / a, 1.0)
+        u_in = fmax((-b - root) / a, u_min)
+        u_out = fmin((-b + root) / a, u_max)
 
     # The edge is wholly outside the circle or tangent to it.
-    if t_in >= t_out:
+    if u_in >= u_out:
         return 0.5 * atan2(x0 * y1 - y0 * x1, x0 * x1 + y0 * y1)
 
-    xin = x0 + t_in * dx
-    yin = y0 + t_in * dy
-    xout = x0 + t_out * dx
-    yout = y0 + t_out * dy
-    area = 0.5 * (xin * yout - yin * xout)
-    if t_in > 0.0:
+    # An endpoint inside the circle is used as is, so that consecutive
+    # edges meet at exactly the same point.
+    xin = x0
+    yin = y0
+    xout = x1
+    yout = y1
+    area = 0.0
+    if u_in > u_min:
+        xin = xref + u_in * dx
+        yin = yref + u_in * dy
         area += 0.5 * atan2(x0 * yin - y0 * xin, x0 * xin + y0 * yin)
-    if t_out < 1.0:
+    if u_out < u_max:
+        xout = xref + u_out * dx
+        yout = yref + u_out * dy
         area += 0.5 * atan2(xout * y1 - yout * x1, xout * x1 + yout * y1)
 
-    return area
+    return area + 0.5 * (xin * yout - yin * xout)
