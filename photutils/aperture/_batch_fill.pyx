@@ -36,11 +36,11 @@ free-threaded Python builds.
 import numpy as np
 
 from photutils.aperture._batch_overlap cimport (
-    _CIRCLE, _CIRCULAR_ANNULUS, _ELLIPSE, _ELLIPTICAL_ANNULUS, _PILL, _POLYGON,
-    _RECTANGLE, _RECTANGULAR_ANNULUS, _circle_pixel_frac,
-    _circular_annulus_pixel_frac, _ellipse_pixel_frac,
-    _elliptical_annulus_pixel_frac, _pill_pixel_frac, _polygon_pixel_frac,
-    _rect_pixel_frac, _rectangular_annulus_pixel_frac)
+    _CIRCLE, _CIRCULAR_ANNULUS, _ELLIPSE, _ELLIPTICAL_ANNULUS, _PILL,
+    _PILL_ANNULUS, _POLYGON, _RECTANGLE, _RECTANGULAR_ANNULUS,
+    _circle_pixel_frac, _circular_annulus_pixel_frac, _ellipse_pixel_frac,
+    _elliptical_annulus_pixel_frac, _pill_annulus_pixel_frac, _pill_pixel_frac,
+    _polygon_pixel_frac, _rect_pixel_frac, _rectangular_annulus_pixel_frac)
 from photutils.geometry._polygon_overlap cimport (convex_edge_normals,
                                                   polygon_work_partition,
                                                   polygon_work_size)
@@ -125,6 +125,7 @@ cdef object init_shape_spec(_ShapeSpec *sp, _ShapeScratch *scratch,
     sp.bbox_dy_out = 0.0
     sp.half_straight = 0.0
     sp.radius = 0.0
+    sp.radius_in = 0.0
     sp.poly_x_in = scratch.poly_x_in
     sp.poly_y_in = scratch.poly_y_in
     sp.poly_x_out = scratch.poly_x_out
@@ -200,6 +201,18 @@ cdef object init_shape_spec(_ShapeSpec *sp, _ShapeScratch *scratch,
         sp.half_straight = 0.5 * (params[0] - params[1])
         sp.radius = 0.5 * params[1]
         theta = params[2]
+        sp.cos_theta = cos(theta)
+        sp.sin_theta = sin(theta)
+    elif shape_code == _PILL_ANNULUS:
+        # These are the values that ``pill_annulus_overlap_grid``
+        # calculates for the mask-based code path. The straight section
+        # and the inner radius come from the inner pill alone, so a
+        # pixel center on the inner boundary gets the same result in
+        # both code paths.
+        sp.half_straight = 0.5 * (params[0] - params[1])
+        sp.radius_in = 0.5 * params[1]
+        sp.radius = 0.5 * params[2]
+        theta = params[3]
         sp.cos_theta = cos(theta)
         sp.sin_theta = sin(theta)
     elif shape_code == _POLYGON:
@@ -460,6 +473,35 @@ cdef void fill_pill(const _ShapeSpec *sp, double gxmin, double gymin,
             n += 1
 
 
+cdef void fill_pill_annulus(const _ShapeSpec *sp, double gxmin,
+                            double gymin, double dx, double dy,
+                            double pixel_radius, double norm,
+                            Py_ssize_t ixmin, Py_ssize_t iymin,
+                            Py_ssize_t ix0, Py_ssize_t ix1, Py_ssize_t iy0,
+                            Py_ssize_t iy1, double *fracs) noexcept nogil:
+    """
+    Fill the overlap fractions of a block of pixels for a pill annulus.
+    """
+    cdef double half_straight = sp.half_straight
+    cdef double radius_in = sp.radius_in
+    cdef double radius = sp.radius
+    cdef double cos_theta = sp.cos_theta
+    cdef double sin_theta = sp.sin_theta
+    cdef int use_exact = sp.use_exact
+    cdef int subpixels = sp.subpixels
+    cdef Py_ssize_t ix, iy, n = 0
+    cdef double pxmin, pymin
+    for iy in range(iy0, iy1):
+        pymin = gymin + (iy - iymin) * dy
+        for ix in range(ix0, ix1):
+            pxmin = gxmin + (ix - ixmin) * dx
+            fracs[n] = _pill_annulus_pixel_frac(
+                pxmin, pymin, dx, dy, pixel_radius, half_straight,
+                radius_in, radius, cos_theta, sin_theta, use_exact,
+                subpixels)
+            n += 1
+
+
 cdef void fill_polygon(const _ShapeSpec *sp, double gxmin, double gymin,
                        double dx, double dy, double pixel_radius,
                        double norm, Py_ssize_t ixmin, Py_ssize_t iymin,
@@ -525,4 +567,6 @@ cdef fill_func_t get_fill_func(int shape_code) noexcept nogil:
         return fill_rectangular_annulus
     if shape_code == _PILL:
         return fill_pill
+    if shape_code == _PILL_ANNULUS:
+        return fill_pill_annulus
     return fill_polygon

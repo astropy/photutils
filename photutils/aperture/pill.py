@@ -10,8 +10,7 @@ import astropy.units as u
 import numpy as np
 from astropy.coordinates import Angle
 
-from photutils.aperture._batch_photometry import SHAPE_PILL
-from photutils.aperture._batch_stats import SHAPE_PILL_ANNULUS
+from photutils.aperture._batch_photometry import SHAPE_PILL, SHAPE_PILL_ANNULUS
 from photutils.aperture.attributes import (PixelPositions, PositiveScalar,
                                            PositiveScalarAngle, ScalarAngle,
                                            ScalarAngleOrValue,

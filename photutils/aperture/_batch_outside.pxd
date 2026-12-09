@@ -29,6 +29,7 @@ ctypedef struct _ShapeSpec:
     double bbox_dy_out
     double half_straight
     double radius
+    double radius_in
     double *poly_x_in
     double *poly_y_in
     double *poly_x_out

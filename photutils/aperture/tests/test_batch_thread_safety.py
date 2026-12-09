@@ -22,9 +22,9 @@ import photutils.aperture.stats as stats_mod
 from photutils.aperture._batch_photometry import (SHAPE_CIRCLE,
                                                   SHAPE_CIRCULAR_ANNULUS,
                                                   SHAPE_ELLIPSE, SHAPE_PILL,
+                                                  SHAPE_PILL_ANNULUS,
                                                   SHAPE_RECTANGLE)
-from photutils.aperture._batch_stats import (SHAPE_PILL_ANNULUS,
-                                             batch_aperture_gather)
+from photutils.aperture._batch_stats import batch_aperture_gather
 from photutils.aperture.circle import CircularAperture
 from photutils.aperture.stats import ApertureStats
 from photutils.datasets import make_100gaussians_image

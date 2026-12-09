@@ -63,10 +63,6 @@ cdef extern from "math.h" nogil:
     bint isfinite(double x)
     const double NAN
 
-# Python-level alias of the pill annulus shape code. The pill annulus is
-# supported by the gather driver only, not by ``batch_aperture_sums``.
-SHAPE_PILL_ANNULUS = _PILL_ANNULUS
-
 # Scale factor that converts the median absolute deviation to a robust
 # estimate of the standard deviation (1 / scipy.stats.norm.ppf(0.75)).
 # This must match ``astropy.stats.mad_std``.
@@ -539,17 +535,10 @@ def batch_aperture_gather(const real_t[:, ::1] data,
         The ``(x, y)`` source positions with shape ``(n_sources, 2)``.
 
     shape_code : int
-        The aperture shape code. Codes 0 to 7 are those of
-        `_batch_photometry`. Code 8 (``SHAPE_PILL_ANNULUS``) is the
-        pill annulus, which
-        `~photutils.aperture._batch_photometry.batch_aperture_sums`
-        does not accept.
+        The aperture shape code (see `_batch_photometry`).
 
     params : 1D ndarray of float64 (C-contiguous)
-        The aperture shape parameters. For codes 0 to 7 they are those
-        of `_batch_photometry`. For the pill annulus they are
-        ``(length_in, width_in, width_out, theta)``, with ``theta`` in
-        radians.
+        The aperture shape parameters (see `_batch_photometry`).
 
     ext_x, ext_y : float
         The aperture bounding-box half-extents.

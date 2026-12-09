@@ -38,7 +38,8 @@ from photutils.aperture._batch_fill cimport (FILL_CAP, _ShapeScratch,
 from photutils.aperture._batch_outside cimport _ShapeSpec, outside_weight
 from photutils.aperture._batch_overlap cimport (_CIRCLE, _CIRCULAR_ANNULUS,
                                                 _ELLIPSE, _ELLIPTICAL_ANNULUS,
-                                                _PILL, _POLYGON, _RECTANGLE,
+                                                _PILL, _PILL_ANNULUS, _POLYGON,
+                                                _RECTANGLE,
                                                 _RECTANGULAR_ANNULUS,
                                                 _SEG_CORRECTED, _SEG_NEIGHBOR,
                                                 _SEG_UNCORRECTED,
@@ -70,6 +71,7 @@ SHAPE_RECTANGLE = _RECTANGLE
 SHAPE_RECTANGULAR_ANNULUS = _RECTANGULAR_ANNULUS
 SHAPE_POLYGON = _POLYGON
 SHAPE_PILL = _PILL
+SHAPE_PILL_ANNULUS = _PILL_ANNULUS
 
 # Column indices of the per-source ``flag_counts`` arrays returned by
 # the batch drivers (see ``batch_aperture_sums`` and
@@ -196,8 +198,8 @@ def batch_aperture_sums(const real_t[:, ::1] data, const real_t[:, ::1] error,
     shape_code : int
         The aperture shape code: 0=circle, 1=circular annulus,
         2=ellipse, 3=elliptical annulus, 4=rectangle, 5=rectangular
-        annulus, 6=polygon, 7=pill (see the module-level ``SHAPE_*``
-        constants).
+        annulus, 6=polygon, 7=pill, 8=pill annulus (see the module-level
+        ``SHAPE_*`` constants).
 
     params : 1D ndarray of float64 (C-contiguous) or `None`
         The aperture shape parameters, shared by all source positions.
@@ -218,7 +220,10 @@ def batch_aperture_sums(const real_t[:, ::1] data, const real_t[:, ::1] error,
         * polygon: the flattened counterclockwise vertex offsets
           ``(x0, y0, x1, y1, ...)`` relative to each position (at least
           3 vertices, i.e., 6 values)
+
         * pill: ``(length, width, theta)``
+
+        * pill annulus: ``(length_in, width_in, width_out, theta)``
 
         where ``theta`` is in radians.
 

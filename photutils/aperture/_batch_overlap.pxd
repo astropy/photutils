@@ -58,8 +58,7 @@ cdef extern from "math.h" nogil:
 # Aperture shape codes. These must stay in sync with the private
 # ``_shape_params`` attributes defined by the aperture classes in
 # ``photutils.aperture`` (see also the Python-level ``SHAPE_*`` aliases
-# in ``_batch_photometry`` and the ``SHAPE_PILL_ANNULUS`` alias in
-# ``_batch_stats``).
+# in ``_batch_photometry``).
 cdef enum:
     _CIRCLE = 0
     _CIRCULAR_ANNULUS = 1

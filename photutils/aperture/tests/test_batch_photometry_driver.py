@@ -11,7 +11,7 @@ from numpy.testing import assert_allclose, assert_array_equal
 
 from photutils.aperture import (CircularAnnulus, CircularAperture,
                                 EllipticalAnnulus, EllipticalAperture,
-                                PillAperture, PolygonAperture,
+                                PillAnnulus, PillAperture, PolygonAperture,
                                 RectangularAnnulus, RectangularAperture)
 from photutils.aperture._batch_photometry import (FLAG_COL_BBOX_CLIPPED,
                                                   FLAG_COL_N_PIXELS,
@@ -19,10 +19,11 @@ from photutils.aperture._batch_photometry import (FLAG_COL_BBOX_CLIPPED,
                                                   SHAPE_CIRCULAR_ANNULUS,
                                                   SHAPE_ELLIPSE,
                                                   SHAPE_ELLIPTICAL_ANNULUS,
-                                                  SHAPE_PILL, SHAPE_RECTANGLE,
+                                                  SHAPE_PILL,
+                                                  SHAPE_PILL_ANNULUS,
+                                                  SHAPE_RECTANGLE,
                                                   SHAPE_RECTANGULAR_ANNULUS,
                                                   batch_aperture_sums)
-from photutils.aperture._batch_stats import SHAPE_PILL_ANNULUS
 from photutils.aperture._common import batch_mask_plane
 
 N_THREADS = 8
@@ -55,6 +56,7 @@ _BATCH_SPECS = [
     (SHAPE_RECTANGLE, [12.0, 7.0, 0.5], 7.0, 7.0),
     (SHAPE_RECTANGULAR_ANNULUS, [6.0, 4.0, 12.0, 7.0, 0.5], 7.0, 7.0),
     (SHAPE_PILL, [12.0, 5.0, 0.5], 8.0, 8.0),
+    (SHAPE_PILL_ANNULUS, [8.0, 3.0, 7.0, 0.5], 8.0, 8.0),
 ]
 
 
@@ -246,21 +248,6 @@ def test_params_per_source_invalid():
                             params_per_source=np.zeros((2, 1)))
 
 
-def test_pill_annulus_not_supported():
-    """
-    Test that the batch photometry driver rejects the pill annulus
-    shape code, which only the gather driver supports.
-    """
-    data = np.ones((20, 20))
-    positions = np.array([[10.0, 10.0]])
-    params = np.array([8.0, 3.0, 7.0, 0.5])
-    match = f'Invalid shape_code: {SHAPE_PILL_ANNULUS}'
-    with pytest.raises(ValueError, match=match):
-        batch_aperture_sums(data, None, None, positions,
-                            SHAPE_PILL_ANNULUS, params, 8.0, 8.0, 0.0,
-                            0.0, 1, 1)
-
-
 @pytest.mark.parametrize(('method', 'use_exact'),
                          [('exact', 1), ('center', 0)])
 def test_wide_bounding_box(method, use_exact):
@@ -356,6 +343,8 @@ _OUTSIDE_WEIGHT_APERTURES = [
     lambda pos: RectangularAnnulus(pos, w_in=5.0, w_out=12.0, h_out=5.0,
                                    theta=0.5),
     lambda pos: PillAperture(pos, length=12.0, width=5.0, theta=0.5),
+    lambda pos: PillAnnulus(pos, length_in=8.0, length_out=12.0,
+                            width_in=3.0, theta=0.5),
     # A nonconvex (L-shaped) polygon
     lambda pos: PolygonAperture(pos, [(-6, -6), (6, -6), (6, -1),
                                       (-1, -1), (-1, 6), (-6, 6)]),
