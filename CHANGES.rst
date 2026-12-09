@@ -199,6 +199,10 @@ Bug Fixes
     pixels. The errors, areas, and flags did not, and a fully masked
     aperture raised a ``MaskError``. [#2541]
 
+  - Fixed ``ApertureStats.sky_orientation`` so that it is NaN for a
+    centroid outside the bounding box of a ``gwcs`` WCS, where
+    ``sky_centroid`` is also NaN. [#2599]
+
 - ``photutils.background``
 
   - Fixed ``Background2D`` to combine the ``mask`` of
@@ -494,6 +498,12 @@ Bug Fixes
     ``detection_catalog`` is input. The Gini coefficient of the
     detection catalog was returned. It is now measured from the
     ``data`` and ``mask`` of the catalog. [#2591]
+
+  - Fixed the ``SourceCatalog`` sky centroid error properties (e.g.,
+    ``sky_centroid_err``, ``sky_centroid_win_lon_err``) and
+    ``sky_orientation`` so that they are NaN for a centroid outside the
+    bounding box of a ``gwcs`` WCS, where the sky centroid is also NaN.
+    [#2599]
 
 - ``photutils.utils``
 
