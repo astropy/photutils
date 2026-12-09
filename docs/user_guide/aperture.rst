@@ -276,8 +276,13 @@ This makes it a natural background annulus for a pill aperture. To
 start the annulus a distance ``gap`` outside a pill aperture with the
 same trail, set ``length_in`` to ``length + 2 * gap`` and ``width_in``
 to ``width + 2 * gap``. The following example estimates the local
-background as the median in such an annulus, scales it by the aperture
-area, and subtracts it from the aperture sum::
+background as the median in such an annulus, scales it by the area
+used for the photometry, and subtracts it from the aperture sum. That
+area is the :attr:`~photutils.aperture.AperturePhotometry.area`
+attribute, which is the total unmasked overlap area of the aperture
+with the data. Unlike the analytical ``aperture.area``, it accounts
+for masked pixels and for an aperture that extends beyond the edge of
+the image::
 
     >>> import numpy as np
     >>> from photutils.aperture import AperturePhotometry, ApertureStats
@@ -289,7 +294,7 @@ area, and subtracts it from the aperture sum::
     ...                       width_in=8.0, theta=0.5)
     >>> bkg_median = ApertureStats(data, annulus).median
     >>> phot = AperturePhotometry(data, aperture)
-    >>> flux = phot.flux - bkg_median * aperture.area
+    >>> flux = phot.flux - bkg_median * phot.area.value
     >>> print(f'{flux:.4f}')
     100.0000
 
