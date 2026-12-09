@@ -9,7 +9,7 @@ aperture shape centered on the origin, using exactly the same arithmetic
 as the corresponding `photutils.geometry` grid function (including the
 bounding-box and interior/exterior fast paths). The helpers are
 ``cdef inline`` so that they are inlined into the per-pixel loop of each
-importing module (e.g., ``_batch_photometry`` and ``_batch_stats``),
+importing module (e.g., ``_batch_fill`` and ``_batch_stats``),
 avoiding a function call per pixel.
 
 This file also declares the aperture shape codes and the once-per-source

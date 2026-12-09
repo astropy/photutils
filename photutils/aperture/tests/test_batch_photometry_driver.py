@@ -178,6 +178,28 @@ def test_params_per_source_ellipse():
         assert_allclose(batch[0][i], single[0][0], rtol=1e-12)
 
 
+@pytest.mark.parametrize('use_exact', [1, 0])
+def test_zero_width_bounding_box(use_exact):
+    """
+    Test a source whose bounding box overlaps the data but has no
+    pixels.
+
+    An ellipse with a zero semimajor axis along x, centered on a pixel
+    edge, has a bounding box of zero width and nonzero height. Its sums
+    are zero.
+    """
+    data = np.ones((20, 20))
+    positions = np.array([[10.5, 10.2]])
+    result = batch_aperture_sums(data, None, None, positions, SHAPE_ELLIPSE,
+                                 None, 0.0, 0.0, 0.0, 0.0, use_exact, 1,
+                                 params_per_source=np.array([[0.0, 3.0,
+                                                              0.0]]))
+    assert_array_equal(result.overlap, [True])
+    assert_array_equal(result.sums, [0.0])
+    assert_array_equal(result.areas, [0.0])
+    assert_array_equal(result.flag_counts[:, FLAG_COL_N_PIXELS], [0])
+
+
 def test_params_per_source_invalid():
     data = np.ones((20, 20))
     positions = np.array([[10.0, 10.0], [12.0, 12.0]])
@@ -237,6 +259,45 @@ def test_pill_annulus_not_supported():
         batch_aperture_sums(data, None, None, positions,
                             SHAPE_PILL_ANNULUS, params, 8.0, 8.0, 0.0,
                             0.0, 1, 1)
+
+
+@pytest.mark.parametrize(('method', 'use_exact'),
+                         [('exact', 1), ('center', 0)])
+def test_wide_bounding_box(method, use_exact):
+    """
+    Test an aperture whose clipped bounding box is wider than the
+    overlap-fraction buffer of the driver.
+
+    The driver then processes each row in chunks. The packed per-pixel
+    values must follow the row-major pixel order of the aperture mask,
+    and the sums must match the mask-based path.
+    """
+    rng = np.random.default_rng(0)
+    data = rng.random((12, 4300))
+    error = 0.1 * data
+    position = (2150.3, 5.6)
+    aperture = RectangularAperture(position, w=4400.0, h=7.0, theta=0.001)
+    shape_code, params = aperture._batch_shape_params()
+    ext_x, ext_y = aperture._xy_extents
+    result = batch_aperture_sums(
+        data, error, None, np.array([position]), shape_code,
+        np.array(params, dtype=np.float64), float(ext_x), float(ext_y),
+        0.0, 0.0, use_exact, 1, emit_sum=1)
+
+    mask = aperture.to_mask(method=method)
+    slc_lg, slc_sm = mask.get_overlap_slices(data.shape)
+    weights = mask.data[slc_sm]
+    assert data[slc_lg].shape[1] > 4096
+    inside = weights > 0
+    n_inside = np.count_nonzero(inside)
+    assert result.sum_counts[0] == n_inside
+    assert_array_equal(result.sum_values[:n_inside], data[slc_lg][inside])
+    assert_allclose(result.sum_fracs[:n_inside], weights[inside],
+                    rtol=1e-13)
+    assert_allclose(result.sums[0], np.sum(data[slc_lg] * weights),
+                    rtol=1e-13)
+    assert_allclose(result.sum_vars[0],
+                    np.sum((error[slc_lg] * weights) ** 2), rtol=1e-13)
 
 
 def test_weights_out():

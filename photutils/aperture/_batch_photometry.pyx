@@ -4,13 +4,15 @@
 """
 Tools to provide a batch driver for aperture photometry.
 
-For each source position, the overlap fraction of the aperture with
-each pixel in the aperture bounding box is computed and immediately
-accumulated into the aperture sum, without materializing per-source
-mask arrays or making per-source Python calls. The per-pixel overlap
-fractions are computed with exactly the same arithmetic as the
-``photutils.geometry`` grid functions, so the results agree with the
-mask-based photometry code path.
+For each source position, the overlap fractions of the aperture with
+the pixels in the aperture bounding box are computed one block of
+pixels at a time into a small buffer and accumulated into the aperture
+sum, without materializing per-source mask arrays or making per-source
+Python calls. The per-pixel overlap fractions are computed with
+exactly the same arithmetic as the ``photutils.geometry`` grid
+functions, so the results agree with the mask-based photometry code
+path. The per-shape code is in ``_batch_fill``, so this module's
+per-pixel loop contains no shape code.
 
 The main source loop runs without the GIL and uses no global mutable
 state, so this module is safe to use from multiple threads, including on
@@ -30,19 +32,23 @@ import numpy as np
 
 from photutils.aperture._batch_results import BatchApertureSums
 
+from photutils.aperture._batch_fill cimport (FILL_CAP, _ShapeScratch,
+                                             fill_func_t, get_fill_func,
+                                             init_shape_spec)
 from photutils.aperture._batch_outside cimport _ShapeSpec, outside_weight
-from photutils.aperture._batch_overlap cimport (
-    _CIRCLE, _CIRCULAR_ANNULUS, _ELLIPSE, _ELLIPTICAL_ANNULUS, _PILL, _POLYGON,
-    _RECTANGLE, _RECTANGULAR_ANNULUS, _SEG_CORRECTED, _SEG_NEIGHBOR,
-    _SEG_UNCORRECTED, _circle_pixel_frac, _circular_annulus_pixel_frac,
-    _classify_seg_pixel, _ellipse_pixel_frac, _elliptical_annulus_pixel_frac,
-    _pill_pixel_frac, _polygon_pixel_frac, _presize_packed_offsets,
-    _rect_pixel_frac, _rectangular_annulus_pixel_frac, _resolve_seg_pixel,
-    _round_half_away, _seg_method_active, _source_grid_setup, real_t, seg_t)
-from photutils.geometry._polygon_overlap cimport (convex_edge_normals,
-                                                  polygon_work_partition,
-                                                  polygon_work_size)
-from photutils.geometry.rectangle_overlap cimport rect_vertices
+from photutils.aperture._batch_overlap cimport (_CIRCLE, _CIRCULAR_ANNULUS,
+                                                _ELLIPSE, _ELLIPTICAL_ANNULUS,
+                                                _PILL, _POLYGON, _RECTANGLE,
+                                                _RECTANGULAR_ANNULUS,
+                                                _SEG_CORRECTED, _SEG_NEIGHBOR,
+                                                _SEG_UNCORRECTED,
+                                                _classify_seg_pixel,
+                                                _presize_packed_offsets,
+                                                _resolve_seg_pixel,
+                                                _round_half_away,
+                                                _seg_method_active,
+                                                _source_grid_setup, real_t,
+                                                seg_t)
 
 __all__ = ['batch_aperture_sums']
 
@@ -50,7 +56,6 @@ __all__ = ['batch_aperture_sums']
 cdef extern from "math.h" nogil:
     double sin(double x)
     double cos(double x)
-    double fabs(double x)
     double ceil(double x)
     double sqrt(double x)
     bint isfinite(double x)
@@ -448,180 +453,29 @@ def batch_aperture_sums(const real_t[:, ::1] data, const real_t[:, ::1] error,
     if has_mask:
         mask_ptr = &mask[0, 0]
 
-    # Aperture shape parameters (constant over all source positions)
-    cdef double r_in = 0.0, r_out = 0.0
-    cdef double rx_in = 0.0, ry_in = 0.0, rx_out = 0.0, ry_out = 0.0
+    # The shape parameters that can vary per source (with
+    # ``params_per_source``)
+    cdef double r_out = 0.0, rx_out = 0.0, ry_out = 0.0
     cdef double theta = 0.0, cos_theta = 1.0, sin_theta = 0.0
-    cdef double half_width_in = 0.0, half_height_in = 0.0
-    cdef double half_width_out = 0.0, half_height_out = 0.0
-    cdef double bbox_dx_in = 0.0, bbox_dy_in = 0.0
-    cdef double bbox_dx_out = 0.0, bbox_dy_out = 0.0
-    cdef double half_straight = 0.0, radius = 0.0
-
-    # The per-pixel loop selects the pill by this flag, not by its shape
-    # code. A comparison against the shape code would join the decision
-    # tree that the compiler builds from the other shape-code
-    # comparisons in that loop, which changes the branch sequence taken
-    # by every other shape.
-    cdef bint is_pill = 0
-
-    cdef double poly_x_in[4]
-    cdef double poly_y_in[4]
-    cdef double poly_x_out[4]
-    cdef double poly_y_out[4]
-
-    # Scratch buffers for the polygon clipping (rectangular apertures).
-    # These are local to this call, so this function is thread-safe.
-    cdef double buf_a_x[32]
-    cdef double buf_a_y[32]
-    cdef double buf_b_x[32]
-    cdef double buf_b_y[32]
-
-    # Working buffers for arbitrary-polygon apertures. The vertex count
-    # is variable, so these are allocated as a single numpy block (kept
-    # alive by ``poly_work``) and accessed through raw pointers. They
-    # are local to this call, so this function is thread-safe.
-    cdef int n_poly = 0, poly_buf_size = 0
-    cdef int is_poly_convex = 0
-    cdef Py_ssize_t pk
-    cdef double[::1] poly_work
-    cdef double *poly_x = NULL
-    cdef double *poly_y = NULL
-    cdef double *pbuf_a_x = NULL
-    cdef double *pbuf_a_y = NULL
-    cdef double *pbuf_b_x = NULL
-    cdef double *pbuf_b_y = NULL
-    cdef double *pedge_nx = NULL
-    cdef double *pedge_ny = NULL
-    cdef double *pedge_c = NULL
 
     cdef bint has_psrc = params_per_source is not None
     _check_params(shape_code, params, params_per_source, n_src, emit_sum)
 
-    if not has_psrc:
-        if shape_code == _CIRCLE:
-            r_out = params[0]
-        elif shape_code == _CIRCULAR_ANNULUS:
-            r_in = params[0]
-            r_out = params[1]
-        elif shape_code == _ELLIPSE:
-            rx_out = params[0]
-            ry_out = params[1]
-            theta = params[2]
-            cos_theta = cos(theta)
-            sin_theta = sin(theta)
-        elif shape_code == _ELLIPTICAL_ANNULUS:
-            rx_in = params[0]
-            ry_in = params[1]
-            rx_out = params[2]
-            ry_out = params[3]
-            theta = params[4]
-            cos_theta = cos(theta)
-            sin_theta = sin(theta)
-        elif shape_code == _RECTANGLE or shape_code == _RECTANGULAR_ANNULUS:
-            if shape_code == _RECTANGLE:
-                half_width_out = 0.5 * params[0]
-                half_height_out = 0.5 * params[1]
-                theta = params[2]
-            else:
-                half_width_in = 0.5 * params[0]
-                half_height_in = 0.5 * params[1]
-                half_width_out = 0.5 * params[2]
-                half_height_out = 0.5 * params[3]
-                theta = params[4]
-
-            cos_theta = cos(theta)
-            sin_theta = sin(theta)
-            rect_vertices(half_width_out, half_height_out, cos_theta,
-                          sin_theta, poly_x_out, poly_y_out)
-            bbox_dx_out = (half_width_out * fabs(cos_theta)
-                           + half_height_out * fabs(sin_theta))
-            bbox_dy_out = (half_width_out * fabs(sin_theta)
-                           + half_height_out * fabs(cos_theta))
-            if shape_code == _RECTANGULAR_ANNULUS:
-                rect_vertices(half_width_in, half_height_in, cos_theta,
-                              sin_theta, poly_x_in, poly_y_in)
-                bbox_dx_in = (half_width_in * fabs(cos_theta)
-                              + half_height_in * fabs(sin_theta))
-                bbox_dy_in = (half_width_in * fabs(sin_theta)
-                              + half_height_in * fabs(cos_theta))
-        elif shape_code == _PILL:
-            is_pill = 1
-            half_straight = 0.5 * (params[0] - params[1])
-            radius = 0.5 * params[1]
-            theta = params[2]
-            cos_theta = cos(theta)
-            sin_theta = sin(theta)
-        elif shape_code == _POLYGON:
-            # ``params`` holds the flattened counterclockwise vertex
-            # offsets (x0, y0, x1, y1, ...).
-            n_poly = params.shape[0] // 2
-            if n_poly < 3 or 2 * n_poly != params.shape[0]:
-                msg = ('polygon params must be the flattened (x, y) offsets '
-                       'of at least 3 vertices')
-                raise ValueError(msg)
-
-            # Single numpy block (kept alive by ``poly_work``) whose sizing
-            # and layout are shared with ``polygon_overlap_grid`` via
-            # ``polygon_work_size``/``polygon_work_partition``.
-            poly_work = np.empty(polygon_work_size(n_poly, &poly_buf_size),
-                                 dtype=np.float64)
-            polygon_work_partition(&poly_work[0], n_poly, poly_buf_size,
-                                   &poly_x, &poly_y, &pbuf_a_x, &pbuf_a_y,
-                                   &pbuf_b_x, &pbuf_b_y, &pedge_nx, &pedge_ny,
-                                   &pedge_c)
-            for pk in range(n_poly):
-                poly_x[pk] = params[2 * pk]
-                poly_y[pk] = params[2 * pk + 1]
-
-            # One-time convexity test. Convex polygons use an
-            # interior/exterior fast path in ``_polygon_pixel_frac``.
-            is_poly_convex = convex_edge_normals(poly_x, poly_y, n_poly,
-                                                 pedge_nx, pedge_ny, pedge_c)
-        else:
-            msg = f'Invalid shape_code: {shape_code}'
-            raise ValueError(msg)
-
-    # The shape parameters and scratch buffers as seen by the
-    # outside-weight scan (off the hot path). The per-source shape
-    # parameters, if any, are copied in before each scan.
+    # All per-shape code of this driver is in ``_batch_fill`` (see that
+    # module's docstring). The shape parameters, the scratch buffers,
+    # and the polygon working buffer kept alive by ``_poly_work`` are
+    # local to this call, so this function is thread-safe. The
+    # per-source shape parameters, if any, are stored in ``sp`` for
+    # each source.
     cdef _ShapeSpec sp
-    sp.shape_code = shape_code
-    sp.use_exact = use_exact
-    sp.subpixels = subpixels
-    sp.r_in = r_in
-    sp.rx_in = rx_in
-    sp.ry_in = ry_in
-    sp.half_width_in = half_width_in
-    sp.half_height_in = half_height_in
-    sp.half_width_out = half_width_out
-    sp.half_height_out = half_height_out
-    sp.bbox_dx_in = bbox_dx_in
-    sp.bbox_dy_in = bbox_dy_in
-    sp.bbox_dx_out = bbox_dx_out
-    sp.bbox_dy_out = bbox_dy_out
-    sp.half_straight = half_straight
-    sp.radius = radius
-    sp.poly_x_in = poly_x_in
-    sp.poly_y_in = poly_y_in
-    sp.poly_x_out = poly_x_out
-    sp.poly_y_out = poly_y_out
-    sp.buf_a_x = buf_a_x
-    sp.buf_a_y = buf_a_y
-    sp.buf_b_x = buf_b_x
-    sp.buf_b_y = buf_b_y
-    sp.poly_x = poly_x
-    sp.poly_y = poly_y
-    sp.n_poly = n_poly
-    sp.poly_buf_size = poly_buf_size
-    sp.is_poly_convex = is_poly_convex
-    sp.pedge_nx = pedge_nx
-    sp.pedge_ny = pedge_ny
-    sp.pedge_c = pedge_c
-    sp.pbuf_a_x = pbuf_a_x
-    sp.pbuf_a_y = pbuf_a_y
-    sp.pbuf_b_x = pbuf_b_x
-    sp.pbuf_b_y = pbuf_b_y
+    cdef _ShapeScratch scratch
+    _poly_work = init_shape_spec(&sp, &scratch, shape_code, params,
+                                 use_exact, subpixels)
+    cdef fill_func_t fill = get_fill_func(shape_code)
+
+    # The overlap fractions of a block of the pixels of one source
+    cdef double fracs[FILL_CAP]
+    cdef Py_ssize_t block_rows, block_cols, by0, by1, bx0, bx1, nf
 
     cdef Py_ssize_t k, ix, iy, ix0, ix1, iy0, iy1
     cdef Py_ssize_t ixmin, iymin
@@ -629,7 +483,7 @@ def batch_aperture_sums(const real_t[:, ::1] data, const real_t[:, ::1] error,
     cdef double cx, cy, lbk = 0.0
     cdef double gxmin, gymin
     cdef double dx, dy, pixel_radius, norm
-    cdef double pxmin, pymin, frac, err_val, sum_val, var_val, area_val, val
+    cdef double frac, err_val, sum_val, var_val, area_val, val
     cdef double errsq = 0.0
     cdef Py_ssize_t total = 0, spos = 0
     cdef Py_ssize_t n_pix, n_masked, n_nonfin, n_nonfin_err
@@ -670,6 +524,7 @@ def batch_aperture_sums(const real_t[:, ::1] data, const real_t[:, ::1] error,
                     r_out = params_per_source[k, 0]
                     ext_x = r_out
                     ext_y = r_out
+                    sp.r_out = r_out
                 else:
                     rx_out = params_per_source[k, 0]
                     ry_out = params_per_source[k, 1]
@@ -682,6 +537,10 @@ def batch_aperture_sums(const real_t[:, ::1] data, const real_t[:, ::1] error,
                     ext_y = sqrt(rx_out * rx_out * sin_theta
                                  * sin_theta + ry_out * ry_out
                                  * cos_theta * cos_theta)
+                    sp.rx_out = rx_out
+                    sp.ry_out = ry_out
+                    sp.cos_theta = cos_theta
+                    sp.sin_theta = sin_theta
 
             if has_bkg:
                 lbk = local_bkg[k]
@@ -727,140 +586,122 @@ def batch_aperture_sums(const real_t[:, ::1] data, const real_t[:, ::1] error,
             n_unc_masked = 0
             n_valid = 0
             spos = starts[k]
-            for iy in range(iy0, iy1):
-                pymin = gymin + (iy - iymin) * dy
-                for ix in range(ix0, ix1):
-                    pxmin = gxmin + (ix - ixmin) * dx
+            # Process the clipped bounding box in blocks of whole rows,
+            # or one row at a time in chunks if a row does not fit in
+            # the buffer. Either way, the pixels are visited in
+            # row-major order, so the accumulation order does not
+            # depend on the block size. A box of zero width (possible
+            # for a zero-size aperture) has no pixels.
+            block_cols = ix1 - ix0
+            if block_cols > FILL_CAP:
+                block_rows = 1
+                block_cols = FILL_CAP
+            elif block_cols > 0:
+                block_rows = FILL_CAP // block_cols
+            else:
+                block_rows = iy1 - iy0
+            by0 = iy0
+            while by0 < iy1:
+                by1 = by0 + block_rows
+                if by1 > iy1:
+                    by1 = iy1
+                bx0 = ix0
+                while bx0 < ix1:
+                    bx1 = bx0 + block_cols
+                    if bx1 > ix1:
+                        bx1 = ix1
+                    fill(&sp, gxmin, gymin, dx, dy, pixel_radius, norm,
+                         ixmin, iymin, bx0, bx1, by0, by1, fracs)
+                    nf = 0
+                    for iy in range(by0, by1):
+                        for ix in range(bx0, bx1):
+                            frac = fracs[nf]
+                            nf += 1
 
-                    # The shape dispatch is inlined over the local
-                    # variables here. The outside-weight scan carries
-                    # the same dispatch in ``_batch_outside``, kept in
-                    # a separate extension module so that each shape
-                    # helper has a single call site in this one (see
-                    # that module's docstring)
-                    if shape_code == _CIRCLE:
-                        frac = _circle_pixel_frac(
-                            pxmin, pymin, dx, dy, pixel_radius, r_out,
-                            use_exact, subpixels)
-                    elif shape_code == _CIRCULAR_ANNULUS:
-                        frac = _circular_annulus_pixel_frac(
-                            pxmin, pymin, dx, dy, pixel_radius, r_in,
-                            r_out, use_exact, subpixels)
-                    elif shape_code == _ELLIPSE:
-                        frac = _ellipse_pixel_frac(
-                            pxmin, pymin, dx, dy, norm, rx_out, ry_out,
-                            cos_theta, sin_theta, use_exact, subpixels)
-                    elif shape_code == _ELLIPTICAL_ANNULUS:
-                        frac = _elliptical_annulus_pixel_frac(
-                            pxmin, pymin, dx, dy, norm, rx_in, ry_in,
-                            rx_out, ry_out, cos_theta, sin_theta,
-                            use_exact, subpixels)
-                    elif shape_code == _RECTANGLE:
-                        frac = _rect_pixel_frac(
-                            pxmin, pymin, dx, dy, pixel_radius,
-                            half_width_out, half_height_out, cos_theta,
-                            sin_theta, bbox_dx_out, bbox_dy_out,
-                            poly_x_out, poly_y_out, buf_a_x, buf_a_y,
-                            buf_b_x, buf_b_y, use_exact, subpixels)
-                    elif shape_code == _RECTANGULAR_ANNULUS:
-                        frac = _rectangular_annulus_pixel_frac(
-                            pxmin, pymin, dx, dy, pixel_radius,
-                            half_width_in, half_height_in,
-                            half_width_out, half_height_out,
-                            cos_theta, sin_theta, bbox_dx_in, bbox_dy_in,
-                            bbox_dx_out, bbox_dy_out, poly_x_in, poly_y_in,
-                            poly_x_out, poly_y_out, buf_a_x, buf_a_y,
-                            buf_b_x, buf_b_y, use_exact, subpixels)
-                    elif is_pill:
-                        frac = _pill_pixel_frac(
-                            pxmin, pymin, dx, dy, pixel_radius,
-                            half_straight, radius, cos_theta, sin_theta,
-                            use_exact, subpixels)
-                    else:
-                        frac = _polygon_pixel_frac(
-                            pxmin, pymin, dx, dy, pixel_radius,
-                            poly_x, poly_y, n_poly, pedge_nx, pedge_ny,
-                            pedge_c, is_poly_convex, pbuf_a_x, pbuf_a_y,
-                            pbuf_b_x, pbuf_b_y, poly_buf_size, use_exact,
-                            subpixels)
+                            # Annulus fractions are a difference of two
+                            # shapes, so floating-point noise can leave
+                            # a boundary pixel's fraction a tiny
+                            # negative value. Both the mask-based path
+                            # (via ``np.maximum``) and the batch overlap
+                            # functions clamp such fractions to zero, so
+                            # only strictly positive fractions
+                            # contribute here.
+                            if frac <= 0.0:
+                                continue
 
-                    # Annulus fractions are a difference of two shapes,
-                    # so floating-point noise can leave a boundary
-                    # pixel's fraction a tiny negative value. Both the
-                    # mask-based path (via ``np.maximum``) and the batch
-                    # overlap functions clamp such fractions to zero, so
-                    # only strictly positive fractions contribute here.
-                    if frac <= 0.0:
-                        continue
+                            n_pix += 1
 
-                    n_pix += 1
-
-                    # With ``mask_nonfinite``, an unmasked nonfinite
-                    # data pixel is treated as mask bit 2. Only the
-                    # aperture pixels are tested, so no full-image pass
-                    # is needed.
-                    mbits = mask[iy, ix] if has_mask else 0
-                    if (mask_nonfinite and mbits == 0
-                            and not isfinite(data[iy, ix])):
-                        mbits = 2
-                    if mbits != 0:
-                        if mbits & 1:
-                            n_masked += 1
-                        elif mbits & 2:
-                            n_nonfin += 1
-                        # Masked pixels never reach the segmentation
-                        # branch below, so count masked neighbor-segment
-                        # pixels (and their mirror availability) here
-                        # for callers that treat the mask and neighbor
-                        # overlays independently.
-                        if seg_active:
-                            pix_class = _classify_seg_pixel(
-                                seg_ptr, mask_ptr, nx_data,
-                                seg_method, lbl, ix, iy, ix0,
-                                ix1, iy0, iy1, ccx, ccy, &six,
-                                &siy)
-                            if (pix_class == _SEG_CORRECTED
-                                    and mask_nonfinite
+                            # With ``mask_nonfinite``, an unmasked
+                            # nonfinite data pixel is treated as mask bit
+                            # 2. Only the aperture pixels are tested, so
+                            # no full-image pass is needed.
+                            mbits = mask[iy, ix] if has_mask else 0
+                            if (mask_nonfinite and mbits == 0
+                                    and not isfinite(data[iy, ix])):
+                                mbits = 2
+                            if mbits != 0:
+                                if mbits & 1:
+                                    n_masked += 1
+                                elif mbits & 2:
+                                    n_nonfin += 1
+                                # Masked pixels never reach the
+                                # segmentation branch below, so count
+                                # masked neighbor-segment pixels (and
+                                # their mirror availability) here for
+                                # callers that treat the mask and
+                                # neighbor overlays independently.
+                                if seg_active:
+                                    pix_class = _classify_seg_pixel(
+                                        seg_ptr, mask_ptr, nx_data,
+                                        seg_method, lbl, ix, iy, ix0,
+                                        ix1, iy0, iy1, ccx, ccy, &six,
+                                        &siy)
+                                    if (pix_class == _SEG_CORRECTED
+                                            and mask_nonfinite
+                                            and not isfinite(data[siy, six])):
+                                        pix_class = _SEG_UNCORRECTED
+                                    if pix_class in (_SEG_NEIGHBOR,
+                                                     _SEG_CORRECTED,
+                                                     _SEG_UNCORRECTED):
+                                        n_seg_masked += 1
+                                        if pix_class == _SEG_UNCORRECTED:
+                                            n_unc_masked += 1
+                                continue
+                            six = ix
+                            siy = iy
+                            if (seg_active
+                                    and not _resolve_seg_pixel(
+                                        seg_ptr, mask_ptr, nx_data,
+                                        seg_method, lbl, ix, iy, ix0, ix1,
+                                        iy0, iy1, ccx, ccy, &six, &siy,
+                                        &n_seg_px, &n_uncorr)):
+                                continue
+                            # A corrected neighbor pixel is the only
+                            # pixel read from a different (mirror)
+                            # pixel. A pixel that mirrors onto itself is
+                            # a neighbor, so it is never corrected. A
+                            # nonfinite mirror pixel leaves the neighbor
+                            # pixel uncorrected.
+                            if (mask_nonfinite and (six != ix or siy != iy)
                                     and not isfinite(data[siy, six])):
-                                pix_class = _SEG_UNCORRECTED
-                            if pix_class in (_SEG_NEIGHBOR,
-                                             _SEG_CORRECTED,
-                                             _SEG_UNCORRECTED):
-                                n_seg_masked += 1
-                                if pix_class == _SEG_UNCORRECTED:
-                                    n_unc_masked += 1
-                        continue
-                    six = ix
-                    siy = iy
-                    if (seg_active
-                            and not _resolve_seg_pixel(
-                                seg_ptr, mask_ptr, nx_data, seg_method,
-                                lbl, ix, iy, ix0, ix1, iy0, iy1, ccx,
-                                ccy, &six, &siy, &n_seg_px, &n_uncorr)):
-                        continue
-                    # A corrected neighbor pixel is the only pixel
-                    # read from a different (mirror) pixel. A pixel
-                    # that mirrors onto itself is a neighbor, so it is
-                    # never corrected. A nonfinite mirror pixel leaves
-                    # the neighbor pixel uncorrected.
-                    if (mask_nonfinite and (six != ix or siy != iy)
-                            and not isfinite(data[siy, six])):
-                        n_uncorr += 1
-                        continue
+                                n_uncorr += 1
+                                continue
 
-                    val = data[siy, six] - lbk
-                    n_valid += 1
-                    sum_val += val * frac
-                    area_val += frac
-                    if has_error:
-                        err_val = error[siy, six]
-                        errsq = err_val * err_val
-                        var_val += errsq * frac * frac
-                    if emit_sum:
-                        sum_values[spos] = val
-                        sum_fracs[spos] = frac
-                        sum_errsq[spos] = errsq if has_error else 0.0
-                        spos += 1
+                            val = data[siy, six] - lbk
+                            n_valid += 1
+                            sum_val += val * frac
+                            area_val += frac
+                            if has_error:
+                                err_val = error[siy, six]
+                                errsq = err_val * err_val
+                                var_val += errsq * frac * frac
+                            if emit_sum:
+                                sum_values[spos] = val
+                                sum_fracs[spos] = frac
+                                sum_errsq[spos] = errsq if has_error else 0.0
+                                spos += 1
+                    bx0 = bx1
+                by0 = by1
 
             # Nonfinite error values, and nonfinite data values when
             # ``mask_nonfinite`` is 0, corrupt the accumulated sums, so
@@ -873,12 +714,6 @@ def batch_aperture_sums(const real_t[:, ::1] data, const real_t[:, ::1] error,
                 n_nonfin_err += 1
 
             if clipped:
-                # The shape parameters that can vary per source
-                sp.r_out = r_out
-                sp.rx_out = rx_out
-                sp.ry_out = ry_out
-                sp.cos_theta = cos_theta
-                sp.sin_theta = sin_theta
                 weights_out[k] = outside_weight(
                     &sp, n_pix > 0, gxmin, gymin, dx, dy, pixel_radius,
                     norm, ixmin, iymin, ixmax_full, iymax_full, ix0, ix1,

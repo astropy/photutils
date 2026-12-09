@@ -8,9 +8,9 @@ The outside-weight scan of the batch aperture photometry driver.
 is clipped by a data edge, whether the aperture has a nonzero-fraction
 pixel outside the data. The scan lives in its own extension module so
 that the per-shape pixel-overlap helpers of ``_batch_overlap.pxd``
-keep a single call site in the driver's translation unit. With more
-call sites the C compiler stops inlining the larger helpers into the
-driver's per-pixel loop, which measured up to 30% slower.
+keep a single call site in the fill functions of ``_batch_fill``. With
+more call sites the C compiler can stop inlining the larger helpers
+into those loops, which measured up to 30% slower.
 
 The scan runs without the GIL and uses no global mutable state, so it
 is safe to call from multiple threads, including on free-threaded
@@ -34,9 +34,8 @@ cdef inline double _shape_pixel_frac(const _ShapeSpec *sp, double pxmin,
     """
     Return the overlap fraction of one pixel with the aperture shape.
 
-    This is the same dispatch on the shape code that the accumulation
-    loop of ``batch_aperture_sums`` carries inline over its local
-    variables. Keep the two in step.
+    This is the same dispatch on the shape code as the fill functions
+    of ``_batch_fill`` (see ``get_fill_func``). Keep the two in step.
 
     Neither dispatch has a pill annulus branch. ``batch_aperture_sums``
     rejects that shape code, so it never reaches this function. A
