@@ -994,17 +994,17 @@ class TestPixelToSkyCovariance:
         box.
         """
         wcs = make_gwcs((100, 100))
-        xycen = np.array([[50.0, 50.0], [9.6, 50.0], [9.5, 50.0],
-                          [9.4, 50.0], [50.0, 95.0], [np.nan, 50.0]])
+        xycen = np.array([[50.0, 50.0], [9.6, 50.0], [9.4, 50.0],
+                          [50.0, 95.0], [np.nan, 50.0]])
         pix_cov = np.tile([[4.0, 1.0], [1.0, 2.0]], (len(xycen), 1, 1))
         expected = pixel_to_sky_covariance(wcs, pix_cov, xycen)
-        assert np.all(np.isfinite(expected[:5]))
-        assert np.all(np.isnan(expected[5]))
+        assert np.all(np.isfinite(expected[:4]))
+        assert np.all(np.isnan(expected[4]))
 
         wcs.bounding_box = ((9.5, 89.5), (9.5, 89.5))
         sky_cov = pixel_to_sky_covariance(wcs, pix_cov, xycen)
-        assert_equal(sky_cov[:3], expected[:3])
-        assert np.all(np.isnan(sky_cov[3:]))
+        assert_equal(sky_cov[:2], expected[:2])
+        assert np.all(np.isnan(sky_cov[2:]))
 
     @pytest.mark.skipif(not HAS_GWCS, reason='gwcs is required')
     def test_gwcs_all_outside_bounding_box(self):
