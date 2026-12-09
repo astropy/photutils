@@ -133,6 +133,10 @@ class PillAperture(_RotatableApertureMixin, PixelAperture):
         If either ``length`` or ``width`` is not positive, or if
         ``length`` is less than ``width``.
 
+    See Also
+    --------
+    PillAnnulus, SkyPillAperture, SkyPillAnnulus
+
     Examples
     --------
     >>> from astropy.coordinates import Angle
@@ -401,6 +405,10 @@ class PillAnnulus(_PillAnnulusMixin, _RotatableApertureMixin, PixelAperture):
         If any of ``length_in``, ``length_out``, or ``width_in`` is not
         positive, if ``length_in`` is not less than ``length_out``, or
         if ``length_in`` is less than ``width_in``.
+
+    See Also
+    --------
+    PillAperture, SkyPillAperture, SkyPillAnnulus
 
     Notes
     -----
@@ -696,6 +704,10 @@ class SkyPillAperture(_RotatableApertureMixin, SkyAperture):
         If either ``length`` or ``width`` is not positive, or if
         ``length`` is less than ``width``.
 
+    See Also
+    --------
+    PillAperture, PillAnnulus, SkyPillAnnulus
+
     Examples
     --------
     >>> from astropy.coordinates import SkyCoord
@@ -890,6 +902,10 @@ class SkyPillAnnulus(_PillAnnulusMixin, _RotatableApertureMixin,
         If any of ``length_in``, ``length_out``, or ``width_in`` is not
         positive, if ``length_in`` is not less than ``length_out``, or
         if ``length_in`` is less than ``width_in``.
+
+    See Also
+    --------
+    PillAperture, PillAnnulus, SkyPillAperture
 
     Examples
     --------
