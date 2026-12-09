@@ -33,9 +33,9 @@ import numpy as np
 from photutils.aperture._batch_results import BatchApertureSums
 
 from photutils.aperture._batch_fill cimport (FILL_CAP, _ShapeScratch,
-                                             fill_func_t, get_fill_func,
-                                             init_shape_spec)
-from photutils.aperture._batch_outside cimport _ShapeSpec, outside_weight
+                                             _ShapeSpec, fill_func_t,
+                                             get_fill_func, init_shape_spec)
+from photutils.aperture._batch_outside cimport outside_weight
 from photutils.aperture._batch_overlap cimport (_CIRCLE, _CIRCULAR_ANNULUS,
                                                 _ELLIPSE, _ELLIPTICAL_ANNULUS,
                                                 _PILL, _PILL_ANNULUS, _POLYGON,
