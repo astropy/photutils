@@ -37,6 +37,11 @@ cdef inline double _shape_pixel_frac(const _ShapeSpec *sp, double pxmin,
     This is the same dispatch on the shape code that the accumulation
     loop of ``batch_aperture_sums`` carries inline over its local
     variables. Keep the two in step.
+
+    Neither dispatch has a pill annulus branch. ``batch_aperture_sums``
+    rejects that shape code, so it never reaches this function. A
+    caller that accepts the pill annulus must add its branch here, or
+    the pill annulus takes the polygon branch with no vertices.
     """
     if sp.shape_code == _CIRCLE:
         return _circle_pixel_frac(pxmin, pymin, dx, dy, pixel_radius,
