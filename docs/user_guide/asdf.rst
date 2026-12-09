@@ -180,7 +180,12 @@ to what a tag stores requires a new tag version, and the converters
 for existing versions are retained, so that files written by an older
 version of Photutils remain readable. An ASDF file records the extension
 that wrote it, so ``asdf`` warns when a file is opened without that
-extension available.
+extension available. Photutils 3.2 and later write every aperture and
+PSF model with the 1.1.0 extension, so Photutils 3.1 gives this warning
+for any file they write. It still reads the objects whose tags are in
+the 1.0.0 manifest. A pill aperture or pill annulus is returned as a
+plain dictionary, with a second warning that its tag is not
+recognized.
 
 Every tagged object is validated against its schema on both write and
 read.
