@@ -330,11 +330,12 @@ class TestPillAnnulusBatch:
     @pytest.mark.parametrize('sum_method', ['exact', 'center'])
     def test_sigma_clip_follows_one_rule(self, sum_method):
         # One clipping iteration removes every value of this two-valued
-        # data. The value statistics use the compiled clip kernel and
-        # the sums use SigmaClip on the mask path. Both clip every value
-        # in astropy 8.0.3 and later, while older versions keep every
-        # value, so the comparison is made only when the installed
-        # astropy clips every value.
+        # data. The batch code path uses the compiled clip kernel, which
+        # clips every value, and the mask-based code path uses
+        # SigmaClip. SigmaClip clips every value in astropy 8.0.3 and
+        # later, while older versions keep every value, so the
+        # comparison is made only when the installed astropy clips
+        # every value.
         yy, xx = np.mgrid[:41, :41]
         data = ((xx + yy) % 2).astype(float)
         sigma_clip = SigmaClip(sigma=0.9, cenfunc='mean', stdfunc='std',
