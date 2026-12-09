@@ -21,8 +21,8 @@ from photutils.psf.utils import (_XY_COLNAME_SUFFIXES,
 from photutils.utils._misc import deepcopy_instance
 from photutils.utils._overlap import overlap_slices
 from photutils.utils._parameters import as_pair
-from photutils.utils._wcs_helpers import (_low_level_wcs,
-                                          _pixel_to_world_radians)
+from photutils.utils._wcs_helpers import (get_low_level_wcs,
+                                          pixel_to_world_radians)
 
 __all__ = ['EPSFStar', 'EPSFStars', 'LinkedEPSFStar', 'extract_stars']
 
@@ -790,7 +790,7 @@ class LinkedEPSFStar:
         # vectorize.
         good_stars = self.all_good_stars
         sky_coords = np.rad2deg([
-            _pixel_to_world_radians(star.wcs_large, *star.center)
+            pixel_to_world_radians(star.wcs_large, *star.center)
             for star in good_stars])
 
         # Compute mean sky coordinate using spherical averaging
@@ -866,7 +866,7 @@ def _lonlat_to_pixel(wcs, lon, lat):
     x, y : float
         The pixel coordinates.
     """
-    low_level_wcs = _low_level_wcs(wcs)
+    low_level_wcs = get_low_level_wcs(wcs)
 
     # The second element of each world_axis_object_components entry
     # is the index of the axis within the sky coordinate, 0 for the

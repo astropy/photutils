@@ -18,8 +18,8 @@ plain `~numpy.ndarray` without units.
 
 import numpy as np
 
-from photutils.utils._wcs_helpers import (_is_gwcs, _low_level_wcs,
-                                          compute_pixel_to_sky_jacobians)
+from photutils.utils._wcs_helpers import (compute_pixel_to_sky_jacobians,
+                                          get_low_level_wcs, is_gwcs)
 
 # The variance of a uniform distribution across a single pixel. This is
 # the smallest second moment a resolved source can have given finite
@@ -583,8 +583,8 @@ def pixel_to_sky_covariance(wcs, pixel_covariance, xycen):
     # The positions are evaluated with the gwcs bounding box applied so
     # that the matrices are NaN wherever pixel_to_world returns NaN. A
     # gwcs without a bounding box needs no check.
-    low_level_wcs = _low_level_wcs(wcs)
-    if (np.any(good) and _is_gwcs(low_level_wcs)
+    low_level_wcs = get_low_level_wcs(wcs)
+    if (np.any(good) and is_gwcs(low_level_wcs)
             and low_level_wcs.bounding_box is not None):
         world = low_level_wcs.pixel_to_world_values(xycen[good, 0],
                                                     xycen[good, 1])

@@ -13,7 +13,7 @@ from astropy.coordinates import (Angle, BaseCoordinateFrame,
 from astropy.wcs.wcsapi import high_level_objects_to_values
 
 
-def _low_level_wcs(wcs):
+def get_low_level_wcs(wcs):
     """
     Return the low-level WCS behind a high-level WCS object.
 
@@ -21,11 +21,21 @@ def _low_level_wcs(wcs):
     expose their low-level counterpart as ``low_level_wcs`` (for
     `astropy.wcs.WCS` and `gwcs.wcs.WCS` that is the object itself). An
     object without the attribute is used as is.
+
+    Parameters
+    ----------
+    wcs : WCS object
+        A high-level or low-level WCS object.
+
+    Returns
+    -------
+    low_level_wcs : WCS object
+        The low-level WCS object.
     """
     return getattr(wcs, 'low_level_wcs', wcs)
 
 
-def _is_gwcs(wcs):
+def is_gwcs(wcs):
     """
     Return True if the low-level WCS is a `gwcs.wcs.WCS` object.
 
@@ -33,6 +43,16 @@ def _is_gwcs(wcs):
     exist only if its defining module has been imported, so a missing
     ``sys.modules`` entry means there is no gwcs object to detect. The
     check never imports gwcs itself.
+
+    Parameters
+    ----------
+    wcs : WCS object
+        A low-level WCS object.
+
+    Returns
+    -------
+    result : bool
+        Whether ``wcs`` is a `gwcs.wcs.WCS` object.
     """
     # The HAS_GWCS optional dependency flag is deliberately not used.
     # Resolving it imports gwcs whenever it is installed, which costs
@@ -45,16 +65,29 @@ def _is_gwcs(wcs):
     return gwcs_cls is not None and isinstance(wcs, gwcs_cls)
 
 
-def _to_radians(values, unit):
+def to_radians(values, unit):
     """
     Convert world coordinate values from the given unit to radians.
+
+    Parameters
+    ----------
+    values : array_like
+        The world coordinate values.
+
+    unit : str
+        The unit of ``values``.
+
+    Returns
+    -------
+    result : `~numpy.ndarray`
+        The values in radians.
     """
     if unit == 'deg':
         return np.deg2rad(values)
     return np.asarray(values, dtype=float) * u.Unit(unit).to(u.rad)
 
 
-def _frame_rotation(wcs, skycoord):
+def frame_rotation(wcs, skycoord):
     """
     Return the rotation from the frame of a sky coordinate to the
     celestial frame of a WCS.
@@ -82,7 +115,7 @@ def _frame_rotation(wcs, skycoord):
     rotation : float
         The rotation angle in radians.
     """
-    low_level_wcs = _low_level_wcs(wcs)
+    low_level_wcs = get_low_level_wcs(wcs)
     key = next(comp[0] for comp in low_level_wcs.world_axis_object_components
                if comp[1] == 0)
     frame = low_level_wcs.world_axis_object_classes[key][2].get('frame')
@@ -104,7 +137,7 @@ def _frame_rotation(wcs, skycoord):
     return center.position_angle(north.transform_to(frame)).to_value(u.rad)
 
 
-def _pixel_to_world_radians(wcs, x, y):
+def pixel_to_world_radians(wcs, x, y):
     """
     Convert pixel coordinates to world longitude and latitude in
     radians, ignoring any gwcs bounding box.
@@ -144,7 +177,7 @@ def _pixel_to_world_radians(wcs, x, y):
     lon, lat : `~numpy.ndarray`
         The world longitude and latitude in radians.
     """
-    low_level_wcs = _low_level_wcs(wcs)
+    low_level_wcs = get_low_level_wcs(wcs)
 
     # The second element of each world_axis_object_components entry
     # is the index of the axis within the sky coordinate, 0 for the
@@ -161,20 +194,20 @@ def _pixel_to_world_radians(wcs, x, y):
     lat_idx = component_indices.index(1)
     units = low_level_wcs.world_axis_units
 
-    if _is_gwcs(low_level_wcs):
+    if is_gwcs(low_level_wcs):
         world = low_level_wcs(x, y, with_bounding_box=False)
     else:
         world = low_level_wcs.pixel_to_world_values(x, y)
-    return (_to_radians(world[lon_idx], units[lon_idx]),
-            _to_radians(world[lat_idx], units[lat_idx]))
+    return (to_radians(world[lon_idx], units[lon_idx]),
+            to_radians(world[lat_idx], units[lat_idx]))
 
 
-def _world_to_pixel(wcs, skycoord):
+def world_to_pixel(wcs, skycoord):
     """
     Convert a sky coordinate to pixel coordinates, ignoring any gwcs
     bounding box.
 
-    See `_pixel_to_world_radians` for why the bounding box is bypassed.
+    See `pixel_to_world_radians` for why the bounding box is bypassed.
     The forward transform is well defined outside the box, so a source
     just beyond the array edge inverts to a finite pixel position
     instead of NaN.
@@ -195,15 +228,15 @@ def _world_to_pixel(wcs, skycoord):
     x, y : float or `~numpy.ndarray`
         The pixel coordinates.
     """
-    low_level_wcs = _low_level_wcs(wcs)
-    if _is_gwcs(low_level_wcs):
+    low_level_wcs = get_low_level_wcs(wcs)
+    if is_gwcs(low_level_wcs):
         values = high_level_objects_to_values(skycoord,
                                               low_level_wcs=low_level_wcs)
         return low_level_wcs.invert(*values, with_bounding_box=False)
     return wcs.world_to_pixel(skycoord)
 
 
-def _check_jacobian_defined(jacobian, pixcoord):
+def check_jacobian_defined(jacobian, pixcoord):
     """
     Raise a ValueError if a Jacobian is not finite.
 
@@ -227,7 +260,7 @@ def _check_jacobian_defined(jacobian, pixcoord):
         raise ValueError(msg)
 
 
-def _sky_to_pixel_jacobian(wcs, skycoord, *, pixcoord=None):
+def sky_to_pixel_jacobian(wcs, skycoord, *, pixcoord=None):
     """
     Compute the pixel center and the local Jacobian for a sky-to-pixel
     conversion.
@@ -265,7 +298,7 @@ def _sky_to_pixel_jacobian(wcs, skycoord, *, pixcoord=None):
         The Jacobian matrix ``d(pixel)/d(sky_arcsec)``.
     """
     if pixcoord is None:
-        x0, y0 = _world_to_pixel(wcs, skycoord)
+        x0, y0 = world_to_pixel(wcs, skycoord)
     else:
         x0, y0 = pixcoord
     if not (np.isfinite(x0) and np.isfinite(y0)):
@@ -282,7 +315,7 @@ def _sky_to_pixel_jacobian(wcs, skycoord, *, pixcoord=None):
         raise ValueError(msg)
     center = (float(x0), float(y0))
     forward = compute_pixel_to_sky_jacobians(wcs, x0, y0)[0]
-    _check_jacobian_defined(forward, center)
+    check_jacobian_defined(forward, center)
 
     # The explicit 2x2 inverse is much faster than np.linalg.inv on a
     # single small matrix.
@@ -295,8 +328,8 @@ def _sky_to_pixel_jacobian(wcs, skycoord, *, pixcoord=None):
     return center, inverse
 
 
-def _svd_ellipse_from_composite(m_comp, *, sky_angle=False,
-                                input_circular=False):
+def svd_ellipse_from_composite(m_comp, *, sky_angle=False,
+                               input_circular=False):
     """
     Extract ellipse widths, heights, and angles from composite matrices
     using SVD.
@@ -394,7 +427,7 @@ def _svd_ellipse_from_composite(m_comp, *, sky_angle=False,
     return out_width, out_height, angle
 
 
-def _geometric_mean_singular_values(matrices):
+def geometric_mean_singular_values(matrices):
     """
     Return the geometric mean of the two singular values of 2x2
     matrices.
@@ -482,7 +515,7 @@ def compute_pixel_to_sky_jacobians(wcs, x, y):
     # ordered center, -x, +x, -y, +y.
     xx = np.concatenate((x, x - 0.5, x + 0.5, x, x))
     yy = np.concatenate((y, y, y, y - 0.5, y + 0.5))
-    lon, lat = _pixel_to_world_radians(wcs, xx, yy)
+    lon, lat = pixel_to_world_radians(wcs, xx, yy)
 
     # Unit vectors pointing at the four edge positions. The center block
     # is needed only through its longitude and latitude below.
@@ -566,9 +599,9 @@ def sky_to_pixel_mean_scale(wcs, skycoord, *, pixcoord=None):
     mean_scale : float
         The mean scale factor (pixels per arcsec).
     """
-    center, jacobian = _sky_to_pixel_jacobian(wcs, skycoord,
-                                              pixcoord=pixcoord)
-    return center, float(_geometric_mean_singular_values(jacobian))
+    center, jacobian = sky_to_pixel_jacobian(wcs, skycoord,
+                                             pixcoord=pixcoord)
+    return center, float(geometric_mean_singular_values(jacobian))
 
 
 def pixel_to_sky_mean_scale(wcs, pixcoord):
@@ -602,8 +635,8 @@ def pixel_to_sky_mean_scale(wcs, pixcoord):
     """
     jacobian = compute_pixel_to_sky_jacobians(wcs, pixcoord[0],
                                               pixcoord[1])[0]
-    _check_jacobian_defined(jacobian, pixcoord)
-    return float(_geometric_mean_singular_values(jacobian))
+    check_jacobian_defined(jacobian, pixcoord)
+    return float(geometric_mean_singular_values(jacobian))
 
 
 def pixel_shape_to_sky_svd(wcs, pixcoord, width, height, pixel_angle_rad):
@@ -664,7 +697,7 @@ def pixel_shape_to_sky_svd(wcs, pixcoord, width, height, pixel_angle_rad):
     """
     forward = compute_pixel_to_sky_jacobians(wcs, pixcoord[0],
                                              pixcoord[1])[0]
-    _check_jacobian_defined(forward, pixcoord)
+    check_jacobian_defined(forward, pixcoord)
 
     # Build M_pix: columns are pixel semiaxis vectors, one matrix per
     # broadcast width and height.
@@ -684,7 +717,7 @@ def pixel_shape_to_sky_svd(wcs, pixcoord, width, height, pixel_angle_rad):
     # M_sky = F @ M_pix: columns are sky semiaxis vectors.
     m_sky = forward @ m_pix
 
-    sky_width, sky_height, sky_angle = _svd_ellipse_from_composite(
+    sky_width, sky_height, sky_angle = svd_ellipse_from_composite(
         m_sky, sky_angle=True,
         input_circular=np.isclose(width, height))
 
@@ -763,13 +796,13 @@ def sky_shape_to_pixel_svd(wcs, skycoord, width_arcsec, height_arcsec,
         degrees, with the broadcast shape of ``width_arcsec`` and
         ``height_arcsec``.
     """
-    center, jacobian = _sky_to_pixel_jacobian(wcs, skycoord,
-                                              pixcoord=pixcoord)
+    center, jacobian = sky_to_pixel_jacobian(wcs, skycoord,
+                                             pixcoord=pixcoord)
 
     # The Jacobian is defined in the WCS celestial frame, so rotate the
     # position angle from the skycoord frame into that frame.
     if skycoord is not None:
-        sky_angle_rad = sky_angle_rad + _frame_rotation(wcs, skycoord)
+        sky_angle_rad = sky_angle_rad + frame_rotation(wcs, skycoord)
 
     # Build M_sky: columns are sky semiaxis vectors in tangent-plane
     # coordinates (xi=East, eta=North). The width axis is at the given
@@ -793,7 +826,7 @@ def sky_shape_to_pixel_svd(wcs, skycoord, width_arcsec, height_arcsec,
     # M_pix = J @ M_sky: columns are pixel semiaxis vectors
     m_pix = jacobian @ m_sky
 
-    pixel_width, pixel_height, pixel_angle = _svd_ellipse_from_composite(
+    pixel_width, pixel_height, pixel_angle = svd_ellipse_from_composite(
         m_pix, input_circular=np.isclose(width_arcsec, height_arcsec))
 
     if not shape:
@@ -855,8 +888,8 @@ def sky_to_pixel_svd_scales(wcs, skycoord, *, pixcoord=None):
         [0, 360) degrees. The axis direction is defined only modulo 180
         degrees.
     """
-    center, jacobian = _sky_to_pixel_jacobian(wcs, skycoord,
-                                              pixcoord=pixcoord)
+    center, jacobian = sky_to_pixel_jacobian(wcs, skycoord,
+                                             pixcoord=pixcoord)
     u_mat, s_vals, _vt = np.linalg.svd(jacobian)
 
     # Pixel angle of the major axis: direction of u_mat[:, 0] in pixel
@@ -916,7 +949,7 @@ def pixel_to_sky_svd_scales(wcs, pixcoord):
     """
     forward = compute_pixel_to_sky_jacobians(wcs, pixcoord[0],
                                              pixcoord[1])[0]
-    _check_jacobian_defined(forward, pixcoord)
+    check_jacobian_defined(forward, pixcoord)
     u_mat, s_vals, _vt = np.linalg.svd(forward)
 
     # Sky position angle (PA) of the major axis, measured from
