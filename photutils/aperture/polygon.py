@@ -520,6 +520,10 @@ class PolygonAperture(PixelAperture):
             If ``vertices`` does not have shape ``(n_vertices, 2)`` or
             does not define a simple polygon of nonzero area with at
             least 3 finite vertices.
+
+        See Also
+        --------
+        from_regular_polygon
         """
         verts = np.asarray(vertices, dtype=float)
         if verts.ndim != 2 or verts.shape[1] != 2:
@@ -572,6 +576,10 @@ class PolygonAperture(PixelAperture):
         -------
         aperture : `PolygonAperture`
             The regular polygon aperture.
+
+        See Also
+        --------
+        from_vertices
         """
         n_vertices = int(n_vertices)
         if n_vertices < 3:
@@ -1024,6 +1032,10 @@ class PolygonAperture(PixelAperture):
         -------
         aperture : `SkyPolygonAperture`
             The equivalent sky-coordinate polygon aperture.
+
+        See Also
+        --------
+        SkyPolygonAperture.to_pixel
         """
         xpos, ypos = np.transpose(self.positions)
         positions = wcs.pixel_to_world(xpos, ypos)
@@ -1180,6 +1192,10 @@ class SkyPolygonAperture(SkyAperture):
             If ``vertices`` contains nonfinite values or does not
             define a simple polygon of nonzero area with at least 3
             vertices.
+
+        See Also
+        --------
+        from_regular_polygon
         """
         if not isinstance(vertices, SkyCoord) or vertices.ndim != 1:
             msg = 'vertices must be a one-dimensional SkyCoord'
@@ -1235,6 +1251,10 @@ class SkyPolygonAperture(SkyAperture):
         -------
         aperture : `SkyPolygonAperture`
             The regular sky polygon aperture.
+
+        See Also
+        --------
+        from_vertices
         """
         n_vertices = int(n_vertices)
         if n_vertices < 3:
@@ -1454,6 +1474,10 @@ class SkyPolygonAperture(SkyAperture):
         -------
         aperture : `PolygonAperture`
             The equivalent pixel-coordinate polygon aperture.
+
+        See Also
+        --------
+        PolygonAperture.to_sky
         """
         xpos, ypos = wcs.world_to_pixel(self.positions)
         positions = np.transpose((xpos, ypos))

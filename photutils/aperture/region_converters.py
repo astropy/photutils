@@ -50,6 +50,10 @@ def region_to_aperture(region):
         The input is not a `regions.Region` object, or the given
         `regions.Region` object is not supported.
 
+    See Also
+    --------
+    aperture_to_region
+
     Notes
     -----
     The ellipse ``width`` and ``height`` region parameters represent
@@ -245,6 +249,10 @@ def aperture_to_region(aperture):
         The input is not an `~photutils.aperture.Aperture` object, or
         the given `~photutils.aperture.Aperture` object is not
         supported.
+
+    See Also
+    --------
+    region_to_aperture
 
     Notes
     -----

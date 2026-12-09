@@ -344,6 +344,10 @@ class RectangularAperture(_RotatableApertureMixin, PixelAperture):
         aperture : `SkyRectangularAperture` object
             A `SkyRectangularAperture` object.
 
+        See Also
+        --------
+        SkyRectangularAperture.to_pixel
+
         Notes
         -----
         The aperture shape parameters are converted using the local WCS
@@ -591,6 +595,10 @@ class RectangularAnnulus(_RotatableApertureMixin, PixelAperture):
         aperture : `SkyRectangularAnnulus` object
             A `SkyRectangularAnnulus` object.
 
+        See Also
+        --------
+        SkyRectangularAnnulus.to_pixel
+
         Notes
         -----
         The aperture shape parameters are converted using the local WCS
@@ -717,6 +725,10 @@ class SkyRectangularAperture(_RotatableApertureMixin, SkyAperture):
         -------
         aperture : `RectangularAperture` object
             A `RectangularAperture` object.
+
+        See Also
+        --------
+        RectangularAperture.to_sky
 
         Notes
         -----
@@ -882,6 +894,10 @@ class SkyRectangularAnnulus(_RotatableApertureMixin, SkyAperture):
         -------
         aperture : `RectangularAnnulus` object
             A `RectangularAnnulus` object.
+
+        See Also
+        --------
+        RectangularAnnulus.to_sky
 
         Notes
         -----

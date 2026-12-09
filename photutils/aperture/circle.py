@@ -267,6 +267,10 @@ class CircularAperture(PixelAperture):
             The sky aperture. A `SkyEllipticalAperture` is returned if
             ``as_ellipse`` is `True`.
 
+        See Also
+        --------
+        SkyCircularAperture.to_pixel
+
         Notes
         -----
         The aperture shape parameters are converted using the local
@@ -474,6 +478,10 @@ class CircularAnnulus(PixelAperture):
             The sky aperture. A `SkyEllipticalAnnulus` is returned if
             ``as_ellipse`` is `True`.
 
+        See Also
+        --------
+        SkyCircularAnnulus.to_pixel
+
         Notes
         -----
         The aperture shape parameters are converted using the local
@@ -577,6 +585,10 @@ class SkyCircularAperture(SkyAperture):
         aperture : `CircularAperture` or `EllipticalAperture`
             The pixel aperture. An `EllipticalAperture` is returned if
             ``as_ellipse`` is `True`.
+
+        See Also
+        --------
+        CircularAperture.to_sky
 
         Notes
         -----
@@ -709,6 +721,10 @@ class SkyCircularAnnulus(SkyAperture):
         aperture : `CircularAnnulus` or `EllipticalAnnulus`
             The pixel aperture. An `EllipticalAnnulus` is returned if
             ``as_ellipse`` is `True`.
+
+        See Also
+        --------
+        CircularAnnulus.to_sky
 
         Notes
         -----

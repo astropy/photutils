@@ -306,6 +306,10 @@ class PillAperture(_RotatableApertureMixin, PixelAperture):
         aperture : `SkyPillAperture` object
             A `SkyPillAperture` object.
 
+        See Also
+        --------
+        SkyPillAperture.to_pixel
+
         Notes
         -----
         The aperture shape parameters are converted using the local WCS
@@ -607,6 +611,10 @@ class PillAnnulus(_PillAnnulusMixin, _RotatableApertureMixin, PixelAperture):
         aperture : `SkyPillAnnulus` object
             A `SkyPillAnnulus` object.
 
+        See Also
+        --------
+        SkyPillAnnulus.to_pixel
+
         Notes
         -----
         The aperture shape parameters are converted using the local WCS
@@ -804,6 +812,10 @@ class SkyPillAperture(_RotatableApertureMixin, SkyAperture):
         -------
         aperture : `PillAperture` object
             A `PillAperture` object.
+
+        See Also
+        --------
+        PillAperture.to_sky
 
         Notes
         -----
@@ -1015,6 +1027,10 @@ class SkyPillAnnulus(_PillAnnulusMixin, _RotatableApertureMixin,
         -------
         aperture : `PillAnnulus` object
             A `PillAnnulus` object.
+
+        See Also
+        --------
+        PillAnnulus.to_sky
 
         Notes
         -----

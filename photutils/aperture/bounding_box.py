@@ -258,6 +258,10 @@ class BoundingBox:
         result : `matplotlib.patches.Rectangle`
             A matplotlib rectangular patch.
 
+        See Also
+        --------
+        plot
+
         Examples
         --------
         .. plot::
@@ -323,6 +327,10 @@ class BoundingBox:
             The matplotlib patch object for the plotted bounding box.
             The patch can be used, for example, when adding a plot
             legend.
+
+        See Also
+        --------
+        as_artist
         """
         aper = self.to_aperture()
         return aper.plot(ax=ax, origin=origin, **kwargs)[0]
@@ -342,6 +350,10 @@ class BoundingBox:
         result : `BoundingBox`
             The smallest `BoundingBox` that contains both the input
             `BoundingBox` and this one.
+
+        See Also
+        --------
+        intersection
         """
         if not isinstance(other, BoundingBox):
             msg = 'BoundingBox can be joined only with another BoundingBox.'
@@ -370,6 +382,10 @@ class BoundingBox:
             A `BoundingBox` representing the intersection of the input
             `BoundingBox` with this one. `None` is returned if the two
             bounding boxes do not overlap.
+
+        See Also
+        --------
+        union
         """
         if not isinstance(other, BoundingBox):
             msg = ('BoundingBox can be intersected only with another '

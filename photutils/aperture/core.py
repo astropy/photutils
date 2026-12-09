@@ -1501,6 +1501,10 @@ class PixelAperture(Aperture):
         -------
         aperture : `SkyAperture` object
             A `SkyAperture` object.
+
+        See Also
+        --------
+        SkyAperture.to_pixel
         """
 
 
@@ -1528,6 +1532,10 @@ class SkyAperture(Aperture):
         -------
         aperture : `PixelAperture` object
             A `PixelAperture` object.
+
+        See Also
+        --------
+        PixelAperture.to_sky
         """
 
 
