@@ -277,6 +277,11 @@ def decode_aperture_flags(flags, *, return_bit_values=False):
         no flags are set, an empty list is returned. Possible flags are:
         <flag_descriptions>
 
+    See Also
+    --------
+    photutils.aperture.AperturePhotometry.decode_flags
+    photutils.aperture.ApertureStats.decode_flags
+
     Examples
     --------
     Decode a single flag value:

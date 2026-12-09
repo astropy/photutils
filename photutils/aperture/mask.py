@@ -120,6 +120,12 @@ class ApertureMask:
         result : `~numpy.ndarray` or `None`
             A 2D array of the mask. `None` is returned if there is no
             overlap of the mask with the output image shape.
+
+        See Also
+        --------
+        cutout : Create a cutout from the data over the bounding box.
+        multiply : Create a mask-weighted cutout from the data.
+        get_values : Get the mask-weighted pixel values as a 1D array.
         """
         if len(shape) != 2:
             msg = 'input shape must have 2 elements'
@@ -171,6 +177,12 @@ class ApertureMask:
             pixels outside the data will be assigned to ``fill_value``.
             `None` is returned if there is no overlap of the aperture
             with the input ``data``.
+
+        See Also
+        --------
+        multiply : Create a mask-weighted cutout from the data.
+        get_values : Get the mask-weighted pixel values as a 1D array.
+        to_image : Return an image of the mask with a given shape.
         """
         data = np.asanyarray(data)
         if data.ndim != 2:
@@ -233,6 +245,12 @@ class ApertureMask:
             ``fill_value`` before being multiplied with the mask. `None`
             is returned if there is no overlap of the aperture with the
             input ``data``.
+
+        See Also
+        --------
+        cutout : Create a cutout from the data over the bounding box.
+        get_values : Get the mask-weighted pixel values as a 1D array.
+        to_image : Return an image of the mask with a given shape.
         """
         cutout = self.cutout(data, fill_value=fill_value)
         if cutout is None:
@@ -335,6 +353,12 @@ class ApertureMask:
             empty array with shape (0,). If ``data`` is a
             `~astropy.units.Quantity`, the result is a
             `~astropy.units.Quantity` with the same units.
+
+        See Also
+        --------
+        cutout : Create a cutout from the data over the bounding box.
+        multiply : Create a mask-weighted cutout from the data.
+        to_image : Return an image of the mask with a given shape.
         """
         slc_large, aper_weights, pixel_mask = self._get_overlap_cutouts(
             data.shape, mask=mask)

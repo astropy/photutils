@@ -336,6 +336,14 @@ class ApertureStats:
         positions. Multithreading is used only on the fast batch code
         path. Otherwise, the computation is serial.
 
+    See Also
+    --------
+    photutils.aperture.AperturePhotometry : Aperture fluxes,
+        uncertainties, unmasked overlap areas, and quality flags.
+    photutils.segmentation.SourceCatalog : Photometry and
+        morphological properties of sources defined by a
+        segmentation image.
+
     Notes
     -----
     ``data`` should be background-subtracted for accurate source

@@ -700,6 +700,14 @@ def aperture_photometry(data, apertures, error=None, mask=None,
         or `~regions.SkyRegion` and no WCS is input, or if the input
         apertures do not all have identical positions.
 
+    See Also
+    --------
+    photutils.aperture.AperturePhotometry : Aperture fluxes,
+        uncertainties, unmasked overlap areas, and quality flags.
+    photutils.aperture.ApertureStats : Per-source statistics (e.g.,
+        centroid, min, max, median, standard deviation, and
+        morphological properties) of the pixels within an aperture.
+
     Notes
     -----
     `~regions.Region` objects are converted to `Aperture` objects using

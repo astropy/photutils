@@ -155,6 +155,10 @@ class CircularAperture(PixelAperture):
     ValueError : `ValueError`
         If the input radius, ``r``, is not positive.
 
+    See Also
+    --------
+    CircularAnnulus, SkyCircularAperture, SkyCircularAnnulus
+
     Examples
     --------
     >>> from photutils.aperture import CircularAperture
@@ -263,6 +267,10 @@ class CircularAperture(PixelAperture):
             The sky aperture. A `SkyEllipticalAperture` is returned if
             ``as_ellipse`` is `True`.
 
+        See Also
+        --------
+        SkyCircularAperture.to_pixel
+
         Notes
         -----
         The aperture shape parameters are converted using the local
@@ -342,6 +350,10 @@ class CircularAnnulus(PixelAperture):
 
     ValueError : `ValueError`
         If either radius (``r_in`` or ``r_out``) is not positive.
+
+    See Also
+    --------
+    CircularAperture, SkyCircularAperture, SkyCircularAnnulus
 
     Examples
     --------
@@ -466,6 +478,10 @@ class CircularAnnulus(PixelAperture):
             The sky aperture. A `SkyEllipticalAnnulus` is returned if
             ``as_ellipse`` is `True`.
 
+        See Also
+        --------
+        SkyCircularAnnulus.to_pixel
+
         Notes
         -----
         The aperture shape parameters are converted using the local
@@ -523,6 +539,10 @@ class SkyCircularAperture(SkyAperture):
     ValueError : `ValueError`
         If the input radius, ``r``, is not positive.
 
+    See Also
+    --------
+    CircularAperture, CircularAnnulus, SkyCircularAnnulus
+
     Examples
     --------
     >>> from astropy.coordinates import SkyCoord
@@ -565,6 +585,10 @@ class SkyCircularAperture(SkyAperture):
         aperture : `CircularAperture` or `EllipticalAperture`
             The pixel aperture. An `EllipticalAperture` is returned if
             ``as_ellipse`` is `True`.
+
+        See Also
+        --------
+        CircularAperture.to_sky
 
         Notes
         -----
@@ -647,6 +671,10 @@ class SkyCircularAnnulus(SkyAperture):
     ValueError : `ValueError`
         If either radius (``r_in`` or ``r_out``) is not positive.
 
+    See Also
+    --------
+    CircularAperture, CircularAnnulus, SkyCircularAperture
+
     Examples
     --------
     >>> from astropy.coordinates import SkyCoord
@@ -693,6 +721,10 @@ class SkyCircularAnnulus(SkyAperture):
         aperture : `CircularAnnulus` or `EllipticalAnnulus`
             The pixel aperture. An `EllipticalAnnulus` is returned if
             ``as_ellipse`` is `True`.
+
+        See Also
+        --------
+        CircularAnnulus.to_sky
 
         Notes
         -----
