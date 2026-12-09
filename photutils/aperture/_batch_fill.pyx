@@ -298,9 +298,6 @@ cdef object init_shape_spec(_ShapeSpec *sp, _ShapeScratch *scratch,
         sp.is_poly_convex = convex_edge_normals(
             sp.poly_x, sp.poly_y, n_poly, sp.pedge_nx, sp.pedge_ny,
             sp.pedge_c)
-    else:
-        msg = f'Invalid shape_code: {shape_code}'
-        raise ValueError(msg)
 
     return poly_work
 
