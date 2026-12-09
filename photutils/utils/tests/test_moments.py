@@ -10,6 +10,7 @@ import pytest
 from astropy.wcs import WCS
 from numpy.testing import assert_allclose, assert_equal
 
+from photutils.datasets import make_gwcs
 from photutils.utils._moments import (PIXEL_VARIANCE, PSD_RTOL,
                                       centroid_from_moments,
                                       covariance_determinant,
@@ -25,6 +26,7 @@ from photutils.utils._moments import (PIXEL_VARIANCE, PSD_RTOL,
                                       pixel_to_sky_covariance,
                                       regularize_covariance,
                                       sky_orientation_from_covariance)
+from photutils.utils._optional_deps import HAS_GWCS
 
 
 @pytest.fixture(autouse=True)
@@ -978,6 +980,43 @@ class TestPixelToSkyCovariance:
         pix_cov = np.full((2, 2, 2), np.nan)
         xycen = np.full((2, 2), 49.0)
         sky_cov = pixel_to_sky_covariance(tan_wcs, pix_cov, xycen)
+        assert sky_cov.shape == (2, 2, 2)
+        assert np.all(np.isnan(sky_cov))
+
+    @pytest.mark.skipif(not HAS_GWCS, reason='gwcs is required')
+    def test_gwcs_bounding_box(self):
+        """
+        Test that a position outside the bounding box of a gwcs gives a
+        NaN matrix.
+
+        A position inside the bounding box, including one within half a
+        pixel of its edge, gives the same matrix as without a bounding
+        box.
+        """
+        wcs = make_gwcs((100, 100))
+        xycen = np.array([[50.0, 50.0], [9.6, 50.0], [9.4, 50.0],
+                          [50.0, 95.0], [np.nan, 50.0]])
+        pix_cov = np.tile([[4.0, 1.0], [1.0, 2.0]], (len(xycen), 1, 1))
+        expected = pixel_to_sky_covariance(wcs, pix_cov, xycen)
+        assert np.all(np.isfinite(expected[:4]))
+        assert np.all(np.isnan(expected[4]))
+
+        wcs.bounding_box = ((9.5, 89.5), (9.5, 89.5))
+        sky_cov = pixel_to_sky_covariance(wcs, pix_cov, xycen)
+        assert_equal(sky_cov[:2], expected[:2])
+        assert np.all(np.isnan(sky_cov[2:]))
+
+    @pytest.mark.skipif(not HAS_GWCS, reason='gwcs is required')
+    def test_gwcs_all_outside_bounding_box(self):
+        """
+        Test that every matrix is NaN when all of the positions are
+        outside the bounding box of a gwcs.
+        """
+        wcs = make_gwcs((100, 100))
+        wcs.bounding_box = ((9.5, 89.5), (9.5, 89.5))
+        pix_cov = np.tile([[4.0, 1.0], [1.0, 2.0]], (2, 1, 1))
+        xycen = np.array([[0.0, 0.0], [95.0, 95.0]])
+        sky_cov = pixel_to_sky_covariance(wcs, pix_cov, xycen)
         assert sky_cov.shape == (2, 2, 2)
         assert np.all(np.isnan(sky_cov))
 

@@ -15,8 +15,8 @@ from numpy.testing import assert_allclose
 
 from photutils.datasets import make_gwcs
 from photutils.utils._optional_deps import HAS_GWCS
-from photutils.utils._wcs_helpers import (_frame_rotation,
-                                          compute_pixel_to_sky_jacobians,
+from photutils.utils._wcs_helpers import (compute_pixel_to_sky_jacobians,
+                                          frame_rotation,
                                           pixel_shape_to_sky_svd,
                                           pixel_to_sky_mean_scale,
                                           pixel_to_sky_svd_scales,
@@ -1393,7 +1393,7 @@ class TestFrameRotation:
         return wcs
 
     def test_same_frame(self, simple_wcs):
-        assert _frame_rotation(simple_wcs, WCS_CENTER) == 0.0
+        assert frame_rotation(simple_wcs, WCS_CENTER) == 0.0
 
     def test_icrs_on_galactic_wcs(self):
         """
@@ -1402,7 +1402,7 @@ class TestFrameRotation:
         """
         skycoord = SkyCoord(0 * u.deg, 0 * u.deg)
         wcs = self._make_galactic_wcs(skycoord)
-        rotation = _frame_rotation(wcs, skycoord)
+        rotation = frame_rotation(wcs, skycoord)
         assert_allclose(np.rad2deg(rotation), 23.47980599, atol=1e-6)
 
     def test_inverse_rotation(self, simple_wcs):
@@ -1410,8 +1410,8 @@ class TestFrameRotation:
         Test that swapping the two frames negates the rotation.
         """
         wcs = self._make_galactic_wcs(WCS_CENTER)
-        forward = _frame_rotation(wcs, WCS_CENTER)
-        inverse = _frame_rotation(simple_wcs, WCS_CENTER.galactic)
+        forward = frame_rotation(wcs, WCS_CENTER)
+        inverse = frame_rotation(simple_wcs, WCS_CENTER.galactic)
         assert abs(forward) > 0.1
         assert_allclose(Angle(forward + inverse, u.rad).wrap_at(180 * u.deg),
                         0.0, atol=1e-10)
@@ -1426,9 +1426,9 @@ class TestFrameRotation:
         Test that a WCS frame given by name or class gives the same
         rotation as a frame instance.
         """
-        expected = _frame_rotation(_FrameSpecWCS(simple_wcs, frame_instance),
-                                   WCS_CENTER)
-        rotation = _frame_rotation(_FrameSpecWCS(simple_wcs, frame),
-                                   WCS_CENTER)
+        expected = frame_rotation(_FrameSpecWCS(simple_wcs, frame_instance),
+                                  WCS_CENTER)
+        rotation = frame_rotation(_FrameSpecWCS(simple_wcs, frame),
+                                  WCS_CENTER)
         assert rotation == expected
         assert (rotation == 0.0) == isinstance(frame_instance, ICRS)

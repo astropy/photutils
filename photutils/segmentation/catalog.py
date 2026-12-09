@@ -2832,7 +2832,8 @@ class SourceCatalog:
             with rows and columns ordered ``(lon, lat)``, the longitude
             and latitude directions of the celestial frame of the
             ``wcs``. Matrices are NaN where the position or covariance
-            is not finite.
+            is not finite or where the position is outside the bounding
+            box of a gwcs.
         """
         sky_cov = pixel_to_sky_covariance(self.wcs, pix_cov, xycen)
         return sky_cov << u.arcsec**2
@@ -3570,7 +3571,8 @@ class SourceCatalog:
         directions.
 
         `None` if ``wcs`` is not input. NaN where the pixel errors are
-        unavailable (e.g., no ``error`` input or a failed fit).
+        unavailable (e.g., no ``error`` input or a failed fit) or where
+        the centroid is outside the bounding box of a ``gwcs`` WCS.
         """
         if self.wcs is None:
             return self._null_objects
@@ -3630,7 +3632,8 @@ class SourceCatalog:
         `sky_centroid_adaptive_lat_err`.
 
         `None` if ``wcs`` is not input. NaN where the pixel errors are
-        unavailable (e.g., no ``error`` input).
+        unavailable (e.g., no ``error`` input) or where the centroid is
+        outside the bounding box of a ``gwcs`` WCS.
         """
         if self.wcs is None:
             return self._null_objects
@@ -3652,7 +3655,8 @@ class SourceCatalog:
         the cos(lat) factor).
 
         `None` if ``wcs`` is not input. NaN where the pixel errors are
-        unavailable (e.g., no ``error`` input).
+        unavailable (e.g., no ``error`` input) or where the centroid is
+        outside the bounding box of a ``gwcs`` WCS.
         """
         if self.wcs is None:
             return self._null_objects
@@ -3850,7 +3854,8 @@ class SourceCatalog:
         is measured from North toward East (i.e., counterclockwise on
         the sky) in the celestial frame of the input ``wcs`` and is in
         the range (-90, 90] degrees. It is NaN where the fit failed
-        (see `adaptive_status`).
+        (see `adaptive_status`) and where the `centroid_adaptive` is
+        outside the bounding box of a ``gwcs`` WCS.
 
         `None` if ``wcs`` is not input.
         """
@@ -4598,7 +4603,8 @@ class SourceCatalog:
         and Declination directions.
 
         `None` if ``wcs`` is not input. NaN where the pixel errors are
-        unavailable (e.g., no ``error`` input).
+        unavailable (e.g., no ``error`` input) or where the centroid is
+        outside the bounding box of a ``gwcs`` WCS.
         """
         if self.wcs is None:
             return self._null_objects
@@ -4656,7 +4662,8 @@ class SourceCatalog:
         `sky_centroid_lon_err` and `sky_centroid_lat_err`.
 
         `None` if ``wcs`` is not input. NaN where the pixel errors are
-        unavailable (e.g., no ``error`` input).
+        unavailable (e.g., no ``error`` input) or where the centroid is
+        outside the bounding box of a ``gwcs`` WCS.
         """
         if self.wcs is None:
             return self._null_objects
@@ -4678,7 +4685,8 @@ class SourceCatalog:
         cos(lat) factor).
 
         `None` if ``wcs`` is not input. NaN where the pixel errors are
-        unavailable (e.g., no ``error`` input).
+        unavailable (e.g., no ``error`` input) or where the centroid is
+        outside the bounding box of a ``gwcs`` WCS.
         """
         if self.wcs is None:
             return self._null_objects
@@ -4733,7 +4741,8 @@ class SourceCatalog:
         centroid error covariance.
 
         `None` if ``wcs`` is not input. NaN where the pixel errors are
-        unavailable (e.g., no ``error`` input).
+        unavailable (e.g., no ``error`` input) or where the centroid is
+        outside the bounding box of a ``gwcs`` WCS.
         """
         if self.wcs is None:
             return self._null_objects
@@ -4791,7 +4800,8 @@ class SourceCatalog:
         `sky_centroid_win_lon_err` and `sky_centroid_win_lat_err`.
 
         `None` if ``wcs`` is not input. NaN where the pixel errors are
-        unavailable (e.g., no ``error`` input).
+        unavailable (e.g., no ``error`` input) or where the centroid is
+        outside the bounding box of a ``gwcs`` WCS.
         """
         if self.wcs is None:
             return self._null_objects
@@ -4813,7 +4823,8 @@ class SourceCatalog:
         cos(lat) factor).
 
         `None` if ``wcs`` is not input. NaN where the pixel errors are
-        unavailable (e.g., no ``error`` input).
+        unavailable (e.g., no ``error`` input) or where the centroid is
+        outside the bounding box of a ``gwcs`` WCS.
         """
         if self.wcs is None:
             return self._null_objects
@@ -4857,7 +4868,8 @@ class SourceCatalog:
         pixel position is returned instead of a fit.
 
         `None` if ``wcs`` is not input. NaN where the pixel errors are
-        unavailable (e.g., no ``error`` input).
+        unavailable (e.g., no ``error`` input) or where the centroid is
+        outside the bounding box of a ``gwcs`` WCS.
         """
         if self.wcs is None:
             return self._null_objects
@@ -4916,7 +4928,8 @@ class SourceCatalog:
         `sky_centroid_quad_lon_err` and `sky_centroid_quad_lat_err`.
 
         `None` if ``wcs`` is not input. NaN where the pixel errors are
-        unavailable (e.g., no ``error`` input).
+        unavailable (e.g., no ``error`` input) or where the centroid is
+        outside the bounding box of a ``gwcs`` WCS.
         """
         if self.wcs is None:
             return self._null_objects
@@ -4938,7 +4951,8 @@ class SourceCatalog:
         cos(lat) factor).
 
         `None` if ``wcs`` is not input. NaN where the pixel errors are
-        unavailable (e.g., no ``error`` input).
+        unavailable (e.g., no ``error`` input) or where the centroid is
+        outside the bounding box of a ``gwcs`` WCS.
         """
         if self.wcs is None:
             return self._null_objects
@@ -5784,7 +5798,8 @@ class SourceCatalog:
         celestial frame of the input ``wcs`` and is in the range (-90,
         90] degrees.
 
-        `None` if ``wcs`` is not input.
+        `None` if ``wcs`` is not input. NaN where the `centroid` is
+        outside the bounding box of a ``gwcs`` WCS.
         """
         if self.wcs is None:
             return self._null_objects

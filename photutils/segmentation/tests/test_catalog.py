@@ -5018,6 +5018,70 @@ def test_sky_centroid_err():
                         sky_err[:, 1])
 
 
+@pytest.fixture
+def gwcs_bounding_box_catalog():
+    """
+    A catalog with a gwcs whose bounding box excludes a border of the
+    image, so that some sources have centroids outside of it.
+    """
+    data = make_100gaussians_image()
+    wcs = make_gwcs(data.shape)
+    ny, nx = data.shape
+    wcs.bounding_box = ((9.5, nx - 10.5), (9.5, ny - 10.5))
+    error = np.full(data.shape, 2.0)
+    segment_map = detect_sources(data, 15.0, n_pixels=10)
+    return SourceCatalog(data, segment_map, error=error, wcs=wcs)
+
+
+@pytest.mark.skipif(not HAS_GWCS, reason='gwcs is required')
+@pytest.mark.parametrize('prefix', ['centroid', 'centroid_win',
+                                    'centroid_quad', 'centroid_adaptive'])
+def test_sky_centroid_err_gwcs_bounding_box(gwcs_bounding_box_catalog,
+                                            prefix):
+    """
+    Test that the sky centroid errors are NaN for a centroid outside the
+    bounding box of a gwcs, where the sky centroid is also NaN.
+    """
+    cat = gwcs_bounding_box_catalog
+    xycen = getattr(cat, prefix)
+    pix_cov = getattr(cat, f'{prefix}_err_covariance')
+    finite = (np.all(np.isfinite(xycen), axis=1)
+              & np.all(np.isfinite(pix_cov), axis=(1, 2)))
+    outside = finite & np.isnan(getattr(cat, f'sky_{prefix}').ra.deg)
+    inside = finite & ~outside
+    assert np.any(outside)
+    assert np.any(inside)
+
+    sky_err = getattr(cat, f'sky_{prefix}_err')
+    sky_cov = getattr(cat, f'sky_{prefix}_err_covariance')
+    assert np.all(np.isnan(sky_err[outside]))
+    assert np.all(np.isnan(sky_cov[outside]))
+    assert np.all(np.isfinite(sky_err[inside]))
+    assert np.all(np.isfinite(sky_cov[inside]))
+
+
+@pytest.mark.skipif(not HAS_GWCS, reason='gwcs is required')
+@pytest.mark.parametrize('suffix', ['', '_adaptive'])
+def test_sky_orientation_gwcs_bounding_box(gwcs_bounding_box_catalog,
+                                           suffix):
+    """
+    Test that the sky orientation is NaN for a centroid outside the
+    bounding box of a gwcs, where the sky centroid is also NaN.
+    """
+    cat = gwcs_bounding_box_catalog
+    orientation = getattr(cat, f'orientation{suffix}')
+    sky_centroid = getattr(cat, f'sky_centroid{suffix}')
+    finite = np.isfinite(orientation)
+    outside = finite & np.isnan(sky_centroid.ra.deg)
+    inside = finite & ~outside
+    assert np.any(outside)
+    assert np.any(inside)
+
+    sky_orientation = getattr(cat, f'sky_orientation{suffix}')
+    assert np.all(np.isnan(sky_orientation[outside]))
+    assert np.all(np.isfinite(sky_orientation[inside]))
+
+
 def test_sky_centroid_err_no_wcs():
     """
     Test that the sky error properties are None without a wcs.
