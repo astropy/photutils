@@ -549,10 +549,11 @@ def pixel_to_sky_covariance(wcs, pixel_covariance, xycen):
     The pixel covariance of each source is mapped to the local tangent
     plane with the forward WCS Jacobian ``F`` evaluated at the source
     position (``sky_covariance = F pixel_covariance F^T``). The finite
-    differences of the Jacobian ignore any gwcs bounding box, so the
-    matrices are defined for positions within half a pixel of the
-    bounding-box edge. A position outside the bounding box, where the
-    WCS ``pixel_to_world`` method returns NaN, has a NaN matrix.
+    differences of the Jacobian ignore the bounding box of a gwcs that
+    is input directly or through a high-level wrapper, so the matrices
+    are defined for positions within half a pixel of the bounding-box
+    edge. A position outside the bounding box, where the WCS
+    ``pixel_to_world`` method returns NaN, has a NaN matrix.
 
     Parameters
     ----------

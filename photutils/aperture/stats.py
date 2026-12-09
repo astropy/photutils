@@ -3415,7 +3415,8 @@ class ApertureStats:
         `~photutils.aperture.SkyEllipticalAperture`).
 
         `None` if ``wcs`` is not input (an array of `None` values for
-        more than one aperture position).
+        more than one aperture position). NaN where the `centroid` is
+        outside the bounding box of a ``gwcs`` WCS.
         """
         if self._wcs is None:
             return self._null_object
