@@ -32,6 +32,7 @@ import numpy as np
 
 from photutils.aperture._batch_photometry import N_FLAG_COLS
 
+from photutils.aperture._batch_fill cimport check_n_params
 from photutils.aperture._batch_overlap cimport (
     _CIRCLE, _CIRCULAR_ANNULUS, _ELLIPSE, _ELLIPTICAL_ANNULUS, _PILL,
     _PILL_ANNULUS, _POLYGON, _RECTANGLE, _RECTANGULAR_ANNULUS, _SEG_CORRECTED,
@@ -702,6 +703,7 @@ def batch_aperture_gather(const real_t[:, ::1] data,
     cdef double *pedge_ny = NULL
     cdef double *pedge_c = NULL
 
+    check_n_params(shape_code, params)
     if shape_code == _CIRCLE:
         r_out = params[0]
     elif shape_code == _CIRCULAR_ANNULUS:

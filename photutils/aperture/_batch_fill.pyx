@@ -56,10 +56,16 @@ cdef extern from "math.h" nogil:
     double fabs(double x)
 
 
-cdef int check_n_params(int shape_code, const double[::1] params,
-                        Py_ssize_t n_params) except -1:
+cdef int check_n_params(int shape_code,
+                        const double[::1] params) except -1:
     """
     Check the number of aperture shape parameters.
+
+    Both batch drivers call this function before they read the
+    parameters. The polygon is not checked here, because its number of
+    parameters depends on its number of vertices, and an unknown shape
+    code is not checked either. The parameter setup of each driver
+    validates both.
 
     Parameters
     ----------
@@ -69,15 +75,26 @@ cdef int check_n_params(int shape_code, const double[::1] params,
     params : const double[::1]
         The aperture shape parameters.
 
-    n_params : Py_ssize_t
-        The number of parameters of the shape.
-
     Returns
     -------
     result : int
-        Zero. A `ValueError` is raised if ``params`` does not have
-        ``n_params`` values.
+        Zero. A `ValueError` is raised if ``params`` does not have the
+        number of values of the shape.
     """
+    cdef Py_ssize_t n_params
+    if shape_code == _CIRCLE:
+        n_params = 1
+    elif shape_code == _CIRCULAR_ANNULUS:
+        n_params = 2
+    elif shape_code in (_ELLIPSE, _RECTANGLE, _PILL):
+        n_params = 3
+    elif shape_code == _PILL_ANNULUS:
+        n_params = 4
+    elif shape_code in (_ELLIPTICAL_ANNULUS, _RECTANGULAR_ANNULUS):
+        n_params = 5
+    else:
+        return 0
+
     if params.shape[0] != n_params:
         msg = (f'shape_code {shape_code} params must have {n_params} '
                f'values, got {params.shape[0]}')
@@ -187,22 +204,19 @@ cdef object init_shape_spec(_ShapeSpec *sp, _ShapeScratch *scratch,
     if params is None:
         return poly_work
 
+    check_n_params(shape_code, params)
     if shape_code == _CIRCLE:
-        check_n_params(shape_code, params, 1)
         sp.r_out = params[0]
     elif shape_code == _CIRCULAR_ANNULUS:
-        check_n_params(shape_code, params, 2)
         sp.r_in = params[0]
         sp.r_out = params[1]
     elif shape_code == _ELLIPSE:
-        check_n_params(shape_code, params, 3)
         sp.rx_out = params[0]
         sp.ry_out = params[1]
         theta = params[2]
         sp.cos_theta = cos(theta)
         sp.sin_theta = sin(theta)
     elif shape_code == _ELLIPTICAL_ANNULUS:
-        check_n_params(shape_code, params, 5)
         sp.rx_in = params[0]
         sp.ry_in = params[1]
         sp.rx_out = params[2]
@@ -212,12 +226,10 @@ cdef object init_shape_spec(_ShapeSpec *sp, _ShapeScratch *scratch,
         sp.sin_theta = sin(theta)
     elif shape_code == _RECTANGLE or shape_code == _RECTANGULAR_ANNULUS:
         if shape_code == _RECTANGLE:
-            check_n_params(shape_code, params, 3)
             sp.half_width_out = 0.5 * params[0]
             sp.half_height_out = 0.5 * params[1]
             theta = params[2]
         else:
-            check_n_params(shape_code, params, 5)
             sp.half_width_in = 0.5 * params[0]
             sp.half_height_in = 0.5 * params[1]
             sp.half_width_out = 0.5 * params[2]
@@ -241,14 +253,12 @@ cdef object init_shape_spec(_ShapeSpec *sp, _ShapeScratch *scratch,
             sp.bbox_dy_in = (sp.half_width_in * fabs(sp.sin_theta)
                              + sp.half_height_in * fabs(sp.cos_theta))
     elif shape_code == _PILL:
-        check_n_params(shape_code, params, 3)
         sp.half_straight = 0.5 * (params[0] - params[1])
         sp.radius = 0.5 * params[1]
         theta = params[2]
         sp.cos_theta = cos(theta)
         sp.sin_theta = sin(theta)
     elif shape_code == _PILL_ANNULUS:
-        check_n_params(shape_code, params, 4)
         # The values come from the function that
         # ``pill_annulus_overlap_grid`` uses for the mask-based code
         # path, so a pixel center on a pill boundary gets the same

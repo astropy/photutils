@@ -36,6 +36,9 @@ ctypedef void (*fill_func_t)(const _ShapeSpec *sp, double gxmin,
                              double *fracs) noexcept nogil
 
 
+cdef int check_n_params(int shape_code,
+                        const double[::1] params) except -1
+
 cdef object init_shape_spec(_ShapeSpec *sp, _ShapeScratch *scratch,
                             int shape_code, const double[::1] params,
                             int use_exact, int subpixels)

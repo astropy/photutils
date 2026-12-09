@@ -24,6 +24,7 @@ from photutils.aperture._batch_photometry import (FLAG_COL_BBOX_CLIPPED,
                                                   SHAPE_RECTANGLE,
                                                   SHAPE_RECTANGULAR_ANNULUS,
                                                   batch_aperture_sums)
+from photutils.aperture._batch_stats import batch_aperture_gather
 from photutils.aperture._common import batch_mask_plane
 
 N_THREADS = 8
@@ -222,7 +223,8 @@ def test_invalid_shape_code():
 @pytest.mark.parametrize('offset', [-1, 1])
 def test_wrong_params_length(shape_code, n_params, offset):
     """
-    Test that shape parameters of the wrong length raise an error.
+    Test that shape parameters of the wrong length raise an error in
+    both batch drivers.
     """
     data = np.ones((20, 20))
     positions = np.array([[10.0, 10.0]])
@@ -232,6 +234,9 @@ def test_wrong_params_length(shape_code, n_params, offset):
     with pytest.raises(ValueError, match=match):
         batch_aperture_sums(data, None, None, positions, shape_code,
                             params, 2.0, 2.0, 0.0, 0.0, 1, 1)
+    with pytest.raises(ValueError, match=match):
+        batch_aperture_gather(data, None, positions, shape_code, params,
+                              2.0, 2.0, 0.0, 0.0)
 
 
 def test_params_per_source_invalid():
