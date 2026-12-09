@@ -41,6 +41,7 @@ from photutils.aperture._batch_overlap cimport (
     _circle_pixel_frac, _circular_annulus_pixel_frac, _ellipse_pixel_frac,
     _elliptical_annulus_pixel_frac, _pill_annulus_pixel_frac, _pill_pixel_frac,
     _polygon_pixel_frac, _rect_pixel_frac, _rectangular_annulus_pixel_frac)
+from photutils.geometry._pill_overlap cimport pill_annulus_params
 from photutils.geometry._polygon_overlap cimport (convex_edge_normals,
                                                   polygon_work_partition,
                                                   polygon_work_size)
@@ -248,14 +249,12 @@ cdef object init_shape_spec(_ShapeSpec *sp, _ShapeScratch *scratch,
         sp.sin_theta = sin(theta)
     elif shape_code == _PILL_ANNULUS:
         check_n_params(shape_code, params, 4)
-        # These are the values that ``pill_annulus_overlap_grid``
-        # calculates for the mask-based code path. The straight section
-        # and the inner radius come from the inner pill alone, so a
-        # pixel center on the inner boundary gets the same result in
-        # both code paths.
-        sp.half_straight = 0.5 * (params[0] - params[1])
-        sp.radius_in = 0.5 * params[1]
-        sp.radius = 0.5 * params[2]
+        # The values come from the function that
+        # ``pill_annulus_overlap_grid`` uses for the mask-based code
+        # path, so a pixel center on a pill boundary gets the same
+        # result in both code paths.
+        pill_annulus_params(params[0], params[1], params[2],
+                            &sp.half_straight, &sp.radius_in, &sp.radius)
         theta = params[3]
         sp.cos_theta = cos(theta)
         sp.sin_theta = sin(theta)
