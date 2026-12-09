@@ -12,6 +12,8 @@ __all__ = ['CircularAnnulusConverter',
            'CircularApertureConverter',
            'EllipticalAnnulusConverter',
            'EllipticalApertureConverter',
+           'PillAnnulusConverter',
+           'PillApertureConverter',
            'PolygonApertureConverter',
            'RectangularAnnulusConverter',
            'RectangularApertureConverter',
@@ -118,6 +120,32 @@ class EllipticalAnnulusConverter(_ApertureConverter):
              )
     aperture_params = ('a_in', 'a_out', 'b_out')
     optional_aperture_params = ('b_in', 'theta')
+
+
+class PillApertureConverter(_ApertureConverter):
+    """
+    ASDF converter for pill apertures.
+    """
+
+    tags = ('tag:astropy.org:photutils/aperture/pill_aperture-*',)
+    types = ('photutils.aperture.PillAperture',
+             'photutils.aperture.SkyPillAperture',
+             )
+    aperture_params = ('length', 'width')
+    optional_aperture_params = ('theta',)
+
+
+class PillAnnulusConverter(_ApertureConverter):
+    """
+    ASDF converter for pill annulus apertures.
+    """
+
+    tags = ('tag:astropy.org:photutils/aperture/pill_annulus-*',)
+    types = ('photutils.aperture.PillAnnulus',
+             'photutils.aperture.SkyPillAnnulus',
+             )
+    aperture_params = ('length_in', 'length_out', 'width_in')
+    optional_aperture_params = ('theta',)
 
 
 class PolygonApertureConverter(_ApertureConverter):

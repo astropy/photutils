@@ -27,10 +27,12 @@ from numpy.testing import assert_allclose
 
 from photutils.aperture import (CircularAnnulus, CircularAperture,
                                 EllipticalAnnulus, EllipticalAperture,
-                                RectangularAnnulus, RectangularAperture,
-                                SkyCircularAnnulus, SkyCircularAperture,
-                                SkyEllipticalAnnulus, SkyEllipticalAperture,
-                                SkyRectangularAnnulus, SkyRectangularAperture)
+                                PillAnnulus, PillAperture, RectangularAnnulus,
+                                RectangularAperture, SkyCircularAnnulus,
+                                SkyCircularAperture, SkyEllipticalAnnulus,
+                                SkyEllipticalAperture, SkyPillAnnulus,
+                                SkyPillAperture, SkyRectangularAnnulus,
+                                SkyRectangularAperture)
 from photutils.datasets import make_gwcs
 from photutils.utils._optional_deps import HAS_GWCS
 from photutils.utils.tests.wcs_test_helpers import SIP_WCS_PARAM, CountingWCS
@@ -64,6 +66,23 @@ _APERTURE_CASES = [
      'pix_cls': RectangularAperture,
      'pix_kw': {'w': 4, 'h': 2, 'theta': 45 * u.deg},
      'size_attrs': ('w', 'h'),
+     'has_angle': True},
+    {'id': 'pill',
+     'sky_cls': SkyPillAperture,
+     'sky_kw': {'length': 3 * u.arcsec, 'width': 2 * u.arcsec,
+                'theta': 30 * u.deg},
+     'pix_cls': PillAperture,
+     'pix_kw': {'length': 6, 'width': 2, 'theta': 45 * u.deg},
+     'size_attrs': ('length', 'width'),
+     'has_angle': True},
+    {'id': 'pill_annulus',
+     'sky_cls': SkyPillAnnulus,
+     'sky_kw': {'length_in': 3 * u.arcsec, 'length_out': 4 * u.arcsec,
+                'width_in': 1 * u.arcsec, 'theta': 30 * u.deg},
+     'pix_cls': PillAnnulus,
+     'pix_kw': {'length_in': 6, 'length_out': 8, 'width_in': 2,
+                'theta': 45 * u.deg},
+     'size_attrs': ('length_in', 'length_out', 'width_in'),
      'has_angle': True},
     {'id': 'ellipse_annulus',
      'sky_cls': SkyEllipticalAnnulus,
@@ -563,6 +582,34 @@ class TestSkyPixelAngleConvention:
         assert abs(diff) < 2e-5
 
 
+class TestPillLongAxisDirection:
+    """
+    The long axis of a sky pill is North-South at ``theta=0`` and
+    East-West at ``theta=90 deg``. On a north-up WCS this is the image
+    y axis and x axis, respectively.
+    """
+
+    @pytest.mark.parametrize(('theta_deg', 'expected_deg'),
+                             [(0, 90), (90, 0)])
+    def test_sky_to_pixel(self, simple_wcs, theta_deg, expected_deg):
+        sky = SkyPillAperture(CENTER, length=3 * u.arcsec,
+                              width=2 * u.arcsec, theta=theta_deg * u.deg)
+        pix = sky.to_pixel(simple_wcs)
+        diff = _angle_diff_deg(pix.theta, expected_deg * u.deg)
+        assert abs((diff + 90) % 180 - 90) < 2e-5
+        assert_allclose(pix.length, 30.0, rtol=1e-6)
+        assert_allclose(pix.width, 20.0, rtol=1e-6)
+
+    @pytest.mark.parametrize(('theta_deg', 'expected_deg'),
+                             [(90, 0), (0, 90)])
+    def test_pixel_to_sky(self, simple_wcs, theta_deg, expected_deg):
+        pix = PillAperture(PIX_CENTER, length=6.0, width=2.0,
+                           theta=theta_deg * u.deg)
+        sky = pix.to_sky(simple_wcs)
+        diff = _angle_diff_deg(sky.theta, expected_deg * u.deg)
+        assert abs((diff + 90) % 180 - 90) < 2e-5
+
+
 class TestShearedWCSRoundTrip:
     """
     Verify that directed apertures round-trip exactly through a sheared
@@ -741,6 +788,86 @@ def _pixel_ellipse_boundary(aperture, *, n_points=90):
     return x, y
 
 
+class TestPillEqualLengthAndWidth:
+    """
+    A pill with equal length and width converts to a valid pill for any
+    WCS, including one with unequal pixel scales.
+    """
+
+    @staticmethod
+    def _check(wcs):
+        pix = PillAperture(PIX_CENTER, length=4.0, width=4.0, theta=0.5)
+        sky = pix.to_sky(wcs)
+        assert sky.length >= sky.width
+        back = sky.to_pixel(wcs)
+        assert back.length >= back.width
+
+    @pytest.mark.parametrize('wcs', ['simple_wcs', 'rotated_wcs',
+                                     'sheared_wcs', 'strongly_sheared_wcs',
+                                     'sip_wcs', 'flipped_wcs',
+                                     'galactic_wcs', 'swapped_wcs'],
+                             indirect=True)
+    def test_fixture_wcs(self, wcs):
+        self._check(wcs)
+
+    def test_unequal_pixel_scales(self):
+        self._check(_make_nonsquare_wcs())
+
+
+class TestPillAnnulusConversion:
+    """
+    A pill annulus converts through its inner pill and scales its
+    thickness by the ratio of the converted inner width to the inner
+    width.
+    """
+
+    @pytest.mark.parametrize('wcs', ['simple_wcs', 'rotated_wcs',
+                                     'sheared_wcs', 'strongly_sheared_wcs',
+                                     'sip_wcs', 'flipped_wcs',
+                                     'galactic_wcs', 'swapped_wcs'],
+                             indirect=True)
+    def test_pill_annulus_matches_inner_pill(self, wcs):
+        annulus = PillAnnulus(PIX_CENTER, length_in=6.0, length_out=8.0,
+                              width_in=2.0, theta=0.5)
+        inner = PillAperture(PIX_CENTER, length=6.0, width=2.0, theta=0.5)
+        sky_annulus = annulus.to_sky(wcs)
+        sky_inner = inner.to_sky(wcs)
+        assert_quantity_allclose(sky_annulus.length_in, sky_inner.length)
+        assert_quantity_allclose(sky_annulus.width_in, sky_inner.width)
+        assert_quantity_allclose(sky_annulus.theta, sky_inner.theta)
+        assert_quantity_allclose(
+            sky_annulus.length_out - sky_annulus.length_in,
+            (8.0 - 6.0) * sky_inner.width / 2.0)
+
+    @pytest.mark.parametrize('wcs', ['simple_wcs', 'rotated_wcs',
+                                     'sheared_wcs', 'strongly_sheared_wcs',
+                                     'sip_wcs', 'flipped_wcs',
+                                     'galactic_wcs', 'swapped_wcs'],
+                             indirect=True)
+    def test_pill_annulus_circular_ring_stays_valid(self, wcs):
+        pix = PillAnnulus(PIX_CENTER, length_in=4.0, length_out=6.0,
+                          width_in=4.0, theta=0.5)
+        sky = pix.to_sky(wcs)
+        back = sky.to_pixel(wcs)
+        for aper in (sky, back):
+            assert 0 < aper.width_in < aper.width_out
+            assert aper.width_in <= aper.length_in
+            assert aper.width_out <= aper.length_out
+            assert aper.length_in < aper.length_out
+
+    def test_unequal_pixel_scales(self):
+        wcs = _make_nonsquare_wcs()
+        pix = PillAnnulus(PIX_CENTER, length_in=4.0, length_out=6.0,
+                          width_in=4.0, theta=0.5)
+        sky = pix.to_sky(wcs)
+        back = sky.to_pixel(wcs)
+        for aper in (sky, back):
+            assert 0 < aper.width_in < aper.width_out
+            assert aper.width_in <= aper.length_in
+            assert aper.width_out <= aper.length_out
+            assert aper.length_in < aper.length_out
+
+
 class TestCircleAsEllipse:
     """
     Tests for the ``as_ellipse`` keyword of the circular aperture
@@ -884,6 +1011,15 @@ _SKY_APERTURE_CASES = [
                                         h=1 * u.arcsec,
                                         theta=30 * u.deg), {},
                  id='rectangle'),
+    pytest.param(SkyPillAperture(CENTER, length=3 * u.arcsec,
+                                 width=2 * u.arcsec,
+                                 theta=30 * u.deg), {},
+                 id='pill'),
+    pytest.param(SkyPillAnnulus(CENTER, length_in=3 * u.arcsec,
+                                length_out=4 * u.arcsec,
+                                width_in=1 * u.arcsec,
+                                theta=30 * u.deg), {},
+                 id='pill_annulus'),
     pytest.param(SkyRectangularAnnulus(CENTER, w_in=1 * u.arcsec,
                                        w_out=2 * u.arcsec,
                                        h_out=1 * u.arcsec,
@@ -904,6 +1040,11 @@ _PIXEL_APERTURE_CASES = [
                  id='ellipse_annulus'),
     pytest.param(RectangularAperture(PIX_CENTER, w=5.0, h=3.0, theta=0.5),
                  id='rectangle'),
+    pytest.param(PillAperture(PIX_CENTER, length=5.0, width=3.0, theta=0.5),
+                 id='pill'),
+    pytest.param(PillAnnulus(PIX_CENTER, length_in=6.0, length_out=8.0,
+                             width_in=2.0, theta=0.5),
+                 id='pill_annulus'),
     pytest.param(RectangularAnnulus(PIX_CENTER, w_in=3.0, w_out=5.0,
                                     h_out=3.0, theta=0.5),
                  id='rectangle_annulus'),

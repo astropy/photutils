@@ -66,6 +66,10 @@ coordinates.
      - `~photutils.aperture.SkyRectangularAperture`
    * - `~photutils.aperture.RectangularAnnulus`
      - `~photutils.aperture.SkyRectangularAnnulus`
+   * - `~photutils.aperture.PillAperture`
+     - `~photutils.aperture.SkyPillAperture`
+   * - `~photutils.aperture.PillAnnulus`
+     - `~photutils.aperture.SkyPillAnnulus`
    * - `~photutils.aperture.PolygonAperture`
      - `~photutils.aperture.SkyPolygonAperture`
 
@@ -82,7 +86,10 @@ accepts a list of :class:`~photutils.aperture.Aperture` and/or
 
 The :func:`~photutils.aperture.region_to_aperture` convenience function
 can be used to convert a `regions.Region` object to the corresponding
-:class:`~photutils.aperture.Aperture` object.
+:class:`~photutils.aperture.Aperture` object. The pill apertures and
+pill annuli have no equivalent `regions.Region` class, so the
+:func:`~photutils.aperture.aperture_to_region` function cannot convert
+them to `regions.Region` objects.
 
 
 .. _creating-aperture-objects:
@@ -215,11 +222,144 @@ semiaxes of 4 and 2 pixels::
     farther from the first position.
 
 
+.. _pill-apertures:
+
+Pill Apertures
+^^^^^^^^^^^^^^
+
+The `~photutils.aperture.PillAperture` and
+`~photutils.aperture.SkyPillAperture` classes define a pill-shaped
+aperture. A pill is a rectangle with a semicircular cap on each end. It
+is the region within a fixed distance of a line segment, so it matches
+the shape of a point source that trails, for example, a moving object or
+a star trailed by tracking errors, much better than an ellipse does.
+
+The ``length`` is the full tip-to-tip length along the long axis,
+including both round ends. The ``width`` is the full width across the
+long axis, which is also the diameter of the round ends. The ``length``
+must be greater than or equal to the ``width``, and a pill with equal
+values is a circle. The straight part of the pill, which is the length
+of the trail that the aperture covers, is ``length - width``. The
+``theta`` keyword is the angle of the long axis. For a pixel aperture
+it is measured counterclockwise from the positive x-axis. For a sky
+aperture it is the position angle measured from North toward East::
+
+    >>> from photutils.aperture import PillAperture
+    >>> aperture = PillAperture((31.4, 32.9), length=20.0, width=6.0,
+    ...                         theta=0.5)
+    >>> print(aperture.area)  # doctest: +FLOAT_CMP
+    112.27433388230814
+
+The pill apertures support the ``'exact'``, ``'center'``, and
+``'subpixel'`` methods.
+
+The `~photutils.aperture.PillAnnulus` and
+`~photutils.aperture.SkyPillAnnulus` classes define the ring between
+two pills that share one trail segment. The ring therefore has a
+constant thickness of ``(length_out - length_in) / 2`` all the way
+around the trail. The annulus is defined by ``length_in``,
+``length_out``, and ``width_in``. The inner pill, with ``length_in``
+and ``width_in``, is defined like a pill aperture, and ``length_out``
+sets the thickness. The outer width, ``width_out``, is a read-only
+property equal to ``width_in + (length_out - length_in)``. The
+``length_in`` must be less than ``length_out`` and greater than or
+equal to ``width_in``::
+
+    >>> from photutils.aperture import PillAnnulus
+    >>> annulus = PillAnnulus((31.4, 32.9), length_in=26.0,
+    ...                       length_out=34.0, width_in=12.0,
+    ...                       theta=0.5)
+    >>> print(annulus.width_out)
+    20.0
+
+This makes it a natural background annulus for a pill aperture. To
+start the annulus a distance ``gap`` outside a pill aperture with the
+same trail, set ``length_in`` to ``length + 2 * gap`` and ``width_in``
+to ``width + 2 * gap``. The following example estimates the local
+background as the median in such an annulus, scales it by the area
+used for the photometry, and subtracts it from the aperture sum. That
+area is the :attr:`~photutils.aperture.AperturePhotometry.area`
+attribute, which is the total unmasked overlap area of the aperture
+with the data. Unlike the analytical ``aperture.area``, it accounts
+for masked pixels and for an aperture that extends beyond the edge of
+the image::
+
+    >>> import numpy as np
+    >>> from photutils.aperture import AperturePhotometry, ApertureStats
+    >>> data = np.full((60, 60), 5.0)
+    >>> data[30, 30] += 100.0
+    >>> aperture = PillAperture((30, 30), length=16.0, width=4.0,
+    ...                         theta=0.5)
+    >>> annulus = PillAnnulus((30, 30), length_in=20.0, length_out=28.0,
+    ...                       width_in=8.0, theta=0.5)
+    >>> bkg_median = ApertureStats(data, annulus).median
+    >>> phot = AperturePhotometry(data, aperture)
+    >>> flux = phot.flux - bkg_median * phot.area.value
+    >>> print(f'{flux:.4f}')
+    100.0000
+
+For a pill annulus, `~photutils.aperture.ApertureStats` computes the
+pixel-value statistics with the fast batch code path. The aperture
+sums always use the mask-based code path. The ``n_threads`` keyword of
+`~photutils.aperture.AperturePhotometry` therefore has no effect for
+a pill annulus.
+
+The following plot shows a simulated source trailed over 14 pixels at
+an angle of 30 degrees with a pill aperture of the same trail length and
+orientation. The ``length`` of the aperture is the trail length plus the
+``width``. The plot also shows a background pill annulus that shares
+the trail of the aperture. The annulus starts 3 pixels outside the
+aperture and is 5 pixels thick.
+
+.. plot::
+
+    import matplotlib.pyplot as plt
+    import numpy as np
+    from photutils.aperture import PillAnnulus, PillAperture
+
+    # Sum a Gaussian over closely spaced points along the trail.
+    ny, nx = 41, 61
+    yy, xx = np.mgrid[:ny, :nx]
+    x0, y0 = 30.0, 20.0
+    trail_length = 14.0
+    theta = np.deg2rad(30.0)
+    sigma = 1.8
+    data = np.zeros((ny, nx))
+    for step in np.linspace(-0.5 * trail_length, 0.5 * trail_length, 57):
+        xc = x0 + step * np.cos(theta)
+        yc = y0 + step * np.sin(theta)
+        data += np.exp(-((xx - xc)**2 + (yy - yc)**2) / (2 * sigma**2))
+    rng = np.random.default_rng(0)
+    data = data * 100.0 / 57 + rng.normal(0.0, 1.0, data.shape)
+
+    width = 4.0 * sigma
+    length = trail_length + width
+    aperture = PillAperture((x0, y0), length=length, width=width,
+                            theta=theta)
+
+    gap = 3.0
+    thickness = 5.0
+    annulus = PillAnnulus((x0, y0), length_in=length + 2 * gap,
+                          length_out=length + 2 * (gap + thickness),
+                          width_in=width + 2 * gap,
+                          theta=theta)
+
+    fig, ax = plt.subplots()
+    ax.imshow(data, origin='lower')
+    ap_patches = aperture.plot(ax=ax, edgecolor='white',
+                               facecolor=(1, 1, 1, 0.2), fill=True, lw=2,
+                               label='Photometry aperture')
+    ann_patches = annulus.plot(ax=ax, edgecolor='red',
+                               facecolor=(1, 0, 0, 0.2), fill=True, lw=2,
+                               label='Background annulus')
+    ax.legend(handles=(ap_patches[0], ann_patches[0]), loc='upper left')
+
+
 Polygon Apertures
 ^^^^^^^^^^^^^^^^^
 
-In addition to the built-in circular, elliptical, and
-rectangular shapes, arbitrary polygon apertures are
+In addition to the built-in circular, elliptical, rectangular,
+and pill shapes, arbitrary polygon apertures are
 supported via the `~photutils.aperture.PolygonAperture` and
 `~photutils.aperture.SkyPolygonAperture` classes. Like the other
 aperture types, a polygon aperture has a single fixed shape (defined by
@@ -1053,9 +1193,11 @@ annuli (red) overlaid on a cutout containing the three sources:
     ax.set_xlim(0, 170)
     ax.set_ylim(130, 250)
 
-    ap_patches = aperture.plot(color='white', lw=2,
-                               label='Photometry aperture')
-    ann_patches = annulus_aperture.plot(color='red', lw=2,
+    ap_patches = aperture.plot(edgecolor='white', facecolor=(1, 1, 1, 0.25),
+                               fill=True, lw=2, label='Photometry aperture')
+    ann_patches = annulus_aperture.plot(edgecolor='red',
+                                        facecolor=(1, 0, 0, 0.25),
+                                        fill=True, lw=2,
                                         label='Background annulus')
     handles = (ap_patches[0], ann_patches[0])
     ax.legend(loc=(0.17, 0.05), facecolor='#458989', labelcolor='white',

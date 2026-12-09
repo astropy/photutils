@@ -1015,8 +1015,7 @@ class ApertureStats:
         the aperture or inputs are not supported by the batch driver,
         for example when an unsupported ``sigma_clip`` is used, the
         aperture does not opt in to the batch driver, or the data/mask
-        dtypes are not supported. The set of supported inputs matches
-        `~photutils.aperture.PixelAperture._batch_photometry`.
+        dtypes are not supported.
         """
         # A non-None sigma_clip is only supported when it maps to the
         # fast clipping kernel. Otherwise fall back to the mask path.
@@ -1126,7 +1125,9 @@ class ApertureStats:
         variance, and area are recomputed over the survivors.
 
         `None` is returned (and the mask-based code path is used) when
-        the fast batch driver is unavailable (see `_batch_inputs`).
+        the fast batch driver is unavailable (see `_batch_inputs`) or
+        when the batch photometry driver does not support the aperture
+        shape (its ``_batch_sums_supported`` attribute is `False`).
 
         The result is a `_BatchGather` with the ``sum_aper``,
         ``var_aper``, ``sum_area``, ``starts``, ``overlap``, and
@@ -1138,7 +1139,8 @@ class ApertureStats:
         and only the flat per-source outputs are kept (see
         `_merge_sum_gathers`), so ``starts`` is `None`.
         """
-        if self._batch_inputs is None:
+        if (self._batch_inputs is None
+                or not self._pixel_aperture._batch_sums_supported):
             return None
         edges = self._block_edges
         if len(edges) == 2:

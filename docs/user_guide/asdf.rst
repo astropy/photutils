@@ -106,6 +106,12 @@ quantities.
     * - ``photutils/aperture/elliptical_annulus-1.0.0``
       - `~photutils.aperture.EllipticalAnnulus`,
         `~photutils.aperture.SkyEllipticalAnnulus`
+    * - ``photutils/aperture/pill_aperture-1.0.0``
+      - `~photutils.aperture.PillAperture`,
+        `~photutils.aperture.SkyPillAperture`
+    * - ``photutils/aperture/pill_annulus-1.0.0``
+      - `~photutils.aperture.PillAnnulus`,
+        `~photutils.aperture.SkyPillAnnulus`
     * - ``photutils/aperture/polygon_aperture-1.0.0``
       - `~photutils.aperture.PolygonAperture`,
         `~photutils.aperture.SkyPolygonAperture`
@@ -160,18 +166,26 @@ of the form::
     tag:astropy.org:photutils/aperture/circular_aperture-1.0.0
     asdf://astropy.org/photutils/schemas/aperture/circular_aperture-1.0.0
 
-and the tags are collected in the extension manifest
-``asdf://astropy.org/photutils/manifests/photutils-1.0.0``. The schemas
-and the manifest ship inside Photutils and are registered with ``asdf``
-automatically, so ``asdf`` can validate a file without any network
-access.
+and the tags are collected in the extension manifests
+``asdf://astropy.org/photutils/manifests/photutils-1.1.0`` and
+``asdf://astropy.org/photutils/manifests/photutils-1.0.0``. The 1.1.0
+manifest adds the pill aperture and pill annulus tags to those of
+1.0.0, and the 1.0.0 manifest is retained so that files written with it
+remain readable. The schemas and the manifests ship inside Photutils and
+are registered with ``asdf`` automatically, so ``asdf`` can validate a
+file without any network access.
 
 Tags and schemas are versioned independently of Photutils. A change
 to what a tag stores requires a new tag version, and the converters
 for existing versions are retained, so that files written by an older
 version of Photutils remain readable. An ASDF file records the extension
 that wrote it, so ``asdf`` warns when a file is opened without that
-extension available.
+extension available. Photutils 3.2 and later write every aperture and
+PSF model with the 1.1.0 extension, so Photutils 3.1 gives this warning
+for any file they write. It still reads the objects whose tags are in
+the 1.0.0 manifest. A pill aperture or pill annulus is returned as a
+plain dictionary, with a second warning that its tag is not
+recognized.
 
 Every tagged object is validated against its schema on both write and
 read.

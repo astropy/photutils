@@ -9,6 +9,20 @@ General
 New Features
 ^^^^^^^^^^^^
 
+- ``photutils.aperture``
+
+  - Added the ``PillAperture`` and ``SkyPillAperture`` classes, which
+    define a pill-shaped aperture. A pill is the region within a fixed
+    distance of a line segment, so it matches the shape of a trailed
+    source. The apertures support the ``'exact'``,
+    ``'center'``, and ``'subpixel'`` methods, batch photometry, and
+    ASDF serialization. [#2596]
+
+  - Added the ``PillAnnulus`` and ``SkyPillAnnulus`` classes, which
+    define the ring between two pills that share one trail segment.
+    The annulus has a constant thickness, so it can be used as a
+    background annulus for a pill aperture. [#2596]
+
 - ``photutils.background``
 
   - Added a ``make_morans_i_mask`` function to make a source
