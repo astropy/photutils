@@ -201,6 +201,34 @@ class TestPillBatch:
                     for mask in aper.to_mask()]
         assert_allclose(stats.sum, expected, rtol=1e-13)
 
+    @pytest.mark.parametrize('theta', [0.0, np.pi / 2])
+    @pytest.mark.parametrize('method', ['center', 'subpixel'])
+    def test_batch_matches_mask_on_boundary(self, method, theta):
+        # Pixel centers and subpixel centers lie exactly on the pill
+        # boundary, on the straight sides and at the tips, and the
+        # lengths are not exactly representable.
+        data = np.arange(61.0 * 61.0).reshape(61, 61)
+        positions = ((30, 30), (30.5, 30.5))
+        for width in (1.0, 2.0, 3.0):
+            for length in np.round(np.arange(3.0, 11.0, 0.7), 1):
+                sizes = (float(length), width)
+                aper = PillAperture(positions, *sizes, theta=theta)
+                nobatch = NoBatchPillAperture(positions, *sizes,
+                                              theta=theta)
+                kwargs = {'method': method, 'subpixels': 5}
+                flux = AperturePhotometry(data, aper, **kwargs).flux
+                flux_nobatch = AperturePhotometry(data, nobatch,
+                                                  **kwargs).flux
+                assert_allclose(flux, flux_nobatch, rtol=1e-13,
+                                err_msg=f'flux {sizes}')
+                stats = ApertureStats(data, aper)
+                stats_nobatch = ApertureStats(data, nobatch)
+                assert stats._batch_inputs is not None
+                assert stats_nobatch._batch_inputs is None
+                assert_array_equal(stats.center_aper_area,
+                                   stats_nobatch.center_aper_area,
+                                   err_msg=f'center_aper_area {sizes}')
+
     def test_flags_match_rectangle(self):
         pill = PillAperture(self.positions, length=12.0, width=5.0)
         mask_pill = NoBatchPillAperture(self.positions, length=12.0,
@@ -248,6 +276,39 @@ class TestPillAnnulusBatch:
                             getattr(stats_nobatch, prop), rtol=1e-13,
                             equal_nan=True, err_msg=prop)
         assert_array_equal(stats.flags, stats_nobatch.flags)
+
+    @pytest.mark.parametrize('theta', [0.0, np.pi / 2])
+    @pytest.mark.parametrize('width_in', [1.0, 2.0, 3.0])
+    def test_stats_match_mask_path_on_inner_boundary(self, width_in, theta):
+        # Pixel centers lie exactly on the inner pill boundary, on the
+        # straight sides and at the tips, and the lengths are not
+        # exactly representable. The batch driver must then evaluate
+        # the inner pill with the same values as the mask path.
+        data = np.arange(61.0 * 61.0).reshape(61, 61)
+        positions = ((30, 30), (30.5, 30.5))
+        lengths = np.round(np.arange(3.0, 11.0, 0.7), 1)
+        for length_in in lengths:
+            for length_out in lengths[lengths > length_in]:
+                sizes = (float(length_in), float(length_out), width_in)
+                aper = PillAnnulus(positions, *sizes, theta=theta)
+                nobatch = NoBatchPillAnnulus(positions, *sizes, theta=theta)
+                stats = ApertureStats(data, aper, sum_method='center')
+                stats_nobatch = ApertureStats(data, nobatch,
+                                              sum_method='center')
+                assert stats._batch_inputs is not None
+                assert stats_nobatch._batch_inputs is None
+                for prop in ('center_aper_area', 'mean', 'sum',
+                             'sum_aper_area'):
+                    assert_allclose(getattr(stats, prop),
+                                    getattr(stats_nobatch, prop),
+                                    rtol=1e-13, equal_nan=True,
+                                    err_msg=f'{prop} {sizes}')
+                # The sums use the mask path and the value statistics
+                # use the batch driver, so the two footprints must hold
+                # the same pixels.
+                assert_array_equal(stats.sum_aper_area,
+                                   stats.center_aper_area,
+                                   err_msg=f'footprints {sizes}')
 
     @pytest.mark.parametrize('sum_method', ['exact', 'center'])
     def test_sigma_clip_follows_one_rule(self, sum_method):
