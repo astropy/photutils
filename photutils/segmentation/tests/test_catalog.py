@@ -5018,7 +5018,7 @@ def test_sky_centroid_err():
                         sky_err[:, 1])
 
 
-@pytest.fixture(scope='module')
+@pytest.fixture
 def gwcs_bounding_box_catalog():
     """
     A catalog with a gwcs whose bounding box excludes a border of the
