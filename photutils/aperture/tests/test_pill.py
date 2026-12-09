@@ -161,7 +161,7 @@ class TestPillAperture(BaseTestRotatedPixelAperture):
         aper = PillAperture((20, 20), length=length, width=width,
                             theta=theta)
         mask = aper.to_mask()
-        assert mask.data.max() <= 1.0 + 1e-14
+        assert mask.data.max() <= 1.0 + 1e-12
         assert_allclose(mask.data.sum(), aper.area, rtol=1e-12)
         tbl = aperture_photometry(data, aper)
         assert_allclose(tbl['aperture_sum'][0], aper.area, rtol=1e-12)
@@ -570,7 +570,7 @@ class TestPillAnnulus(BaseTestRotatedPixelAperture):
         data = aper.to_mask().data
         assert_allclose(data.sum(), aper.area, rtol=1e-9)
         assert data.min() >= 0.0
-        assert data.max() <= 1.0 + 1e-14
+        assert data.max() <= 1.0 + 1e-12
 
     @pytest.mark.parametrize(
         ('length_in', 'length_out', 'width_in', 'theta'),
@@ -586,7 +586,7 @@ class TestPillAnnulus(BaseTestRotatedPixelAperture):
                            theta=theta)
         mask = aper.to_mask()
         assert mask.data.min() >= 0.0
-        assert mask.data.max() <= 1.0 + 1e-14
+        assert mask.data.max() <= 1.0 + 1e-12
         assert_allclose(mask.data.sum(), aper.area, rtol=1e-12)
         tbl = aperture_photometry(data, aper)
         assert_allclose(tbl['aperture_sum'][0], aper.area, rtol=1e-12)

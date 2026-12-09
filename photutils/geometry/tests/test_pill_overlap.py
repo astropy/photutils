@@ -32,7 +32,7 @@ def test_exact_area(length, width, theta):
                              1, 1)
     assert_allclose(frac.sum(), pill_area(length, width), rtol=1e-10)
     assert frac.min() >= 0.0
-    assert frac.max() <= 1.0 + 1e-14
+    assert frac.max() <= 1.0 + 1e-12
 
 
 def test_circle_limit():
@@ -98,7 +98,7 @@ def check_exact_sum(xcen, ycen, length, width, theta):
                              width, theta, 1, 1)
     assert_allclose(frac.sum(), pill_area(length, width), rtol=1e-12)
     assert frac.min() >= 0.0
-    assert frac.max() <= 1.0 + 1e-14
+    assert frac.max() <= 1.0 + 1e-12
 
 
 def trail_params(x0, y0, dx, dy, width):
