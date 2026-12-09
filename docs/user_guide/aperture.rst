@@ -298,12 +298,6 @@ the image::
     >>> print(f'{flux:.4f}')
     100.0000
 
-For a pill annulus, `~photutils.aperture.ApertureStats` computes the
-pixel-value statistics with the fast batch code path. The aperture
-sums always use the mask-based code path. The ``n_threads`` keyword of
-`~photutils.aperture.AperturePhotometry` therefore has no effect for
-a pill annulus.
-
 The following plot shows a simulated source trailed over 14 pixels at
 an angle of 30 degrees with a pill aperture of the same trail length and
 orientation. The ``length`` of the aperture is the trail length plus the
