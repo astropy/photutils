@@ -249,9 +249,7 @@ def pill_annulus_overlap_grid(double xmin, double xmax, double ymin,
     cdef int i_min, i_max, j_min, j_max
     cdef double pxmin, pxmax, pymin, pymax
     cdef double dx, dy, margin, value
-    cdef double half_straight = 0.5 * (length_in - width_in)
-    cdef double radius_in = 0.5 * width_in
-    cdef double radius_out = 0.5 * width_out
+    cdef double half_straight, radius_in, radius_out
     cdef double cos_theta = cos(theta)
     cdef double sin_theta = sin(theta)
     cdef double bbox_dx, bbox_dy
@@ -259,6 +257,8 @@ def pill_annulus_overlap_grid(double xmin, double xmax, double ymin,
     cdef np.ndarray[DTYPE_t, ndim=2] frac = np.zeros([ny, nx], dtype=DTYPE)
     cdef double[:, ::1] frac_view = frac
 
+    pill_annulus_params(length_in, width_in, width_out, &half_straight,
+                        &radius_in, &radius_out)
     dx = (xmax - xmin) / nx
     dy = (ymax - ymin) / ny
     margin = 0.5 * sqrt(dx * dx + dy * dy)

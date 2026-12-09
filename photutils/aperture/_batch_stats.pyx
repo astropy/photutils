@@ -42,6 +42,7 @@ from photutils.aperture._batch_overlap cimport (
     _polygon_pixel_frac, _presize_packed_offsets, _rect_pixel_frac,
     _rectangular_annulus_pixel_frac, _resolve_seg_pixel, _round_half_away,
     _seg_method_active, _source_grid_setup, real_t, seg_t)
+from photutils.geometry._pill_overlap cimport pill_annulus_params
 from photutils.geometry._polygon_overlap cimport (convex_edge_normals,
                                                   polygon_work_partition,
                                                   polygon_work_size)
@@ -763,15 +764,13 @@ def batch_aperture_gather(const real_t[:, ::1] data,
         cos_theta = cos(theta)
         sin_theta = sin(theta)
     elif shape_code == _PILL_ANNULUS:
-        # These are the values that ``pill_annulus_overlap_grid``
-        # calculates for the mask-based code path. The straight section
-        # and the inner radius come from the inner pill alone, so a
-        # pixel center on the inner boundary gets the same result in
-        # both code paths.
+        # The values come from the function that
+        # ``pill_annulus_overlap_grid`` uses for the mask-based code
+        # path, so a pixel center on a pill boundary gets the same
+        # result in both code paths.
         is_pill_annulus = 1
-        half_straight = 0.5 * (params[0] - params[1])
-        radius_in = 0.5 * params[1]
-        radius = 0.5 * params[2]
+        pill_annulus_params(params[0], params[1], params[2],
+                            &half_straight, &radius_in, &radius)
         theta = params[3]
         cos_theta = cos(theta)
         sin_theta = sin(theta)

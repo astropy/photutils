@@ -32,6 +32,47 @@ cdef double pill_junction_overlap_exact(double pxmin, double pymin,
                                         double sin_theta) noexcept nogil
 
 
+cdef inline void pill_annulus_params(double length_in, double width_in,
+                                     double width_out,
+                                     double *half_straight,
+                                     double *radius_in,
+                                     double *radius_out) noexcept nogil:
+    """
+    Calculate the straight section half length and the end radii of a
+    pill annulus.
+
+    The inner and outer pills share one straight section, whose half
+    length is calculated from the inner pill alone.
+    ``pill_annulus_overlap_grid`` and the batch drivers all call this
+    function, so a pixel center on a pill boundary gets the same result
+    in every code path.
+
+    Parameters
+    ----------
+    length_in : double
+        The full length of the inner pill, from tip to tip.
+
+    width_in : double
+        The full width of the inner pill.
+
+    width_out : double
+        The full width of the outer pill.
+
+    half_straight : double *
+        Output. Half the length of the shared straight section,
+        ``(length_in - width_in) / 2``.
+
+    radius_in : double *
+        Output. The radius of the inner pill ends, ``width_in / 2``.
+
+    radius_out : double *
+        Output. The radius of the outer pill ends, ``width_out / 2``.
+    """
+    half_straight[0] = 0.5 * (length_in - width_in)
+    radius_in[0] = 0.5 * width_in
+    radius_out[0] = 0.5 * width_out
+
+
 cdef inline double pill_frac_core(double pxmin, double pymin,
                                   double pxmax, double pymax,
                                   double dx, double dy, double margin,
