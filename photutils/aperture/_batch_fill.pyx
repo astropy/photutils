@@ -55,6 +55,35 @@ cdef extern from "math.h" nogil:
     double fabs(double x)
 
 
+cdef int check_n_params(int shape_code, const double[::1] params,
+                        Py_ssize_t n_params) except -1:
+    """
+    Check the number of aperture shape parameters.
+
+    Parameters
+    ----------
+    shape_code : int
+        The aperture shape code.
+
+    params : const double[::1]
+        The aperture shape parameters.
+
+    n_params : Py_ssize_t
+        The number of parameters of the shape.
+
+    Returns
+    -------
+    result : int
+        Zero. A `ValueError` is raised if ``params`` does not have
+        ``n_params`` values.
+    """
+    if params.shape[0] != n_params:
+        msg = (f'shape_code {shape_code} params must have {n_params} '
+               f'values, got {params.shape[0]}')
+        raise ValueError(msg)
+    return 0
+
+
 cdef object init_shape_spec(_ShapeSpec *sp, _ShapeScratch *scratch,
                             int shape_code, const double[::1] params,
                             int use_exact, int subpixels):
@@ -96,13 +125,20 @@ cdef object init_shape_spec(_ShapeSpec *sp, _ShapeScratch *scratch,
         The polygon working buffer, which ``sp`` points into, or `None`
         for the other shapes. The caller must keep it alive while
         ``sp`` is in use. A `ValueError` is raised if the shape code
-        or the polygon parameters are invalid.
+        is invalid or ``params`` has the wrong number of values for
+        the shape.
     """
     cdef double theta
     cdef int n_poly, poly_buf_size
     cdef Py_ssize_t pk
     cdef double[::1] work
     poly_work = None
+
+    # A shape code without a fill function would otherwise reach the
+    # driver's per-pixel loop.
+    if get_fill_func(shape_code) is NULL:
+        msg = f'Invalid shape_code: {shape_code}'
+        raise ValueError(msg)
 
     sp.shape_code = shape_code
     sp.use_exact = use_exact
@@ -151,17 +187,21 @@ cdef object init_shape_spec(_ShapeSpec *sp, _ShapeScratch *scratch,
         return poly_work
 
     if shape_code == _CIRCLE:
+        check_n_params(shape_code, params, 1)
         sp.r_out = params[0]
     elif shape_code == _CIRCULAR_ANNULUS:
+        check_n_params(shape_code, params, 2)
         sp.r_in = params[0]
         sp.r_out = params[1]
     elif shape_code == _ELLIPSE:
+        check_n_params(shape_code, params, 3)
         sp.rx_out = params[0]
         sp.ry_out = params[1]
         theta = params[2]
         sp.cos_theta = cos(theta)
         sp.sin_theta = sin(theta)
     elif shape_code == _ELLIPTICAL_ANNULUS:
+        check_n_params(shape_code, params, 5)
         sp.rx_in = params[0]
         sp.ry_in = params[1]
         sp.rx_out = params[2]
@@ -171,10 +211,12 @@ cdef object init_shape_spec(_ShapeSpec *sp, _ShapeScratch *scratch,
         sp.sin_theta = sin(theta)
     elif shape_code == _RECTANGLE or shape_code == _RECTANGULAR_ANNULUS:
         if shape_code == _RECTANGLE:
+            check_n_params(shape_code, params, 3)
             sp.half_width_out = 0.5 * params[0]
             sp.half_height_out = 0.5 * params[1]
             theta = params[2]
         else:
+            check_n_params(shape_code, params, 5)
             sp.half_width_in = 0.5 * params[0]
             sp.half_height_in = 0.5 * params[1]
             sp.half_width_out = 0.5 * params[2]
@@ -198,12 +240,14 @@ cdef object init_shape_spec(_ShapeSpec *sp, _ShapeScratch *scratch,
             sp.bbox_dy_in = (sp.half_width_in * fabs(sp.sin_theta)
                              + sp.half_height_in * fabs(sp.cos_theta))
     elif shape_code == _PILL:
+        check_n_params(shape_code, params, 3)
         sp.half_straight = 0.5 * (params[0] - params[1])
         sp.radius = 0.5 * params[1]
         theta = params[2]
         sp.cos_theta = cos(theta)
         sp.sin_theta = sin(theta)
     elif shape_code == _PILL_ANNULUS:
+        check_n_params(shape_code, params, 4)
         # These are the values that ``pill_annulus_overlap_grid``
         # calculates for the mask-based code path. The straight section
         # and the inner radius come from the inner pill alone, so a
@@ -545,13 +589,13 @@ cdef fill_func_t get_fill_func(int shape_code) noexcept nogil:
     Parameters
     ----------
     shape_code : int
-        The aperture shape code, which ``init_shape_spec`` has
-        validated.
+        The aperture shape code.
 
     Returns
     -------
     fill : fill_func_t
-        The fill function of the shape.
+        The fill function of the shape, or NULL for an unknown shape
+        code.
     """
     if shape_code == _CIRCLE:
         return fill_circle
@@ -569,4 +613,6 @@ cdef fill_func_t get_fill_func(int shape_code) noexcept nogil:
         return fill_pill
     if shape_code == _PILL_ANNULUS:
         return fill_pill_annulus
-    return fill_polygon
+    if shape_code == _POLYGON:
+        return fill_polygon
+    return NULL

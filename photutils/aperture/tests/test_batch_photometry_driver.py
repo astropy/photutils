@@ -202,6 +202,38 @@ def test_zero_width_bounding_box(use_exact):
     assert_array_equal(result.flag_counts[:, FLAG_COL_N_PIXELS], [0])
 
 
+def test_invalid_shape_code():
+    """
+    Test that an unknown shape code raises an error.
+    """
+    data = np.ones((20, 20))
+    positions = np.array([[10.0, 10.0]])
+    with pytest.raises(ValueError, match='Invalid shape_code: 9'):
+        batch_aperture_sums(data, None, None, positions, 9,
+                            np.array([1.0]), 2.0, 2.0, 0.0, 0.0, 1, 1)
+
+
+@pytest.mark.parametrize(('shape_code', 'n_params'),
+                         [(SHAPE_CIRCLE, 1), (SHAPE_CIRCULAR_ANNULUS, 2),
+                          (SHAPE_ELLIPSE, 3), (SHAPE_ELLIPTICAL_ANNULUS, 5),
+                          (SHAPE_RECTANGLE, 3),
+                          (SHAPE_RECTANGULAR_ANNULUS, 5), (SHAPE_PILL, 3),
+                          (SHAPE_PILL_ANNULUS, 4)])
+@pytest.mark.parametrize('offset', [-1, 1])
+def test_wrong_params_length(shape_code, n_params, offset):
+    """
+    Test that shape parameters of the wrong length raise an error.
+    """
+    data = np.ones((20, 20))
+    positions = np.array([[10.0, 10.0]])
+    params = np.ones(n_params + offset)
+    match = (f'shape_code {shape_code} params must have {n_params} '
+             f'values, got {n_params + offset}')
+    with pytest.raises(ValueError, match=match):
+        batch_aperture_sums(data, None, None, positions, shape_code,
+                            params, 2.0, 2.0, 0.0, 0.0, 1, 1)
+
+
 def test_params_per_source_invalid():
     data = np.ones((20, 20))
     positions = np.array([[10.0, 10.0], [12.0, 12.0]])
