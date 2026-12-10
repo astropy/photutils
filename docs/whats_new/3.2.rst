@@ -1094,3 +1094,33 @@ to::
     # New
     if isophote.stop_code == 5:
         ...
+
+Validation of WCS Inputs
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+A ``wcs`` input is now validated when a tool is called. An object that
+is not a WCS raises a ``TypeError``, and a WCS that is not a
+two-dimensional celestial WCS (e.g., the WCS of a spectral cube) raises
+a ``ValueError``. Previously, such an input failed later with an
+unrelated error or gave invalid sky coordinates. The validated inputs
+are the ``wcs`` input of `~photutils.aperture.ApertureStats`,
+`~photutils.aperture.AperturePhotometry`,
+:func:`~photutils.aperture.aperture_photometry`,
+`~photutils.segmentation.SourceCatalog`,
+:func:`~photutils.morphology.data_properties`,
+:func:`~photutils.detection.find_peaks`,
+:func:`~photutils.utils.compute_pixel_areas`,
+:func:`~photutils.utils.compute_pixel_area_map`, and the ``to_sky``
+and ``to_pixel`` methods of the aperture classes, as well as the
+``wcs_large`` input of `~photutils.psf.EPSFStar`. For an image taken
+from a spectral cube, input the celestial part of the WCS (e.g., the
+``celestial`` attribute of an `astropy.wcs.WCS` object).
+
+The ``wcs`` attribute of an `~astropy.nddata.NDData` input to
+`~photutils.aperture.ApertureStats`,
+`~photutils.aperture.AperturePhotometry`,
+:func:`~photutils.aperture.aperture_photometry`, and
+:func:`~photutils.psf.extract_stars` is validated in the same way. To
+measure data whose WCS is not celestial (e.g., a long-slit spectrum),
+set the ``wcs`` attribute of the `~astropy.nddata.NDData` object to
+`None`.

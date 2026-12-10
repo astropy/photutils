@@ -64,6 +64,7 @@ from photutils.utils._moments import (centroid_from_moments,
                                       sky_orientation_from_covariance)
 from photutils.utils._parameters import validate_table_columns
 from photutils.utils._quantity_helpers import process_quantities
+from photutils.utils._wcs_helpers import validate_wcs
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 __all__ = ['ApertureStats']
@@ -237,7 +238,8 @@ class ApertureStats:
         `~astropy.utils.exceptions.AstropyUserWarning` is issued for
         each one that is input. The uncertainty is used as ``error``
         only if it is a `~astropy.nddata.StdDevUncertainty`. Any other
-        uncertainty type is ignored.
+        uncertainty type is ignored. Like the ``wcs`` keyword, a
+        ``wcs`` attribute must be a two-dimensional celestial WCS.
 
     aperture : `~photutils.aperture.Aperture` or supported `~regions.Region`
         The aperture or region to apply to the data. The aperture
@@ -271,7 +273,8 @@ class ApertureStats:
         A world coordinate system (WCS) transformation that
         supports the `astropy shared interface for WCS
         <https://docs.astropy.org/en/stable/wcs/wcsapi.html>`_ (e.g.,
-        `astropy.wcs.WCS`, `gwcs.wcs.WCS`). ``wcs`` is required if
+        `astropy.wcs.WCS`, `gwcs.wcs.WCS`). The WCS must be a
+        two-dimensional celestial WCS. ``wcs`` is required if
         the input ``aperture`` is a `~photutils.aperture.SkyAperture`
         or `~regions.SkyRegion` object. If `None`, then all sky-based
         properties will be set to `None`.
@@ -482,6 +485,9 @@ class ApertureStats:
                  sigma_clip=None, sum_method='exact', subpixels=5, ddof=0,
                  local_bkg=None, segmentation_image=None, labels=None,
                  mask_method='none', n_threads=1):
+
+        if wcs is not None:
+            validate_wcs(wcs)
 
         if isinstance(data, NDData):
             data, error, mask, wcs = unpack_nddata(data, error, mask, wcs)

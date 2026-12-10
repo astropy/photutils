@@ -17,6 +17,7 @@ from astropy.table import MaskedColumn, QTable, Table
 from astropy.utils.exceptions import AstropyUserWarning
 from astropy.utils.masked import Masked
 from astropy.wcs import WCS
+from astropy.wcs.wcsapi import SlicedLowLevelWCS
 from numpy.testing import assert_allclose, assert_array_equal
 
 from photutils.centroids import centroid_com
@@ -29,6 +30,9 @@ from photutils.psf.epsf_stars import (EPSFStar, EPSFStars, LinkedEPSFStar,
 from photutils.psf.functional_models import CircularGaussianPRF
 from photutils.psf.image_models import ImagePSF
 from photutils.utils.tests.thread_test_helpers import check_concurrent_deepcopy
+from photutils.utils.tests.wcs_test_helpers import (INVALID_NDDATA_WCS_PARAMS,
+                                                    INVALID_WCS_PARAMS,
+                                                    make_cube_wcs)
 
 
 @pytest.fixture
@@ -323,6 +327,24 @@ class TestEPSFStar:
         assert star.cutout_center is not None
         assert star.weights.shape == data.shape
         assert star.flux > 0
+
+    @pytest.mark.parametrize(('bad_wcs', 'error', 'match'),
+                             INVALID_WCS_PARAMS, indirect=['bad_wcs'])
+    def test_invalid_wcs_large(self, bad_wcs, error, match):
+        """
+        Test that an invalid wcs_large is rejected.
+        """
+        with pytest.raises(error, match=match):
+            EPSFStar(np.ones((11, 11)), wcs_large=bad_wcs)
+
+    def test_low_level_wcs_large(self):
+        """
+        Test that a wcs_large with only the low-level WCS interface is
+        accepted.
+        """
+        wcs = SlicedLowLevelWCS(make_cube_wcs(), 0)
+        star = EPSFStar(np.ones((11, 11)), wcs_large=wcs)
+        assert star.wcs_large is wcs
 
     def test_explicit_flux(self):
         """
@@ -1635,6 +1657,41 @@ class TestExtractStars:
         # (0, 0) sky position to the 0-based pixel position (24, 24)
         assert len(stars) == 1
         assert_allclose(stars[0].center, (24, 24))
+
+    @pytest.mark.parametrize(('bad_wcs', 'error', 'match'),
+                             INVALID_NDDATA_WCS_PARAMS, indirect=['bad_wcs'])
+    def test_extract_stars_invalid_wcs(self, simple_data, bad_wcs, error,
+                                       match):
+        """
+        Test that an invalid NDData WCS is rejected when the catalog
+        gives either sky or pixel coordinates.
+        """
+        nddata = NDData(simple_data, wcs=bad_wcs)
+        table = Table()
+        table['skycoord'] = [SkyCoord(0, 0, unit='deg')]
+        with pytest.raises(error, match=match):
+            extract_stars(nddata, table, size=11)
+        with pytest.raises(error, match=match):
+            extract_stars([nddata, nddata], table, size=11)
+
+        table = Table({'x': [25.0], 'y': [25.0]})
+        with pytest.raises(error, match=match):
+            extract_stars(nddata, table, size=11)
+        with pytest.raises(error, match=match):
+            extract_stars([NDData(simple_data), nddata], [table, table],
+                          size=11)
+
+    def test_extract_stars_pixel_catalog_keeps_wcs(self, simple_data,
+                                                   simple_wcs):
+        """
+        Test that a valid NDData WCS is kept as the wcs_large of stars
+        extracted at pixel positions.
+        """
+        nddata = NDData(simple_data, wcs=simple_wcs)
+        table = Table({'x': [25.0], 'y': [25.0]})
+        stars = extract_stars(nddata, table, size=11)
+        assert len(stars) == 1
+        assert stars[0].wcs_large is nddata.wcs
 
     def test_extract_stars_size_validation_coverage(self, simple_nddata):
         """

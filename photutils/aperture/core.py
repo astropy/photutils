@@ -1495,7 +1495,8 @@ class PixelAperture(Aperture):
             A world coordinate system (WCS) transformation that
             supports the `astropy shared interface for WCS
             <https://docs.astropy.org/en/stable/wcs/wcsapi.html>`_
-            (e.g., `astropy.wcs.WCS`, `gwcs.wcs.WCS`).
+            (e.g., `astropy.wcs.WCS`, `gwcs.wcs.WCS`). The WCS must be a
+            two-dimensional celestial WCS.
 
         Returns
         -------
@@ -1526,7 +1527,8 @@ class SkyAperture(Aperture):
             A world coordinate system (WCS) transformation that
             supports the `astropy shared interface for WCS
             <https://docs.astropy.org/en/stable/wcs/wcsapi.html>`_
-            (e.g., `astropy.wcs.WCS`, `gwcs.wcs.WCS`).
+            (e.g., `astropy.wcs.WCS`, `gwcs.wcs.WCS`). The WCS must be a
+            two-dimensional celestial WCS.
 
         Returns
         -------

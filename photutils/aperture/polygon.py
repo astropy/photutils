@@ -16,6 +16,7 @@ from photutils.aperture.core import (PixelAperture, SkyAperture,
                                      _enable_batch_photometry,
                                      _update_method_subpixels_docstring)
 from photutils.geometry._polygon_overlap import polygon_overlap_grid
+from photutils.utils._wcs_helpers import validate_wcs
 
 __all__ = [
     'PolygonAperture',
@@ -1026,7 +1027,8 @@ class PolygonAperture(PixelAperture):
             A world coordinate system (WCS) transformation that
             supports the `astropy shared interface for WCS
             <https://docs.astropy.org/en/stable/wcs/wcsapi.html>`_
-            (e.g., `astropy.wcs.WCS`, `gwcs.wcs.WCS`).
+            (e.g., `astropy.wcs.WCS`, `gwcs.wcs.WCS`). The WCS must be a
+            two-dimensional celestial WCS.
 
         Returns
         -------
@@ -1037,6 +1039,8 @@ class PolygonAperture(PixelAperture):
         --------
         SkyPolygonAperture.to_pixel
         """
+        validate_wcs(wcs)
+
         xpos, ypos = np.transpose(self.positions)
         positions = wcs.pixel_to_world(xpos, ypos)
 
@@ -1468,7 +1472,8 @@ class SkyPolygonAperture(SkyAperture):
             A world coordinate system (WCS) transformation that
             supports the `astropy shared interface for WCS
             <https://docs.astropy.org/en/stable/wcs/wcsapi.html>`_
-            (e.g., `astropy.wcs.WCS`, `gwcs.wcs.WCS`).
+            (e.g., `astropy.wcs.WCS`, `gwcs.wcs.WCS`). The WCS must be a
+            two-dimensional celestial WCS.
 
         Returns
         -------
@@ -1479,6 +1484,8 @@ class SkyPolygonAperture(SkyAperture):
         --------
         PolygonAperture.to_sky
         """
+        validate_wcs(wcs)
+
         xpos, ypos = wcs.world_to_pixel(self.positions)
         positions = np.transpose((xpos, ypos))
 

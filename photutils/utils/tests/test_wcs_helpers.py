@@ -10,23 +10,27 @@ import numpy as np
 import pytest
 from astropy.coordinates import ICRS, Angle, Galactic, SkyCoord
 from astropy.wcs import WCS as APWCS
-from astropy.wcs.wcsapi import HighLevelWCSWrapper
+from astropy.wcs.wcsapi import HighLevelWCSWrapper, SlicedLowLevelWCS
 from numpy.testing import assert_allclose
 
 from photutils.datasets import make_gwcs
 from photutils.utils._optional_deps import HAS_GWCS
 from photutils.utils._wcs_helpers import (compute_pixel_to_sky_jacobians,
                                           frame_rotation,
+                                          get_celestial_axis_indices,
                                           pixel_shape_to_sky_svd,
                                           pixel_to_sky_mean_scale,
                                           pixel_to_sky_svd_scales,
                                           sky_shape_to_pixel_svd,
                                           sky_to_pixel_mean_scale,
-                                          sky_to_pixel_svd_scales)
-from photutils.utils.tests.wcs_test_helpers import (SIP_THREAD_UNSAFE,
+                                          sky_to_pixel_svd_scales,
+                                          validate_wcs)
+from photutils.utils.tests.wcs_test_helpers import (INVALID_WCS_PARAMS,
+                                                    SIP_THREAD_UNSAFE,
                                                     SIP_WCS_PARAM,
                                                     WCS_CDELT_ARCSEC,
                                                     WCS_CENTER, CountingWCS,
+                                                    make_cube_wcs,
                                                     make_sip_wcs)
 
 # WCS centers that historically broke the flat-sky finite-difference
@@ -1432,3 +1436,75 @@ class TestFrameRotation:
                                   WCS_CENTER)
         assert rotation == expected
         assert (rotation == 0.0) == isinstance(frame_instance, ICRS)
+
+
+class TestValidateWCS:
+    """
+    Tests for the validation of a WCS input.
+    """
+
+    def test_fits_wcs(self, simple_wcs, swapped_wcs):
+        validate_wcs(simple_wcs)
+        validate_wcs(swapped_wcs)
+        assert get_celestial_axis_indices(simple_wcs) == (0, 1)
+        assert get_celestial_axis_indices(swapped_wcs) == (1, 0)
+
+    @pytest.mark.skipif(not HAS_GWCS, reason='gwcs is required')
+    def test_gwcs(self):
+        wcs = make_gwcs((20, 20))
+        validate_wcs(wcs)
+        validate_wcs(HighLevelWCSWrapper(wcs))
+
+    @pytest.mark.skipif(not HAS_GWCS, reason='gwcs is required')
+    def test_gwcs_without_output_frame(self):
+        """
+        Test that a gwcs whose output frame is None is rejected.
+
+        gwcs 1.0.3 and earlier report None for an output frame that is
+        given only by name. The gwcs here is otherwise celestial, so
+        only the check of its output frame rejects it.
+        """
+        from gwcs import WCS as GWCS
+
+        class NoOutputFrameGWCS(GWCS):
+            @property
+            def output_frame(self):
+                return None
+
+        celestial_wcs = make_gwcs((20, 20))
+        wcs = NoOutputFrameGWCS(
+            forward_transform=celestial_wcs.forward_transform,
+            input_frame=celestial_wcs.input_frame,
+            output_frame=celestial_wcs.output_frame)
+        match = 'exactly one celestial longitude axis'
+        with pytest.raises(ValueError, match=match):
+            validate_wcs(wcs)
+
+    def test_high_level_wrapper(self, simple_wcs):
+        validate_wcs(HighLevelWCSWrapper(simple_wcs))
+
+    def test_low_level_wcs(self):
+        """
+        Test that a celestial WCS with only the low-level interface is
+        valid only when the high-level interface is not required.
+        """
+        wcs = SlicedLowLevelWCS(make_cube_wcs(), 0)
+        validate_wcs(wcs, high_level=False)
+        match = 'must support the high-level WCS interface'
+        with pytest.raises(TypeError, match=match):
+            validate_wcs(wcs)
+        validate_wcs(HighLevelWCSWrapper(wcs))
+
+    @pytest.mark.parametrize('high_level', [True, False])
+    @pytest.mark.parametrize(('bad_wcs', 'error', 'match'),
+                             INVALID_WCS_PARAMS, indirect=['bad_wcs'])
+    def test_invalid(self, bad_wcs, error, match, high_level):
+        with pytest.raises(error, match=match):
+            validate_wcs(bad_wcs, high_level=high_level)
+
+    def test_no_transform_evaluation(self, simple_wcs):
+        wcs = CountingWCS(simple_wcs)
+        validate_wcs(wcs)
+        assert wcs.n_pixel_to_world == 0
+        assert wcs.n_pixel_to_world_values == 0
+        assert wcs.n_world_to_pixel == 0

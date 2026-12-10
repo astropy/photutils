@@ -8,7 +8,8 @@ import warnings
 import numpy as np
 from astropy.utils.exceptions import AstropyUserWarning
 
-from photutils.utils._wcs_helpers import compute_pixel_to_sky_jacobians
+from photutils.utils._wcs_helpers import (compute_pixel_to_sky_jacobians,
+                                          validate_wcs)
 
 __all__ = ['compute_pixel_area_map', 'compute_pixel_areas']
 
@@ -35,7 +36,8 @@ def compute_pixel_areas(wcs, x, y):
         A world coordinate system (WCS) transformation that
         supports the `astropy shared interface for WCS
         <https://docs.astropy.org/en/stable/wcs/wcsapi.html>`_ (e.g.,
-        `astropy.wcs.WCS`, `gwcs.wcs.WCS`).
+        `astropy.wcs.WCS`, `gwcs.wcs.WCS`). The WCS must be a
+        two-dimensional celestial WCS.
 
     x, y : float or array_like
         The pixel coordinates. Both must have the same shape.
@@ -70,6 +72,8 @@ def compute_pixel_areas(wcs, x, y):
     >>> print(np.round(areas, 6))  # arcsec**2
     [0.01 0.01]
     """
+    validate_wcs(wcs, high_level=False)
+
     x = np.asarray(x, dtype=float)
     y = np.asarray(y, dtype=float)
     if x.shape != y.shape:
@@ -140,7 +144,8 @@ def compute_pixel_area_map(wcs, shape, *, interpolate=True, step=None):
         A world coordinate system (WCS) transformation that
         supports the `astropy shared interface for WCS
         <https://docs.astropy.org/en/stable/wcs/wcsapi.html>`_ (e.g.,
-        `astropy.wcs.WCS`, `gwcs.wcs.WCS`).
+        `astropy.wcs.WCS`, `gwcs.wcs.WCS`). The WCS must be a
+        two-dimensional celestial WCS.
 
     shape : 2-tuple of int
         The ``(ny, nx)`` shape of the image.
@@ -205,6 +210,8 @@ def compute_pixel_area_map(wcs, shape, *, interpolate=True, step=None):
     >>> print(np.round(areas[50, 50], 6))  # arcsec**2
     0.01
     """
+    validate_wcs(wcs, high_level=False)
+
     msg = 'shape must be two positive integers'
     try:
         ny, nx = shape

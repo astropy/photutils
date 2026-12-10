@@ -8,6 +8,8 @@ them without importing a ``conftest.py``, which pytest also loads as a
 plugin.
 """
 
+import warnings
+
 import astropy.units as u
 import numpy as np
 import pytest
@@ -120,6 +122,110 @@ def make_sip_wcs(*, shape=(20, 20), center=WCS_CENTER, coeffs=None):
     return WCS(header)
 
 
+def make_noncelestial_wcs():
+    """
+    Build a 2D WCS with a frequency axis and a Stokes axis.
+
+    Returns
+    -------
+    wcs : `~astropy.wcs.WCS`
+        The WCS object, which has no celestial axes.
+    """
+    wcs = WCS(naxis=2)
+    wcs.wcs.ctype = ['FREQ', 'STOKES']
+    return wcs
+
+
+def make_cube_wcs():
+    """
+    Build a 3D WCS with two celestial axes and a frequency axis.
+
+    Returns
+    -------
+    wcs : `~astropy.wcs.WCS`
+        The WCS object, which has three pixel dimensions.
+    """
+    wcs = WCS(naxis=3)
+    wcs.wcs.ctype = ['RA---TAN', 'DEC--TAN', 'FREQ']
+    return wcs
+
+
+def make_noncelestial_gwcs():
+    """
+    Build a 2D gwcs object that maps the pixel axes to non-celestial
+    world axes.
+
+    The test that calls it is skipped if gwcs is not installed.
+
+    Returns
+    -------
+    wcs : `gwcs.wcs.WCS`
+        The gwcs object, which has no celestial axes.
+    """
+    gwcs = pytest.importorskip('gwcs')
+    from astropy.modeling.models import Shift
+    from gwcs.coordinate_frames import Frame2D
+
+    detector = Frame2D(name='detector', axes_order=(0, 1),
+                       unit=(u.pix, u.pix))
+    focal = Frame2D(name='focal', axes_order=(0, 1),
+                    unit=(u.arcsec, u.arcsec))
+    return gwcs.WCS([(detector, Shift(1.0) & Shift(2.0)), (focal, None)])
+
+
+def make_frameless_gwcs():
+    """
+    Build a 2D gwcs object whose coordinate frames are given only by
+    name, so that it cannot describe its world axes.
+
+    The test that calls it is skipped if gwcs is not installed.
+
+    Returns
+    -------
+    wcs : `gwcs.wcs.WCS`
+        The gwcs object, whose output frame cannot describe its world
+        axes.
+    """
+    gwcs = pytest.importorskip('gwcs')
+    from astropy.modeling.models import Shift
+
+    # Frames given by name are deprecated in gwcs 1.0.4 and later, but
+    # such a gwcs can still be input, so it is still tested.
+    with warnings.catch_warnings():
+        warnings.filterwarnings(
+            'ignore', category=DeprecationWarning,
+            message='The use of strings in place of a proper CoordinateFrame')
+        return gwcs.WCS(forward_transform=Shift(1.0) & Shift(2.0),
+                        input_frame='detector', output_frame='world')
+
+
+_NON_CELESTIAL_MATCH = 'exactly one celestial longitude axis'
+
+# Functions that build the invalid WCS objects that an NDData object
+# accepts as its ``wcs``, with the error type and message that each
+# object must raise. The ``bad_wcs`` fixture calls the function, so the
+# parameter must be indirect. The objects are then built only by the
+# tests that use them, and gwcs is not imported when the tests are
+# collected.
+INVALID_NDDATA_WCS_PARAMS = [
+    pytest.param(make_noncelestial_wcs, ValueError, _NON_CELESTIAL_MATCH,
+                 id='non_celestial'),
+    pytest.param(make_cube_wcs, ValueError, 'exactly two pixel dimensions',
+                 id='cube'),
+    pytest.param(make_noncelestial_gwcs, ValueError, _NON_CELESTIAL_MATCH,
+                 id='non_celestial_gwcs'),
+    pytest.param(make_frameless_gwcs, ValueError, _NON_CELESTIAL_MATCH,
+                 id='frameless_gwcs'),
+]
+
+# The same for all the invalid ``wcs`` inputs
+INVALID_WCS_PARAMS = [
+    pytest.param(lambda: 'not a wcs', TypeError,
+                 'astropy shared interface for WCS', id='non_wcs'),
+    *INVALID_NDDATA_WCS_PARAMS,
+]
+
+
 class CountingWCS:
     """
     Wrapper that counts the calls to the WCS transform methods.
@@ -135,6 +241,13 @@ class CountingWCS:
         self.n_pixel_to_world = 0
         self.n_pixel_to_world_values = 0
         self.n_world_to_pixel = 0
+
+    @property
+    def pixel_n_dim(self):
+        """
+        The number of pixel dimensions of the wrapped WCS.
+        """
+        return self._wcs.pixel_n_dim
 
     @property
     def world_axis_units(self):

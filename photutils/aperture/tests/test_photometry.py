@@ -25,6 +25,8 @@ from photutils.aperture.rectangle import (RectangularAnnulus,
 from photutils.aperture.tests.conftest import NoBatchCircularAperture
 from photutils.datasets import make_wcs
 from photutils.utils._optional_deps import HAS_MATPLOTLIB, HAS_REGIONS
+from photutils.utils.tests.wcs_test_helpers import (INVALID_NDDATA_WCS_PARAMS,
+                                                    INVALID_WCS_PARAMS)
 
 APERTURE_CL = [CircularAperture,
                CircularAnnulus,
@@ -528,6 +530,35 @@ class TestWcsInput:
         assert 'sky_center' in phot1.colnames
         assert 'sky_center' in phot2.colnames
         assert 'sky_center' in phot3.colnames
+
+    @pytest.mark.parametrize(('bad_wcs', 'error', 'match'),
+                             INVALID_WCS_PARAMS, indirect=['bad_wcs'])
+    def test_invalid_wcs(self, data, bad_wcs, error, match):
+        aper = CircularAperture((160.0, 70.0), 3.0)
+        with pytest.raises(error, match=match):
+            aperture_photometry(data, aper, wcs=bad_wcs)
+        wcs = make_wcs(data.shape)
+        sky_aper = aper.to_sky(wcs)
+        with pytest.raises(error, match=match):
+            aperture_photometry(data, sky_aper, wcs=bad_wcs)
+        with pytest.raises(error, match=match):
+            aperture_photometry(NDData(data, wcs=wcs), aper, wcs=bad_wcs)
+
+    @pytest.mark.parametrize(('bad_wcs', 'error', 'match'),
+                             INVALID_NDDATA_WCS_PARAMS, indirect=['bad_wcs'])
+    def test_nddata_invalid_wcs(self, data, bad_wcs, error, match):
+        """
+        Test that an invalid NDData WCS is rejected for both pixel and
+        sky apertures.
+        """
+        nddata = NDData(data, wcs=bad_wcs)
+        aper = CircularAperture((160.0, 70.0), 3.0)
+        with pytest.raises(error, match=match):
+            aperture_photometry(nddata, aper)
+
+        sky_aper = aper.to_sky(make_wcs(data.shape))
+        with pytest.raises(error, match=match):
+            aperture_photometry(nddata, sky_aper)
 
     def test_wcs_based(self, data):
         wcs = make_wcs(data.shape)

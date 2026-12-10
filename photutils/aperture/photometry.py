@@ -24,6 +24,7 @@ from photutils.utils._misc import _get_meta, deepcopy_instance
 from photutils.utils._parameters import validate_table_columns
 from photutils.utils._quantity_helpers import process_quantities
 from photutils.utils._repr import make_repr
+from photutils.utils._wcs_helpers import validate_wcs
 
 __all__ = ['AperturePhotometry', 'aperture_photometry']
 
@@ -108,7 +109,8 @@ class AperturePhotometry:
         A world coordinate system (WCS) transformation that
         supports the `astropy shared interface for WCS
         <https://docs.astropy.org/en/stable/wcs/wcsapi.html>`_ (e.g.,
-        `astropy.wcs.WCS`, `gwcs.wcs.WCS`). If provided, the `sky_center`
+        `astropy.wcs.WCS`, `gwcs.wcs.WCS`). The WCS must be a
+        two-dimensional celestial WCS. If provided, the `sky_center`
         attribute and the ``'sky_center'`` column of `to_table` will
         contain the sky coordinates of the input aperture center(s).
         This keyword is required if the input ``apertures`` contains a
@@ -147,7 +149,8 @@ class AperturePhotometry:
     `~astropy.utils.exceptions.AstropyUserWarning` is issued for each
     one that is input. The uncertainty is used as ``error`` only if it
     is a `~astropy.nddata.StdDevUncertainty`. Any other uncertainty
-    type is ignored.
+    type is ignored. Like the ``wcs`` keyword, a ``wcs`` attribute must
+    be a two-dimensional celestial WCS.
 
     The measured `flux`, `flux_err`, `area`, and `flags` attributes
     (as well as `id`, `x_center`, `y_center`, and `sky_center`) are
@@ -206,6 +209,9 @@ class AperturePhotometry:
     def __init__(self, data, apertures, *, error=None, mask=None, wcs=None,
                  method='exact', subpixels=5, segmentation_image=None,
                  labels=None, mask_method='none', n_threads=1):
+
+        if wcs is not None:
+            validate_wcs(wcs)
 
         if isinstance(data, NDData):
             data, error, mask, wcs = unpack_nddata(data, error, mask, wcs)
@@ -643,7 +649,8 @@ def aperture_photometry(data, apertures, error=None, mask=None,
         A world coordinate system (WCS) transformation that
         supports the `astropy shared interface for WCS
         <https://docs.astropy.org/en/stable/wcs/wcsapi.html>`_ (e.g.,
-        `astropy.wcs.WCS`, `gwcs.wcs.WCS`). If provided, the output
+        `astropy.wcs.WCS`, `gwcs.wcs.WCS`). The WCS must be a
+        two-dimensional celestial WCS. If provided, the output
         table will include a ``'sky_center'`` column with the sky
         coordinates of the input aperture center(s). This keyword is
         required if the input ``apertures`` contains a `SkyAperture` or
@@ -719,8 +726,12 @@ def aperture_photometry(data, apertures, error=None, mask=None,
     `~astropy.utils.exceptions.AstropyUserWarning` is issued for each
     one that is input. The uncertainty is used as ``error`` only if it
     is a `~astropy.nddata.StdDevUncertainty`. Any other uncertainty
-    type is ignored.
+    type is ignored. Like the ``wcs`` keyword, a ``wcs`` attribute must
+    be a two-dimensional celestial WCS.
     """
+    if wcs is not None:
+        validate_wcs(wcs)
+
     if isinstance(data, NDData):
         data, error, mask, wcs = unpack_nddata(data, error, mask, wcs)
         return aperture_photometry(data, apertures, error=error, mask=mask,
@@ -729,9 +740,10 @@ def aperture_photometry(data, apertures, error=None, mask=None,
 
     # The aperture-list handling, sky-to-pixel conversion, and
     # position-equality checking below duplicate the equivalent code in
-    # AperturePhotometry.__init__. The duplication is intentional. This
-    # function is frozen and must not gain new behavior, so it must not
-    # be refactored to share the class logic.
+    # AperturePhotometry.__init__. The duplication is intentional. The
+    # measurements and the output table of this function are frozen, so
+    # it must not be refactored to share the class logic. Only the
+    # validation of its inputs follows the class.
     single_aperture = False
     if not isinstance(apertures, (list, tuple, np.ndarray)):
         single_aperture = True

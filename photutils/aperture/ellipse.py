@@ -27,7 +27,7 @@ from photutils.geometry import elliptical_overlap_grid
 from photutils.utils._deprecation import (deprecated,
                                           deprecated_positional_kwargs)
 from photutils.utils._wcs_helpers import (pixel_shape_to_sky_svd,
-                                          sky_shape_to_pixel_svd)
+                                          sky_shape_to_pixel_svd, validate_wcs)
 
 __all__ = [
     'EllipticalAnnulus',
@@ -331,7 +331,8 @@ class EllipticalAperture(_RotatableApertureMixin, PixelAperture):
             A world coordinate system (WCS) transformation that
             supports the `astropy shared interface for WCS
             <https://docs.astropy.org/en/stable/wcs/wcsapi.html>`_
-            (e.g., `astropy.wcs.WCS`, `gwcs.wcs.WCS`).
+            (e.g., `astropy.wcs.WCS`, `gwcs.wcs.WCS`). The WCS must be a
+            two-dimensional celestial WCS.
 
         Returns
         -------
@@ -352,6 +353,8 @@ class EllipticalAperture(_RotatableApertureMixin, PixelAperture):
         WCS that has spatially-varying distortions, this may produce
         inaccurate results for positions far from the first position.
         """
+        validate_wcs(wcs)
+
         xpos, ypos = np.transpose(self.positions)
         positions = wcs.pixel_to_world(xpos, ypos)
 
@@ -576,7 +579,8 @@ class EllipticalAnnulus(_RotatableApertureMixin, PixelAperture):
             A world coordinate system (WCS) transformation that
             supports the `astropy shared interface for WCS
             <https://docs.astropy.org/en/stable/wcs/wcsapi.html>`_
-            (e.g., `astropy.wcs.WCS`, `gwcs.wcs.WCS`).
+            (e.g., `astropy.wcs.WCS`, `gwcs.wcs.WCS`). The WCS must be a
+            two-dimensional celestial WCS.
 
         Returns
         -------
@@ -608,6 +612,8 @@ class EllipticalAnnulus(_RotatableApertureMixin, PixelAperture):
         annulus is an approximation of the converted inner ellipse,
         which would have a different orientation.
         """
+        validate_wcs(wcs)
+
         xpos, ypos = np.transpose(self.positions)
         positions = wcs.pixel_to_world(xpos, ypos)
 
@@ -706,7 +712,8 @@ class SkyEllipticalAperture(_RotatableApertureMixin, SkyAperture):
             A world coordinate system (WCS) transformation that
             supports the `astropy shared interface for WCS
             <https://docs.astropy.org/en/stable/wcs/wcsapi.html>`_
-            (e.g., `astropy.wcs.WCS`, `gwcs.wcs.WCS`).
+            (e.g., `astropy.wcs.WCS`, `gwcs.wcs.WCS`). The WCS must be a
+            two-dimensional celestial WCS.
 
         Returns
         -------
@@ -727,6 +734,8 @@ class SkyEllipticalAperture(_RotatableApertureMixin, SkyAperture):
         WCS that has spatially-varying distortions, this may produce
         inaccurate results for positions far from the first position.
         """
+        validate_wcs(wcs)
+
         xpos, ypos = wcs.world_to_pixel(self.positions)
         positions = np.transpose((xpos, ypos))
 
@@ -872,7 +881,8 @@ class SkyEllipticalAnnulus(_RotatableApertureMixin, SkyAperture):
             A world coordinate system (WCS) transformation that
             supports the `astropy shared interface for WCS
             <https://docs.astropy.org/en/stable/wcs/wcsapi.html>`_
-            (e.g., `astropy.wcs.WCS`, `gwcs.wcs.WCS`).
+            (e.g., `astropy.wcs.WCS`, `gwcs.wcs.WCS`). The WCS must be a
+            two-dimensional celestial WCS.
 
         Returns
         -------
@@ -904,6 +914,8 @@ class SkyEllipticalAnnulus(_RotatableApertureMixin, SkyAperture):
         annulus is an approximation of the converted inner ellipse,
         which would have a different orientation.
         """
+        validate_wcs(wcs)
+
         xpos, ypos = wcs.world_to_pixel(self.positions)
         positions = np.transpose((xpos, ypos))
 

@@ -26,3 +26,14 @@ def pytest_collection_modifyitems(items):
                 item.add_marker(pytest.mark.thread_unsafe(
                     reason=f'{dep} is not thread-safe'))
                 break
+
+
+@pytest.fixture
+def bad_wcs(request):
+    """
+    Build an invalid ``wcs`` input.
+
+    The indirect parameter is a function that builds the input (see
+    ``INVALID_WCS_PARAMS`` in the utils ``wcs_test_helpers`` module).
+    """
+    return request.param()

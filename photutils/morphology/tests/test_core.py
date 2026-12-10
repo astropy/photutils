@@ -10,6 +10,7 @@ from numpy.testing import assert_allclose
 
 from photutils.datasets import make_wcs
 from photutils.morphology import data_properties
+from photutils.utils.tests.wcs_test_helpers import INVALID_WCS_PARAMS
 
 
 def test_data_properties():
@@ -31,6 +32,16 @@ def test_data_properties():
     wcs = make_wcs(data.shape)
     props = data_properties(data, mask=None, wcs=wcs)
     assert props.sky_centroid is not None
+
+
+@pytest.mark.parametrize(('bad_wcs', 'error', 'match'), INVALID_WCS_PARAMS,
+                         indirect=['bad_wcs'])
+def test_data_properties_invalid_wcs(bad_wcs, error, match):
+    """
+    Test that an invalid WCS is rejected.
+    """
+    with pytest.raises(error, match=match):
+        data_properties(np.ones((5, 5)), wcs=bad_wcs)
 
 
 def test_data_properties_invalid_data_shape():

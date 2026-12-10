@@ -35,7 +35,8 @@ from photutils.aperture import (CircularAnnulus, CircularAperture,
                                 SkyRectangularAperture)
 from photutils.datasets import make_gwcs
 from photutils.utils._optional_deps import HAS_GWCS
-from photutils.utils.tests.wcs_test_helpers import SIP_WCS_PARAM, CountingWCS
+from photutils.utils.tests.wcs_test_helpers import (INVALID_WCS_PARAMS,
+                                                    SIP_WCS_PARAM, CountingWCS)
 
 # Module constants
 CENTER = SkyCoord(100 * u.deg, 30 * u.deg)
@@ -1229,6 +1230,26 @@ class TestSingleWCSEvaluation:
         assert counting_wcs.n_pixel_to_world_values == 1
         assert type(result) is type(expected)
         assert result.positions.separation(expected.positions).arcsec < 1e-9
+
+
+class TestInvalidWCS:
+    """
+    Tests that each conversion rejects an invalid WCS.
+    """
+
+    @pytest.mark.parametrize(('aperture', 'kwargs'), _SKY_APERTURE_CASES)
+    @pytest.mark.parametrize(('bad_wcs', 'error', 'match'),
+                             INVALID_WCS_PARAMS, indirect=['bad_wcs'])
+    def test_sky_to_pixel(self, aperture, kwargs, bad_wcs, error, match):
+        with pytest.raises(error, match=match):
+            aperture.to_pixel(bad_wcs, **kwargs)
+
+    @pytest.mark.parametrize('aperture', _PIXEL_APERTURE_CASES)
+    @pytest.mark.parametrize(('bad_wcs', 'error', 'match'),
+                             INVALID_WCS_PARAMS, indirect=['bad_wcs'])
+    def test_pixel_to_sky(self, aperture, bad_wcs, error, match):
+        with pytest.raises(error, match=match):
+            aperture.to_sky(bad_wcs)
 
 
 def _expected_pixel_theta(wcs, position, theta):
