@@ -565,6 +565,23 @@ API Changes
     it returned an object array of ``None`` values, although it
     returns a list when ``error`` is input. [#2591]
 
+  - The ``wcs`` input of ``ApertureStats``, ``AperturePhotometry``, and
+    ``aperture_photometry``, and of the ``to_sky`` and ``to_pixel``
+    methods of the aperture classes, is now validated before any other
+    work. An object that is not a WCS raises a ``TypeError``, and a WCS
+    that is not a two-dimensional celestial WCS (e.g., the WCS of a
+    spectral cube) raises a ``ValueError``. Previously, such an input
+    failed later with an unrelated error or gave invalid sky
+    coordinates. [#2603]
+
+  - The ``wcs`` attribute of an ``NDData`` input to ``ApertureStats``,
+    ``AperturePhotometry``, and ``aperture_photometry`` is now
+    validated in the same way as the ``wcs`` keyword. Previously, a
+    ``wcs`` attribute that is not a two-dimensional celestial WCS gave
+    invalid sky coordinates or raised an unrelated error. To measure
+    data whose WCS is not celestial (e.g., a long-slit spectrum), set
+    the ``wcs`` attribute of the ``NDData`` object to ``None``. [#2603]
+
 - ``photutils.asdf``
 
   - The ASDF converters, extension, schemas, and manifests moved to the
@@ -584,6 +601,15 @@ API Changes
   - ``make_model_image`` now renders a source that has a nonfinite
     ``local_bkg`` value without a local background. Previously, the
     source was skipped. [#2601]
+
+- ``photutils.detection``
+
+  - The ``wcs`` input of ``find_peaks`` is now validated before the
+    peaks are found. An object that is not a WCS raises a ``TypeError``,
+    and a WCS that is not a two-dimensional celestial WCS (e.g., the WCS
+    of a spectral cube) raises a ``ValueError``. Previously, such an
+    input failed after the peaks were found or with an unrelated error.
+    [#2603]
 
 - ``photutils.isophote``
 
@@ -876,6 +902,13 @@ API Changes
     ``max_sma``, ``Ellipse.fit_image`` stops growing outward at such
     an isophote. [#2577]
 
+- ``photutils.morphology``
+
+  - The ``wcs`` input of ``data_properties`` is now validated when the
+    function is called. An object that is not a WCS raises a
+    ``TypeError``, and a WCS that is not a two-dimensional celestial WCS
+    (e.g., the WCS of a spectral cube) raises a ``ValueError``. [#2603]
+
 - ``photutils.psf``
 
   - ``PSFPhotometry`` and ``IterativePSFPhotometry`` now require the
@@ -912,6 +945,19 @@ API Changes
     overlap. Previously, the local background of every overlapping
     source was included, so the background was counted more than once.
     [#2601]
+
+  - ``extract_stars`` now raises a ``ValueError`` before any star is
+    extracted if the ``wcs`` attribute of an ``NDData`` input is not
+    a two-dimensional celestial WCS. Previously, such an input failed
+    with an unrelated error if a catalog gave the star positions in
+    sky coordinates, and it was otherwise used as the ``wcs_large``
+    attribute of the extracted stars. [#2603]
+
+  - The ``wcs_large`` input of ``EPSFStar`` is now validated when the
+    star is created. An object that is not a WCS raises a
+    ``TypeError``, and a WCS that is not a two-dimensional celestial
+    WCS (e.g., the WCS of a spectral cube) raises a ``ValueError``.
+    [#2603]
 
 - ``photutils.segmentation``
 
@@ -953,12 +999,26 @@ API Changes
     are Right Ascension and Declination only for an equatorial frame.
     [#2594]
 
+  - The ``wcs`` input of ``SourceCatalog`` is now validated when the
+    catalog is created. An object that is not a WCS raises a
+    ``TypeError``, and a WCS that is not a two-dimensional celestial WCS
+    (e.g., the WCS of a spectral cube) raises a ``ValueError``.
+    Previously, such an input failed only when a sky-based property was
+    accessed, with an unrelated error or invalid sky coordinates.
+    [#2603]
+
 - ``photutils.utils``
 
   - ``NoDetectionsWarning`` is now a subclass of
     ``AstropyUserWarning`` instead of ``AstropyWarning``, like the
     other Photutils warnings. Warning filters for ``UserWarning`` or
     ``AstropyUserWarning`` now also match it. [#2565]
+
+  - ``compute_pixel_areas`` and ``compute_pixel_area_map`` now raise a
+    ``TypeError`` for a ``wcs`` input that is not a WCS object and a
+    ``ValueError`` for a WCS that does not have exactly two pixel
+    dimensions. Previously, such inputs raised an ``AttributeError`` or
+    an unrelated error. [#2603]
 
 
 3.1.1 (2026-10-16)
