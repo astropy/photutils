@@ -1,7 +1,8 @@
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
 """
-Private helpers for local WCS Jacobians, isotropic and principal-axis
-pixel scales, and ellipse conversions between the pixel and sky frames.
+Private helpers for the validation of WCS inputs, local WCS Jacobians,
+isotropic and principal-axis pixel scales, and ellipse conversions
+between the pixel and sky frames.
 """
 
 import sys
@@ -137,6 +138,103 @@ def frame_rotation(wcs, skycoord):
     return center.position_angle(north.transform_to(frame)).to_value(u.rad)
 
 
+def get_celestial_axis_indices(wcs):
+    """
+    Get the indices of the celestial longitude and latitude world axes
+    of a WCS.
+
+    The second element of each ``world_axis_object_components`` entry
+    is the index of the axis within the sky coordinate, 0 for the
+    longitude and 1 for the latitude, whatever the axis order of the
+    WCS.
+
+    Parameters
+    ----------
+    wcs : WCS object
+        A world coordinate system (WCS) transformation that
+        supports the `astropy shared interface for WCS
+        <https://docs.astropy.org/en/stable/wcs/wcsapi.html>`_ (e.g.,
+        `astropy.wcs.WCS`, `gwcs.wcs.WCS`).
+
+    Returns
+    -------
+    lon_idx, lat_idx : int
+        The indices of the longitude and latitude world axes.
+
+    Raises
+    ------
+    ValueError
+        If the WCS does not have exactly one celestial longitude axis
+        and one celestial latitude axis, or if it is a gwcs object
+        without an output coordinate frame.
+    """
+    low_level_wcs = get_low_level_wcs(wcs)
+    msg = ('wcs must have exactly one celestial longitude axis and '
+           'one celestial latitude axis')
+
+    # A gwcs object whose output coordinate frame is missing or is
+    # given only by name has an output_frame of None and cannot
+    # describe its world axes
+    if is_gwcs(low_level_wcs) and low_level_wcs.output_frame is None:
+        raise ValueError(msg)
+
+    component_indices = [comp[1] for comp
+                         in low_level_wcs.world_axis_object_components]
+    if component_indices.count(0) != 1 or component_indices.count(1) != 1:
+        raise ValueError(msg)
+    return component_indices.index(0), component_indices.index(1)
+
+
+def validate_wcs(wcs, *, high_level=True):
+    """
+    Validate that an input is a two-dimensional celestial WCS.
+
+    The check reads only the axis descriptions of the WCS and evaluates
+    no transform, so it is cheap enough to run on every call of a
+    function that takes a WCS.
+
+    Parameters
+    ----------
+    wcs : object
+        The input to validate.
+
+    high_level : bool, optional
+        Whether ``wcs`` must support the high-level interface (e.g.,
+        ``pixel_to_world``). If `False`, an object that supports only
+        the low-level interface (e.g.,
+        `~astropy.wcs.wcsapi.SlicedLowLevelWCS`) is also valid.
+
+    Raises
+    ------
+    TypeError
+        If ``wcs`` does not support the astropy shared interface for
+        WCS, or if it supports only the low-level interface and
+        ``high_level`` is `True`.
+
+    ValueError
+        If ``wcs`` does not have exactly two pixel dimensions, or does
+        not have exactly one celestial longitude axis and one celestial
+        latitude axis.
+    """
+    low_level_wcs = get_low_level_wcs(wcs)
+    if not hasattr(low_level_wcs, 'pixel_n_dim'):
+        msg = ('wcs must be a WCS object that supports the astropy shared '
+               'interface for WCS')
+        raise TypeError(msg)
+    if high_level and not hasattr(wcs, 'pixel_to_world'):
+        msg = ('wcs must support the high-level WCS interface (e.g., '
+               'pixel_to_world). A WCS object that supports only the '
+               'low-level interface can be wrapped with '
+               'astropy.wcs.wcsapi.HighLevelWCSWrapper.')
+        raise TypeError(msg)
+
+    if low_level_wcs.pixel_n_dim != 2:
+        msg = ('wcs must have exactly two pixel dimensions, but it has '
+               f'{low_level_wcs.pixel_n_dim}')
+        raise ValueError(msg)
+    get_celestial_axis_indices(low_level_wcs)
+
+
 def pixel_to_world_radians(wcs, x, y):
     """
     Convert pixel coordinates to world longitude and latitude in
@@ -179,19 +277,9 @@ def pixel_to_world_radians(wcs, x, y):
     """
     low_level_wcs = get_low_level_wcs(wcs)
 
-    # The second element of each world_axis_object_components entry
-    # is the index of the axis within the sky coordinate, 0 for the
-    # longitude and 1 for the latitude, whatever the axis order of the
-    # WCS. The check comes before the transform so that an invalid WCS
-    # is rejected without evaluating it.
-    component_indices = [comp[1] for comp
-                         in low_level_wcs.world_axis_object_components]
-    if component_indices.count(0) != 1 or component_indices.count(1) != 1:
-        msg = ('wcs must have exactly one celestial longitude axis and '
-               'one celestial latitude axis')
-        raise ValueError(msg)
-    lon_idx = component_indices.index(0)
-    lat_idx = component_indices.index(1)
+    # The check comes before the transform so that an invalid WCS is
+    # rejected without evaluating it.
+    lon_idx, lat_idx = get_celestial_axis_indices(low_level_wcs)
     units = low_level_wcs.world_axis_units
 
     if is_gwcs(low_level_wcs):
