@@ -1082,7 +1082,10 @@ def test_xy_cov(rotated_psf_data, mode):
 
     assert len(phot) == 3
     assert_equal(phot['iter_detected'], [1, 1, 2])
-    assert phot.colnames[-1] == 'position_err_covariance_xy'
+    err_colnames = [name for name in phot.colnames
+                    if name.endswith('_err')]
+    assert (phot.colnames.index('position_err_covariance_xy')
+            == phot.colnames.index(err_colnames[-1]) + 1)
 
     fitted = [name for name in psf_model.param_names
               if not psf_model.fixed[name]]

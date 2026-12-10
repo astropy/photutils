@@ -1737,7 +1737,7 @@ class PSFResultsAssembler:
         #   consumed by calc_fit_metrics_func
         # - 'fit_error_indices', 'fitted_models_table',
         #   'valid_mask_by_id': consumed by define_flags_func
-        # - 'position_err_covariance_xy': added as the last column
+        # - 'position_err_covariance_xy': added after the error columns
 
         # Consume n_pixels_fit and group_size data, removing from state
         fit_params['n_pixels_fit'] = state.pop('n_pixels_fit')
@@ -1757,8 +1757,12 @@ class PSFResultsAssembler:
         # Calculate flags and check for convergence warnings before cleanup
         fit_params['flags'] = define_flags_func(
             fit_params, data_shape, init_params)
+
+        # Place the position covariance after the error columns
         colname = 'position_err_covariance_xy'
-        fit_params[colname] = state.pop(colname)
+        last_err_colname = list(self.param_mapper.err_colnames.values())[-1]
+        index = fit_params.colnames.index(last_err_colname) + 1
+        fit_params.add_column(state.pop(colname), name=colname, index=index)
 
         # Join the fit_params table (with metrics and flags) to the
         # init_params table. By default, join will sort the rows by the

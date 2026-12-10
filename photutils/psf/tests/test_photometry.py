@@ -3932,7 +3932,10 @@ class TestXYCovariance:
         psfphot = PSFPhotometry(psf_model, (7, 7), aperture_radius=4)
         phot = psfphot(data, error=error, init_params=init_params)
 
-        assert phot.colnames[-1] == 'position_err_covariance_xy'
+        err_colnames = [name for name in phot.colnames
+                        if name.endswith('_err')]
+        assert (phot.colnames.index('position_err_covariance_xy')
+                == phot.colnames.index(err_colnames[-1]) + 1)
         assert not isinstance(phot['position_err_covariance_xy'], u.Quantity)
         assert_allclose(phot['position_err_covariance_xy'],
                         _fit_info_xy_cov(psf_model, psfphot.fit_info),
@@ -4135,7 +4138,10 @@ class TestSkyColumns:
         psf_model, data, error, init_params = self.make_data()
         psfphot = PSFPhotometry(psf_model, (7, 7), aperture_radius=4)
         phot = psfphot(data, error=error, init_params=init_params)
-        assert phot.colnames[-1] == 'position_err_covariance_xy'
+        err_colnames = [name for name in phot.colnames
+                        if name.endswith('_err')]
+        assert (phot.colnames.index('position_err_covariance_xy')
+                == phot.colnames.index(err_colnames[-1]) + 1)
         for colname in self.sky_colnames:
             assert colname not in phot.colnames
 

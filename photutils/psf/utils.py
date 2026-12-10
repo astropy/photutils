@@ -930,7 +930,8 @@ def _create_call_docstring(*, iterative=False):
             the ``'local_bkg'`` and flux columns have the same units.
             The columns are ordered as listed below, except that all
             of the ``_init`` columns come first, followed by all of
-            the ``_fit`` columns and then all of the ``_err`` columns.
+            the ``_fit`` columns, all of the ``_err`` columns, and the
+            ``'position_err_covariance_xy'`` column.
             The table will contain the following columns:
 
             * ``'id'`` : unique identification number for the source
@@ -960,6 +961,15 @@ def _create_call_docstring(*, iterative=False):
             * ``'<name>_init'``, ``'<name>_fit'``, ``'<name>_err'`` :
               the initial, fit, and error of any additional free model
               parameter, where ``<name>`` is the parameter name
+
+            * ``'position_err_covariance_xy'`` : the covariance of the
+              fit source x and y centers, in pixels squared. It is NaN
+              if the x or y center is fixed, if the source was not fit,
+              or if the ``fitter`` did not return a parameter covariance
+              matrix. Together with ``'x_err'`` and ``'y_err'``, it
+              describes the position uncertainty of a source whose fit
+              x and y centers are correlated (e.g., for an elliptical
+              PSF model rotated with respect to the pixel axes).
 
             * ``'n_pixels_fit'`` : the number of unmasked pixels used to
               fit the source
@@ -992,15 +1002,6 @@ def _create_call_docstring(*, iterative=False):
               converged. See `~photutils.psf.decode_psf_flags` for
               decoding flag values. The flags are:
               <flag_descriptions>
-
-            * ``'position_err_covariance_xy'`` : the covariance of the
-              fit source x and y centers, in pixels squared. It is NaN
-              if the x or y center is fixed, if the source was not fit,
-              or if the ``fitter`` did not return a parameter covariance
-              matrix. Together with ``'x_err'`` and ``'y_err'``, it
-              describes the position uncertainty of a source whose fit
-              x and y centers are correlated (e.g., for an elliptical
-              PSF model rotated with respect to the pixel axes).
 
             * ``'sky_position'`` : the sky coordinate of the fit
               source center as a `~astropy.coordinates.SkyCoord`, in
