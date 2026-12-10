@@ -3101,6 +3101,17 @@ class ApertureStats:
         ``N - 1`` in the denominator) and :math:`N` is the number of
         unmasked pixels within the aperture (`center_aper_area`).
 
+        Because :math:`s` is the spread of the pixel values within the
+        aperture, ``mean_err`` is the noise uncertainty of the `mean`
+        only when the pixel values differ by noise alone (e.g., on
+        a flat background). A source or other structure within the
+        aperture also adds to :math:`s`, which makes ``mean_err``
+        larger than the noise uncertainty of the `mean`. When
+        ``sum_method='center'`` and ``sigma_clip`` is not input, the
+        noise uncertainty of the `mean` propagated from the ``error``
+        array is `sum_err` divided by the number of unmasked pixels
+        (`center_aper_area`).
+
         Apertures with fewer than two unmasked pixels have an undefined
         standard error and are set to NaN.
         """
@@ -3133,6 +3144,13 @@ class ApertureStats:
         where :math:`s` is the sample standard deviation (computed with
         ``N - 1`` in the denominator) and :math:`N` is the number of
         unmasked pixels within the aperture (`center_aper_area`).
+
+        As with `mean_err`, :math:`s` is the spread of the pixel values
+        within the aperture, so ``median_err`` is the noise uncertainty
+        of the `median` only when the pixel values differ by noise alone
+        (e.g., on a flat background). A source or other structure within
+        the aperture adds to :math:`s`, which makes ``median_err``
+        larger than the noise uncertainty of the `median`.
 
         This approximation assumes that the pixel values are
         approximately normally distributed. Apertures with fewer than
