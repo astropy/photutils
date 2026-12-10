@@ -93,6 +93,11 @@ def _create_flat_model_class(n_sources, psf_model):
     The dynamic flat model class directly evaluates each PSF and sums them,
     providing much better performance for large groups.
 
+    If the base PSF model has an analytic Jacobian (``fit_deriv``), the
+    flat model class also defines one, built from the derivatives of the
+    base PSF model for each source. Otherwise, the flat model class has
+    no ``fit_deriv`` and the fitter uses a finite-difference Jacobian.
+
     Each flat parameter copies the default value, fixed status, and
     bounds from the base PSF model parameter. Tied constraints are not
     propagated to grouped fits.
@@ -136,7 +141,7 @@ def _create_flat_model_class(n_sources, psf_model):
         super(type(self), self).__init__(**kwargs)
         self.n_sources = n_sources
         # All instances share this single model copy. This is safe
-        # only because evaluate() is stateless.
+        # only because evaluate() and fit_deriv() are stateless.
         self.base_psf_model = base_psf_model
         self.base_param_names = base_param_names
 
@@ -162,8 +167,34 @@ def _create_flat_model_class(n_sources, psf_model):
 
         return result
 
+    def fit_deriv(self, x, y, *params):
+        """
+        Calculate the partial derivatives of the flat PSF group model
+        with respect to its parameters.
+
+        The derivative of the summed model with respect to a parameter
+        of one source is the derivative of the PSF model of that source.
+        The derivatives are returned in the order of the flat parameter
+        names, including the fixed parameters, which the fitter removes.
+        """
+        n_base_params = len(self.base_param_names)
+        derivs = []
+        for i in range(self.n_sources):
+            source_params = params[i * n_base_params:(i + 1) * n_base_params]
+            derivs.extend(self.base_psf_model.fit_deriv(x, y,
+                                                        *source_params))
+
+        return derivs
+
     class_attrs['__init__'] = model_init
     class_attrs['evaluate'] = evaluate
+
+    # The analytic Jacobian is defined only if the base PSF model has
+    # one that returns one array for each parameter. Otherwise, the
+    # fitter uses a finite-difference Jacobian.
+    if base_psf_model.fit_deriv is not None and base_psf_model.col_fit_deriv:
+        class_attrs['fit_deriv'] = fit_deriv
+
     class_attrs['__doc__'] = (f'Cached flat PSF model for '
                               f'{n_sources} sources.')
 
