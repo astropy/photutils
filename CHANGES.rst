@@ -556,6 +556,17 @@ API Changes
     ``photutils.asdf.extension`` instead. The ASDF tags and schema URIs
     are unchanged, so existing ASDF files remain readable. [#2540]
 
+- ``photutils.datasets``
+
+  - ``make_model_image`` now adds the mean of the ``local_bkg`` values
+    of the sources where their ``model_shape`` regions overlap.
+    Previously, the ``local_bkg`` value of every overlapping source was
+    added, so the background was counted more than once. [#2601]
+
+  - ``make_model_image`` now renders a source that has a nonfinite
+    ``local_bkg`` value without a local background. Previously, the
+    source was skipped. [#2601]
+
 - ``photutils.isophote``
 
   - The ``maxgerr`` and ``going_inwards`` keywords of
@@ -875,6 +886,14 @@ API Changes
     columns before the ``_cen`` and ``_pos`` columns. A name with an
     underscore (e.g., ``x_centroid``) is now always used before the
     name without it (e.g., ``xcentroid``). [#2566]
+
+  - The ``make_model_image`` and ``make_residual_image`` methods of
+    ``PSFPhotometry`` and ``IterativePSFPhotometry`` with
+    ``include_local_bkg=True`` now include the mean of the finite
+    local backgrounds of the sources where their ``psf_shape`` regions
+    overlap. Previously, the local background of every overlapping
+    source was included, so the background was counted more than once.
+    [#2601]
 
 - ``photutils.segmentation``
 

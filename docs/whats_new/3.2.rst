@@ -1006,6 +1006,24 @@ A catalog with both ``x`` and ``y`` columns and a pair of fitted or
 initial position columns now uses the fitted or initial positions,
 unless the catalog has a ``skycoord`` column.
 
+Local Background Where Model Regions Overlap
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The ``make_model_image`` and ``make_residual_image`` methods of
+`~photutils.psf.PSFPhotometry` and
+`~photutils.psf.IterativePSFPhotometry` with ``include_local_bkg=True``
+now include the mean of the finite local backgrounds of the sources
+where their ``psf_shape`` regions overlap. Previously, the local
+background of every overlapping source was included, so the model image
+had the sum of the local backgrounds in those regions and the residual
+image had the background subtracted more than once.
+
+:func:`~photutils.datasets.make_model_image` has the same change for
+the ``'local_bkg'`` column of its ``params_table`` where the
+``model_shape`` regions of sources overlap. It also now renders a source
+that has a nonfinite ``'local_bkg'`` value without a local background.
+Previously, the source was skipped.
+
 Isophote Missing Values
 ^^^^^^^^^^^^^^^^^^^^^^^
 
