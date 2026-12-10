@@ -1694,11 +1694,11 @@ def _make_model_image_docstring(func):
             Whether to include the local background in the rendered
             output image. Note that the local background level is
             included around each source over the region defined by
-            ``psf_shape``. Thus, regions where the ``psf_shape`` of
-            sources overlap will have the local background added
-            multiple times. Nonfinite local background values (NaN or
-            inf) are treated as zero and not included in the output
-            image.
+            ``psf_shape``. Regions where the ``psf_shape`` of sources
+            overlap will have the mean of the local backgrounds of the
+            overlapping sources. Nonfinite local background values
+            (NaN or inf) are not included and are left out of that
+            mean.
 
         Returns
         -------
@@ -1741,10 +1741,10 @@ def _make_residual_image_docstring(func):
             Whether to include the local background in the subtracted
             model. Note that the local background level is subtracted
             around each source over the region defined by ``psf_shape``.
-            Thus, regions where the ``psf_shape`` of sources overlap
-            will have the local background subtracted multiple times.
-            Nonfinite local background values (NaN or inf) are not
-            subtracted from the residual image.
+            Regions where the ``psf_shape`` of sources overlap will
+            have the mean of the local backgrounds of the overlapping
+            sources subtracted. Nonfinite local background values (NaN
+            or inf) are not subtracted and are left out of that mean.
 
         Returns
         -------
@@ -1800,19 +1800,12 @@ optional
         local_bkgs = self.local_bkg
         progress_bar = self.progress_bar
 
-        if include_local_bkg:
-            # Add local_bkg, but set nonfinite values to 0 to avoid
-            # corrupting the model image
+        if include_local_bkg and local_bkgs is not None:
+            # A nonfinite local background is not included and is left
+            # out of the mean where the psf_shape regions of sources
+            # overlap
             model_params = model_params.copy()
-            if local_bkgs is None:
-                local_bkgs_clean = np.zeros(len(model_params))
-            else:
-                local_bkgs_clean = local_bkgs.copy()
-                # Replace nonfinite values with 0
-                nonfinite_mask = ~np.isfinite(local_bkgs_clean)
-                if np.any(nonfinite_mask):
-                    local_bkgs_clean[nonfinite_mask] = 0
-            model_params['local_bkg'] = local_bkgs_clean
+            model_params['local_bkg'] = local_bkgs
 
         try:
             x_name = psf_model.x_name

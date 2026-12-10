@@ -94,25 +94,62 @@ def test_make_model_image_variable_shape_invalid():
 
 def test_make_model_image_nonfinite_local_bkg():
     """
-    Test that sources with a nonfinite local_bkg value are skipped.
+    Test that a source with a nonfinite local_bkg value is rendered
+    without a local background and that the value is left out of the
+    mean where model_shape regions overlap.
     """
     params = QTable()
-    params['x_0'] = [50.0, 70.0, 90.0]
+    params['x_0'] = [50.0, 56.0, 90.0]
     params['y_0'] = [50.0, 50.0, 50.0]
     params['gamma'] = [1.7, 2.32, 5.8]
     params['alpha'] = [2.9, 5.7, 4.6]
     model = Moffat2D(amplitude=1)
     shape = (100, 150)
     model_shape = (11, 11)
-    params['local_bkg'] = [0.0, 0.0, 0.0]
     image0 = make_model_image(shape, model, params, model_shape=model_shape)
+    assert image0[50, 50] > 0
+    assert image0[50, 90] > 0
 
-    params['local_bkg'] = [np.nan, 0.0, np.inf]
+    # The model_shape regions of the first two sources overlap
+    params['local_bkg'] = [np.nan, 2.0, np.inf]
     image = make_model_image(shape, model, params, model_shape=model_shape)
-    assert not np.any(np.isnan(image))
-    assert image[50, 50] == 0  # first source skipped
-    assert image[50, 90] == 0  # third source skipped
-    assert_allclose(image[50, 70], image0[50, 70])
+    expected = np.zeros(shape)
+    expected[45:56, 51:62] = 2.0
+    assert_allclose(image - image0, expected, atol=1e-12)
+
+
+@pytest.mark.parametrize('unit', [None, u.Jy])
+def test_make_model_image_local_bkg_overlap(unit):
+    """
+    Test that the local background where the model_shape regions of
+    several sources overlap is the mean of their local backgrounds.
+    """
+    params = QTable()
+    params['x_0'] = [20, 24, 60]
+    params['y_0'] = [20, 22, 20]
+    params['flux'] = [1.0, 2.0, 3.0]
+    local_bkg = np.array([1.0, 3.0, 5.0])
+    if unit is not None:
+        params['flux'] <<= unit
+        local_bkg <<= unit
+    model = CircularGaussianSigmaPRF(sigma=1.5)
+    shape = (41, 81)
+    model_shape = (9, 9)
+    image_no_bkg = make_model_image(shape, model, params,
+                                    model_shape=model_shape)
+    params['local_bkg'] = local_bkg
+    image = make_model_image(shape, model, params, model_shape=model_shape)
+
+    expected = np.zeros(shape)
+    expected[16:25, 16:25] = 1.0
+    expected[18:27, 20:29] = 3.0
+    expected[18:25, 20:25] = 2.0  # overlap of the first two sources
+    expected[16:25, 56:65] = 5.0
+    bkg = image - image_no_bkg
+    if unit is not None:
+        assert bkg.unit == unit
+        bkg = bkg.value
+    assert_allclose(bkg, expected, atol=1e-12)
 
 
 def test_make_model_image_units():
@@ -142,6 +179,12 @@ def test_make_model_image_units():
 
     match = 'The local_bkg column must have the same flux units'
     params['local_bkg'] = [0.1, 0.2, 0.3]
+    with pytest.raises(ValueError, match=match):
+        make_model_image(shape, model, params, model_shape=model_shape)
+
+    # A local_bkg column with units and an image without units
+    params['flux'] = [1, 2, 3]
+    params['local_bkg'] = [0.1, 0.2, 0.3] * unit
     with pytest.raises(ValueError, match=match):
         make_model_image(shape, model, params, model_shape=model_shape)
 
