@@ -828,7 +828,11 @@ class PSFPhotometry(_ModelImageMixin):
         A list of dictionaries, one per source in the same row order
         as ``results``, containing information about each source fit
         with keys such as ``param_cov``, ``ierr``, ``message``, and
-        ``status`` (the exact keys depend on the ``fitter``).
+        ``status`` (the exact keys depend on the ``fitter``). For a
+        source fit in a group, ``param_cov`` is only its own block of
+        the covariance matrix of the group fit, so it does not include
+        the covariances with the parameters of the other sources in
+        the group.
 
     finder_results : `~astropy.table.Table` or `None`
         The table of sources returned by the ``finder`` during the
