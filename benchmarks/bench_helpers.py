@@ -7,6 +7,7 @@ import gc
 import os
 import platform
 import sys
+import textwrap
 import time
 import tracemalloc
 
@@ -155,6 +156,24 @@ def print_environment():
           f'scipy {scipy.__version__}, astropy {astropy.__version__}, '
           f'bottleneck: {HAS_BOTTLENECK}')
     print(f'photutils path: {os.path.dirname(photutils.__file__)}')
+
+
+def print_guide(paragraphs):
+    """
+    Print the reading guide of a Monte Carlo validation table.
+
+    The guide says what the table columns mean and which values are
+    expected to differ from the ideal ones, so that a known effect is
+    not mistaken for a bug.
+
+    Parameters
+    ----------
+    paragraphs : list of str
+        The paragraphs of the guide. Each one is wrapped to 79
+        characters.
+    """
+    for paragraph in paragraphs:
+        print(textwrap.fill(paragraph, width=79))
 
 
 def parse_int_list(text):
