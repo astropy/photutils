@@ -16,7 +16,8 @@ from photutils.isophote.harmonics import (_coefficient_covariance,
                                           _first_and_second_harmonic_design,
                                           _first_and_second_harmonic_function,
                                           _fit_first_and_second_harmonics,
-                                          _fit_upper_harmonic)
+                                          _fit_upper_harmonic,
+                                          _upper_harmonic_design)
 from photutils.isophote.integrator import _PixelWeights
 from photutils.isophote.sample import EllipseSample
 from photutils.isophote.tests.helpers import make_test_image
@@ -98,10 +99,10 @@ def test_fit_upper_harmonics():
     assert_allclose(iso.a4, 4.364e-6, atol=1.0e-8)
     assert_allclose(iso.b4, -4.731e-5, atol=1.0e-7)
 
-    assert_allclose(iso.a3_err, 1.047e-5, atol=1.0e-7)
-    assert_allclose(iso.b3_err, 1.033e-5, atol=1.0e-7)
-    assert_allclose(iso.a4_err, 9.407e-6, atol=1.0e-7)
-    assert_allclose(iso.b4_err, 9.701e-6, atol=1.0e-7)
+    assert_allclose(iso.a3_err, 1.063e-5, atol=1.0e-7)
+    assert_allclose(iso.b3_err, 1.048e-5, atol=1.0e-7)
+    assert_allclose(iso.a4_err, 9.622e-6, atol=1.0e-7)
+    assert_allclose(iso.b4_err, 9.922e-6, atol=1.0e-7)
 
 
 def test_upper_harmonics_sign():
@@ -358,6 +359,81 @@ def test_coefficient_covariance_unconstrained():
     covariance = _coefficient_covariance(
         unscaled, np.zeros(60), pixel_weights=pixel_weights, design=design)
     assert covariance.shape == (5, 5)
+    assert np.all(np.isnan(covariance))
+
+
+@pytest.mark.parametrize('shared_pixels', [False, True])
+def test_coefficient_covariance_fit_in_steps(shared_pixels):
+    """
+    Test that the coefficient variances of an upper harmonic fit to the
+    residuals of the lower harmonic fit are unbiased.
+
+    The final residuals have lost the degrees of freedom of both fits.
+    The mean reported variances over many noise realizations are
+    compared with the true variances.
+    """
+    n_points = 20
+    n_trials = 4000
+    rng = np.random.default_rng(0)
+    phi = np.linspace(0.0, 2.0 * np.pi, n_points, endpoint=False)
+    if shared_pixels:
+        # Each sample is the weighted sum of two adjacent pixels of a
+        # ring of pixels.
+        n_pixels = 15
+        position = phi / (2.0 * np.pi) * n_pixels
+        first = np.floor(position).astype(int)
+        fraction = position - first
+        indices = np.column_stack([first, (first + 1) % n_pixels])
+        weights = np.column_stack([1.0 - fraction, fraction])
+        pixel_weights = _PixelWeights(indices, weights)
+    else:
+        n_pixels = n_points
+        indices = np.arange(n_points)[:, np.newaxis]
+        weights = np.ones((n_points, 1))
+        pixel_weights = None
+    pixel_matrix = np.zeros((n_points, n_pixels))
+    np.add.at(pixel_matrix, (np.arange(n_points)[:, np.newaxis], indices),
+              weights)
+
+    lower_design = _first_and_second_harmonic_design(phi)
+    upper_design = _upper_harmonic_design(phi, 3)
+    fitted_design = np.column_stack([lower_design, upper_design[:, 1:]])
+
+    variances = np.empty((n_trials, 3))
+    for i in range(n_trials):
+        values = pixel_matrix @ rng.normal(0.0, 1.0, n_pixels)
+        coeffs, _ = _fit_first_and_second_harmonics(phi, values)
+        residual = values - lower_design @ coeffs
+        up_coeffs, unscaled = _fit_upper_harmonic(phi, residual, 3)
+        residual -= upper_design @ up_coeffs
+        covariance = _coefficient_covariance(
+            unscaled, residual, pixel_weights=pixel_weights,
+            design=upper_design if shared_pixels else None,
+            fitted_design=fitted_design)
+        variances[i] = np.diag(covariance)
+
+    # The upper harmonic coefficients are linear in the values. The
+    # constant term is fit to residuals with zero mean, so only the
+    # harmonic amplitudes are compared.
+    lower_residual_maker = (np.eye(n_points) - lower_design
+                            @ np.linalg.pinv(lower_design))
+    operator = unscaled @ upper_design.T @ lower_residual_maker @ pixel_matrix
+    expected = np.sum(operator**2, axis=1)
+    assert_allclose(np.mean(variances, axis=0)[1:], expected[1:], rtol=0.03)
+
+
+def test_coefficient_covariance_too_few_points():
+    """
+    Test that the coefficient covariance matrix is NaN if the fits
+    leave no degrees of freedom.
+    """
+    phi = np.linspace(0.0, 2.0 * np.pi, 7, endpoint=False)
+    fitted_design = np.column_stack([_first_and_second_harmonic_design(phi),
+                                     _upper_harmonic_design(phi, 3)[:, 1:]])
+    _, unscaled = _fit_upper_harmonic(phi, np.arange(7.0), 3)
+    covariance = _coefficient_covariance(unscaled, np.zeros(7),
+                                         fitted_design=fitted_design)
+    assert covariance.shape == (3, 3)
     assert np.all(np.isnan(covariance))
 
 

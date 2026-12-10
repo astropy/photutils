@@ -957,9 +957,17 @@ class Isophote:
             residual = residual - up_model
             design = (None if pixel_weights is None
                       else _upper_harmonic_design(phi, n))
+
+            # The residuals have lost the degrees of freedom of the
+            # lower harmonic fits too. The constant term of each upper
+            # harmonic fit repeats the mean of the first fit.
+            fitted_design = np.column_stack(
+                [_first_and_second_harmonic_design(phi)]
+                + [_upper_harmonic_design(phi, order)[:, 1:]
+                   for order in range(3, n + 1)])
             up_covariance = _coefficient_covariance(
                 up_inv_hessian, residual, pixel_weights=pixel_weights,
-                design=design)
+                design=design, fitted_design=fitted_design)
 
             ce = np.sqrt(np.diag(up_covariance))
 

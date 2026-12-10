@@ -636,6 +636,14 @@ Bug Fixes
     growth can stop at a slightly smaller semimajor axis length.
     [#XXXX]
 
+  - Fixed the errors of the third and fourth harmonic amplitudes of
+    an isophote, which were too small because their residual variance
+    did not count the coefficients of the lower harmonic fits. The
+    increase is about 2% for the ``'bilinear'`` mode at 200 data
+    points, about 5% for the ``'mean'`` and ``'median'`` modes, which
+    have one data point per sector, and up to 10% for small ellipses.
+    [#XXXX]
+
   - Fixed the sampling of the isophotes. The ``'bilinear'`` mode
     extrapolated the values before the first pixel center, and the
     ``'nearest_neighbor'`` mode sampled the wrong pixel for half of

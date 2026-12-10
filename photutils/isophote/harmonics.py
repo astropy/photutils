@@ -70,7 +70,8 @@ def _linear_least_squares_fit(design, values):
 
 
 def _coefficient_covariance(unscaled_covariance, residual, *,
-                            pixel_weights=None, design=None):
+                            pixel_weights=None, design=None,
+                            fitted_design=None):
     """
     Return the covariance matrix of the coefficients of a linear
     least-squares fit to sample values.
@@ -98,15 +99,27 @@ def _coefficient_covariance(unscaled_covariance, residual, *,
         and one column per coefficient. It is required if
         ``pixel_weights`` is not `None`.
 
+    fitted_design : 2D `~numpy.ndarray` or `None`, optional
+        The design matrix of all of the coefficients that were fit to
+        the sample values to get ``residual``, without repeated
+        columns. It is needed if the values were fit in steps, e.g.,
+        an upper harmonic fit to the residuals of the lower harmonic
+        fit, because the residuals lose the degrees of freedom of
+        every step. If `None`, ``residual`` is the residual of this fit
+        alone.
+
     Returns
     -------
     covariance : 2D `~numpy.ndarray`
         The covariance matrix of the coefficients. It is NaN if the
-        pixels of the samples do not constrain the pixel variance.
+        residuals do not constrain the variance.
     """
     n_coeffs = unscaled_covariance.shape[0]
+    n_fitted = n_coeffs if fitted_design is None else fitted_design.shape[1]
     if pixel_weights is None:
-        return unscaled_covariance * np.std(residual, ddof=n_coeffs)**2
+        if len(residual) <= n_fitted:
+            return np.full((n_coeffs, n_coeffs), np.nan)
+        return unscaled_covariance * np.std(residual, ddof=n_fitted)**2
 
     # For pixels with unit variance, the covariance matrix of the
     # samples is C = W @ W.T, where W holds the pixel weights of each
@@ -119,8 +132,17 @@ def _coefficient_covariance(unscaled_covariance, residual, *,
 
     # The expected sum of the squared residuals is the pixel variance
     # times the trace of M @ C, where M = I - Q @ Q.T. It is the number
-    # of degrees of freedom for independent samples (C = I).
-    scale = pixel_weights.sum_of_squares - np.trace(q_covariance)
+    # of degrees of freedom for independent samples (C = I). For a fit
+    # in steps, Q is the basis of all of the fitted columns. This is
+    # exact if the columns of different steps are orthogonal over the
+    # samples, and the harmonics of angles that go around the ellipse
+    # nearly are.
+    if fitted_design is None:
+        fitted_trace = np.trace(q_covariance)
+    else:
+        fitted_q = qr(fitted_design, mode='economic', check_finite=False)[0]
+        fitted_trace = np.sum(pixel_weights.project(fitted_q)**2)
+    scale = pixel_weights.sum_of_squares - fitted_trace
     if not scale > 1.0e-10 * pixel_weights.sum_of_squares:
         return np.full((n_coeffs, n_coeffs), np.nan)
     pixel_variance = np.sum(residual**2) / scale
