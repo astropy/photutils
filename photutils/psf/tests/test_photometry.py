@@ -1028,6 +1028,47 @@ def test_grouped_fit_fixed_positions(flux_init):
     assert_equal(phot['flags'], 0)
 
 
+def test_grouped_fit_analytic_jacobian():
+    """
+    Test that a grouped fit of a blended pair with the analytic
+    Jacobian of the PSF model agrees with the same fit with the
+    finite-difference Jacobian of the fitter.
+    """
+    model = CircularGaussianPRF(fwhm=3.0)
+    sources = Table({'x_0': [20.3, 24.1], 'y_0': [20.6, 22.4],
+                     'flux': [500.0, 300.0]})
+    data = make_model_image((45, 45), model, sources, model_shape=(21, 21))
+    data += make_noise_image(data.shape, mean=0.0, stddev=0.5, seed=0)
+    error = np.full(data.shape, 0.5)
+    init = Table({'x': [20.0, 24.0], 'y': [21.0, 22.0],
+                  'flux': [450.0, 330.0], 'group_id': [1, 1]})
+
+    psfphot = PSFPhotometry(model, (9, 9))
+    phot = psfphot(data, error=error, init_params=init)
+
+    # A PSF model without fit_deriv gives a group model without
+    # fit_deriv, so the fitter estimates the Jacobian
+    fd_model = model.copy()
+    fd_model.fit_deriv = None
+    fd_psfphot = PSFPhotometry(fd_model, (9, 9))
+    fd_phot = fd_psfphot(data, error=error, init_params=init)
+
+    assert_equal(phot['group_size'], 2)
+    assert_equal(phot['flags'], 0)
+    assert_equal(fd_phot['flags'], 0)
+    assert_allclose(phot['x_fit'], sources['x_0'], atol=0.02)
+    assert_allclose(phot['y_fit'], sources['y_0'], atol=0.02)
+    assert_allclose(phot['flux_fit'], sources['flux'], rtol=0.03)
+
+    # The tolerances are set by the finite-difference step of
+    # astropy < 7.2.3. The results agree to better than 1e-7 with the
+    # smaller step of later versions.
+    for col in ('x_fit', 'y_fit', 'flux_fit', 'qfit', 'reduced_chi2'):
+        assert_allclose(phot[col], fd_phot[col], rtol=1e-4)
+    for col in ('x_err', 'y_err', 'flux_err', 'cfit'):
+        assert_allclose(phot[col], fd_phot[col], rtol=5e-3)
+
+
 @pytest.mark.parametrize('sign', [1, -1])
 def test_exact_fit_metrics_not_negative_zero(sign):
     """

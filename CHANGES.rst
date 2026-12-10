@@ -135,6 +135,15 @@ New Features
     returns a model for PSF photometry on a cutout of an image or on
     a detector subarray. [#2567]
 
+  - Grouped fits in ``PSFPhotometry`` and ``IterativePSFPhotometry``
+    now use the analytic Jacobian (``fit_deriv``) of the PSF model,
+    if it has one, instead of the finite-difference Jacobian of the
+    fitter. Fits of large groups are several times faster (~10x for a
+    group of 20 sources). Grouped fits also no longer depend on the
+    finite-difference step of the fitter, which degraded the fits at
+    large detector coordinates with ``astropy`` versions before 7.2.3.
+    [#2602]
+
 - ``photutils.segmentation``
 
   - Added a ``segment_flux_area`` property to ``SourceCatalog``, the
