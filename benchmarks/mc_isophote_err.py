@@ -91,11 +91,22 @@ Few data points. Each upper harmonic is fit to the residuals of the
 lower harmonic fits, and its residual variance does not count the
 coefficients that were fitted before. The amplitude errors are then
 5 to 10% too small for an ellipse with about 50 data points
-(``--which fixed --sma 10 15 20``).
+(``--which fixed --sma 10 15 20``). The ``'mean'`` and ``'median'``
+modes have one data point per sector, far fewer than the samples of
+the other modes, so their errors are 4 to 6% too small at the
+default semimajor axis length of 40 pixels.
 
 The model has no third or fourth harmonic deviations, so only the
 harmonic fit term of their amplitude errors is checked, and not the
 term that propagates the relative error of the gradient.
+
+The output starts with a short guide to these effects. Each table
+has an ``expected`` column, the ratio predicted for the simulated
+scene from the pixel sampling (measured on the noiseless image,
+except in the ``'median'`` mode), the geometry of a fitted isophote,
+the gradient, and the degrees of freedom of the harmonic fits. It
+does not include the ``'nearest_neighbor'`` fits that stop at the
+maximum number of iterations or the faint isophotes.
 
 Run ``python benchmarks/mc_isophote_err.py --help`` to see the
 available options.
@@ -107,7 +118,7 @@ import warnings
 import astropy.units as u
 import numpy as np
 from astropy.modeling.models import Sersic2D
-from bench_helpers import print_environment
+from bench_helpers import print_environment, print_guide
 
 from photutils.isophote import Ellipse, EllipseGeometry
 
@@ -132,6 +143,50 @@ GEOMETRY_QUANTITIES = (('x_center', 'x_center (pix)'),
                        ('y_center', 'y_center (pix)'),
                        ('ellipticity', 'ellipticity'),
                        ('orientation', 'orientation (deg)'))
+# The reading guide printed before the first table
+GUIDE = (
+    ('Each ratio is the Monte Carlo scatter divided by the mean reported '
+     'error. The reported errors come from the scatter of the samples '
+     'along the ellipse, which the error formulas take to be noise, so '
+     'the ratios are not all 1 by design. The expected column is the '
+     'ratio predicted for the simulated scene from the effects below. A '
+     'ratio that differs from its expected value by much more than the '
+     'Monte Carlo precision printed below each table points to a '
+     'problem.'),
+    ('Pixel sampling. Where the model changes across a pixel by more than '
+     'the noise, the nearest_neighbor and mean samples also scatter '
+     'because of where the pixels fall along the path. That scatter is '
+     'measured on the noiseless image and removed from the expected '
+     'ratios. It is small for the default model. The median mode is not '
+     'linear in the pixel values, so its expected ratios do not include '
+     'it, and its ratios can fall below them for a bright galaxy '
+     '(--amplitude 120).'),
+    ('Fitted isophotes. The intensity_err value does not include the '
+     'uncertainty of the fitted geometry, so the intensity of a fitted '
+     'isophote scatters 1.8 to 1.9 times its reported error. Its expected '
+     'ratio adds the Monte Carlo ellipticity scatter times the change of '
+     'the mean intensity with the ellipticity. The geometry errors are '
+     'inversely proportional to the measured gradient, which is '
+     'shallower than the model derivative (the gradient ratio printed '
+     'below each table), so their expected ratios are lowered by that '
+     'ratio.'),
+    ('Few data points. Each upper harmonic is fit to the residuals of the '
+     'lower harmonic fits, but its error counts only its own three '
+     'coefficients in the degrees of freedom. For N data points, the '
+     'expected ratios of a3 and b3 include a factor of sqrt((N - 3) / '
+     '(N - 7)) and those of a4 and b4 a factor of sqrt((N - 3) / (N - '
+     '9)). The mean and median modes have far fewer data points (their '
+     'sectors) than the other modes, so the factor is 4 to 6% for them '
+     'at sma 40. It is exact for their independent sectors and close for '
+     'the bilinear mode. The nearest_neighbor samples of a small ellipse '
+     'repeat many pixels, and at sma 10 the factor overestimates their '
+     'ratios by about 10% (--sma 10 15 20).'),
+    ('Two effects are not included in the expected ratios. Some '
+     'nearest_neighbor fits stop at the maximum number of iterations, '
+     'and their geometry ratios are 0.85 to 0.95. The geometry of a '
+     'faint isophote responds nonlinearly to the noise (--amplitude 4).'),
+)
+
 SAMPLE_QUANTITIES = (('intensity', 'intensity'),
                      ('gradient', 'gradient'),
                      ('a3', 'a3'),
@@ -243,7 +298,8 @@ def measure(ellipse, geometries, quantities, *, fit, integration_mode):
     -------
     rows : list of list of float
         For each isophote, the values of the quantities, followed by
-        their reported errors and the stop code of the isophote.
+        their reported errors, the stop code of the isophote, and its
+        number of data points.
     """
     if fit:
         isophotes = [ellipse.fit_isophote(geometry.sma,
@@ -258,9 +314,45 @@ def measure(ellipse, geometries, quantities, *, fit, integration_mode):
         row = [get_value(isophote, name) for name, _ in quantities]
         row.extend(get_value(isophote, f'{name}_err')
                    for name, _ in quantities)
-        row.append(isophote.stop_code)
+        row.extend((isophote.stop_code, isophote.n_data))
         rows.append(row)
     return rows
+
+
+def intensity_ellipticity_slope(model_image, smas, *, step=0.02):
+    """
+    Return the derivative of the mean intensity along an ellipse with
+    respect to its ellipticity, at a fixed semimajor axis length.
+
+    The mean intensities are measured on the noiseless image with the
+    ``'bilinear'`` mode, whose samples vary smoothly with the ellipse.
+
+    Parameters
+    ----------
+    model_image : 2D `~numpy.ndarray`
+        The noiseless image.
+
+    smas : list of float
+        The semimajor axis lengths of the ellipses in pixels.
+
+    step : float, optional
+        The half width of the central difference in ellipticity.
+
+    Returns
+    -------
+    slope : 1D `~numpy.ndarray`
+        The derivative at each semimajor axis length.
+    """
+    intensities = []
+    for ellipticity in (ELLIPTICITY - step, ELLIPTICITY + step):
+        geometries = [EllipseGeometry(X_CENTER, Y_CENTER, sma, ellipticity,
+                                      ORIENTATION)
+                      for sma in smas]
+        ellipse = Ellipse(model_image, geometry=geometries[0])
+        isophotes = ellipse.measure_isophotes(geometries,
+                                              integration_mode='bilinear')
+        intensities.append([isophote.intensity for isophote in isophotes])
+    return (np.array(intensities[1]) - np.array(intensities[0])) / (2 * step)
 
 
 def check_errors(model, smas, *, fit, integration_mode, n_real=1000,
@@ -300,11 +392,30 @@ def check_errors(model, smas, *, fit, integration_mode, n_real=1000,
         quantities = (SAMPLE_QUANTITIES[:1] + GEOMETRY_QUANTITIES
                       + SAMPLE_QUANTITIES[1:])
     n_quantities = len(quantities)
-    gradient_index = [name for name, _ in quantities].index('gradient')
+    names = [name for name, _ in quantities]
+    gradient_index = names.index('gradient')
+    geometry_index = [names.index(name) for name, _ in GEOMETRY_QUANTITIES
+                      if name in names]
+
+    # The errors reported for the noiseless image come only from the
+    # scatter of the samples caused by where the pixels fall along the
+    # path. The expected ratios remove it from the reported errors in
+    # quadrature. The median is not linear in the pixel values, and the
+    # noise smooths this scatter, so it is not removed for that mode.
+    if integration_mode == 'median':
+        noiseless_err = np.zeros((len(smas), n_quantities))
+    else:
+        noiseless = measure(Ellipse(model_image, geometry=geometries[0]),
+                            geometries, quantities, fit=fit,
+                            integration_mode=integration_mode)
+        noiseless_err = np.nan_to_num(
+            np.array(noiseless)[:, n_quantities:2 * n_quantities])
+    if fit:
+        slope = intensity_ellipticity_slope(model_image, smas)
 
     # A fit starts from the geometry given to Ellipse, with the
     # semimajor axis length replaced by the one of the fitted isophote
-    results = np.empty((n_real, len(smas), 2 * n_quantities + 1))
+    results = np.empty((n_real, len(smas), 2 * n_quantities + 2))
     rng = np.random.default_rng(seed)
     for i in range(n_real):
         data = model_image + rng.normal(0.0, NOISE_SIGMA, IMAGE_SHAPE)
@@ -316,7 +427,7 @@ def check_errors(model, smas, *, fit, integration_mode, n_real=1000,
              else 'Fixed ellipses (measure_isophotes)')
     print(f'\n== {label}, {integration_mode} ==')
     print(f'{"sma":>6}{"quantity":>20}{"MC scatter":>12}{"reported":>12}'
-          f'{"ratio":>8}')
+          f'{"ratio":>8}{"expected":>10}')
     notes = []
     n_kept_min = n_real
     for j, sma in enumerate(smas):
@@ -330,11 +441,35 @@ def check_errors(model, smas, *, fit, integration_mode, n_real=1000,
         values = values[finite]
         n_kept_min = min(n_kept_min, len(values))
 
+        mc = values[:, :n_quantities].std(axis=0, ddof=1)
+        reported = values[:, n_quantities:2 * n_quantities].mean(axis=0)
+        _, model_gradient = model_profile(model, sma)
+        gradient_ratio = values[:, gradient_index].mean() / model_gradient
+
+        expected = np.sqrt(np.clip(1.0 - (noiseless_err[j] / reported)**2,
+                                   0.0, None))
+        if fit:
+            # The geometry errors are inversely proportional to the
+            # measured gradient. The intensity of a fitted isophote also
+            # scatters with the fitted ellipticity.
+            expected[geometry_index] *= gradient_ratio
+            ellipticity_scatter = mc[names.index('ellipticity')]
+            expected[0] = np.hypot(
+                expected[0], slope[j] * ellipticity_scatter / reported[0])
+
+        # Each upper harmonic is fit to the residuals of the lower
+        # harmonic fits, but its error counts only its own three
+        # coefficients in the degrees of freedom of the residuals
+        n_data = values[:, -1].mean()
+        for n_lower, harmonic_names in ((7, ('a3', 'b3')), (9, ('a4', 'b4'))):
+            for name in harmonic_names:
+                expected[names.index(name)] *= np.sqrt(
+                    (n_data - 3) / (n_data - n_lower))
+
         for k, (_, quantity_label) in enumerate(quantities):
-            mc = values[:, k].std(ddof=1)
-            reported = values[:, n_quantities + k].mean()
-            print(f'{sma:6g}{quantity_label:>20}{mc:12.4g}{reported:12.4g}'
-                  f'{mc / reported:8.4f}')
+            print(f'{sma:6g}{quantity_label:>20}{mc[k]:12.4g}'
+                  f'{reported[k]:12.4g}{mc[k] / reported[k]:8.4f}'
+                  f'{expected[k]:10.4f}')
 
         # A fit that did not converge (e.g., one that reached the
         # maximum number of iterations) is kept, as it is in the
@@ -342,12 +477,10 @@ def check_errors(model, smas, *, fit, integration_mode, n_real=1000,
         note = (f'sma {sma:g}: {n_dropped} realizations with nonfinite '
                 'values dropped, ')
         if fit:
-            n_stopped = np.count_nonzero(values[:, -1])
+            n_stopped = np.count_nonzero(values[:, -2])
             note += f'{n_stopped} fits with a nonzero stop code, '
-        gradient = values[:, gradient_index].mean()
-        _, model_gradient = model_profile(model, sma)
         notes.append(f'{note}mean gradient / model gradient '
-                     f'{gradient / model_gradient:.3f}.')
+                     f'{gradient_ratio:.3f}.')
     for note in notes:
         print(note)
     precision = 1.0 / np.sqrt(2.0 * n_kept_min)
@@ -388,6 +521,8 @@ def main():
 
     print_environment()
     warnings.simplefilter('ignore')
+    print('\n== Reading the tables ==')
+    print_guide(GUIDE)
 
     model = make_galaxy_model(args.amplitude, args.r_eff)
     print('\nExponential galaxy model with an effective radius of '
