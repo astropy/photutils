@@ -871,17 +871,25 @@ class PSFPhotometry(_ModelImageMixin):
     ``fitter`` did not return parameter errors. For the latter case, one
     can try a different Astropy fitter that returns parameter errors.
 
+    Sources in the same group are fit simultaneously to the unmasked
+    pixels in the union of their ``fit_shape`` regions. A pixel in the
+    ``fit_shape`` regions of more than one source of the group is used
+    only once in the fit. The ``n_pixels_fit``, ``qfit``, ``cfit``, and
+    ``reduced_chi2`` values of each source are calculated over the
+    ``fit_shape`` region of that source.
+
     The local background value around each source is optionally
     estimated using the ``local_bkg_estimator`` or obtained from the
     ``local_bkg`` column in the input ``init_params`` table. This local
     background is then subtracted from the data over the ``fit_shape``
-    region for each source before fitting the PSF model. For sources
-    where their ``fit_shape`` regions overlap, the local background will
-    effectively be subtracted twice in the overlapping ``fit_shape``
-    regions, even if the source ``grouper`` is input. This is not an
-    issue if the sources are well-separated. However, for crowded
-    fields, please use the ``local_bkg_estimator`` (or ``local_bkg``
-    column in ``init_params``) with care.
+    region for each source before fitting the PSF model. For a pixel
+    in the ``fit_shape`` regions of more than one source of a group,
+    the mean of the local backgrounds of those sources is subtracted.
+    The local background of each source is estimated independently, so
+    in crowded fields it can include the light of neighboring sources.
+    This is not an issue if the sources are well-separated. However, for
+    crowded fields, please use the ``local_bkg_estimator`` (or
+    ``local_bkg`` column in ``init_params``) with care.
 
     Care should be taken in defining the source groups. Simultaneously
     fitting very large source groups is computationally expensive and
