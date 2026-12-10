@@ -173,8 +173,10 @@ def get_celestial_axis_indices(wcs):
            'one celestial latitude axis')
 
     # A gwcs object whose output coordinate frame is missing or is
-    # given only by name has an output_frame of None and cannot
-    # describe its world axes
+    # given only by name has an output_frame of None (gwcs 1.0.3 and
+    # earlier) and cannot describe its world axes. In later versions,
+    # such a frame is an EmptyFrame, whose world axes all have the
+    # component index 0, so the check below rejects it.
     if is_gwcs(low_level_wcs) and low_level_wcs.output_frame is None:
         raise ValueError(msg)
 

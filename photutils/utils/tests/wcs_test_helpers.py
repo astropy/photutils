@@ -8,6 +8,8 @@ them without importing a ``conftest.py``, which pytest also loads as a
 plugin.
 """
 
+import warnings
+
 import astropy.units as u
 import numpy as np
 import pytest
@@ -181,13 +183,20 @@ def make_frameless_gwcs():
     Returns
     -------
     wcs : `gwcs.wcs.WCS`
-        The gwcs object, which has no output coordinate frame.
+        The gwcs object, whose output frame cannot describe its world
+        axes.
     """
     gwcs = pytest.importorskip('gwcs')
     from astropy.modeling.models import Shift
 
-    return gwcs.WCS(forward_transform=Shift(1.0) & Shift(2.0),
-                    input_frame='detector', output_frame='world')
+    # Frames given by name are deprecated in gwcs 1.0.4 and later, but
+    # such a gwcs can still be input, so it is still tested.
+    with warnings.catch_warnings():
+        warnings.filterwarnings(
+            'ignore', category=DeprecationWarning,
+            message='The use of strings in place of a proper CoordinateFrame')
+        return gwcs.WCS(forward_transform=Shift(1.0) & Shift(2.0),
+                        input_frame='detector', output_frame='world')
 
 
 _NON_CELESTIAL_MATCH = 'exactly one celestial longitude axis'

@@ -1455,6 +1455,31 @@ class TestValidateWCS:
         validate_wcs(wcs)
         validate_wcs(HighLevelWCSWrapper(wcs))
 
+    @pytest.mark.skipif(not HAS_GWCS, reason='gwcs is required')
+    def test_gwcs_without_output_frame(self):
+        """
+        Test that a gwcs whose output frame is None is rejected.
+
+        gwcs 1.0.3 and earlier report None for an output frame that is
+        given only by name. The gwcs here is otherwise celestial, so
+        only the check of its output frame rejects it.
+        """
+        from gwcs import WCS as GWCS
+
+        class NoOutputFrameGWCS(GWCS):
+            @property
+            def output_frame(self):
+                return None
+
+        celestial_wcs = make_gwcs((20, 20))
+        wcs = NoOutputFrameGWCS(
+            forward_transform=celestial_wcs.forward_transform,
+            input_frame=celestial_wcs.input_frame,
+            output_frame=celestial_wcs.output_frame)
+        match = 'exactly one celestial longitude axis'
+        with pytest.raises(ValueError, match=match):
+            validate_wcs(wcs)
+
     def test_high_level_wrapper(self, simple_wcs):
         validate_wcs(HighLevelWCSWrapper(simple_wcs))
 
