@@ -411,8 +411,56 @@ class _FitEngine:
                 return fit_info[key]
         return None
 
+    @staticmethod
+    def _unique_group_pixels(xi_all, yi_all, cutout_all, *, n_columns):
+        """
+        Return the unique pixels of the cutouts of the sources of a
+        group.
+
+        A pixel in the cutouts of several sources is a single
+        measurement, so it must enter the group fit only once. Its
+        value is the mean of its values in those cutouts, which differ
+        only when the sources have different local backgrounds.
+
+        Parameters
+        ----------
+        xi_all, yi_all, cutout_all : list of `~numpy.ndarray`
+            The pixel coordinates and the data values of each source's
+            cutout.
+
+        n_columns : int
+            The number of columns of the image.
+
+        Returns
+        -------
+        xi, yi, cutout : `~numpy.ndarray`
+            The coordinates and the data values of the unique pixels.
+
+        pixel_index : list of `~numpy.ndarray`
+            For each source, the indices in the unique pixel arrays of
+            its cutout pixels.
+        """
+        xi = np.concatenate(xi_all)
+        yi = np.concatenate(yi_all)
+        cutout = np.concatenate(cutout_all)
+        _, first_index, pixel_index, counts = np.unique(
+            yi * n_columns + xi, return_index=True, return_inverse=True,
+            return_counts=True)
+
+        if len(first_index) == len(xi):
+            # The cutouts are disjoint, so keep the pixels in the
+            # source order
+            pixel_index = np.arange(len(xi))
+        else:
+            xi = xi[first_index]
+            yi = yi[first_index]
+            cutout = np.bincount(pixel_index, weights=cutout) / counts
+
+        sections = np.cumsum([len(xi_src) for xi_src in xi_all])[:-1]
+        return xi, yi, cutout, np.split(pixel_index, sections)
+
     def _residual_metrics(self, residuals, valid_mask, n_pixels_fit,
-                          cen_index, xi_all, yi_all):
+                          cen_index, xi_all, yi_all, pixel_index):
         """
         Calculate the residual-based fit metrics of the valid sources
         of a group.
@@ -420,7 +468,8 @@ class _FitEngine:
         Parameters
         ----------
         residuals : `~numpy.ndarray` or `None`
-            The concatenated (weighted) residuals of the group fit.
+            The (weighted) residuals of the group fit at the unique
+            pixels of the group.
 
         valid_mask : `~numpy.ndarray`
             Which sources of the group were fitted.
@@ -431,6 +480,10 @@ class _FitEngine:
 
         xi_all, yi_all : list of `~numpy.ndarray`
             The pixel coordinates of each valid source's cutout.
+
+        pixel_index : list of `~numpy.ndarray`
+            For each valid source, the indices in ``residuals`` of its
+            cutout pixels.
 
         Returns
         -------
@@ -446,9 +499,8 @@ class _FitEngine:
 
         valid_indices = np.flatnonzero(valid_mask)
         n_pixels_valid = n_pixels_fit[valid_indices]
-        starts = np.concatenate(([0], np.cumsum(n_pixels_valid)))
         for idx, valid_idx in enumerate(valid_indices):
-            source_residuals = residuals[starts[idx]:starts[idx + 1]]
+            source_residuals = residuals[pixel_index[idx]]
 
             # The residuals are (model - data) / error when errors are
             # input. The qfit and cfit metrics need the raw residuals,
@@ -547,13 +599,24 @@ class _FitEngine:
         fit_param_errs = np.full((group_size, self.n_fit_params), np.nan)
         fit_info = [{} for _ in range(group_size)]
         residuals = None
+        pixel_index = []
+
+        if n_valid > 0:
+            xi, yi, cutout, pixel_index = self._unique_group_pixels(
+                xi_all, yi_all, cutout_all, n_columns=data.shape[1])
+            if len(xi) < n_valid * self.n_fit_params:
+                # The cutouts overlap so much that the group has fewer
+                # pixels than fitted parameters
+                for i in np.flatnonzero(valid_mask):
+                    invalid_reasons[i] = 'too_few_pixels'
+                valid_mask[:] = False
+                n_valid = 0
 
         if n_valid > 0:
             valid_sources = source_group[valid_mask]
             group_model = self.psf_fitter.make_psf_model(valid_sources)
             fit_model, group_fit_info = self.psf_fitter.run_fitter(
-                group_model, np.concatenate(xi_all), np.concatenate(yi_all),
-                np.concatenate(cutout_all), self.error)
+                group_model, xi, yi, cutout, self.error)
             residuals = self._fitter_residuals()
 
             # Split the group model and covariance into per-source parts
@@ -590,7 +653,7 @@ class _FitEngine:
 
         sum_abs_residuals, cen_residuals, reduced_chi2 = (
             self._residual_metrics(residuals, valid_mask, n_pixels_fit,
-                                   cen_index, xi_all, yi_all))
+                                   cen_index, xi_all, yi_all, pixel_index))
 
         return _GroupFitResult(
             row_indices=row_indices, group_size=group_size,

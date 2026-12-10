@@ -24,9 +24,11 @@ from numpy.testing import assert_allclose, assert_equal
 from photutils.background import LocalBackground, MMMBackground
 from photutils.datasets import make_model_image, make_noise_image
 from photutils.detection import DAOStarFinder
-from photutils.psf import (CircularGaussianPRF, ImagePSF, PSFPhotometry,
-                           SourceGrouper, make_psf_model, make_psf_model_image)
+from photutils.psf import (CircularGaussianPRF, GaussianPRF, ImagePSF,
+                           PSFPhotometry, SourceGrouper, make_psf_model,
+                           make_psf_model_image)
 from photutils.psf.flags import decode_psf_flags
+from photutils.utils._overlap import overlap_slices
 from photutils.utils.exceptions import (NoDetectionsWarning,
                                         PhotutilsDeprecationWarning)
 
@@ -1107,6 +1109,236 @@ def test_large_group_warning():
     psfphot = PSFPhotometry(psf_model, fit_shape, grouper=grouper)
     with pytest.warns(AstropyUserWarning, match=match):
         psfphot(data, init_params=true_params)
+
+
+def _union_fit_pixels(shape, x, y, *, fit_shape):
+    """
+    Return the (y, x) indices of the unique pixels in the union of the
+    fit boxes centered on the input positions.
+    """
+    union = np.zeros(shape, dtype=bool)
+    for x_cen, y_cen in zip(x, y, strict=True):
+        slices, _ = overlap_slices(shape, fit_shape, (y_cen, x_cen),
+                                   mode='trim')
+        union[slices] = True
+    return np.nonzero(union)
+
+
+def _expected_group_covariances(psf_model, x, y, flux, *, shape, fit_shape,
+                                sigma):
+    """
+    Return the (flux, x, y) covariance matrix expected for each source
+    of a group.
+
+    The covariance of the group is the inverse of the Fisher matrix of
+    the model Jacobian on the unique pixels of the union of the fit
+    boxes. The parameters are in the order of the model parameters.
+    """
+    yy, xx = _union_fit_pixels(shape, x, y, fit_shape=fit_shape)
+    step = 1.0e-5
+    columns = []
+    for x_cen, y_cen, flux_val in zip(x, y, flux, strict=True):
+        model = psf_model.copy()
+        model.x_0 = x_cen
+        model.y_0 = y_cen
+        model.flux = flux_val
+        columns.append(model(xx, yy) / flux_val)
+        for name in ('x_0', 'y_0'):
+            value = getattr(model, name).value
+            setattr(model, name, value + step)
+            upper = model(xx, yy)
+            setattr(model, name, value - step)
+            lower = model(xx, yy)
+            setattr(model, name, value)
+            columns.append((upper - lower) / (2.0 * step))
+
+    jacobian = np.transpose(columns)
+    group_cov = np.linalg.inv(jacobian.T @ jacobian / sigma**2)
+    return [group_cov[i:i + 3, i:i + 3] for i in range(0, len(columns), 3)]
+
+
+def _make_sources_image(psf_model, x, y, flux, *, shape):
+    """
+    Return an image of the PSF model evaluated at each source over the
+    whole image.
+    """
+    yy, xx = np.mgrid[:shape[0], :shape[1]]
+    data = np.zeros(shape)
+    for x_cen, y_cen, flux_val in zip(x, y, flux, strict=True):
+        model = psf_model.copy()
+        model.x_0 = x_cen
+        model.y_0 = y_cen
+        model.flux = flux_val
+        data += model(xx, yy)
+    return data
+
+
+@pytest.mark.parametrize(('x', 'y', 'grouped'), [
+    ((30.2,), (30.4,), False),  # isolated source
+    ((20.2, 32.3), (30.4, 30.1), True),  # group with disjoint fit boxes
+    ((28.2, 32.3), (28.4, 31.3), True),  # overlapping fit boxes
+    ((29.2, 31.3), (29.4, 31.3), True),  # strongly overlapping fit boxes
+])
+def test_group_fit_errors(x, y, grouped):
+    """
+    Test that the parameter errors of a group fit count each pixel of
+    the union of the fit boxes once.
+
+    A pixel in the fit boxes of two sources is a single measurement, so
+    the errors must equal those from the model Jacobian on the unique
+    pixels.
+    """
+    psf_model = GaussianPRF(x_fwhm=2, y_fwhm=4, theta=30)
+    shape = (61, 61)
+    fit_shape = (9, 9)
+    sigma = 0.5
+    flux = (500.0, 700.0)[:len(x)]
+    init_params = Table({'x': x, 'y': y, 'flux': flux})
+
+    # The data are noiseless so that the fit stays at the true
+    # parameters, where the expected covariance is evaluated
+    data = _make_sources_image(psf_model, x, y, flux, shape=shape)
+    error = np.full(shape, sigma)
+
+    grouper = SourceGrouper(min_separation=20) if grouped else None
+    psfphot = PSFPhotometry(psf_model, fit_shape, grouper=grouper)
+    phot = psfphot(data, error=error, init_params=init_params)
+    assert_equal(phot['group_size'], len(x))
+    assert_equal(phot['n_pixels_fit'], 81)
+
+    expected = _expected_group_covariances(psf_model, x, y, flux,
+                                           shape=shape, fit_shape=fit_shape,
+                                           sigma=sigma)
+
+    # The fitter estimates the Jacobian of a group model with finite
+    # differences. The step used by astropy < 7.2.3 and by astropy
+    # 8.0.0 and 8.0.1 is large enough to change the errors by 1e-4 and
+    # the correlation coefficients by 1e-3. Counting the pixels shared
+    # by two fit boxes twice changes the errors by 9 to 29% and the
+    # correlation coefficients by 0.3 to 0.5.
+    for i, cov in enumerate(expected):
+        assert_allclose(phot['flux_err'][i], np.sqrt(cov[0, 0]), rtol=1e-3)
+        assert_allclose(phot['x_err'][i], np.sqrt(cov[1, 1]), rtol=1e-3)
+        assert_allclose(phot['y_err'][i], np.sqrt(cov[2, 2]), rtol=1e-3)
+
+        # Compare the correlation coefficients, because the covariances
+        # between the flux and the position are close to zero
+        norm = np.sqrt(np.outer(np.diag(cov), np.diag(cov)))
+        assert_allclose(psfphot.fit_info[i]['param_cov'] / norm, cov / norm,
+                        atol=5e-3)
+
+
+@pytest.fixture(name='blended_pair')
+def fixture_blended_pair():
+    """
+    Two sources whose (9, 9) fit boxes share 30 pixels.
+    """
+    psf_model = GaussianPRF(x_fwhm=2, y_fwhm=4, theta=30)
+    shape = (61, 61)
+    sigma = 0.5
+    init_params = Table({'x': (28.2, 32.3), 'y': (28.4, 31.3),
+                         'flux': (500.0, 700.0)})
+    data = _make_sources_image(psf_model, init_params['x'], init_params['y'],
+                               init_params['flux'], shape=shape)
+    data += make_noise_image(shape, mean=0, stddev=sigma, seed=0)
+    error = np.full(shape, sigma)
+
+    return psf_model, data, error, init_params
+
+
+def test_group_fit_metrics_overlap(blended_pair):
+    """
+    Test that the fit metrics of a source with a fit box that overlaps
+    another one are calculated over all the pixels of its own fit box.
+    """
+    psf_model, data, error, init_params = blended_pair
+    fit_shape = (9, 9)
+    mask = np.zeros(data.shape, dtype=bool)
+    mask[30, 30] = True  # in both fit boxes
+
+    grouper = SourceGrouper(min_separation=20)
+    psfphot = PSFPhotometry(psf_model, fit_shape, grouper=grouper)
+    phot = psfphot(data, error=error, mask=mask, init_params=init_params)
+    assert_equal(phot['group_size'], 2)
+    assert_equal(phot['n_pixels_fit'], 80)
+
+    model = _make_sources_image(psf_model, phot['x_fit'], phot['y_fit'],
+                                phot['flux_fit'], shape=data.shape)
+    residual = data - model
+    for row in phot:
+        slices, _ = overlap_slices(data.shape, fit_shape,
+                                   (row['y_init'], row['x_init']),
+                                   mode='trim')
+        box_residual = residual[slices][~mask[slices]]
+        qfit = np.sum(np.abs(box_residual)) / row['flux_fit']
+        cen_residual = residual[round(row['y_init']), round(row['x_init'])]
+        reduced_chi2 = np.sum((box_residual / error[0, 0])**2) / (80 - 3)
+        assert_allclose(row['qfit'], qfit)
+        assert_allclose(row['cfit'], cen_residual / row['flux_fit'])
+        assert_allclose(row['reduced_chi2'], reduced_chi2)
+
+
+def test_group_fit_local_bkg_overlap(blended_pair):
+    """
+    Test that a pixel in the fit boxes of several sources of a group
+    has the mean of their local backgrounds subtracted.
+    """
+    psf_model, data, error, init_params = blended_pair
+    fit_shape = (9, 9)
+    local_bkg = (1.0, 3.0)
+    grouper = SourceGrouper(min_separation=20)
+    psfphot = PSFPhotometry(psf_model, fit_shape, grouper=grouper)
+
+    init_params_bkg = init_params.copy()
+    init_params_bkg['local_bkg'] = local_bkg
+    phot = psfphot(data, error=error, init_params=init_params_bkg)
+    assert_equal(phot['group_size'], 2)
+
+    bkg_sum = np.zeros(data.shape)
+    n_boxes = np.zeros(data.shape)
+    for row, bkg in zip(init_params, local_bkg, strict=True):
+        slices, _ = overlap_slices(data.shape, fit_shape,
+                                   (row['y'], row['x']), mode='trim')
+        bkg_sum[slices] += bkg
+        n_boxes[slices] += 1
+    assert np.count_nonzero(n_boxes == 2) == 30
+    bkg = bkg_sum / np.maximum(n_boxes, 1)
+
+    phot_ref = psfphot(data - bkg, error=error, init_params=init_params)
+    for name in ('x_fit', 'y_fit', 'flux_fit', 'x_err', 'y_err', 'flux_err',
+                 'qfit', 'cfit', 'reduced_chi2'):
+        assert_allclose(phot[name], phot_ref[name], rtol=1e-6)
+
+
+@pytest.mark.parametrize('fitter', [TRFLSQFitter(), LevMarLSQFitter()])
+def test_group_fit_too_few_unique_pixels(fitter):
+    """
+    Test flag=256 for a group with fewer unique pixels than fitted
+    parameters.
+    """
+    psf_model = CircularGaussianPRF(fwhm=2.0)
+    shape = (21, 21)
+    init_params = Table({'x': (10.1, 10.3), 'y': (10.0, 10.2),
+                         'flux': (500.0, 700.0)})
+    data = _make_sources_image(psf_model, init_params['x'], init_params['y'],
+                               init_params['flux'], shape=shape)
+
+    # Both fit boxes are the same 9 pixels, of which 5 are unmasked.
+    # That is enough for the 3 parameters of one source, but not for
+    # the 6 parameters of the group.
+    mask = np.zeros(shape, dtype=bool)
+    mask[9, 9:12] = True
+    mask[10, 9] = True
+
+    grouper = SourceGrouper(min_separation=5)
+    psfphot = PSFPhotometry(psf_model, (3, 3), grouper=grouper,
+                            fitter=fitter)
+    phot = psfphot(data, mask=mask, init_params=init_params)
+    assert_equal(phot['group_size'], 2)
+    assert_equal(phot['n_pixels_fit'], 5)
+    assert np.all(np.isnan(phot['x_fit']))
+    assert np.all(np.isnan(phot['flux_err']))
+    assert np.all((phot['flags'] & 256) == 256)
 
 
 def test_local_bkg(test_data):
