@@ -537,29 +537,31 @@ each integration mode:
 
 The isophote errors come from the rms scatter of the intensities
 sampled along the ellipse and from the covariance of the harmonic
-fits, which treat the samples as independent measurements whose
-scatter is noise. The ratios of the Monte Carlo scatter to the
-reported error are therefore not all one. Adjacent `'bilinear'`
-samples share pixels, so every reported error of the default
-integration mode is about 20% too small (ratios of 1.15 to 1.3). The
-`'nearest_neighbor'` ratios are 1.0 to 1.07, and the `'mean'` and
-`'median'` ratios are consistent with one for a fixed ellipse. The
-`intensity_err` value does not include the uncertainty of the fitted
-geometry, so the intensity ratio of a fitted isophote is about 1.8,
-or 2.3 in the `'bilinear'` mode.
+fits, which take the scatter of the samples to be noise. The errors
+take into account the pixels shared by the `'bilinear'` and
+`'nearest_neighbor'` samples, and the ratios of the Monte Carlo
+scatter to the reported error are consistent with one for a fixed
+ellipse in all four modes. Errors that treat the samples as
+independent are about 20% too small in the `'bilinear'` mode. The
+ratios are not one in these cases:
 
-The local gradient is a difference over a 10% larger ellipse, which
-is shallower than the derivative for a profile that flattens outward.
-The geometry errors are too large by the same factor, which is
-printed below each table. The second example below shows a 15%
-effect. Where the model changes across a pixel by more than the
-noise, the rms of the `'nearest_neighbor'`, `'mean'`, and `'median'`
-samples includes the scatter from where the pixels fall along the
-path, and their reported errors are larger than the noise scatter
-(`--amplitude 120` gives ratios of 0.4 to 0.85). Where the errors
-move the ellipse by a large fraction of a pixel, the fitted geometry
-scatters less than a linear response to the noise would give
-(`--amplitude 4`).
+- `intensity_err` does not include the uncertainty of the fitted
+  geometry, so the intensity ratio of a fitted isophote is 1.8 to 1.9
+- the local gradient is a difference over a 10% larger ellipse, which
+  is shallower than the derivative for a profile that flattens
+  outward, and the geometry errors are too large by the same factor,
+  which is printed below each table (the second example below shows a
+  15% effect)
+- where the model changes across a pixel by more than the noise, the
+  rms of the `'nearest_neighbor'`, `'mean'`, and `'median'` samples
+  includes the scatter from where the pixels fall along the path, and
+  their reported errors are larger than the noise scatter
+  (`--amplitude 120` gives ratios of 0.4 to 0.85)
+- where the errors move the ellipse by a large fraction of a pixel,
+  the fitted geometry scatters less than a linear response to the
+  noise would give (`--amplitude 4` gives ratios of 0.8 to 0.9)
+- the third and fourth harmonic amplitude errors are 5 to 10% too
+  small for an ellipse with about 50 data points (`--sma 10`)
 
 ```bash
 python benchmarks/mc_isophote_err.py

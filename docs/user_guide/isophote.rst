@@ -1438,6 +1438,17 @@ from :meth:`~photutils.isophote.Ellipse.measure_isophotes`), or a
 failed isophote that was extracted again with the geometry of another
 isophote.
 
+All of the errors are derived from the scatter of the data points
+along the ellipse. The data points of the ``'bilinear'`` and
+``'nearest_neighbor'`` integration modes that share image pixels are
+correlated, and adjacent ``'bilinear'`` data points always share
+pixels. The errors take this correlation into account, assuming that
+the image pixels have independent noise of equal variance. The STSDAS
+``ellipse`` task treats the data points as independent, which gives
+errors that are about 20% smaller for the ``'bilinear'`` mode. The
+sector values of the ``'mean'`` and ``'median'`` modes do not share
+pixels.
+
 Flux Accuracy
 ^^^^^^^^^^^^^
 

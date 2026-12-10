@@ -4,6 +4,7 @@ Tools for computing and fitting harmonic functions.
 """
 
 import numpy as np
+from scipy.linalg import qr
 
 from photutils.utils._deprecation import deprecated
 
@@ -68,6 +69,87 @@ def _linear_least_squares_fit(design, values):
     return coeffs, covariance
 
 
+def _coefficient_covariance(unscaled_covariance, residual, *,
+                            pixel_weights=None, design=None):
+    """
+    Return the covariance matrix of the coefficients of a linear
+    least-squares fit to sample values.
+
+    Parameters
+    ----------
+    unscaled_covariance : 2D `~numpy.ndarray`
+        The unscaled covariance matrix of the coefficients, i.e., the
+        inverse of the normal matrix.
+
+    residual : 1D `~numpy.ndarray`
+        The residuals of the fit.
+
+    pixel_weights : `_PixelWeights` or `None`, optional
+        The image pixels and weights that make up each sample value.
+        If `None`, the sample values are independent, and the
+        covariance matrix is ``unscaled_covariance`` times the
+        variance of the residuals. Otherwise, the samples that share
+        pixels are correlated. The pixels are assumed to have
+        independent noise of equal variance, which is estimated from
+        the residuals.
+
+    design : 2D `~numpy.ndarray` or `None`, optional
+        The design matrix of the fit, with one row per sample value
+        and one column per coefficient. It is required if
+        ``pixel_weights`` is not `None`.
+
+    Returns
+    -------
+    covariance : 2D `~numpy.ndarray`
+        The covariance matrix of the coefficients. It is NaN if the
+        pixels of the samples do not constrain the pixel variance.
+    """
+    n_coeffs = unscaled_covariance.shape[0]
+    if pixel_weights is None:
+        return unscaled_covariance * np.std(residual, ddof=n_coeffs)**2
+
+    # For pixels with unit variance, the covariance matrix of the
+    # samples is C = W @ W.T, where W holds the pixel weights of each
+    # sample. An orthonormal basis Q of the design matrix (design =
+    # Q @ R) is used because the normal matrix is ill-conditioned if
+    # the angles cover only a short arc. This is Q.T @ C @ Q.
+    q, r = qr(design, mode='economic', check_finite=False)
+    projection = pixel_weights.project(q)
+    q_covariance = projection.T @ projection
+
+    # The expected sum of the squared residuals is the pixel variance
+    # times the trace of M @ C, where M = I - Q @ Q.T. It is the number
+    # of degrees of freedom for independent samples (C = I).
+    scale = pixel_weights.sum_of_squares - np.trace(q_covariance)
+    if not scale > 1.0e-10 * pixel_weights.sum_of_squares:
+        return np.full((n_coeffs, n_coeffs), np.nan)
+    pixel_variance = np.sum(residual**2) / scale
+
+    # The coefficients are inv(R) @ Q.T @ values.
+    r_inverse = np.linalg.inv(r)
+    return pixel_variance * (r_inverse @ q_covariance @ r_inverse.T)
+
+
+def _first_and_second_harmonic_design(phi):
+    """
+    Return the design matrix of the first and second harmonic fit.
+    """
+    # The isophote fitter relies on the coefficient order (mean, A1,
+    # B1, A2, B2). See _HARMONIC_PARAMETERS in the geometry module.
+    phi = np.asarray(phi)
+    return np.column_stack([np.ones_like(phi), np.sin(phi), np.cos(phi),
+                            np.sin(2 * phi), np.cos(2 * phi)])
+
+
+def _upper_harmonic_design(phi, order):
+    """
+    Return the design matrix of an upper harmonic fit.
+    """
+    phi = np.asarray(phi)
+    return np.column_stack([np.ones_like(phi), np.sin(order * phi),
+                            np.cos(order * phi)])
+
+
 def _first_and_second_harmonic_function(phi, c):
     r"""
     Private implementation of `first_and_second_harmonic_function`.
@@ -80,22 +162,16 @@ def _fit_first_and_second_harmonics(phi, intensities):
     r"""
     Private implementation of `fit_first_and_second_harmonics`.
     """
-    # The isophote fitter relies on the coefficient order (mean, A1,
-    # B1, A2, B2). See _HARMONIC_PARAMETERS in the geometry module.
-    phi = np.asarray(phi)
-    design = np.column_stack([np.ones_like(phi), np.sin(phi), np.cos(phi),
-                              np.sin(2 * phi), np.cos(2 * phi)])
-    return _linear_least_squares_fit(design, intensities)
+    return _linear_least_squares_fit(_first_and_second_harmonic_design(phi),
+                                     intensities)
 
 
 def _fit_upper_harmonic(phi, intensities, order):
     r"""
     Private implementation of `fit_upper_harmonic`.
     """
-    phi = np.asarray(phi)
-    design = np.column_stack([np.ones_like(phi), np.sin(order * phi),
-                              np.cos(order * phi)])
-    return _linear_least_squares_fit(design, intensities)
+    return _linear_least_squares_fit(_upper_harmonic_design(phi, order),
+                                     intensities)
 
 
 @deprecated('3.2', until='4.0')

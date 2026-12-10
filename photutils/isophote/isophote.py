@@ -10,9 +10,12 @@ import numpy as np
 from astropy.table import Table
 
 from photutils.isophote.geometry import EllipseGeometry
-from photutils.isophote.harmonics import (_first_and_second_harmonic_function,
+from photutils.isophote.harmonics import (_coefficient_covariance,
+                                          _first_and_second_harmonic_design,
+                                          _first_and_second_harmonic_function,
                                           _fit_first_and_second_harmonics,
-                                          _fit_upper_harmonic)
+                                          _fit_upper_harmonic,
+                                          _upper_harmonic_design)
 from photutils.isophote.model import _make_model_image
 from photutils.isophote.sample import _sample_std
 from photutils.utils._deprecation import (create_empty_deprecated_qtable,
@@ -92,6 +95,43 @@ def _nan_if_none(value):
     Return NaN in place of `None`, otherwise return the value.
     """
     return np.nan if value is None else value
+
+
+def _mean_pixel_noise(values, pixel_weights):
+    """
+    Return the noise of the mean of sample values as the contributions
+    of the image pixels.
+
+    The pixels are assumed to have independent noise of equal variance,
+    which is estimated from the scatter of the values.
+
+    Parameters
+    ----------
+    values : 1D `~numpy.ndarray`
+        The sample values.
+
+    pixel_weights : `~photutils.isophote.integrator._PixelWeights`
+        The image pixels and weights that make up each sample value.
+
+    Returns
+    -------
+    noise : 1D `~numpy.ndarray`
+        The contribution of each pixel in ``pixel_weights.pixels`` to
+        the noise of the mean. The variance of the mean is the sum of
+        their squares. The contributions are NaN if the pixels do not
+        constrain the pixel variance.
+    """
+    n_values = len(values)
+    totals = pixel_weights.project(np.ones((n_values, 1)))[:, 0]
+
+    # The expected sum of the squared deviations from the mean, for
+    # pixels with unit variance (see _coefficient_covariance)
+    scale = pixel_weights.sum_of_squares - np.sum(totals**2) / n_values
+    if not scale > 1.0e-10 * pixel_weights.sum_of_squares:
+        return np.full(totals.shape, np.nan)
+    pixel_variance = np.sum((values - np.mean(values))**2) / scale
+
+    return np.sqrt(pixel_variance) * totals / n_values
 
 
 def _to_degrees(angle):
@@ -196,8 +236,12 @@ class Isophote:
             Use ``intensity`` instead.
 
     intensity_err : float
-        The error of the mean (rms / sqrt(# data points)). It is NaN for
-        the central pixel.
+        The error of the mean intensity. It is rms / sqrt(# data
+        points) for the ``'mean'`` and ``'median'`` integration modes.
+        For the ``'bilinear'`` and ``'nearest_neighbor'`` modes, it
+        also takes into account the image pixels shared by the data
+        points (see the Notes section of `~photutils.isophote.Ellipse`).
+        It is NaN for the central pixel.
 
     int_err : float
         .. deprecated:: 3.2
@@ -279,7 +323,10 @@ class Isophote:
 
     gradient_err : float
         The measurement error of the local radial intensity gradient.
-        It is NaN if it could not be computed.
+        For the ``'bilinear'`` and ``'nearest_neighbor'`` integration
+        modes, it takes into account the image pixels shared by the
+        data points, unlike the ``gradient_err`` of the ``sample``. It
+        is NaN if it could not be computed.
 
     grad_error : float
         .. deprecated:: 3.0
@@ -400,12 +447,28 @@ class Isophote:
     def _set_measured_values(self, sample):
         self.intensity = sample.intensity
         self.rms = _sample_std(sample.intensities)
-        self.intensity_err = self.rms / np.sqrt(sample.n_valid)
+
+        # The samples of single positions that share pixels are
+        # correlated, which the errors take into account.
+        pixel_weights = sample._pixel_weights()
+        if pixel_weights is None:
+            mean_noise = None
+            self.intensity_err = self.rms / np.sqrt(sample.n_valid)
+        else:
+            mean_noise = _mean_pixel_noise(sample.intensities,
+                                           pixel_weights)
+            self.intensity_err = np.sqrt(np.sum(mean_noise**2))
         self.pixel_stddev = self.rms * np.sqrt(sample.sector_area)
         self.gradient = sample.gradient
-        self.gradient_err = _nan_if_none(sample.gradient_err)
+        self.gradient_err = self._compute_gradient_err(
+            sample, pixel_weights, mean_noise)
 
-        self.gradient_rel_err = _nan_if_none(sample.gradient_rel_err)
+        # The sample value is tested because a gradient error that
+        # could not be measured is `None` there.
+        if sample.gradient_rel_err is None:
+            self.gradient_rel_err = np.nan
+        else:
+            self.gradient_rel_err = self.gradient_err / np.abs(self.gradient)
         self.sector_area = sample.sector_area
         self.n_data = sample.n_valid
         self.n_discarded = sample.n_total - sample.n_valid
@@ -415,14 +478,16 @@ class Isophote:
          self.n_pixels_ellipse,
          self.n_pixels_circle) = self._compute_fluxes()
 
-        residual = self._compute_errors()
+        residual = self._compute_errors(pixel_weights=pixel_weights)
 
         # Deviations from a perfect ellipse. Each upper harmonic is fit
         # to the residuals of the lower harmonic fits.
         (self.a3, self.b3, self.a3_err, self.b3_err,
-         residual) = self._compute_deviations(sample, residual, 3)
+         residual) = self._compute_deviations(sample, residual, 3,
+                                              pixel_weights=pixel_weights)
         (self.a4, self.b4, self.a4_err, self.b4_err,
-         _) = self._compute_deviations(sample, residual, 4)
+         _) = self._compute_deviations(sample, residual, 4,
+                                       pixel_weights=pixel_weights)
 
     def _set_empty_values(self, sample):
         # No valid sampled points (e.g., a trial geometry that fell
@@ -816,7 +881,51 @@ class Isophote:
                       <= (sma * smb)**2 * (1.0 + 1e-14))
         return in_circle, in_ellipse
 
-    def _compute_deviations(self, sample, residual, n):
+    @staticmethod
+    def _compute_gradient_err(sample, pixel_weights, mean_noise):
+        """
+        Compute the error of the local radial gradient.
+
+        The gradient is the difference between the mean intensities
+        of the gradient sample and of the sample, divided by the
+        difference of their semimajor axis lengths. If the sample
+        values are not samples of single positions (``pixel_weights``
+        is `None`), the error is the one computed by the sample, which
+        treats the values as independent. Otherwise, it takes into
+        account the pixels shared by the values of each sample and by
+        the two samples. The error is NaN if it could not be measured.
+        """
+        gradient_err = _nan_if_none(sample.gradient_err)
+        if pixel_weights is None or not np.isfinite(gradient_err):
+            return gradient_err
+
+        gradient_sample = sample._gradient_sample
+        gradient_values = gradient_sample.intensities
+        gradient_weights = gradient_sample._pixel_weights()
+        variance = np.sum(mean_noise**2)
+        if gradient_weights is None:
+            variance += (_sample_std(gradient_values)**2
+                         / len(gradient_values))
+        else:
+            gradient_noise = _mean_pixel_noise(gradient_values,
+                                               gradient_weights)
+
+            # The pixels shared by the two samples. Both pixel arrays
+            # are sorted.
+            pixels = pixel_weights.pixels
+            gradient_pixels = gradient_weights.pixels
+            index = np.searchsorted(gradient_pixels, pixels)
+            index[index == len(gradient_pixels)] = 0
+            shared = gradient_pixels[index] == pixels
+            variance += (np.sum(gradient_noise**2)
+                         - 2.0 * np.sum(mean_noise[shared]
+                                        * gradient_noise[index[shared]]))
+
+        return (np.sqrt(variance)
+                / (gradient_sample.geometry.sma - sample.geometry.sma))
+
+    def _compute_deviations(self, sample, residual, n, *,
+                            pixel_weights=None):
         """
         Compute deviations from a perfect ellipse, based on the
         amplitudes and errors for harmonic "n".
@@ -846,8 +955,11 @@ class Isophote:
             up_model = (up_coeffs[0] + up_coeffs[1] * np.sin(n * phi)
                         + up_coeffs[2] * np.cos(n * phi))
             residual = residual - up_model
-            up_var_residual = np.std(residual, ddof=len(up_coeffs))**2
-            up_covariance = up_inv_hessian * up_var_residual
+            design = (None if pixel_weights is None
+                      else _upper_harmonic_design(phi, n))
+            up_covariance = _coefficient_covariance(
+                up_inv_hessian, residual, pixel_weights=pixel_weights,
+                design=design)
 
             ce = np.sqrt(np.diag(up_covariance))
 
@@ -858,7 +970,7 @@ class Isophote:
             # could not be measured is `None` there, while a measured
             # relative error can also be NaN. Both are NaN on the
             # isophote.
-            gre = (sample.gradient_rel_err
+            gre = (self.gradient_rel_err
                    if sample.gradient_rel_err is not None else 0.8)
 
             # The relative amplitude error is combined in quadrature with
@@ -873,7 +985,7 @@ class Isophote:
 
         return a, b, a_err, b_err, residual
 
-    def _compute_errors(self):
+    def _compute_errors(self, *, pixel_weights=None):
         """
         Compute parameter errors based on the diagonal of the covariance
         matrix of the four harmonic coefficients for harmonics n=1 and
@@ -907,8 +1019,12 @@ class Isophote:
                     or self.gradient == 0):
                 return residual
 
-            var_residual = np.std(residual, ddof=len(coeffs)) ** 2
-            errors = np.sqrt(np.diagonal(covariance * var_residual))
+            design = (None if pixel_weights is None
+                      else _first_and_second_harmonic_design(
+                          self.sample.angles))
+            errors = np.sqrt(np.diagonal(_coefficient_covariance(
+                covariance, residual, pixel_weights=pixel_weights,
+                design=design)))
 
             eps = self.sample.geometry.ellipticity
             orientation_rad = self.sample.geometry._orientation_rad

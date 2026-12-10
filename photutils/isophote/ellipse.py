@@ -197,6 +197,16 @@ class Ellipse:
     more details, see the error analysis in `Busko (1996, ASPC 101, 139)
     <https://ui.adsabs.harvard.edu/abs/1996ASPC..101..139B/abstract>`_.
 
+    The data points of the ``'bilinear'`` and ``'nearest_neighbor'``
+    integration modes that share image pixels are correlated. Adjacent
+    ``'bilinear'`` data points always share pixels. The errors take
+    this correlation into account, assuming that the image pixels have
+    independent noise of equal variance, which is estimated from the
+    scatter of the data points. The STSDAS ``ellipse`` task treats the
+    data points as independent, which gives errors that are about 20%
+    smaller for the ``'bilinear'`` mode. The sector values of the
+    ``'mean'`` and ``'median'`` modes do not share pixels.
+
     After fitting the ellipse that corresponds to a given value of the
     semimajor axis (by the process described above), the axis length
     is incremented/decremented following a predefined rule. At each
@@ -713,10 +723,11 @@ class Ellipse:
             # the two.
             # The sample value is tested because a gradient error that
             # could not be measured is `None` there, while a measured
-            # relative error can also be NaN.
-            gradient_rel_err = isophote.sample.gradient_rel_err
-            exceeded = (gradient_rel_err is None
-                        or gradient_rel_err > max_gradient_rel_err)
+            # relative error can also be NaN. The relative error of the
+            # isophote is compared because it takes the pixels shared
+            # by the data points into account.
+            exceeded = (isophote.sample.gradient_rel_err is None
+                        or isophote.gradient_rel_err > max_gradient_rel_err)
             if exceeded and previous_exceeded:
                 if max_sma is not None and max_sma > isophote.sma:
                     noiter = True

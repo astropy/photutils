@@ -26,31 +26,29 @@ error, for each integration mode. Two checks are run:
 The reported errors are not propagated from an input error array.
 They come from the rms scatter of the intensities sampled along the
 ellipse and from the covariance of the harmonic fits (formulas
-inherited from the STSDAS ``ellipse`` task), which treat the samples
-as independent measurements whose scatter is noise. The ratios of the
-Monte Carlo scatter to the reported error are therefore not all one.
-The known effects are listed below.
+inherited from the STSDAS ``ellipse`` task), which take the scatter
+of the samples to be noise. The ratios of the Monte Carlo scatter to
+the reported error are therefore not all one. The known effects are
+listed below.
 
-Correlated samples. The ``'bilinear'`` mode (the default) samples the
-path in steps of about one pixel and interpolates each sample from
-four pixels, so adjacent samples share pixels. The interpolation
-lowers the rms scatter of the samples more than it lowers the noise
-of their mean and of their harmonic amplitudes. Every reported error
-is then about 20% too small, with ratios of 1.15 to 1.3. A straight
-path along a pixel axis gives a ratio of sqrt(1.5). The
-``'nearest_neighbor'`` mode samples some pixels twice and has ratios
-of 1.0 to 1.07. The sectors of the ``'mean'`` and ``'median'`` modes
-do not share pixels, and their ratios are consistent with one for a
-fixed ellipse.
+Shared pixels. The ``'bilinear'`` mode (the default) samples the path
+in steps of about one pixel and interpolates each sample from four
+pixels, so adjacent samples share pixels. The ``'nearest_neighbor'``
+mode samples some pixels twice. The errors take the shared pixels
+into account, assuming that the pixels have independent noise of
+equal variance. The sectors of the ``'mean'`` and ``'median'`` modes
+do not share pixels. For a fixed ellipse, the ratios of all four
+modes are consistent with one. Errors that treat the samples as
+independent, as in the STSDAS task, are about 20% too small in the
+``'bilinear'`` mode (ratios of 1.15 to 1.3).
 
 Intensity of a fitted isophote. The ``intensity_err`` value is the
 error of the mean along the fitted ellipse. It does not include the
 uncertainty of the fitted geometry. An ellipse with a different
 ellipticity and the same semimajor axis length has a different mean
-intensity, so the intensity of a fitted isophote has about 1.8 times
+intensity, so the intensity of a fitted isophote has about 1.9 times
 the scatter of the intensity along a fixed ellipse. Its ratios are
-about 1.8, or 2.3 in the ``'bilinear'`` mode, where they do not
-depend on the amplitude of the model.
+1.8 to 1.9 with the default model.
 
 Gradient. The local radial gradient is the difference between the
 mean intensities along the ellipse and along one with a 10% larger
@@ -60,11 +58,11 @@ printed below each table. The geometry errors are inversely
 proportional to the gradient, so they are too large by that ratio,
 which lowers their ratios. The default model keeps this within 5%.
 Use ``--r-eff 20 --amplitude 100 --sma 10 20 40`` to see a gradient
-that is 15% too shallow at the largest ellipse. Below a semimajor
-axis length of about 20 pixels, the two ellipses are less than two
-pixels apart and their ``'bilinear'`` samples share pixels, which
-lowers the scatter of the gradient (``--which fixed --sma 10 15
-20``).
+that is 15% too shallow at the largest ellipse, where the geometry
+ratios are 0.86 to 0.89. Below a semimajor axis length of about 20
+pixels, the two ellipses are less than two pixels apart and their
+``'bilinear'`` samples share pixels, which the gradient error also
+takes into account (``--which fixed --sma 10 15 20``).
 
 Pixel sampling. Where the model changes across a pixel by an amount
 comparable to the noise or larger, the ``'nearest_neighbor'``,
@@ -84,10 +82,16 @@ linearly to the noise. If the errors move the ellipse by a large
 fraction of a pixel, the sampled noise changes with the geometry and
 the fitted values scatter less than a linear response would give.
 With ``--amplitude 4``, the ``'bilinear'`` geometry ratios fall from
-about 1.2 to between 1.0 and 1.1. The ``'nearest_neighbor'`` fits,
+about 1.0 to between 0.8 and 0.9. The ``'nearest_neighbor'`` fits,
 whose samples change in steps as the ellipse moves, sometimes stop at
-the maximum number of iterations and have geometry ratios of 0.9 to
-1.0 with the default model.
+the maximum number of iterations and have geometry ratios of 0.85 to
+0.95 with the default model.
+
+Few data points. Each upper harmonic is fit to the residuals of the
+lower harmonic fits, and its residual variance does not count the
+coefficients that were fitted before. The amplitude errors are then
+5 to 10% too small for an ellipse with about 50 data points
+(``--which fixed --sma 10 15 20``).
 
 The model has no third or fourth harmonic deviations, so only the
 harmonic fit term of their amplitude errors is checked, and not the

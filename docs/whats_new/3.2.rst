@@ -421,6 +421,11 @@ from those of previous versions. The fits of noisy images typically
 extend to larger semimajor axis lengths. See the :ref:`changelog` for
 the complete list of fixes.
 
+The isophote errors of the ``'bilinear'`` and ``'nearest_neighbor'``
+integration modes now take into account that the data points along
+an ellipse share image pixels. The errors of the default
+``'bilinear'`` mode were about 20% too small.
+
 The default geometry of `~photutils.isophote.Ellipse`, used when
 no ``geometry`` is input, now has an orientation of 0 degrees (the
 semimajor axis along the x-axis) instead of 90 degrees, and its

@@ -76,7 +76,7 @@ class TestIsophote:
 
         # Fitted values
         assert_allclose(iso.intensity, 200.0, atol=1.0)
-        assert_allclose(iso.intensity_err, 0.00095, atol=0.00005)
+        assert_allclose(iso.intensity_err, 0.00123, atol=0.00005)
         assert_allclose(iso.pixel_stddev, 0.025, atol=0.005)
         assert_allclose(abs(iso.gradient), 4.225, atol=0.025)
 
@@ -393,9 +393,12 @@ class TestIsophoteErrors:
         """
         Test that the rms and the errors derived from it use the sample
         standard deviation (ddof=1), as in the STSDAS ellipse task.
+
+        The sector values of the ``'mean'`` mode do not share pixels,
+        so they are independent.
         """
         data = make_test_image(noise=1.0, seed=0)
-        sample = EllipseSample(data, 40.0)
+        sample = EllipseSample(data, 40.0, integration_mode='mean')
         sample.update()
         isophote = Isophote(sample, 1, valid=True, stop_code=0)
 
@@ -409,11 +412,125 @@ class TestIsophoteErrors:
 
         # The first gradient sample is taken at a 10% larger semimajor axis
         # length.
-        outer = EllipseSample(data, 44.0).extract()[2]
+        outer = EllipseSample(data, 44.0,
+                              integration_mode='mean').extract()[2]
         gradient_err = (np.sqrt(rms**2 / len(intensities)
                                 + np.std(outer, ddof=1)**2 / len(outer))
                         / 40.0 / 0.1)
         assert_allclose(isophote.gradient_err, gradient_err)
+        assert_allclose(isophote.gradient_err, sample.gradient_err)
+        assert_allclose(isophote.gradient_rel_err, sample.gradient_rel_err)
+
+    @staticmethod
+    def _mean_pixel_noise(sample, shape):
+        """
+        Return the noise of the mean of the sample values as the
+        contributions of the image pixels, for pixels with independent
+        noise of equal variance.
+
+        The pixel weights of the ``'bilinear'`` and
+        ``'nearest_neighbor'`` samples are computed here from the
+        coordinates of the sample points.
+        """
+        x, y = sample.coordinates()
+        values = sample.intensities
+        n_values = len(values)
+        pixel_matrix = np.zeros((n_values, *shape))
+        rows = np.arange(n_values)
+        if sample.integration_mode == 'nearest_neighbor':
+            i = np.floor(x + 0.5).astype(int)
+            j = np.floor(y + 0.5).astype(int)
+            pixel_matrix[rows, j, i] = 1.0
+        else:
+            i = np.floor(x).astype(int)
+            j = np.floor(y).astype(int)
+            fx = x - i
+            fy = y - j
+            pixel_matrix[rows, j, i] = (1.0 - fx) * (1.0 - fy)
+            pixel_matrix[rows, j, i + 1] = fx * (1.0 - fy)
+            pixel_matrix[rows, j + 1, i] = (1.0 - fx) * fy
+            pixel_matrix[rows, j + 1, i + 1] = fx * fy
+        pixel_matrix = pixel_matrix.reshape(n_values, -1)
+
+        # The expected sum of the squared deviations from the mean, for
+        # pixels with unit variance
+        sample_covariance = pixel_matrix @ pixel_matrix.T
+        scale = (np.trace(sample_covariance)
+                 - np.sum(sample_covariance) / n_values)
+        pixel_std = np.sqrt(np.sum((values - np.mean(values))**2) / scale)
+        return pixel_std * np.sum(pixel_matrix, axis=0) / n_values
+
+    @pytest.mark.parametrize('mode', ['bilinear', 'nearest_neighbor'])
+    @pytest.mark.parametrize('sma', [8.0, 20.0])
+    def test_shared_pixel_errors(self, mode, sma):
+        """
+        Test that the intensity and gradient errors take the pixels
+        shared by the sample values into account.
+
+        The gradient sample of the smaller ellipse shares pixels with
+        the sample.
+        """
+        shape = (61, 61)
+        rng = np.random.default_rng(0)
+        yy, xx = np.mgrid[:shape[0], :shape[1]]
+        radius = np.hypot(xx - 30.3, yy - 29.6)
+        data = 200.0 * np.exp(-radius / 15.0) + rng.normal(0.0, 1.0, shape)
+        sample = EllipseSample(data, sma, x_center=30.3, y_center=29.6,
+                               ellipticity=0.2, orientation=0.5 * u.rad,
+                               integration_mode=mode)
+        sample.update()
+        isophote = Isophote(sample, 1, valid=True, stop_code=0)
+
+        noise = self._mean_pixel_noise(sample, shape)
+        intensity_err = np.sqrt(np.sum(noise**2))
+        assert_allclose(isophote.intensity_err, intensity_err)
+
+        outer = EllipseSample(data, 1.1 * sma, x_center=30.3, y_center=29.6,
+                              ellipticity=0.2, orientation=0.5 * u.rad,
+                              integration_mode=mode)
+        outer.extract()
+        outer_noise = self._mean_pixel_noise(outer, shape)
+        gradient_err = (np.sqrt(np.sum((outer_noise - noise)**2))
+                        / (0.1 * sma))
+        assert_allclose(isophote.gradient_err, gradient_err)
+        assert_allclose(isophote.gradient_rel_err,
+                        gradient_err / abs(isophote.gradient))
+
+        # The errors that treat the sample values as independent are
+        # smaller for the bilinear samples, which all share pixels.
+        if mode == 'bilinear':
+            assert (isophote.intensity_err
+                    > 1.1 * isophote.rms / np.sqrt(isophote.n_data))
+            if sma == 20.0:
+                assert isophote.gradient_err > 1.1 * sample.gradient_err
+
+    def test_shared_pixel_errors_monte_carlo(self):
+        """
+        Test the errors of bilinear samples against the scatter of the
+        measured values over noise realizations.
+        """
+        shape = (61, 61)
+        rng = np.random.default_rng(0)
+        yy, xx = np.mgrid[:shape[0], :shape[1]]
+        radius = np.hypot(xx - 30.3, yy - 29.6)
+        model = 200.0 * np.exp(-radius / 15.0)
+        geometry = EllipseGeometry(30.3, 29.6, 20.0, 0.0, 0.0 * u.deg)
+        names = ('intensity', 'gradient', 'a3', 'b3', 'a4', 'b4')
+
+        n_real = 400
+        values = np.empty((n_real, len(names)))
+        errors = np.empty((n_real, len(names)))
+        for i in range(n_real):
+            data = model + rng.normal(0.0, 1.0, shape)
+            isophote = Ellipse(data).measure_isophotes([geometry])[0]
+            values[i] = [getattr(isophote, name) for name in names]
+            errors[i] = [getattr(isophote, f'{name}_err') for name in names]
+
+        # The standard deviation of 400 values has a relative error of
+        # 3.5%. Errors that treat the samples as independent give
+        # ratios of 1.2 to 1.35.
+        ratio = np.std(values, axis=0, ddof=1) / np.mean(errors, axis=0)
+        assert_allclose(ratio, 1.0, atol=0.1)
 
     def test_single_point_standard_deviation(self, galaxy_image):
         """

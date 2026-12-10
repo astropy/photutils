@@ -26,6 +26,68 @@ _CHUNK_PIXELS = 2**16
 _LARGE_BOX_PIXELS = 4096
 
 
+class _PixelWeights:
+    """
+    The image pixels and weights that make up a set of sample values.
+
+    Each sample value is a weighted sum of image pixels. Samples that
+    share pixels are correlated, even if the noise of the pixels is
+    not. This class expresses linear combinations of the samples as
+    weighted sums of pixels, which gives the noise of such
+    combinations for pixels with independent noise.
+
+    Parameters
+    ----------
+    indices : 2D int `~numpy.ndarray`
+        The flat indices into the image of the pixels of each sample,
+        with one row per sample.
+
+    weights : 2D `~numpy.ndarray`
+        The weights of those pixels.
+
+    Attributes
+    ----------
+    pixels : 1D int `~numpy.ndarray`
+        The sorted flat indices of the pixels used by the samples.
+
+    sum_of_squares : float
+        The sum of the squared weights. It is the sum of the variances
+        of the samples for pixels with unit variance.
+    """
+
+    def __init__(self, indices, weights):
+        self.pixels, inverse = np.unique(indices, return_inverse=True)
+        self._inverse = inverse.ravel()
+        self._weights = weights
+        self.sum_of_squares = np.sum(weights**2)
+
+    def project(self, design):
+        """
+        Express linear combinations of the samples as weighted sums of
+        pixels.
+
+        Parameters
+        ----------
+        design : 2D `~numpy.ndarray`
+            The coefficients of the linear combinations, with one row
+            per sample and one column per combination.
+
+        Returns
+        -------
+        result : 2D `~numpy.ndarray`
+            The weight of each pixel in each combination, with one row
+            per pixel in ``pixels`` and one column per combination.
+        """
+        n_pixels = len(self.pixels)
+        result = np.empty((n_pixels, design.shape[1]))
+        for k in range(design.shape[1]):
+            pixel_terms = self._weights * design[:, k:k + 1]
+            result[:, k] = np.bincount(self._inverse,
+                                       weights=pixel_terms.ravel(),
+                                       minlength=n_pixels)
+        return result
+
+
 class _Integrator(abc.ABC):
     """
     Base class that supports different kinds of pixel integration
@@ -171,6 +233,31 @@ class _PixelIntegrator(_Integrator):
             valid points.
         """
 
+    @abc.abstractmethod
+    def pixel_weights(self, radii, phis):
+        """
+        Return the image pixels and weights that make up the samples
+        at the input polar coordinates.
+
+        Parameters
+        ----------
+        radii : 1D `~numpy.ndarray`
+            The polar radii (pixels) of valid sample points.
+
+        phis : 1D `~numpy.ndarray`
+            The polar angles (radians) of valid sample points.
+
+        Returns
+        -------
+        result : `_PixelWeights`
+            The pixels and weights of the samples.
+        """
+
+    def _image_coordinates(self, radii, phis):
+        angle = phis + self._geometry._orientation_rad
+        return (radii * np.cos(angle) + self._geometry.x_center,
+                radii * np.sin(angle) + self._geometry.y_center)
+
     def is_area(self):
         return False
 
@@ -203,6 +290,13 @@ class _NearestNeighborIntegrator(_PixelIntegrator):
             good &= ~self._mask[j, i]
 
         return phis[good], radii[good], values[good]
+
+    def pixel_weights(self, radii, phis):
+        x, y = self._image_coordinates(radii, phis)
+        i = np.floor(x + 0.5).astype(int)
+        j = np.floor(y + 0.5).astype(int)
+        indices = (j * self._data.shape[1] + i)[:, np.newaxis]
+        return _PixelWeights(indices, np.ones(indices.shape))
 
     def get_sector_area(self):
         return 1.0
@@ -276,6 +370,24 @@ class _BiLinearIntegrator(_PixelIntegrator):
                       | mask[j + 1, i + 1])
 
         return index[good], values[good]
+
+    def pixel_weights(self, radii, phis):
+        x, y = self._image_coordinates(radii, phis)
+        i = np.floor(x).astype(int)
+        j = np.floor(y).astype(int)
+        fx = x - i
+        fy = y - j
+        qx = 1.0 - fx
+        qy = 1.0 - fy
+
+        # The pixels are in the order of the terms of the interpolation
+        # in the _interpolate method.
+        nx = self._data.shape[1]
+        first = j * nx + i
+        indices = np.column_stack([first, first + nx, first + 1,
+                                   first + nx + 1])
+        weights = np.column_stack([qx * qy, qx * fy, fx * qy, fy * fx])
+        return _PixelWeights(indices, weights)
 
     def get_sector_area(self):
         return 2.0

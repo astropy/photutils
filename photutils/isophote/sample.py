@@ -438,7 +438,10 @@ class EllipseSample:
 
     gradient_err : float or `None`
         The error associated with the local radial intensity gradient.
-        It is `None` until
+        It treats the sampled values as independent. The
+        ``gradient_err`` of an `~photutils.isophote.Isophote` also
+        takes into account the image pixels shared by the sampled
+        values. It is `None` until
         :meth:`~photutils.isophote.EllipseSample.update` is called or
         if no meaningful gradient could be measured, and NaN if there
         are no valid sampled points.
@@ -586,6 +589,12 @@ class EllipseSample:
         # Extracted values associated with this sample.
         self._values = None
         self._updated_values = None
+
+        # The integrator of the extracted values if they are samples
+        # of single positions, and the sample used to measure the
+        # gradient. They are used to compute the errors of an isophote.
+        self._pixel_integrator = None
+        self._gradient_sample = None
         self.intensity = None
         self.gradient = None
         self.gradient_err = None
@@ -745,6 +754,7 @@ class EllipseSample:
         return s
 
     def _extract(self):
+        self._pixel_integrator = None
         if self.geometry.sma == 0:
             return self._extract_center()
 
@@ -806,6 +816,7 @@ class EllipseSample:
                 path_radii, phis)
             sector_areas = [integrator.get_sector_area()]
             self.n_total = len(phis)
+            self._pixel_integrator = integrator
 
         # Average sector area is calculated after the integrator had
         # the opportunity to step over the entire elliptical path.
@@ -837,6 +848,24 @@ class EllipseSample:
         keep = ~np.ma.getmaskarray(clipped)
 
         return angles[keep], radii[keep], intensities[keep]
+
+    def _pixel_weights(self):
+        """
+        Return the image pixels and weights that make up the sample
+        values.
+
+        Returns
+        -------
+        result : `~photutils.isophote.integrator._PixelWeights` or `None`
+            The pixels and weights of the valid sample values. It is
+            `None` if the values are not samples of single positions,
+            i.e., for the sector values of the ``'mean'`` and
+            ``'median'`` integration modes and for the central pixel.
+        """
+        angles, radii, _ = self.extract()
+        if self._pixel_integrator is None:
+            return None
+        return self._pixel_integrator.pixel_weights(radii, angles)
 
     def _extract_center(self):
         # The central pixel is a single bilinear sample at the center.
@@ -1045,6 +1074,7 @@ class EllipseSample:
         gradient_sma = (1.0 + radius) * self.geometry.sma
 
         gradient_sample = self._make_sample(sma=gradient_sma)
+        self._gradient_sample = gradient_sample
 
         sg = gradient_sample.extract()
 
