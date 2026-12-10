@@ -828,8 +828,10 @@ def _create_call_docstring(*, iterative=False):
             ``data`` is a `~numpy.ma.MaskedArray`, its mask is combined
             with the input ``mask``. If an `~astropy.nddata.NDData`
             object is input, its ``data``, ``mask``, ``uncertainty``,
-            and ``unit`` attributes are used, and the ``mask`` and
-            ``error`` keywords must not be set.
+            ``unit``, and ``wcs`` attributes are used, and the ``mask``,
+            ``error``, and ``wcs`` keywords must not be set. Like the
+            ``wcs`` keyword, a ``wcs`` attribute must be a
+            two-dimensional celestial WCS.
 
         mask : 2D bool `~numpy.ndarray`, optional
             A boolean mask with the same shape as ``data``, where
@@ -909,6 +911,17 @@ def _create_call_docstring(*, iterative=False):
             numbered from 1 in row order. The output table is sorted by
             ``'id'``.
 
+        wcs : WCS object or `None`, optional
+            A world coordinate system (WCS) transformation that
+            supports the `astropy shared interface for WCS
+            <https://docs.astropy.org/en/stable/wcs/wcsapi.html>`_
+            (e.g., `astropy.wcs.WCS`, `gwcs.wcs.WCS`). If input, the
+            sky positions of the fit source centers and their errors
+            are added to the output table. The WCS must support the
+            high-level interface (e.g., ``pixel_to_world``). Otherwise,
+            a `TypeError` is raised. It must also be a two-dimensional
+            celestial WCS. Otherwise, a `ValueError` is raised.
+
         Returns
         -------
         table : `~astropy.table.QTable` or `None`
@@ -917,7 +930,8 @@ def _create_call_docstring(*, iterative=False):
             the ``'local_bkg'`` and flux columns have the same units.
             The columns are ordered as listed below, except that all
             of the ``_init`` columns come first, followed by all of
-            the ``_fit`` columns and then all of the ``_err`` columns.
+            the ``_fit`` columns, all of the ``_err`` columns, and the
+            ``'position_err_covariance_xy'`` column.
             The table will contain the following columns:
 
             * ``'id'`` : unique identification number for the source
@@ -947,6 +961,15 @@ def _create_call_docstring(*, iterative=False):
             * ``'<name>_init'``, ``'<name>_fit'``, ``'<name>_err'`` :
               the initial, fit, and error of any additional free model
               parameter, where ``<name>`` is the parameter name
+
+            * ``'position_err_covariance_xy'`` : the covariance of the
+              fit source x and y centers, in pixels squared. It is NaN
+              if the x or y center is fixed, if the source was not fit,
+              or if the ``fitter`` did not return a parameter covariance
+              matrix. Together with ``'x_err'`` and ``'y_err'``, it
+              describes the position uncertainty of a source whose fit
+              x and y centers are correlated (e.g., for an elliptical
+              PSF model rotated with respect to the pixel axes).
 
             * ``'n_pixels_fit'`` : the number of unmasked pixels used to
               fit the source
@@ -979,6 +1002,41 @@ def _create_call_docstring(*, iterative=False):
               converged. See `~photutils.psf.decode_psf_flags` for
               decoding flag values. The flags are:
               <flag_descriptions>
+
+            * ``'sky_position'`` : the sky coordinate of the fit
+              source center as a `~astropy.coordinates.SkyCoord`, in
+              the coordinate frame of the ``wcs``. This column is
+              included only if a celestial ``wcs`` is input.
+
+            * ``'sky_position_lon_err'``, ``'sky_position_lat_err'`` :
+              the 1-sigma errors of the sky position along the
+              longitude (as a great-circle angle, i.e., including the
+              cos(lat) factor) and latitude directions of the celestial
+              frame of the ``wcs``, in arcsec. They are computed from
+              ``'x_err'``, ``'y_err'``, and
+              ``'position_err_covariance_xy'`` with
+              `~photutils.utils.pixel_to_sky_covariance`. For an
+              equatorial frame (e.g., ICRS), they are the errors along
+              the Right Ascension and Declination directions. They are
+              NaN where ``'position_err_covariance_xy'`` is NaN (e.g.,
+              for a fixed source center), where it is larger in
+              absolute value than ``'x_err'`` and ``'y_err'`` allow
+              (the position block of the parameter covariance matrix
+              is not positive semidefinite), or where the WCS is
+              undefined (e.g., outside the bounding box of a gwcs).
+              These columns are included only if a celestial ``wcs``
+              is input.
+
+            * ``'sky_position_err_covariance_lon_lat'`` : the
+              covariance of the longitude and latitude errors of the
+              sky position, in arcsec squared. Together with
+              ``'sky_position_lon_err'`` and
+              ``'sky_position_lat_err'``, it describes the position
+              uncertainty on the sky. It is generally nonzero for a
+              WCS that is rotated with respect to the pixel axes, even
+              if the fit x and y centers are uncorrelated. It is NaN
+              where the sky errors are NaN. This column is included
+              only if a celestial ``wcs`` is input.
 
         Notes
         -----

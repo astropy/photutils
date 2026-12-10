@@ -214,9 +214,9 @@ def validate_wcs(wcs, *, high_level=True):
         ``high_level`` is `True`.
 
     ValueError
-        If ``wcs`` does not have exactly two pixel dimensions, or does
-        not have exactly one celestial longitude axis and one celestial
-        latitude axis.
+        If ``wcs`` does not have exactly two pixel dimensions and two
+        world axes, or does not have exactly one celestial longitude
+        axis and one celestial latitude axis.
     """
     low_level_wcs = get_low_level_wcs(wcs)
     if not hasattr(low_level_wcs, 'pixel_n_dim'):
@@ -233,6 +233,10 @@ def validate_wcs(wcs, *, high_level=True):
     if low_level_wcs.pixel_n_dim != 2:
         msg = ('wcs must have exactly two pixel dimensions, but it has '
                f'{low_level_wcs.pixel_n_dim}')
+        raise ValueError(msg)
+    if low_level_wcs.world_n_dim != 2:
+        msg = ('wcs must have exactly two world axes, but it has '
+               f'{low_level_wcs.world_n_dim}')
         raise ValueError(msg)
     get_celestial_axis_indices(low_level_wcs)
 

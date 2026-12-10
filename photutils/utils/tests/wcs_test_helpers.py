@@ -16,6 +16,7 @@ import pytest
 from astropy.coordinates import SkyCoord
 from astropy.io.fits import Header
 from astropy.wcs import WCS
+from astropy.wcs.wcsapi import SlicedLowLevelWCS
 
 # WCS test constants
 WCS_CENTER = SkyCoord(100 * u.deg, 30 * u.deg)
@@ -150,19 +151,42 @@ def make_cube_wcs():
     return wcs
 
 
+def make_coupled_cube_slice_wcs():
+    """
+    Build a WCS with two pixel dimensions and three world axes.
+
+    It is a slice of a cube whose frequency axis also depends on a
+    celestial pixel axis, so the slice keeps the frequency world axis.
+
+    Returns
+    -------
+    wcs : `~astropy.wcs.wcsapi.SlicedLowLevelWCS`
+        The low-level WCS object, which has celestial longitude,
+        celestial latitude, and frequency world axes.
+    """
+    wcs = make_cube_wcs()
+    wcs.wcs.crval = [WCS_CENTER.ra.deg, WCS_CENTER.dec.deg, 1.0e9]
+    wcs.wcs.crpix = [10.0, 10.0, 1.0]
+    wcs.wcs.cdelt = [-1.0e-4, 1.0e-4, 1.0e6]
+    pc = np.eye(3)
+    pc[2, 0] = 0.1
+    wcs.wcs.pc = pc
+    return SlicedLowLevelWCS(wcs, 0)
+
+
 def make_noncelestial_gwcs():
     """
     Build a 2D gwcs object that maps the pixel axes to non-celestial
     world axes.
 
-    The test that calls it is skipped if gwcs is not installed.
+    The test that calls it is skipped if gwcs cannot be imported.
 
     Returns
     -------
     wcs : `gwcs.wcs.WCS`
         The gwcs object, which has no celestial axes.
     """
-    gwcs = pytest.importorskip('gwcs')
+    gwcs = pytest.importorskip('gwcs', exc_type=ImportError)
     from astropy.modeling.models import Shift
     from gwcs.coordinate_frames import Frame2D
 
@@ -178,7 +202,7 @@ def make_frameless_gwcs():
     Build a 2D gwcs object whose coordinate frames are given only by
     name, so that it cannot describe its world axes.
 
-    The test that calls it is skipped if gwcs is not installed.
+    The test that calls it is skipped if gwcs cannot be imported.
 
     Returns
     -------
@@ -186,7 +210,7 @@ def make_frameless_gwcs():
         The gwcs object, whose output frame cannot describe its world
         axes.
     """
-    gwcs = pytest.importorskip('gwcs')
+    gwcs = pytest.importorskip('gwcs', exc_type=ImportError)
     from astropy.modeling.models import Shift
 
     # Frames given by name are deprecated in gwcs 1.0.4 and later, but
@@ -248,6 +272,13 @@ class CountingWCS:
         The number of pixel dimensions of the wrapped WCS.
         """
         return self._wcs.pixel_n_dim
+
+    @property
+    def world_n_dim(self):
+        """
+        The number of world axes of the wrapped WCS.
+        """
+        return self._wcs.world_n_dim
 
     @property
     def world_axis_units(self):

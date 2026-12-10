@@ -451,6 +451,72 @@ which makes a background annulus for a pill aperture::
 See :ref:`pill-apertures` for more details.
 
 
+Sky Position Covariances from a WCS
+===================================
+
+The new :func:`~photutils.utils.pixel_to_sky_covariance` function
+converts the covariance matrices of pixel positions, such as those
+from centroiding or PSF fitting, to the covariance matrices of the
+sky positions in arcsec\ :sup:`2`. The rows and columns of the output
+are ordered along the longitude and latitude directions of the
+celestial frame of the WCS (e.g., Right Ascension and Declination for
+an equatorial frame). The square roots of its diagonal elements are
+the sky position errors. The pixel covariance is transported to the
+sky with the local WCS Jacobian at each position, so the result
+follows the distortion across the field and is well defined at the
+celestial poles and across the longitude wraparound. The function
+accepts any two-dimensional celestial WCS that supports the astropy
+shared WCS interface, including ``gwcs`` objects::
+
+    >>> import numpy as np
+    >>> from photutils.datasets import make_wcs
+    >>> from photutils.utils import pixel_to_sky_covariance
+    >>> wcs = make_wcs((100, 100))  # 0.1 arcsec pixels
+    >>> covariance = np.array([[0.01, 0.01], [0.01, 0.04]])
+    >>> sky_cov = pixel_to_sky_covariance(wcs, 50.0, 50.0, covariance)
+    >>> np.sqrt(np.diagonal(sky_cov))
+    <Quantity [0.01544012, 0.01617413] arcsec>
+
+
+Sky Positions in PSF Photometry Results
+=======================================
+
+The results tables of `~photutils.psf.PSFPhotometry` and
+`~photutils.psf.IterativePSFPhotometry` now include a
+``position_err_covariance_xy`` column with the covariance of the fitted
+x and y positions. The covariance is nonzero for an elliptical PSF that
+is rotated with respect to the pixel axes. The ``x_err`` and ``y_err``
+columns alone do not describe the position uncertainty in that case.
+
+Both classes also accept a new ``wcs`` keyword in their ``__call__``
+method. If a WCS is input, the results table includes the sky position
+of each fitted source (``sky_position``) and its errors in arcsec along
+the longitude and latitude directions of the celestial frame of the
+WCS (``sky_position_lon_err`` and ``sky_position_lat_err``). For an
+equatorial frame, these are the errors along the Right Ascension and
+Declination directions. The covariance of the two sky errors is in the
+``sky_position_err_covariance_lon_lat`` column. The sky errors and their
+covariance are computed with `~photutils.utils.pixel_to_sky_covariance`
+from the pixel errors and the ``position_err_covariance_xy`` column. For
+an `~astropy.nddata.NDData` input, the WCS is taken from its ``wcs``
+attribute, so these columns are added whenever the input has a WCS. The
+WCS must be a two-dimensional celestial WCS. For an image ``data`` with
+errors ``error``, a PSF model ``psf_model``, a fit shape ``fit_shape``,
+and a star finder ``finder``::
+
+    >>> from photutils.datasets import make_wcs
+    >>> wcs = make_wcs(data.shape)
+    >>> psfphot = PSFPhotometry(psf_model, fit_shape, finder=finder,
+    ...                         aperture_radius=4)
+    >>> phot = psfphot(data, error=error, wcs=wcs)
+    >>> for colname in phot.colnames[-4:]:
+    ...     print(colname)
+    sky_position
+    sky_position_lon_err
+    sky_position_lat_err
+    sky_position_err_covariance_lon_lat
+
+
 Dependency Version Updates
 ==========================
 
@@ -1023,6 +1089,25 @@ the ``'local_bkg'`` column of its ``params_table`` where the
 ``model_shape`` regions of sources overlap. It also now renders a source
 that has a nonfinite ``'local_bkg'`` value without a local background.
 Previously, the source was skipped.
+
+WCS of NDData Inputs in PSF Photometry
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+`~photutils.psf.PSFPhotometry` and
+`~photutils.psf.IterativePSFPhotometry` now use the ``wcs`` attribute
+of an `~astropy.nddata.NDData` input. If it has a WCS, the results
+table includes the ``sky_position``, ``sky_position_lon_err``,
+``sky_position_lat_err``, and ``sky_position_err_covariance_lon_lat``
+columns. Previously, the ``wcs`` attribute was ignored and the
+table had no sky columns. The ``sky_position`` column is a
+`~astropy.coordinates.SkyCoord`, which some table formats (e.g.,
+VOTable) cannot write. To get a table without the sky columns, remove
+them from the results table or input an `~astropy.nddata.NDData` object
+without a ``wcs``. Like the ``wcs`` keyword, a ``wcs`` attribute must
+be a two-dimensional celestial WCS, so a ``wcs`` attribute that was
+ignored before (e.g., the WCS of a long-slit spectrum) now raises a
+``ValueError``. To measure such data, set the ``wcs`` attribute of the
+`~astropy.nddata.NDData` object to `None`.
 
 Isophote Missing Values
 ^^^^^^^^^^^^^^^^^^^^^^^

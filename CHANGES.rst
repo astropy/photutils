@@ -144,6 +144,19 @@ New Features
     large detector coordinates with ``astropy`` versions before 7.2.3.
     [#2602]
 
+  - The results tables of ``PSFPhotometry`` and
+    ``IterativePSFPhotometry`` now have a ``position_err_covariance_xy``
+    column with the covariance of the fitted x and y positions. [#2604]
+
+  - ``PSFPhotometry`` and ``IterativePSFPhotometry`` now accept a
+    ``wcs`` keyword, which is also taken from the ``wcs`` attribute of
+    an ``NDData`` input. The WCS must be a two-dimensional celestial
+    WCS. If a WCS is input, the results table includes ``sky_position``,
+    ``sky_position_lon_err``, ``sky_position_lat_err``, and
+    ``sky_position_err_covariance_lon_lat`` columns with the sky
+    positions of the fitted sources, their errors, and the covariance of
+    the errors. [#2604]
+
 - ``photutils.segmentation``
 
   - Added a ``segment_flux_area`` property to ``SourceCatalog``, the
@@ -183,6 +196,15 @@ New Features
     windowed, quadratic, and adaptive moments centroids. They are the
     pixel and sky error covariance matrices of the centroid positions
     and their off-diagonal covariance terms. [#2594]
+
+- ``photutils.utils``
+
+  - Added a ``pixel_to_sky_covariance`` function to convert the
+    covariance matrices of pixel positions (e.g., from centroiding
+    or PSF fitting) to the covariance matrices of the sky positions,
+    ordered along the longitude and latitude directions of the
+    celestial frame of the WCS, using the local WCS Jacobian at each
+    position. [#2604]
 
 Bug Fixes
 ^^^^^^^^^

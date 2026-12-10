@@ -12,6 +12,7 @@ from types import MappingProxyType
 import astropy.units as u
 import numpy as np
 import pytest
+from astropy.coordinates import SkyCoord
 from astropy.modeling.fitting import (LevMarLSQFitter, LMLSQFitter,
                                       SimplexLSQFitter, TRFLSQFitter)
 from astropy.modeling.models import Const2D, Gaussian1D, Gaussian2D
@@ -19,18 +20,41 @@ from astropy.nddata import NDData, StdDevUncertainty
 from astropy.table import MaskedColumn, QTable, Table
 from astropy.utils.exceptions import AstropyUserWarning
 from astropy.utils.masked import Masked
+from astropy.wcs import WCS
+from astropy.wcs.wcsapi import SlicedLowLevelWCS
 from numpy.testing import assert_allclose, assert_equal
 
 from photutils.background import LocalBackground, MMMBackground
-from photutils.datasets import make_model_image, make_noise_image
+from photutils.datasets import make_gwcs, make_model_image, make_noise_image
 from photutils.detection import DAOStarFinder
 from photutils.psf import (CircularGaussianPRF, GaussianPRF, ImagePSF,
                            PSFPhotometry, SourceGrouper, make_psf_model,
                            make_psf_model_image)
 from photutils.psf.flags import decode_psf_flags
+from photutils.utils import pixel_to_sky_covariance
+from photutils.utils._optional_deps import HAS_GWCS
 from photutils.utils._overlap import overlap_slices
 from photutils.utils.exceptions import (NoDetectionsWarning,
                                         PhotutilsDeprecationWarning)
+from photutils.utils.tests.wcs_test_helpers import (make_cube_wcs,
+                                                    make_frameless_gwcs)
+
+
+def _table_sky_covariance(wcs, phot, *, use_xy_cov=True):
+    """
+    Compute the sky covariance matrices of the fit positions of a
+    results table from its pixel position errors.
+    """
+    xy_cov = np.zeros(len(phot))
+    if use_xy_cov:
+        xy_cov = phot['position_err_covariance_xy']
+    covariance = np.empty((len(phot), 2, 2))
+    covariance[:, 0, 0] = phot['x_err']**2
+    covariance[:, 1, 1] = phot['y_err']**2
+    covariance[:, 0, 1] = xy_cov
+    covariance[:, 1, 0] = xy_cov
+    return pixel_to_sky_covariance(wcs, phot['x_fit'], phot['y_fit'],
+                                   covariance)
 
 
 @pytest.fixture(name='test_data')
@@ -3864,3 +3888,538 @@ def test_read_only_inputs(dtype, grouped):
         assert_equal(res, exp)
     for arr, original in zip(arrays, originals, strict=True):
         assert_equal(arr, original)
+
+
+def _fit_info_xy_cov(psf_model, fit_info):
+    """
+    Return the x-y position covariance of each source from its
+    ``fit_info`` parameter covariance matrix.
+    """
+    fitted = [name for name in psf_model.param_names
+              if not psf_model.fixed[name]]
+    x_index = fitted.index(getattr(psf_model, 'x_name', 'x_0'))
+    y_index = fitted.index(getattr(psf_model, 'y_name', 'y_0'))
+    return np.array([info['param_cov'][x_index, y_index]
+                     for info in fit_info])
+
+
+class TestXYCovariance:
+    """
+    Test the ``position_err_covariance_xy`` column of the PSF photometry
+    results.
+    """
+
+    @staticmethod
+    def make_data(psf_model):
+        data, true_params = make_psf_model_image((101, 101), psf_model, 10,
+                                                 model_shape=(15, 15),
+                                                 flux=(500, 700),
+                                                 min_separation=15, seed=0)
+        sigma = 0.9
+        data += make_noise_image(data.shape, mean=0, stddev=sigma, seed=0)
+        error = np.full(data.shape, sigma)
+        init_params = Table({'x': true_params['x_0'],
+                             'y': true_params['y_0']})
+        return data, error, init_params
+
+    @pytest.mark.parametrize(('psf_model', 'corr_range'), [
+        (CircularGaussianPRF(flux=1, fwhm=2.7), (-0.1, 0.1)),
+        (GaussianPRF(flux=1, x_fwhm=2.0, y_fwhm=4.0, theta=30.0),
+         (-0.7, -0.3)),
+    ])
+    def test_matches_fit_info(self, psf_model, corr_range):
+        data, error, init_params = self.make_data(psf_model)
+        psfphot = PSFPhotometry(psf_model, (7, 7), aperture_radius=4)
+        phot = psfphot(data, error=error, init_params=init_params)
+
+        err_colnames = [name for name in phot.colnames
+                        if name.endswith('_err')]
+        assert (phot.colnames.index('position_err_covariance_xy')
+                == phot.colnames.index(err_colnames[-1]) + 1)
+        assert not isinstance(phot['position_err_covariance_xy'], u.Quantity)
+        assert_allclose(phot['position_err_covariance_xy'],
+                        _fit_info_xy_cov(psf_model, psfphot.fit_info),
+                        rtol=0, atol=0)
+
+        corr = (phot['position_err_covariance_xy']
+                / (phot['x_err'] * phot['y_err']))
+        assert np.all(corr > corr_range[0])
+        assert np.all(corr < corr_range[1])
+
+    def test_grouped_unsorted_ids(self):
+        """
+        Test that each source of a group gets the covariance of its
+        own x and y positions and that the column follows the rows of
+        the results table, which is sorted by ``id``.
+        """
+        psf_model = GaussianPRF(flux=1, x_fwhm=2.0, y_fwhm=4.0, theta=30.0)
+        data, true_params = make_psf_model_image((101, 101), psf_model, 25,
+                                                 model_shape=(15, 15),
+                                                 flux=(500, 700),
+                                                 min_separation=5, seed=0)
+        sigma = 0.9
+        data += make_noise_image(data.shape, mean=0, stddev=sigma, seed=0)
+        error = np.full(data.shape, sigma)
+        init_params = Table({'x': true_params['x_0'],
+                             'y': true_params['y_0']})
+        psfphot = PSFPhotometry(psf_model, (7, 7), aperture_radius=4,
+                                grouper=SourceGrouper(min_separation=12))
+        phot0 = psfphot(data, error=error, init_params=init_params)
+
+        ids = np.random.default_rng(1).permutation(len(init_params)) + 1
+        init_params['id'] = ids
+        phot = psfphot(data, error=error, init_params=init_params)
+        assert_equal(phot['id'], np.arange(len(phot)) + 1)
+        assert np.count_nonzero(phot['group_size'] > 1) > 10
+
+        # The rows of the fit_info attribute match the rows of the
+        # results table.
+        xy_cov = phot['position_err_covariance_xy']
+        assert_allclose(xy_cov, _fit_info_xy_cov(psf_model, psfphot.fit_info),
+                        rtol=0, atol=0)
+
+        # The source with a given id has the covariance it had before
+        # the ids were shuffled.
+        assert_allclose(xy_cov, phot0['position_err_covariance_xy'][
+            np.argsort(ids)], rtol=1e-10)
+
+        # The sources of a group must not share the covariance of one
+        # of them. Each covariance is that of the PSF orientation.
+        assert len(np.unique(xy_cov)) == len(phot)
+        corr = xy_cov / (phot['x_err'] * phot['y_err'])
+        assert np.all(corr > -0.8)
+        assert np.all(corr < -0.2)
+
+    def test_units(self):
+        psf_model = GaussianPRF(flux=1, x_fwhm=2.0, y_fwhm=4.0, theta=30.0)
+        data, error, init_params = self.make_data(psf_model)
+        psfphot = PSFPhotometry(psf_model, (7, 7), aperture_radius=4)
+        phot = psfphot(data, error=error, init_params=init_params)
+        photu = psfphot(data << u.Jy, error=error << u.Jy,
+                        init_params=init_params)
+        assert not isinstance(photu['position_err_covariance_xy'], u.Quantity)
+        assert_allclose(photu['position_err_covariance_xy'],
+                        phot['position_err_covariance_xy'])
+
+    def test_model_aliases(self, test_data):
+        """
+        Test a compound model whose x and y parameters are not the
+        first fitted parameters and are named by the ``x_name`` and
+        ``y_name`` attributes.
+        """
+        data, error, _ = test_data
+        psf_model = Const2D(1.0) * Gaussian2D(x_stddev=1.2, y_stddev=1.2)
+        psf_model.x_name = 'x_mean_1'
+        psf_model.y_name = 'y_mean_1'
+        psf_model.flux_name = 'amplitude_0'
+        psf_model.amplitude_1 = 1.0 / (2.0 * np.pi * 1.2**2)
+        psf_model.amplitude_1.fixed = True
+        psf_model.theta_1.fixed = True
+
+        psfphot = PSFPhotometry(psf_model, (5, 5),
+                                finder=DAOStarFinder(5.0, 3.0),
+                                aperture_radius=4)
+        phot = psfphot(data, error=error)
+        expected = _fit_info_xy_cov(psf_model, psfphot.fit_info)
+        assert np.all(np.isfinite(expected))
+        assert_allclose(phot['position_err_covariance_xy'], expected,
+                        rtol=0, atol=0)
+
+    @pytest.mark.parametrize('fixed_param', ['x_0', 'y_0'])
+    def test_fixed_position(self, test_data, fixed_param):
+        data, error, sources = test_data
+        psf_model = CircularGaussianPRF(flux=1, fwhm=2.7)
+        getattr(psf_model, fixed_param).fixed = True
+        init_params = Table({'x': sources['x_0'], 'y': sources['y_0']})
+        psfphot = PSFPhotometry(psf_model, (5, 5), aperture_radius=4)
+        phot = psfphot(data, error=error, init_params=init_params)
+        assert np.all(np.isfinite(phot['flux_err']))
+        assert np.all(np.isnan(phot['position_err_covariance_xy']))
+
+    def test_missing_covariance(self):
+        def mock_fitter(model, *args, **kwargs):  # noqa: ARG001
+            mock_fitter.fit_info = {'status': 1}
+            return model
+
+        mock_fitter.fit_info = {}
+        psf_model = CircularGaussianPRF(fwhm=2.5)
+        data = np.zeros((21, 21))
+        init_params = QTable({'x_0': [10.0], 'y_0': [10.0],
+                              'flux': [500.0]})
+        match = "'fitter_maxiters' will be ignored because the fitter's"
+        with pytest.warns(AstropyUserWarning, match=match):
+            psfphot = PSFPhotometry(psf_model, (5, 5), fitter=mock_fitter)
+        phot = psfphot(data, init_params=init_params)
+        assert np.isnan(phot['position_err_covariance_xy'][0])
+
+    def test_invalid_source(self, test_data):
+        data, error, sources = test_data
+        psf_model = CircularGaussianPRF(flux=1, fwhm=2.7)
+        init_params = Table({'x': [*sources['x_0'], -50.0],
+                             'y': [*sources['y_0'], -50.0],
+                             'flux': [600.0] * (len(sources) + 1)})
+        psfphot = PSFPhotometry(psf_model, (5, 5))
+        phot = psfphot(data, error=error, init_params=init_params)
+        assert np.all(np.isfinite(phot['position_err_covariance_xy'][:-1]))
+        assert np.isnan(phot['position_err_covariance_xy'][-1])
+        assert phot['flags'][-1] & 64
+
+    def test_not_in_init_params(self, test_data):
+        data, error, sources = test_data
+        psf_model = CircularGaussianPRF(flux=1, fwhm=2.7)
+        init_params = Table({'x': sources['x_0'], 'y': sources['y_0']})
+        psfphot = PSFPhotometry(psf_model, (5, 5), aperture_radius=4)
+        psfphot(data, error=error, init_params=init_params)
+        colname = 'position_err_covariance_xy'
+        assert colname not in psfphot.results_to_init_params().colnames
+        assert colname not in psfphot.results_to_model_params().colnames
+
+
+def make_rotated_wcs(*, theta=30.0, pixel_scale=0.1):
+    """
+    Make a celestial WCS whose pixel axes are rotated by ``theta``
+    degrees from North, with square pixels of ``pixel_scale`` arcsec.
+    """
+    wcs = WCS(naxis=2)
+    wcs.wcs.ctype = ['RA---TAN', 'DEC--TAN']
+    wcs.wcs.crval = [150.0, 2.0]
+    wcs.wcs.crpix = [50.0, 50.0]
+    cos = np.cos(np.deg2rad(theta))
+    sin = np.sin(np.deg2rad(theta))
+    wcs.wcs.cd = pixel_scale / 3600.0 * np.array([[-cos, sin],
+                                                  [sin, cos]])
+    return wcs
+
+
+class TestSkyColumns:
+    """
+    Test the sky position columns added when a WCS is input.
+    """
+
+    sky_colnames = ('sky_position', 'sky_position_lon_err',
+                    'sky_position_lat_err',
+                    'sky_position_err_covariance_lon_lat')
+
+    @staticmethod
+    def make_data():
+        psf_model = GaussianPRF(flux=1, x_fwhm=2.0, y_fwhm=4.0, theta=30.0)
+        data, true_params = make_psf_model_image((101, 101), psf_model, 10,
+                                                 model_shape=(15, 15),
+                                                 flux=(500, 700),
+                                                 min_separation=15, seed=0)
+        sigma = 0.9
+        data += make_noise_image(data.shape, mean=0, stddev=sigma, seed=0)
+        error = np.full(data.shape, sigma)
+        init_params = Table({'x': true_params['x_0'],
+                             'y': true_params['y_0']})
+        return psf_model, data, error, init_params
+
+    @staticmethod
+    def check_sky_columns(phot, wcs):
+        assert isinstance(phot['sky_position'], SkyCoord)
+        expected = wcs.pixel_to_world(phot['x_fit'], phot['y_fit'])
+        assert_allclose(phot['sky_position'].ra.deg, expected.ra.deg,
+                        rtol=0, atol=1e-12)
+        assert_allclose(phot['sky_position'].dec.deg, expected.dec.deg,
+                        rtol=0, atol=1e-12)
+
+        sky_cov = _table_sky_covariance(wcs, phot)
+        assert phot['sky_position_lon_err'].unit == u.arcsec
+        assert phot['sky_position_lat_err'].unit == u.arcsec
+        assert_allclose(phot['sky_position_lon_err'],
+                        np.sqrt(sky_cov[:, 0, 0]))
+        assert_allclose(phot['sky_position_lat_err'],
+                        np.sqrt(sky_cov[:, 1, 1]))
+        colname = 'sky_position_err_covariance_lon_lat'
+        assert phot[colname].unit == u.arcsec**2
+        assert_allclose(phot[colname], sky_cov[:, 0, 1])
+
+    def test_no_wcs(self):
+        psf_model, data, error, init_params = self.make_data()
+        psfphot = PSFPhotometry(psf_model, (7, 7), aperture_radius=4)
+        phot = psfphot(data, error=error, init_params=init_params)
+        err_colnames = [name for name in phot.colnames
+                        if name.endswith('_err')]
+        assert (phot.colnames.index('position_err_covariance_xy')
+                == phot.colnames.index(err_colnames[-1]) + 1)
+        for colname in self.sky_colnames:
+            assert colname not in phot.colnames
+
+    def test_wcs(self):
+        psf_model, data, error, init_params = self.make_data()
+        psfphot = PSFPhotometry(psf_model, (7, 7), aperture_radius=4)
+        phot0 = psfphot(data, error=error, init_params=init_params)
+        wcs = make_rotated_wcs()
+        phot = psfphot(data, error=error, init_params=init_params, wcs=wcs)
+
+        assert phot.colnames == [*phot0.colnames, *self.sky_colnames]
+        for colname in phot0.colnames:
+            assert_equal(phot[colname], phot0[colname])
+        self.check_sky_columns(phot, wcs)
+        assert np.all(np.isfinite(phot['sky_position_lon_err']))
+
+        # The x-y covariance changes the sky errors for a WCS whose
+        # axes are rotated with respect to the pixel axes.
+        sky_cov = _table_sky_covariance(wcs, phot, use_xy_cov=False)
+        lon_err = np.sqrt(sky_cov[:, 0, 0])
+        lat_err = np.sqrt(sky_cov[:, 1, 1])
+        assert np.all(np.abs(phot['sky_position_lon_err'] / lon_err - 1)
+                      > 0.05)
+        assert np.all(np.abs(phot['sky_position_lat_err'] / lat_err - 1)
+                      > 0.05)
+
+    def test_deprecated_fit_params(self):
+        """
+        Test that the deprecated ``fit_params`` table holds only the
+        fit parameters and their errors when a WCS is input.
+        """
+        psf_model, data, error, init_params = self.make_data()
+        psfphot = PSFPhotometry(psf_model, (7, 7), aperture_radius=4)
+        psfphot(data, error=error, init_params=init_params,
+                wcs=make_rotated_wcs())
+        match = 'The fit_params function is deprecated'
+        with pytest.warns(PhotutilsDeprecationWarning, match=match):
+            fit_params = psfphot.fit_params
+        assert fit_params.colnames == ['id', 'x_fit', 'y_fit', 'flux_fit',
+                                       'x_err', 'y_err', 'flux_err']
+
+    def test_units(self):
+        psf_model, data, error, init_params = self.make_data()
+        psfphot = PSFPhotometry(psf_model, (7, 7), aperture_radius=4)
+        wcs = make_rotated_wcs()
+        phot = psfphot(data, error=error, init_params=init_params, wcs=wcs)
+        photu = psfphot(data << u.Jy, error=error << u.Jy,
+                        init_params=init_params, wcs=wcs)
+        self.check_sky_columns(photu, wcs)
+        assert_allclose(photu['sky_position_lon_err'],
+                        phot['sky_position_lon_err'])
+
+    @pytest.mark.skipif(not HAS_GWCS, reason='gwcs is required')
+    def test_gwcs(self):
+        psf_model, data, error, init_params = self.make_data()
+        psfphot = PSFPhotometry(psf_model, (7, 7), aperture_radius=4)
+        wcs = make_gwcs(data.shape)
+        phot = psfphot(data, error=error, init_params=init_params, wcs=wcs)
+        self.check_sky_columns(phot, wcs)
+        assert np.all(np.isfinite(phot['sky_position_lon_err']))
+
+    def test_nddata(self):
+        psf_model, data, error, init_params = self.make_data()
+        psfphot = PSFPhotometry(psf_model, (7, 7), aperture_radius=4)
+        wcs = make_rotated_wcs()
+        phot = psfphot(data, error=error, init_params=init_params, wcs=wcs)
+
+        nddata = NDData(data, uncertainty=StdDevUncertainty(error), wcs=wcs)
+        phot2 = psfphot(nddata, init_params=init_params)
+        assert phot2.colnames == phot.colnames
+        assert_allclose(phot2['sky_position_lon_err'],
+                        phot['sky_position_lon_err'])
+
+        nddata = NDData(data, uncertainty=StdDevUncertainty(error))
+        phot3 = psfphot(nddata, init_params=init_params)
+        assert 'sky_position' not in phot3.colnames
+
+        match = 'must be None when data is an NDData instance'
+        with pytest.raises(ValueError, match=match):
+            psfphot(nddata, init_params=init_params, wcs=wcs)
+
+    def test_non_celestial_wcs(self):
+        """
+        Test that a noncelestial WCS raises an error, whether it is
+        input with the ``wcs`` keyword or as the ``wcs`` attribute of an
+        NDData input.
+        """
+        psf_model, data, error, init_params = self.make_data()
+        psfphot = PSFPhotometry(psf_model, (7, 7), aperture_radius=4)
+
+        wcs = WCS(naxis=2)
+        wcs.wcs.ctype = ['LINEAR', 'LINEAR']
+        match = 'wcs must have exactly one celestial longitude axis'
+        with pytest.raises(ValueError, match=match):
+            psfphot(data, error=error, init_params=init_params, wcs=wcs)
+
+        nddata = NDData(data, uncertainty=StdDevUncertainty(error), wcs=wcs)
+        with pytest.raises(ValueError, match=match):
+            psfphot(nddata, init_params=init_params)
+
+    def test_invalid_wcs_before_fit(self, monkeypatch):
+        """
+        Test that an invalid ``wcs`` is rejected before the sources are
+        fit.
+        """
+        psf_model, data, error, init_params = self.make_data()
+        psfphot = PSFPhotometry(psf_model, (7, 7), aperture_radius=4)
+
+        def fit_sources(*_args, **_kwargs):
+            msg = 'the sources were fit'
+            raise AssertionError(msg)
+
+        monkeypatch.setattr(psfphot, '_fit_sources', fit_sources)
+
+        wcs = WCS(naxis=2)
+        wcs.wcs.ctype = ['LINEAR', 'LINEAR']
+        match = 'wcs must have exactly one celestial longitude axis'
+        with pytest.raises(ValueError, match=match):
+            psfphot(data, error=error, init_params=init_params, wcs=wcs)
+        assert psfphot.results is None
+
+        nddata = NDData(data, uncertainty=StdDevUncertainty(error), wcs=wcs)
+        with pytest.raises(ValueError, match=match):
+            psfphot(nddata, init_params=init_params)
+        assert psfphot.results is None
+
+        match = 'wcs must be a WCS object'
+        with pytest.raises(TypeError, match=match):
+            psfphot(data, error=error, init_params=init_params, wcs='wcs')
+        assert psfphot.results is None
+
+        # An object with only part of the WCS interface is also rejected
+        # with a TypeError.
+        class PartialWCS:
+            def pixel_to_world(self, *args):
+                return args
+
+        with pytest.raises(TypeError, match=match):
+            psfphot(data, error=error, init_params=init_params,
+                    wcs=PartialWCS())
+        assert psfphot.results is None
+
+        # The sky positions need the high-level WCS interface.
+        wcs = SlicedLowLevelWCS(make_rotated_wcs(), np.s_[0:101, 0:101])
+        match = 'wcs must support the high-level WCS interface'
+        with pytest.raises(TypeError, match=match):
+            psfphot(data, error=error, init_params=init_params, wcs=wcs)
+        assert psfphot.results is None
+
+        match = 'wcs must have exactly two pixel dimensions'
+        with pytest.raises(ValueError, match=match):
+            psfphot(data, error=error, init_params=init_params,
+                    wcs=make_cube_wcs())
+        assert psfphot.results is None
+
+    @pytest.mark.parametrize(('make_invalid_wcs', 'match'), [
+        (make_cube_wcs, 'exactly two pixel dimensions'),
+        (make_frameless_gwcs, 'exactly one celestial longitude axis'),
+        (lambda: SlicedLowLevelWCS(make_rotated_wcs(), (5, slice(None))),
+         'exactly two pixel dimensions')],
+        ids=['cube', 'frameless_gwcs', 'one_pixel_axis'])
+    def test_nddata_invalid_wcs(self, make_invalid_wcs, match):
+        """
+        Test that an NDData WCS that is not a two-dimensional celestial
+        WCS is rejected.
+
+        The frameless gwcs cannot describe its world axes, and the WCS
+        with one pixel axis would ignore the y position.
+        """
+        psf_model, data, error, init_params = self.make_data()
+        psfphot = PSFPhotometry(psf_model, (7, 7), aperture_radius=4)
+        nddata = NDData(data, uncertainty=StdDevUncertainty(error),
+                        wcs=make_invalid_wcs())
+        with pytest.raises(ValueError, match=match):
+            psfphot(nddata, init_params=init_params)
+
+    def test_frameless_gwcs_keyword(self):
+        """
+        Test that a gwcs whose coordinate frames are given only by
+        name raises the error of a noncelestial WCS.
+        """
+        psf_model, data, error, init_params = self.make_data()
+        psfphot = PSFPhotometry(psf_model, (7, 7), aperture_radius=4)
+        match = 'wcs must have exactly one celestial longitude axis'
+        with pytest.raises(ValueError, match=match):
+            psfphot(data, error=error, init_params=init_params,
+                    wcs=make_frameless_gwcs())
+        assert psfphot.results is None
+
+    def test_wcs_transform_failure(self):
+        """
+        Test that the results are not set if the WCS transform fails
+        after the sources are fit.
+        """
+        class FailingWCS(WCS):
+            def pixel_to_world(self, *_args, **_kwargs):
+                msg = 'the transform failed'
+                raise RuntimeError(msg)
+
+        psf_model, data, error, init_params = self.make_data()
+        psfphot = PSFPhotometry(psf_model, (7, 7), aperture_radius=4)
+        wcs = FailingWCS(make_rotated_wcs().to_header())
+        with pytest.raises(RuntimeError, match='the transform failed'):
+            psfphot(data, error=error, init_params=init_params, wcs=wcs)
+        assert psfphot.results is None
+
+        phot = psfphot(data, error=error, init_params=init_params,
+                       wcs=make_rotated_wcs())
+        self.check_sky_columns(phot, make_rotated_wcs())
+
+    def test_invalid_and_fixed(self, test_data):
+        data, error, sources = test_data
+        wcs = make_rotated_wcs()
+        psf_model = CircularGaussianPRF(flux=1, fwhm=2.7)
+        init_params = Table({'x': [*sources['x_0'], -50.0],
+                             'y': [*sources['y_0'], -50.0],
+                             'flux': [600.0] * (len(sources) + 1)})
+        psfphot = PSFPhotometry(psf_model, (5, 5))
+        phot = psfphot(data, error=error, init_params=init_params, wcs=wcs)
+        self.check_sky_columns(phot, wcs)
+        for colname in self.sky_colnames[1:]:
+            assert np.all(np.isfinite(phot[colname][:-1]))
+            assert np.isnan(phot[colname][-1])
+        assert np.isnan(phot['sky_position'][-1].ra.deg)
+
+        # Fixed positions have a sky position but no sky errors.
+        psf_model.x_0.fixed = True
+        psfphot = PSFPhotometry(psf_model, (5, 5))
+        phot = psfphot(data, error=error, init_params=init_params[:-1],
+                       wcs=wcs)
+        assert np.all(np.isfinite(phot['sky_position'].ra.deg))
+        for colname in self.sky_colnames[1:]:
+            assert np.all(np.isnan(phot[colname]))
+
+    def test_invalid_covariance(self):
+        """
+        Test that a fitter covariance whose x-y term exceeds the product
+        of the x and y errors gives NaN sky errors instead of an
+        exception.
+        """
+        def mock_fitter(model, *args, **kwargs):  # noqa: ARG001
+            # The fitted parameters are flux, x_0, and y_0.
+            param_cov = np.array([[1.0, 0.0, 0.0],
+                                  [0.0, 0.01, 0.02],
+                                  [0.0, 0.02, 0.01]])
+            mock_fitter.fit_info = {'status': 1, 'param_cov': param_cov}
+            return model
+
+        mock_fitter.fit_info = {}
+        psf_model = CircularGaussianPRF(fwhm=2.5)
+        data = np.zeros((21, 21))
+        init_params = QTable({'x_0': [10.0], 'y_0': [10.0],
+                              'flux': [500.0]})
+        match = "'fitter_maxiters' will be ignored because the fitter's"
+        with pytest.warns(AstropyUserWarning, match=match):
+            psfphot = PSFPhotometry(psf_model, (5, 5), fitter=mock_fitter)
+        phot = psfphot(data, init_params=init_params,
+                       wcs=make_rotated_wcs())
+        assert_allclose(phot['position_err_covariance_xy'], 0.02)
+        assert np.isfinite(phot['sky_position'][0].ra.deg)
+        for colname in self.sky_colnames[1:]:
+            assert np.isnan(phot[colname][0])
+
+    @pytest.mark.parametrize('fmt', ['ascii.ecsv', 'fits'])
+    def test_write(self, tmp_path, fmt):
+        psf_model, data, error, init_params = self.make_data()
+        psfphot = PSFPhotometry(psf_model, (7, 7), aperture_radius=4)
+        wcs = make_rotated_wcs()
+        phot = psfphot(data, error=error, init_params=init_params, wcs=wcs)
+        # The table metadata has nested dictionaries that cannot be
+        # written to a FITS header.
+        phot.meta.clear()
+        filename = tmp_path / f'psf_results.{fmt.split(".")[-1]}'
+        phot.write(filename, format=fmt)
+        tbl = QTable.read(filename, format=fmt)
+        assert isinstance(tbl['sky_position'], SkyCoord)
+        assert_allclose(tbl['sky_position'].ra.deg,
+                        phot['sky_position'].ra.deg)
+        for colname in self.sky_colnames[1:]:
+            assert tbl[colname].unit == phot[colname].unit
+            assert_allclose(tbl[colname], phot[colname])

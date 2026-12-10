@@ -25,7 +25,9 @@ from photutils.utils._deprecation import (DeprecatedColumnQTable,
                                           deprecated_renamed_argument)
 from photutils.utils._flags import update_flag_docstring
 from photutils.utils._misc import _get_meta
+from photutils.utils._moments import is_invalid_xy_covariance
 from photutils.utils._overlap import overlap_slices
+from photutils.utils.wcs import pixel_to_sky_covariance
 
 from .flags import PSF_FLAGS
 
@@ -1244,6 +1246,96 @@ class PSFResultsAssembler:
                       for key in ('ierr', 'status'))]
         return np.array(bad, dtype=int)
 
+    def get_xy_covariances(self, fit_info):
+        """
+        Get the covariance of the fitted x and y positions of each
+        source.
+
+        Parameters
+        ----------
+        fit_info : list of dict
+            List of fit information dictionaries. The ``'param_cov'``
+            entry of each is the covariance matrix of the source, with
+            rows and columns ordered as the fitted model parameters.
+
+        Returns
+        -------
+        xy_cov : `~numpy.ndarray`
+            The x-y position covariance of each source. The values are
+            NaN for sources without a ``'param_cov'`` entry and for all
+            sources if the x or y position is fixed.
+        """
+        mapper = self.param_mapper
+        fitted_params = mapper.fitted_param_names
+        x_param = mapper.alias_to_model_param['x']
+        y_param = mapper.alias_to_model_param['y']
+        xy_cov = np.full(len(fit_info), np.nan)
+        if x_param not in fitted_params or y_param not in fitted_params:
+            return xy_cov
+
+        x_index = fitted_params.index(x_param)
+        y_index = fitted_params.index(y_param)
+        for i, info in enumerate(fit_info):
+            if (param_cov := info.get('param_cov')) is not None:
+                xy_cov[i] = param_cov[x_index, y_index]
+        return xy_cov
+
+    def add_sky_columns(self, results_tbl, wcs):
+        """
+        Add the sky positions and their errors to a results table.
+
+        The ``sky_position``, ``sky_position_lon_err``,
+        ``sky_position_lat_err``, and
+        ``sky_position_err_covariance_lon_lat`` columns are appended to
+        the table. The sky errors and their covariance are computed
+        from the ``x_err``, ``y_err``, and
+        ``position_err_covariance_xy`` columns with
+        `~photutils.utils.pixel_to_sky_covariance`.
+
+        Parameters
+        ----------
+        results_tbl : `~astropy.table.QTable`
+            The results table, which is modified in place.
+
+        wcs : WCS object
+            The world coordinate system (WCS) transformation of the
+            data.
+        """
+        mapper = self.param_mapper
+        x_fit = np.asarray(results_tbl[mapper.fit_colnames['x']], dtype=float)
+        y_fit = np.asarray(results_tbl[mapper.fit_colnames['y']], dtype=float)
+        x_err = np.asarray(results_tbl[mapper.err_colnames['x']], dtype=float)
+        y_err = np.asarray(results_tbl[mapper.err_colnames['y']], dtype=float)
+        xy_cov = np.asarray(results_tbl['position_err_covariance_xy'],
+                            dtype=float)
+
+        # A fitter covariance matrix that is not positive semidefinite
+        # can have an x-y covariance larger in absolute value than
+        # x_err * y_err. Its sky errors are undefined, so they are set
+        # to NaN instead of raising an error.
+        invalid_cov = is_invalid_xy_covariance(x_err, y_err, xy_cov)
+        xy_cov = np.where(invalid_cov, np.nan, xy_cov)
+
+        # Ignore floating-point errors from nonfinite or huge errors,
+        # which give NaN sky errors.
+        with np.errstate(over='ignore', invalid='ignore'):
+            var_x = x_err**2
+            var_y = y_err**2
+
+        pixel_covariance = np.empty((len(x_fit), 2, 2))
+        pixel_covariance[:, 0, 0] = var_x
+        pixel_covariance[:, 1, 1] = var_y
+        pixel_covariance[:, 0, 1] = xy_cov
+        pixel_covariance[:, 1, 0] = xy_cov
+        sky_covariance = pixel_to_sky_covariance(wcs, x_fit, y_fit,
+                                                 pixel_covariance)
+
+        results_tbl['sky_position'] = wcs.pixel_to_world(x_fit, y_fit)
+        results_tbl['sky_position_lon_err'] = np.sqrt(sky_covariance[:, 0, 0])
+        results_tbl['sky_position_lat_err'] = np.sqrt(sky_covariance[:, 1, 1])
+        results_tbl['sky_position_err_covariance_lon_lat'] = (
+            sky_covariance[:, 0, 1])
+
     def param_errors_to_table(self, fit_param_errs, data_unit):
         """
         Convert the fitter's parameter errors to an astropy Table.
@@ -1582,7 +1674,8 @@ class PSFResultsAssembler:
         The final results table is built by merging the input
         ``init_params`` table with the ``fit_params`` table. Additional
         columns are added for ``n_pixels_fit``, ``group_size``, ``qfit``,
-        ``cfit``, ``reduced_chi2``, and ``flags``.
+        ``cfit``, ``reduced_chi2``, ``flags``, and
+        ``position_err_covariance_xy``.
 
         This method also cleans up the state dictionary as data is
         consumed to reduce memory usage.
@@ -1630,6 +1723,8 @@ class PSFResultsAssembler:
             - Quality metrics (qfit, cfit, reduced_chi2)
             - Bitwise flags indicating fit conditions
             - Fit statistics (n_pixels_fit, group_size)
+            - Covariance of the fitted x and y positions
+              (position_err_covariance_xy)
         """
         # Add metrics and flags column to fit_params. The results in the
         # state container match the order of the fit_params results,
@@ -1642,6 +1737,7 @@ class PSFResultsAssembler:
         #   consumed by calc_fit_metrics_func
         # - 'fit_error_indices', 'fitted_models_table',
         #   'valid_mask_by_id': consumed by define_flags_func
+        # - 'position_err_covariance_xy': added after the error columns
 
         # Consume n_pixels_fit and group_size data, removing from state
         fit_params['n_pixels_fit'] = state.pop('n_pixels_fit')
@@ -1661,6 +1757,12 @@ class PSFResultsAssembler:
         # Calculate flags and check for convergence warnings before cleanup
         fit_params['flags'] = define_flags_func(
             fit_params, data_shape, init_params)
+
+        # Place the position covariance after the error columns
+        colname = 'position_err_covariance_xy'
+        last_err_colname = list(self.param_mapper.err_colnames.values())[-1]
+        index = fit_params.colnames.index(last_err_colname) + 1
+        fit_params.add_column(state.pop(colname), name=colname, index=index)
 
         # Join the fit_params table (with metrics and flags) to the
         # init_params table. By default, join will sort the rows by the

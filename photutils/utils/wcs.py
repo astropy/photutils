@@ -1,17 +1,24 @@
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
 """
-Tools for computing the on-sky area of image pixels from a WCS.
+Tools for computing the on-sky area of image pixels and the sky
+covariance of pixel positions from a WCS.
 """
 
 import warnings
 
+import astropy.units as u
 import numpy as np
 from astropy.utils.exceptions import AstropyUserWarning
+from astropy.utils.masked import Masked
 
+from photutils.utils._moments import PSD_RTOL, is_invalid_xy_covariance
+from photutils.utils._moments import (
+    pixel_to_sky_covariance as transport_covariance)
 from photutils.utils._wcs_helpers import (compute_pixel_to_sky_jacobians,
                                           validate_wcs)
 
-__all__ = ['compute_pixel_area_map', 'compute_pixel_areas']
+__all__ = ['compute_pixel_area_map', 'compute_pixel_areas',
+           'pixel_to_sky_covariance']
 
 
 def compute_pixel_areas(wcs, x, y):
@@ -277,3 +284,224 @@ def compute_pixel_area_map(wcs, shape, *, interpolate=True, step=None):
 
     spline = RectBivariateSpline(grid_y, grid_x, coarse)
     return spline(np.arange(ny, dtype=float), np.arange(nx, dtype=float))
+
+
+def _as_pixel_array(value, name, unit):
+    """
+    Return an input as a float array in pixel units.
+
+    An input with units (e.g., a `~astropy.units.Quantity` or a table
+    column) is converted to ``unit``. The masked values of a
+    `~numpy.ma.MaskedArray` or an `~astropy.utils.masked.Masked` input
+    are replaced with NaN.
+    """
+    value_unit = getattr(value, 'unit', None)
+    if isinstance(value, u.Quantity):
+        value = value.value
+
+    mask = None
+    if isinstance(value, Masked):
+        mask = value.mask
+        value = value.unmasked
+    elif np.ma.isMaskedArray(value):
+        mask = np.ma.getmaskarray(value)
+        value = value.data
+
+    array = np.asarray(value)
+    if array.dtype.kind not in 'biuf':
+        msg = f'{name} must be numeric'
+        raise TypeError(msg)
+    array = array.astype(float, copy=False)
+    if mask is not None:
+        array = np.where(mask, np.nan, array)
+
+    if value_unit is not None:
+        try:
+            array = array * u.Unit(value_unit).to(unit)
+        except u.UnitConversionError:
+            msg = f'{name} must be in units of {unit}'
+            raise ValueError(msg) from None
+    return array
+
+
+def pixel_to_sky_covariance(wcs, x, y, covariance):
+    """
+    Convert pixel position covariance matrices to sky position
+    covariance matrices.
+
+    The pixel covariance matrix of each position is transported to the
+    plane tangent to the sky at that position with the local forward WCS
+    Jacobian ``F`` (``sky_covariance = F covariance F^T``). The
+    Jacobian is evaluated by central finite differences half a pixel
+    on either side of each position (see `compute_pixel_areas`), so
+    the result follows the distortion across the field and is well
+    defined at the celestial poles and across the longitude wraparound.
+    The finite differences ignore the bounding box of a gwcs that is
+    input directly or through a high-level wrapper, so the matrices are
+    defined for positions within half a pixel of the bounding-box edge.
+
+    The propagation is linear, so it assumes that the errors are small
+    compared with the scale over which the WCS distortion changes.
+
+    Parameters
+    ----------
+    wcs : WCS object
+        A world coordinate system (WCS) transformation that
+        supports the `astropy shared interface for WCS
+        <https://docs.astropy.org/en/stable/wcs/wcsapi.html>`_ (e.g.,
+        `astropy.wcs.WCS`, `gwcs.wcs.WCS`). The WCS must be a
+        two-dimensional celestial WCS.
+
+    x, y : float, array_like, or `~astropy.units.Quantity`
+        The pixel coordinates. Both must have the same shape. An input
+        with units (e.g., a `~astropy.units.Quantity` or a table column)
+        must be in pixel units.
+
+    covariance : array_like or `~astropy.units.Quantity`
+        The covariance matrices of the ``x`` and ``y`` pixel coordinates
+        in pixel\\ :sup:`2`, with rows and columns ordered ``(x, y)``.
+        The shape must be the shape of ``x`` and ``y`` followed by
+        ``(2, 2)``, or be broadcastable to it (e.g., a single
+        ``(2, 2)`` matrix is used for every position). Each matrix must
+        be symmetric and positive semidefinite to within the rounding
+        of its data type. An input with units must be in
+        pixel\\ :sup:`2` units.
+
+    Returns
+    -------
+    sky_covariance : `~astropy.units.Quantity`
+        The covariance matrices of the sky positions in
+        arcsec\\ :sup:`2`, with the shape of ``x`` and ``y`` followed
+        by ``(2, 2)``. The rows and columns are ordered ``(lon, lat)``,
+        the longitude and latitude directions of the celestial frame of
+        the ``wcs``. For an equatorial frame (e.g., ICRS), they are the
+        Right Ascension and Declination directions. The longitude
+        offsets are great-circle angles (i.e., they include the cos(lat)
+        factor). The square roots of the diagonal elements are the
+        1-sigma errors along the longitude and latitude directions.
+        A matrix is NaN where the position or any element of its
+        pixel matrix is NaN or masked, where the position or a
+        variance is infinite, where the position is outside the
+        bounding box of a gwcs, or where the WCS is undefined (e.g.,
+        outside the valid region of the projection). A pixel matrix
+        at a position that is not finite or is masked, or with a NaN
+        or masked element or an infinite variance, is not validated.
+
+    Raises
+    ------
+    TypeError
+        If ``wcs`` does not support the astropy shared interface for
+        WCS, or if an input is not numeric.
+
+    ValueError
+        If ``wcs`` does not have exactly two pixel dimensions and two
+        world axes or does not have exactly one celestial longitude
+        axis and one celestial latitude axis, if a ``covariance``
+        matrix is not symmetric or not positive semidefinite (e.g.,
+        it has an infinite off-diagonal element and finite variances),
+        if the shapes of the inputs are inconsistent, or if an input
+        with units is not in pixel units.
+
+    See Also
+    --------
+    compute_pixel_areas
+
+    Examples
+    --------
+    Convert the covariance matrix of a position with errors of 0.1 and
+    0.2 pixels along ``x`` and ``y`` and a correlation of 0.5:
+
+    >>> import numpy as np
+    >>> from photutils.datasets import make_wcs
+    >>> from photutils.utils import pixel_to_sky_covariance
+    >>> wcs = make_wcs((100, 100))  # 0.1 arcsec pixels
+    >>> x_err = 0.1
+    >>> y_err = 0.2
+    >>> xy_cov = 0.5 * x_err * y_err
+    >>> covariance = np.array([[x_err**2, xy_cov], [xy_cov, y_err**2]])
+    >>> sky_cov = pixel_to_sky_covariance(wcs, 50.0, 50.0, covariance)
+    >>> sky_cov  # doctest: +FLOAT_CMP
+    <Quantity [[0.0002384, 0.0001799],
+               [0.0001799, 0.0002616]] arcsec2>
+
+    The errors along the longitude and latitude directions are the
+    square roots of the diagonal elements:
+
+    >>> np.sqrt(np.diagonal(sky_cov))  # doctest: +FLOAT_CMP
+    <Quantity [0.01544012, 0.01617413] arcsec>
+    """
+    # The WCS is checked first so that an invalid WCS raises an error
+    # even when no position is finite.
+    validate_wcs(wcs, high_level=False)
+
+    x = _as_pixel_array(x, 'x', u.pix)
+    y = _as_pixel_array(y, 'y', u.pix)
+    if x.shape != y.shape:
+        msg = 'x and y must have the same shape'
+        raise ValueError(msg)
+
+    # The tolerances of the symmetry and positive semidefinite tests
+    # follow the precision of the input matrices. A matrix computed in
+    # single precision is symmetric only to single precision. Half
+    # precision is too coarse to validate, so the tolerances are not
+    # relaxed beyond single precision.
+    rtol = PSD_RTOL
+    dtype = getattr(covariance, 'dtype', None)
+    if dtype is None:
+        dtype = np.asarray(covariance).dtype
+    if np.issubdtype(dtype, np.floating):
+        eps = min(np.finfo(dtype).eps, np.finfo(np.float32).eps)
+        rtol *= max(eps / np.finfo(float).eps, 1.0)
+
+    covariance = _as_pixel_array(covariance, 'covariance', u.pix**2)
+    shape = (*x.shape, 2, 2)
+    msg = ('covariance must be broadcastable to the shape of x and y '
+           'followed by (2, 2)')
+    if covariance.shape[-2:] != (2, 2):
+        raise ValueError(msg)
+    try:
+        covariance = np.broadcast_to(covariance, shape).reshape(-1, 2, 2)
+    except ValueError:
+        raise ValueError(msg) from None
+
+    xycen = np.column_stack((x.ravel(), y.ravel()))
+    var_x = covariance[:, 0, 0]
+    var_y = covariance[:, 1, 1]
+    cov_xy = covariance[:, 0, 1]
+    cov_yx = covariance[:, 1, 0]
+
+    # A matrix at a position that is not finite, or with a variance
+    # that is not finite or a NaN element, gives a NaN matrix below
+    # and is not validated.
+    validated = (np.all(np.isfinite(xycen), axis=1)
+                 & np.isfinite(var_x) & np.isfinite(var_y)
+                 & ~np.isnan(cov_xy) & ~np.isnan(cov_yx))
+
+    # Ignore floating-point errors from infinite off-diagonal elements
+    with np.errstate(over='ignore', invalid='ignore'):
+        tolerance = rtol * (np.abs(var_x) + np.abs(var_y))
+        if np.any(validated & (np.abs(cov_xy - cov_yx) > tolerance)):
+            msg = 'covariance must be symmetric'
+            raise ValueError(msg)
+
+        invalid = ((var_x < 0) | (var_y < 0)
+                   | is_invalid_xy_covariance(np.sqrt(np.abs(var_x)),
+                                              np.sqrt(np.abs(var_y)),
+                                              cov_xy, rtol=rtol))
+    if np.any(validated & invalid):
+        msg = 'covariance must be positive semidefinite'
+        raise ValueError(msg)
+
+    sky_covariance = transport_covariance(wcs, covariance, xycen)
+
+    # A matrix on the boundary of validity (a correlation of +1 or -1)
+    # can give a variance that is slightly negative from rounding. The
+    # clip keeps NaN variances. The off-diagonal elements are averaged
+    # so that the matrices are exactly symmetric.
+    for i in (0, 1):
+        sky_covariance[:, i, i] = np.maximum(sky_covariance[:, i, i], 0.0)
+    off_diagonal = 0.5 * (sky_covariance[:, 0, 1] + sky_covariance[:, 1, 0])
+    sky_covariance[:, 0, 1] = off_diagonal
+    sky_covariance[:, 1, 0] = off_diagonal
+
+    return sky_covariance.reshape(shape) << u.arcsec**2

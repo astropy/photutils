@@ -665,7 +665,8 @@ uncertainty object that can be converted to standard-deviation errors:
 The result is an Astropy `~astropy.table.QTable` with columns for the
 source and group identification numbers, the x, y, and flux initial,
 fit, and error values, local background, number of unmasked pixels
-fit, the group size, quality-of-fit metrics, and flags. See the
+fit, the group size, quality-of-fit metrics, flags, and the covariance
+of the fit x and y positions. See the
 `~photutils.psf.PSFPhotometry` documentation for descriptions of the
 output columns.
 
@@ -688,6 +689,31 @@ print the source ID along with the fit x, y, and flux values::
       8  7.8034 78.5703 638.4794
       9  5.5219 89.8622 542.6817
      10 71.8331 90.5734 692.6518
+
+If a celestial WCS is input with the ``wcs`` keyword (or as the
+``wcs`` attribute of an `~astropy.nddata.NDData` input), the table
+also includes the sky position of each fit source center
+(``sky_position``) and its errors in arcsec along the longitude and
+latitude directions of the celestial frame of the WCS (e.g., Right
+Ascension and Declination for an equatorial frame). The sky errors
+account for the covariance of the fit x and y positions (the
+``position_err_covariance_xy`` column). The covariance of the two
+sky errors is in the ``sky_position_err_covariance_lon_lat``
+column::
+
+    >>> from photutils.datasets import make_wcs
+    >>> wcs = make_wcs(data.shape)
+    >>> phot = psfphot(data, error=error, wcs=wcs)
+    >>> phot['sky_position_lon_err'].info.format = '.5f'  # optional format
+    >>> phot['sky_position_lat_err'].info.format = '.5f'
+    >>> colnames = ('id', 'sky_position_lon_err', 'sky_position_lat_err')
+    >>> print(phot[colnames][:3])
+     id sky_position_lon_err sky_position_lat_err
+               arcsec               arcsec
+    --- -------------------- --------------------
+      1              0.00139              0.00140
+      2              0.00134              0.00133
+      3              0.00115              0.00115
 
 Let's create the residual image::
 

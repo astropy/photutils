@@ -288,6 +288,44 @@ def is_invalid_covariance(covariance, *, determinant):
                 | (covar_trace < 0))
 
 
+def is_invalid_xy_covariance(x_err, y_err, xy_cov, *, rtol=PSD_RTOL):
+    """
+    Return a mask of positions whose x-y covariance is larger than
+    their errors allow.
+
+    The covariance of two coordinates cannot exceed the product of
+    their 1-sigma errors in absolute value (a correlation of +1 or
+    -1). At that bound the determinant of the covariance matrix is
+    zero, but its computed value can be slightly negative from
+    rounding. As in `is_invalid_covariance`, the determinant is
+    treated as negative only if it is below ``-rtol`` times the squared
+    trace.
+
+    Parameters
+    ----------
+    x_err, y_err : `~numpy.ndarray`
+        The 1-sigma errors of the x and y coordinates.
+
+    xy_cov : `~numpy.ndarray`
+        The covariance of the x and y coordinates.
+
+    rtol : float, optional
+        The relative tolerance of the test. The default, ``PSD_RTOL``,
+        is for values computed in double precision.
+
+    Returns
+    -------
+    mask : `~numpy.ndarray`
+        The boolean mask. Positions with a NaN error or covariance are
+        never flagged.
+    """
+    # Ignore floating-point errors from nonfinite or huge errors
+    with np.errstate(over='ignore', invalid='ignore'):
+        var_x = x_err**2
+        var_y = y_err**2
+        return xy_cov**2 > var_x * var_y + rtol * (var_x + var_y)**2
+
+
 def is_singular_covariance(covariance, *, determinant):
     """
     Return a mask of sources whose raw covariance matrix is singular or
@@ -593,12 +631,11 @@ def pixel_to_sky_covariance(wcs, pixel_covariance, xycen):
     if np.any(good):
         jac = compute_pixel_to_sky_jacobians(wcs, xycen[good, 0],
                                              xycen[good, 1])
-        # The Einstein summation computes the matrix product of the
-        # Jacobian, the pixel covariance, and the Jacobian transpose
-        # for each source. The result is the sky covariance matrix in
-        # the local tangent plane.
-        sky_covariance[good] = np.einsum('nij,njk,nlk->nil', jac,
-                                         pixel_covariance[good], jac)
+        # The stacked matrix product of the Jacobian, the pixel
+        # covariance, and the Jacobian transpose for each source is the
+        # sky covariance matrix in the local tangent plane.
+        sky_covariance[good] = (jac @ pixel_covariance[good]
+                                @ jac.transpose(0, 2, 1))
 
     return sky_covariance
 

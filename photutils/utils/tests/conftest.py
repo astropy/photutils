@@ -5,12 +5,30 @@ Pytest configuration and WCS test fixtures for photutils.utils tests.
 
 import astropy.units as u
 import pytest
+from astropy.coordinates import SkyCoord
 from astropy.wcs import WCS
 
 from photutils.utils.tests.wcs_test_helpers import (WCS_CDELT_ARCSEC,
                                                     WCS_CENTER,
                                                     make_simple_wcs,
                                                     make_sip_wcs)
+
+
+@pytest.fixture(scope='session', autouse=True)
+def _create_skyoffset_frame():
+    """
+    Create the astropy ``SkyOffsetFrame`` class for ICRS before any
+    test runs.
+
+    The sky covariance tests use ``SkyCoord.spherical_offsets_to``,
+    which creates and registers this class on first use. That
+    registration is not thread-safe on a free-threaded build, so
+    creating it here keeps those tests safe to run with
+    pytest-run-parallel. This fixture can be removed once the
+    minimum required astropy version includes the fix for this race
+    (astropy PR 20669).
+    """
+    SkyCoord(0, 0, unit='deg').skyoffset_frame()
 
 
 @pytest.fixture
@@ -87,6 +105,18 @@ def flipped_wcs():
     wcs.wcs.cdelt = [-WCS_CDELT_ARCSEC / 3600, -WCS_CDELT_ARCSEC / 3600]
     wcs.wcs.ctype = ['RA---TAN', 'DEC--TAN']
     return wcs
+
+
+@pytest.fixture
+def wcs(request):
+    """
+    The WCS fixture named by an indirect ``wcs`` parameter.
+
+    The named fixture is resolved here, during setup on the main
+    thread, because ``request.getfixturevalue`` is not thread-safe
+    inside a test body run by pytest-run-parallel.
+    """
+    return request.getfixturevalue(request.param)
 
 
 @pytest.fixture
