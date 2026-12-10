@@ -455,6 +455,15 @@ Bug Fixes
     conversion with ``copy=False`` now raises a ``ValueError`` if the
     input ``dtype`` requires a copy. [#2589]
 
+  - Fixed the parameter errors of ``PSFPhotometry`` and
+    ``IterativePSFPhotometry`` being too small for grouped sources with
+    overlapping ``fit_shape`` regions. A pixel in the ``fit_shape``
+    regions of more than one source of a group was used more than once
+    in the fit. Each pixel is now used once, with the mean of the local
+    backgrounds of those sources subtracted. A group with fewer unmasked
+    pixels than fitted parameters is now flagged as having too few
+    pixels. [#2600]
+
 - ``photutils.segmentation``
 
   - Fixed a race condition on free-threaded Python builds where
