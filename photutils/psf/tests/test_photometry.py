@@ -393,11 +393,56 @@ def test_model_residual_image(test_data):
     assert resid1[y, x] > 9
     assert resid2[y, x] < 0
 
+    # The psf_shape regions of two sources overlap at this pixel, where
+    # the mean of their local backgrounds is included
     x, y = 0, 80
     assert model1[y, x] < 0.1
-    assert model2[y, x] > 18
+    assert 9 < model2[y, x] < 11
     assert resid1[y, x] > 9
-    assert resid2[y, x] < -9
+    assert abs(resid2[y, x]) < 2
+
+
+@pytest.mark.parametrize('local_bkg', [(1.0, 3.0), (1.0, np.nan),
+                                       (np.inf, 3.0), (np.nan, np.nan)])
+def test_model_residual_image_local_bkg_overlap(local_bkg):
+    """
+    Test that the local background included where the psf_shape regions
+    of several sources overlap is the mean of their finite local
+    backgrounds.
+
+    A nonfinite local background is not included in the psf_shape
+    region of its source and is left out of the mean.
+    """
+    psf_model = CircularGaussianPRF(fwhm=2.7)
+    shape = (41, 51)
+    init_params = Table({'x': [20.2, 24.1], 'y': [19.9, 22.2],
+                         'flux': [500.0, 700.0], 'local_bkg': local_bkg})
+    yy, xx = np.mgrid[:shape[0], :shape[1]]
+    data = np.full(shape, 2.0)
+    for row in init_params:
+        data += CircularGaussianPRF(flux=row['flux'], x_0=row['x'],
+                                    y_0=row['y'], fwhm=2.7)(xx, yy)
+
+    psfphot = PSFPhotometry(psf_model, (5, 5))
+    psfphot(data, init_params=init_params)
+
+    psf_shape = (9, 9)
+    model_no_bkg = psfphot.make_model_image(shape, psf_shape=psf_shape)
+    model = psfphot.make_model_image(shape, psf_shape=psf_shape,
+                                     include_local_bkg=True)
+    regions = ((slice(16, 25), slice(16, 25)), (slice(18, 27), slice(20, 29)))
+    bkg_sum = np.zeros(shape)
+    n_finite = np.zeros(shape)
+    for slices, bkg in zip(regions, local_bkg, strict=True):
+        if np.isfinite(bkg):
+            bkg_sum[slices] += bkg
+            n_finite[slices] += 1
+    expected = bkg_sum / np.maximum(n_finite, 1)
+    assert_allclose(model - model_no_bkg, expected, atol=1e-12)
+
+    residual = psfphot.make_residual_image(data, psf_shape=psf_shape,
+                                           include_local_bkg=True)
+    assert_allclose(residual, data - model)
 
 
 def test_model_residual_image_nonfinite_localbkg(test_data):
@@ -406,8 +451,8 @@ def test_model_residual_image_nonfinite_localbkg(test_data):
     local background values correctly.
 
     When include_local_bkg=True and the local_bkg is nonfinite (NaN or
-    inf), the nonfinite value should be treated as 0 and not included
-    in the model or residual images.
+    inf), the nonfinite value should not be included in the model or
+    residual images.
     """
     data, error, _ = test_data
 
@@ -440,7 +485,7 @@ def test_model_residual_image_nonfinite_localbkg(test_data):
     assert np.all(np.isfinite(model_without_bkg))
 
     # For sources with nonfinite local_bkg, the model with and without
-    # local_bkg should be identical (since nonfinite is treated as 0).
+    # local_bkg should be identical (since nonfinite is not included).
     # Check this by comparing the models at source positions.
     for i in range(min(3, len(phot))):
         if not np.isfinite(phot['local_bkg'][i]):

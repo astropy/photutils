@@ -788,8 +788,8 @@ class TestModelImageMaker:
 
     def test_local_bkg_nonfinite(self, psf_model):
         """
-        Test that nonfinite local background values are treated as
-        zero.
+        Test that nonfinite local background values are not
+        included.
         """
         params = QTable({'x_0': [8.0, 17.0], 'y_0': [8.0, 17.0],
                          'flux': [100.0, 50.0]})

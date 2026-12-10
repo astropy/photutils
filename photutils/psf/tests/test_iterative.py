@@ -852,8 +852,8 @@ def test_iterative_model_residual_image_nonfinite_localbkg(test_data):
     local background values correctly for IterativePSFPhotometry.
 
     When include_local_bkg=True and the local_bkg is nonfinite (NaN or
-    inf), the nonfinite value should be treated as 0 and not included
-    in the model or residual images.
+    inf), the nonfinite value should not be included in the model or
+    residual images.
     """
     data, error, _ = test_data
 
@@ -886,7 +886,7 @@ def test_iterative_model_residual_image_nonfinite_localbkg(test_data):
     assert np.all(np.isfinite(model_without_bkg))
 
     # For sources with nonfinite local_bkg, the model with and without
-    # local_bkg should be identical (since nonfinite is treated as 0).
+    # local_bkg should be identical (since nonfinite is not included).
     # Check this by comparing the models at source positions.
     for i in range(min(3, len(phot))):
         if not np.isfinite(phot['local_bkg'][i]):
