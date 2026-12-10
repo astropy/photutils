@@ -40,6 +40,8 @@ from photutils.segmentation import (SEGMENTATION_FLAGS, SegmentationImage,
                                     SourceCatalog)
 from photutils.utils._optional_deps import HAS_GWCS, HAS_REGIONS
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
+from photutils.utils.tests.wcs_test_helpers import (INVALID_NDDATA_WCS_PARAMS,
+                                                    INVALID_WCS_PARAMS)
 
 
 @_enable_batch_photometry
@@ -748,6 +750,33 @@ class TestInputValidation(BaseApertureStatsData):
         match = 'A wcs is required when using a SkyAperture'
         with pytest.raises(ValueError, match=match):
             ApertureStats(self.data, region)
+
+    @pytest.mark.parametrize(('bad_wcs', 'error', 'match'),
+                             INVALID_WCS_PARAMS, indirect=['bad_wcs'])
+    def test_invalid_wcs(self, bad_wcs, error, match):
+        with pytest.raises(error, match=match):
+            ApertureStats(self.data, self.aperture, wcs=bad_wcs)
+        sky_aperture = self.aperture.to_sky(self.wcs)
+        with pytest.raises(error, match=match):
+            ApertureStats(self.data, sky_aperture, wcs=bad_wcs)
+        nddata = NDData(self.data, wcs=self.wcs)
+        with pytest.raises(error, match=match):
+            ApertureStats(nddata, self.aperture, wcs=bad_wcs)
+
+    @pytest.mark.parametrize(('bad_wcs', 'error', 'match'),
+                             INVALID_NDDATA_WCS_PARAMS, indirect=['bad_wcs'])
+    def test_nddata_invalid_wcs(self, bad_wcs, error, match):
+        """
+        Test that an invalid NDData WCS is rejected for both pixel and
+        sky apertures.
+        """
+        nddata = NDData(self.data, wcs=bad_wcs)
+        with pytest.raises(error, match=match):
+            ApertureStats(nddata, self.aperture)
+
+        sky_aperture = self.aperture.to_sky(self.wcs)
+        with pytest.raises(error, match=match):
+            ApertureStats(nddata, sky_aperture)
 
     @pytest.mark.parametrize('dtype', [int, np.uint8, float])
     def test_non_boolean_mask(self, dtype):

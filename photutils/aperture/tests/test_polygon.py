@@ -22,6 +22,7 @@ from photutils.aperture.polygon import (PolygonAperture, SkyPolygonAperture,
 from photutils.aperture.rectangle import RectangularAperture
 from photutils.aperture.tests.test_aperture_common import BaseTestAperture
 from photutils.utils._optional_deps import HAS_MATPLOTLIB, HAS_REGIONS
+from photutils.utils.tests.wcs_test_helpers import INVALID_WCS_PARAMS
 
 POSITIONS = [(10.0, 20.0), (30.0, 40.0), (50.0, 60.0), (70.0, 80.0)]
 RA, DEC = np.transpose(POSITIONS)
@@ -1217,6 +1218,16 @@ class TestPolygonPixelSkyConversion:
         back = sky.to_pixel(wcs)
         assert_allclose(back.positions, aper.positions, atol=1e-9)
         assert_allclose(back.vertex_offsets, aper.vertex_offsets, atol=1e-9)
+
+    @pytest.mark.parametrize(('bad_wcs', 'error', 'match'),
+                             INVALID_WCS_PARAMS, indirect=['bad_wcs'])
+    def test_invalid_wcs(self, bad_wcs, error, match):
+        aper = PolygonAperture((50.0, 50.0), SQUARE_OFFSETS)
+        with pytest.raises(error, match=match):
+            aper.to_sky(bad_wcs)
+        sky = SkyPolygonAperture(SKYCOORD, SQUARE_OFFSETS * UNIT)
+        with pytest.raises(error, match=match):
+            sky.to_pixel(bad_wcs)
 
     def test_pixel_to_sky_scalar(self):
         wcs = _make_wcs()

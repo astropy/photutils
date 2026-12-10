@@ -27,6 +27,8 @@ from photutils.datasets import make_wcs
 from photutils.segmentation import SegmentationImage
 from photutils.utils._optional_deps import HAS_REGIONS
 from photutils.utils.tests.thread_test_helpers import check_concurrent_deepcopy
+from photutils.utils.tests.wcs_test_helpers import (INVALID_NDDATA_WCS_PARAMS,
+                                                    INVALID_WCS_PARAMS)
 
 
 class TestAperturePhotometryParity:
@@ -167,6 +169,35 @@ class TestSkyApertures:
         match = 'A WCS transform must be defined'
         with pytest.raises(ValueError, match=match):
             AperturePhotometry(data, sky_aper)
+
+    @pytest.mark.parametrize(('bad_wcs', 'error', 'match'),
+                             INVALID_WCS_PARAMS, indirect=['bad_wcs'])
+    def test_invalid_wcs(self, data, bad_wcs, error, match):
+        aper = CircularAperture((150, 25), 8)
+        with pytest.raises(error, match=match):
+            AperturePhotometry(data, aper, wcs=bad_wcs)
+        wcs = make_wcs(data.shape)
+        sky_aper = aper.to_sky(wcs)
+        with pytest.raises(error, match=match):
+            AperturePhotometry(data, sky_aper, wcs=bad_wcs)
+        with pytest.raises(error, match=match):
+            AperturePhotometry(NDData(data, wcs=wcs), aper, wcs=bad_wcs)
+
+    @pytest.mark.parametrize(('bad_wcs', 'error', 'match'),
+                             INVALID_NDDATA_WCS_PARAMS, indirect=['bad_wcs'])
+    def test_nddata_invalid_wcs(self, data, bad_wcs, error, match):
+        """
+        Test that an invalid NDData WCS is rejected for both pixel and
+        sky apertures.
+        """
+        nddata = NDData(data, wcs=bad_wcs)
+        aper = CircularAperture((150, 25), 8)
+        with pytest.raises(error, match=match):
+            AperturePhotometry(nddata, aper)
+
+        sky_aper = aper.to_sky(make_wcs(data.shape))
+        with pytest.raises(error, match=match):
+            AperturePhotometry(nddata, sky_aper)
 
 
 class TestNDDataInput:

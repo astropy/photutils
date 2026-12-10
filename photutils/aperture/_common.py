@@ -21,6 +21,7 @@ from astropy.utils.exceptions import AstropyUserWarning
 
 from photutils.aperture._segmentation import (SEG_METHOD_CODES,
                                               batch_segmentation_image)
+from photutils.utils._wcs_helpers import validate_wcs
 
 __all__ = []
 
@@ -37,7 +38,8 @@ def unpack_nddata(data, error, mask, wcs):
 
     A warning is emitted for each of the ``error``, ``mask``, and
     ``wcs`` keywords that was also input directly, because the
-    `~astropy.nddata.NDData` attributes take precedence.
+    `~astropy.nddata.NDData` attributes take precedence. The NDData
+    WCS is validated in the same way as a ``wcs`` keyword.
 
     Parameters
     ----------
@@ -73,6 +75,8 @@ def unpack_nddata(data, error, mask, wcs):
 
     mask = data.mask
     wcs = data.wcs
+    if wcs is not None:
+        validate_wcs(wcs)
 
     error = None
     if isinstance(data.uncertainty, StdDevUncertainty):

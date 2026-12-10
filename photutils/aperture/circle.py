@@ -29,7 +29,8 @@ from photutils.utils._deprecation import deprecated
 from photutils.utils._wcs_helpers import (pixel_to_sky_mean_scale,
                                           pixel_to_sky_svd_scales,
                                           sky_to_pixel_mean_scale,
-                                          sky_to_pixel_svd_scales)
+                                          sky_to_pixel_svd_scales,
+                                          validate_wcs)
 
 __all__ = [
     'CircularAnnulus',
@@ -252,7 +253,8 @@ class CircularAperture(PixelAperture):
             A world coordinate system (WCS) transformation that
             supports the `astropy shared interface for WCS
             <https://docs.astropy.org/en/stable/wcs/wcsapi.html>`_
-            (e.g., `astropy.wcs.WCS`, `gwcs.wcs.WCS`).
+            (e.g., `astropy.wcs.WCS`, `gwcs.wcs.WCS`). The WCS must be a
+            two-dimensional celestial WCS.
 
         as_ellipse : bool, optional
             If `True`, return the image of the circle under the local
@@ -281,6 +283,8 @@ class CircularAperture(PixelAperture):
         spatially-varying distortions, this may produce inaccurate
         results for positions far from the first position.
         """
+        validate_wcs(wcs)
+
         xpos, ypos = np.transpose(self.positions)
         positions = wcs.pixel_to_world(xpos, ypos)
 
@@ -462,7 +466,8 @@ class CircularAnnulus(PixelAperture):
             A world coordinate system (WCS) transformation that
             supports the `astropy shared interface for WCS
             <https://docs.astropy.org/en/stable/wcs/wcsapi.html>`_
-            (e.g., `astropy.wcs.WCS`, `gwcs.wcs.WCS`).
+            (e.g., `astropy.wcs.WCS`, `gwcs.wcs.WCS`). The WCS must be a
+            two-dimensional celestial WCS.
 
         as_ellipse : bool, optional
             If `True`, return the image of the circular annulus under
@@ -492,6 +497,8 @@ class CircularAnnulus(PixelAperture):
         spatially-varying distortions, this may produce inaccurate
         results for positions far from the first position.
         """
+        validate_wcs(wcs)
+
         xpos, ypos = np.transpose(self.positions)
         positions = wcs.pixel_to_world(xpos, ypos)
 
@@ -571,7 +578,8 @@ class SkyCircularAperture(SkyAperture):
             A world coordinate system (WCS) transformation that
             supports the `astropy shared interface for WCS
             <https://docs.astropy.org/en/stable/wcs/wcsapi.html>`_
-            (e.g., `astropy.wcs.WCS`, `gwcs.wcs.WCS`).
+            (e.g., `astropy.wcs.WCS`, `gwcs.wcs.WCS`). The WCS must be a
+            two-dimensional celestial WCS.
 
         as_ellipse : bool, optional
             If `True`, return the image of the circle under the local
@@ -600,6 +608,8 @@ class SkyCircularAperture(SkyAperture):
         spatially-varying distortions, this may produce inaccurate
         results for positions far from the first position.
         """
+        validate_wcs(wcs)
+
         xpos, ypos = wcs.world_to_pixel(self.positions)
         positions = np.transpose((xpos, ypos))
 
@@ -706,7 +716,8 @@ class SkyCircularAnnulus(SkyAperture):
             A world coordinate system (WCS) transformation that
             supports the `astropy shared interface for WCS
             <https://docs.astropy.org/en/stable/wcs/wcsapi.html>`_
-            (e.g., `astropy.wcs.WCS`, `gwcs.wcs.WCS`).
+            (e.g., `astropy.wcs.WCS`, `gwcs.wcs.WCS`). The WCS must be a
+            two-dimensional celestial WCS.
 
         as_ellipse : bool, optional
             If `True`, return the image of the circular annulus under
@@ -736,6 +747,8 @@ class SkyCircularAnnulus(SkyAperture):
         spatially-varying distortions, this may produce inaccurate
         results for positions far from the first position.
         """
+        validate_wcs(wcs)
+
         xpos, ypos = wcs.world_to_pixel(self.positions)
         positions = np.transpose((xpos, ypos))
 

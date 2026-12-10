@@ -22,7 +22,7 @@ from photutils.aperture.core import (PixelAperture, SkyAperture,
 from photutils.geometry._pill_overlap import (pill_annulus_overlap_grid,
                                               pill_overlap_grid)
 from photutils.utils._wcs_helpers import (pixel_shape_to_sky_svd,
-                                          sky_shape_to_pixel_svd)
+                                          sky_shape_to_pixel_svd, validate_wcs)
 
 __all__ = ['PillAnnulus', 'PillAperture', 'SkyPillAnnulus',
            'SkyPillAperture']
@@ -299,7 +299,8 @@ class PillAperture(_RotatableApertureMixin, PixelAperture):
             A world coordinate system (WCS) transformation that
             supports the `astropy shared interface for WCS
             <https://docs.astropy.org/en/stable/wcs/wcsapi.html>`_
-            (e.g., `astropy.wcs.WCS`, `gwcs.wcs.WCS`).
+            (e.g., `astropy.wcs.WCS`, `gwcs.wcs.WCS`). The WCS must be a
+            two-dimensional celestial WCS.
 
         Returns
         -------
@@ -326,6 +327,8 @@ class PillAperture(_RotatableApertureMixin, PixelAperture):
         scales or shear. The round trip between pixel and sky
         apertures is then not preserved.
         """
+        validate_wcs(wcs)
+
         xpos, ypos = np.transpose(self.positions)
         positions = wcs.pixel_to_world(xpos, ypos)
 
@@ -604,7 +607,8 @@ class PillAnnulus(_PillAnnulusMixin, _RotatableApertureMixin, PixelAperture):
             A world coordinate system (WCS) transformation that
             supports the `astropy shared interface for WCS
             <https://docs.astropy.org/en/stable/wcs/wcsapi.html>`_
-            (e.g., `astropy.wcs.WCS`, `gwcs.wcs.WCS`).
+            (e.g., `astropy.wcs.WCS`, `gwcs.wcs.WCS`). The WCS must be a
+            two-dimensional celestial WCS.
 
         Returns
         -------
@@ -636,6 +640,8 @@ class PillAnnulus(_PillAnnulusMixin, _RotatableApertureMixin, PixelAperture):
         unequal pixel scales or shear. The round trip between pixel and
         sky apertures is then not preserved.
         """
+        validate_wcs(wcs)
+
         xpos, ypos = np.transpose(self.positions)
         positions = wcs.pixel_to_world(xpos, ypos)
 
@@ -806,7 +812,8 @@ class SkyPillAperture(_RotatableApertureMixin, SkyAperture):
             A world coordinate system (WCS) transformation that
             supports the `astropy shared interface for WCS
             <https://docs.astropy.org/en/stable/wcs/wcsapi.html>`_
-            (e.g., `astropy.wcs.WCS`, `gwcs.wcs.WCS`).
+            (e.g., `astropy.wcs.WCS`, `gwcs.wcs.WCS`). The WCS must be a
+            two-dimensional celestial WCS.
 
         Returns
         -------
@@ -833,6 +840,8 @@ class SkyPillAperture(_RotatableApertureMixin, SkyAperture):
         scales or shear. The round trip between pixel and sky
         apertures is then not preserved.
         """
+        validate_wcs(wcs)
+
         xpos, ypos = wcs.world_to_pixel(self.positions)
         positions = np.transpose((xpos, ypos))
 
@@ -1021,7 +1030,8 @@ class SkyPillAnnulus(_PillAnnulusMixin, _RotatableApertureMixin,
             A world coordinate system (WCS) transformation that
             supports the `astropy shared interface for WCS
             <https://docs.astropy.org/en/stable/wcs/wcsapi.html>`_
-            (e.g., `astropy.wcs.WCS`, `gwcs.wcs.WCS`).
+            (e.g., `astropy.wcs.WCS`, `gwcs.wcs.WCS`). The WCS must be a
+            two-dimensional celestial WCS.
 
         Returns
         -------
@@ -1053,6 +1063,8 @@ class SkyPillAnnulus(_PillAnnulusMixin, _RotatableApertureMixin,
         unequal pixel scales or shear. The round trip between pixel and
         sky apertures is then not preserved.
         """
+        validate_wcs(wcs)
+
         xpos, ypos = wcs.world_to_pixel(self.positions)
         positions = np.transpose((xpos, ypos))
 
