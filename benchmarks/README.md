@@ -497,6 +497,31 @@ python benchmarks/mc_catalog_err.py
 python benchmarks/mc_catalog_err.py --which end-to-end --radius 8 --amplitude 40
 ```
 
+## PSF photometry errors (`mc_psf_err.py`)
+
+Monte Carlo verification of the `PSFPhotometry` parameter errors (a
+validation script rather than a timing benchmark). The reported flux
+and position errors and the reported covariance between the x and y
+positions are checked against the scatter of the fitted values over
+many noise realizations of an elliptical, rotated Gaussian PRF, for:
+
+- an isolated source
+- a pair of sources fitted as one group whose `fit_shape` regions do
+  not overlap
+- a blended pair fitted as one group whose `fit_shape` regions overlap,
+  at a separation set with `--separation`
+
+A pixel in the `fit_shape` regions of both sources of a group is a
+single measurement. A group fit that counts it once for each source
+reports errors that are too small, which shows up as ratios of the
+Monte Carlo scatter to the reported error well above one for the
+blended pair.
+
+```bash
+python benchmarks/mc_psf_err.py
+python benchmarks/mc_psf_err.py --which blended --separation 2,2
+```
+
 ## Utils (`bench_utils.py`)
 
 Benchmarks for the `photutils.utils` subpackage:
