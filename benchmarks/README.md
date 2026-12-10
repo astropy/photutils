@@ -560,16 +560,15 @@ ratios are not one in these cases:
 - where the errors move the ellipse by a large fraction of a pixel,
   the fitted geometry scatters less than a linear response to the
   noise would give (`--amplitude 4` gives ratios of 0.8 to 0.9)
-- the third and fourth harmonic amplitude errors are 5 to 10% too
-  small for an ellipse with about 50 data points (`--sma 10`), and 4
-  to 6% too small for the sectors of the `'mean'` and `'median'` modes
-  at the default semimajor axis length of 40 pixels
+- the `'nearest_neighbor'` samples of a small ellipse repeat many
+  pixels, and their third and fourth harmonic ratios are 0.86 to 0.93
+  at a semimajor axis length of 10 pixels (`--sma 10 15 20`)
 
 The output starts with a short guide to these effects, and each table
 has an `expected` column, the ratio predicted for the simulated scene
-from all of them except the nonlinear response of faint isophotes and
+from all of them except the nonlinear response of faint isophotes,
 the `'nearest_neighbor'` fits that stop at the maximum number of
-iterations. The pixel sampling term is measured on the noiseless
+iterations, and the small `'nearest_neighbor'` ellipses. The pixel sampling term is measured on the noiseless
 image, except in the `'median'` mode, which is not linear in the
 pixel values.
 
