@@ -15,6 +15,7 @@ from photutils.datasets import make_gwcs, make_wcs
 from photutils.detection import find_peaks, peakfinder
 from photutils.utils._optional_deps import HAS_GWCS
 from photutils.utils.exceptions import NoDetectionsWarning
+from photutils.utils.tests.wcs_test_helpers import INVALID_WCS_PARAMS
 
 
 class TestFindPeaks:
@@ -340,6 +341,12 @@ class TestFindPeaks:
         assert tbl.colnames == ['id', 'x_peak', 'y_peak', 'skycoord_peak',
                                 'peak_value', 'x_centroid', 'y_centroid',
                                 'skycoord_centroid']
+
+    @pytest.mark.parametrize(('bad_wcs', 'error', 'match'),
+                             INVALID_WCS_PARAMS, indirect=['bad_wcs'])
+    def test_invalid_wcs(self, data, bad_wcs, error, match):
+        with pytest.raises(error, match=match):
+            find_peaks(data, 1, wcs=bad_wcs)
 
     @pytest.mark.skipif(not HAS_GWCS, reason='gwcs is required')
     def test_gwcs(self, data):

@@ -69,6 +69,7 @@ from photutils.utils._moments import (PIXEL_VARIANCE, adaptive_moments_errors,
                                       sky_orientation_from_covariance)
 from photutils.utils._parameters import validate_table_columns
 from photutils.utils._quantity_helpers import process_quantities
+from photutils.utils._wcs_helpers import validate_wcs
 from photutils.utils.cutouts import CutoutImage
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
@@ -600,7 +601,8 @@ class SourceCatalog:
         A world coordinate system (WCS) transformation that
         supports the `astropy shared interface for WCS
         <https://docs.astropy.org/en/stable/wcs/wcsapi.html>`_ (e.g.,
-        `astropy.wcs.WCS`, `gwcs.wcs.WCS`). If `None`, then all
+        `astropy.wcs.WCS`, `gwcs.wcs.WCS`). The WCS must be a
+        two-dimensional celestial WCS. If `None`, then all
         sky-based properties will be set to `None`. This keyword will be
         ignored if ``detection_catalog`` is input.
 
@@ -867,6 +869,9 @@ class SourceCatalog:
                  adaptive_max_shift=_ADAPTIVE_MAX_SHIFT,
                  adaptive_max_moment=_ADAPTIVE_MAX_MOMENT,
                  detection_catalog=None, n_threads=1, progress_bar=False):
+
+        if wcs is not None:
+            validate_wcs(wcs)
 
         data, mask = split_masked_array(data, mask)
         convolved_data, mask = split_masked_array(convolved_data, mask)

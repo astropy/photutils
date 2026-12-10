@@ -21,8 +21,9 @@ from photutils.psf.utils import (_XY_COLNAME_SUFFIXES,
 from photutils.utils._misc import deepcopy_instance
 from photutils.utils._overlap import overlap_slices
 from photutils.utils._parameters import as_pair
-from photutils.utils._wcs_helpers import (get_low_level_wcs,
-                                          pixel_to_world_radians)
+from photutils.utils._wcs_helpers import (get_celestial_axis_indices,
+                                          get_low_level_wcs,
+                                          pixel_to_world_radians, validate_wcs)
 
 __all__ = ['EPSFStar', 'EPSFStars', 'LinkedEPSFStar', 'extract_stars']
 
@@ -69,7 +70,8 @@ class EPSFStar:
         WCS object of the input cutout ``data`` array. The WCS
         object must support the `astropy shared interface for WCS
         <https://docs.astropy.org/en/stable/wcs/wcsapi.html>`_ (e.g.,
-        `astropy.wcs.WCS`, `gwcs.wcs.WCS`). ``origin`` and ``wcs_large``
+        `astropy.wcs.WCS`, `gwcs.wcs.WCS`). The WCS must be a
+        two-dimensional celestial WCS. ``origin`` and ``wcs_large``
         must both be input for a linked star (a single star extracted
         from different images).
 
@@ -79,6 +81,10 @@ class EPSFStar:
 
     def __init__(self, data, *, weights=None, cutout_center=None, flux=None,
                  origin=(0, 0), wcs_large=None, id_label=None):
+
+        # Only the low-level WCS interface is used for a linked star
+        if wcs_large is not None:
+            validate_wcs(wcs_large, high_level=False)
 
         if isinstance(data, u.Quantity):
             msg = ('data must be a plain ndarray. Quantity inputs are '
@@ -867,16 +873,10 @@ def _lonlat_to_pixel(wcs, lon, lat):
         The pixel coordinates.
     """
     low_level_wcs = get_low_level_wcs(wcs)
-
-    # The second element of each world_axis_object_components entry
-    # is the index of the axis within the sky coordinate, 0 for the
-    # longitude and 1 for the latitude
-    component_indices = [comp[1] for comp
-                         in low_level_wcs.world_axis_object_components]
     units = low_level_wcs.world_axis_units
     world = [None, None]
-    for component, value in enumerate((lon, lat)):
-        idx = component_indices.index(component)
+    for idx, value in zip(get_celestial_axis_indices(low_level_wcs),
+                          (lon, lat), strict=True):
         world[idx] = value * u.deg.to(units[idx])
     return low_level_wcs.world_to_pixel_values(*world)
 
@@ -997,7 +997,8 @@ def _validate_nddata_list(data):
         If any element is not an NDData object.
 
     ValueError
-        If any NDData object does not have 2D data.
+        If any NDData object does not have 2D data or has a ``wcs``
+        attribute that is not a two-dimensional celestial WCS.
     """
     for i, img in enumerate(data):
         if not isinstance(img, NDData):
@@ -1008,6 +1009,8 @@ def _validate_nddata_list(data):
             msg = (f'All input images must be 2D. The image at index '
                    f'{i} has {img.data.ndim}D data')
             raise ValueError(msg)
+        if img.wcs is not None:
+            validate_wcs(img.wcs)
 
 
 def _validate_catalog_list(catalogs):
@@ -1200,7 +1203,8 @@ def extract_stars(data, catalogs, *, size=(11, 11)):
         If the input ``catalogs`` contain only the sky coordinates
         (i.e., not the pixel coordinates) of the stars then each image
         must be a `~astropy.nddata.NDData` object with a valid ``wcs``
-        attribute. Any unit of an input `~astropy.units.Quantity` or
+        attribute. A ``wcs`` attribute must be a two-dimensional
+        celestial WCS. Any unit of an input `~astropy.units.Quantity` or
         `~astropy.nddata.NDData` object is ignored.
 
     catalogs : `~astropy.table.Table`, list of `~astropy.table.Table`
@@ -1528,7 +1532,11 @@ def _extract_stars(data, catalog, *, size=(11, 11), use_xy=True):
                                         category=AstropyUserWarning)
                 star = EPSFStar(data_cutout, weights=weights_cutout,
                                 cutout_center=cutout_center, origin=origin,
-                                wcs_large=data.wcs, id_label=ids[i], flux=flux)
+                                id_label=ids[i], flux=flux)
+
+            # The WCS was validated by extract_stars, so it is set
+            # directly to avoid validating it again for every star
+            star.wcs_large = data.wcs
             stars.append(star)
 
             # Track stars with all-zero data

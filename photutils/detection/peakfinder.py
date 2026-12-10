@@ -16,6 +16,7 @@ from photutils.utils._misc import _get_meta, split_masked_array
 from photutils.utils._parameters import as_pair
 from photutils.utils._quantity_helpers import process_quantities
 from photutils.utils._stats import nanmin
+from photutils.utils._wcs_helpers import validate_wcs
 from photutils.utils.exceptions import NoDetectionsWarning
 
 __all__ = ['find_peaks']
@@ -519,7 +520,8 @@ def find_peaks(data, threshold, *, box_size=3, footprint=None, mask=None,
         A world coordinate system (WCS) transformation that
         supports the `astropy shared interface for WCS
         <https://docs.astropy.org/en/stable/wcs/wcsapi.html>`_
-        (e.g., `astropy.wcs.WCS`, `gwcs.wcs.WCS`). If `None`, then
+        (e.g., `astropy.wcs.WCS`, `gwcs.wcs.WCS`). The WCS must be a
+        two-dimensional celestial WCS. If `None`, then
         the sky coordinates will not be returned in the output
         `~astropy.table.QTable`.
 
@@ -592,6 +594,9 @@ def find_peaks(data, threshold, *, box_size=3, footprint=None, mask=None,
     `~photutils.detection.DAOStarFinder`), which use ``x_centroid``,
     ``y_centroid``, and ``flux``.
     """
+    if wcs is not None:
+        validate_wcs(wcs)
+
     arrays, unit = process_quantities((data, threshold, error),
                                       ('data', 'threshold', 'error'))
     data, threshold, error = arrays

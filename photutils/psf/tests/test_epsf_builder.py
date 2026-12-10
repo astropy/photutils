@@ -96,6 +96,7 @@ class _MockWCS:
     Mock WCS with an identity pixel-to-world transform.
     """
 
+    pixel_n_dim = 2
     world_axis_units = ('deg', 'deg')
     world_axis_object_components = (('celestial', 0, 'spherical.lon.degree'),
                                     ('celestial', 1, 'spherical.lat.degree'))

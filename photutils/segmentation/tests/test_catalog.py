@@ -41,6 +41,7 @@ from photutils.utils._optional_deps import HAS_GWCS, HAS_MATPLOTLIB
 from photutils.utils._wcs_helpers import compute_pixel_to_sky_jacobians
 from photutils.utils.cutouts import CutoutImage
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
+from photutils.utils.tests.wcs_test_helpers import INVALID_WCS_PARAMS
 
 
 @pytest.fixture
@@ -722,6 +723,12 @@ class TestSourceCatalog:
         assert obj.sky_bbox_ul is not None
         assert obj.sky_bbox_lr is not None
         assert obj.sky_bbox_ur is not None
+
+    @pytest.mark.parametrize(('bad_wcs', 'error', 'match'),
+                             INVALID_WCS_PARAMS, indirect=['bad_wcs'])
+    def test_invalid_wcs(self, bad_wcs, error, match):
+        with pytest.raises(error, match=match):
+            SourceCatalog(self.data, self.segm, wcs=bad_wcs)
 
     def test_nowcs(self):
         """

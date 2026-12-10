@@ -11,12 +11,15 @@ import pytest
 from astropy.utils.exceptions import AstropyUserWarning
 from astropy.wcs import WCS
 from astropy.wcs.utils import proj_plane_pixel_area
+from astropy.wcs.wcsapi import SlicedLowLevelWCS
 from numpy.testing import assert_allclose
 
 from photutils.datasets import make_gwcs
 from photutils.utils._optional_deps import HAS_GWCS
-from photutils.utils.tests.wcs_test_helpers import (WCS_CDELT_ARCSEC,
-                                                    WCS_CENTER, make_sip_wcs)
+from photutils.utils.tests.wcs_test_helpers import (INVALID_WCS_PARAMS,
+                                                    WCS_CDELT_ARCSEC,
+                                                    WCS_CENTER, make_cube_wcs,
+                                                    make_sip_wcs)
 from photutils.utils.wcs import compute_pixel_area_map, compute_pixel_areas
 
 UNIFORM_AREA = WCS_CDELT_ARCSEC**2
@@ -104,6 +107,24 @@ class TestComputePixelAreas:
         match = 'x and y must have the same shape'
         with pytest.raises(ValueError, match=match):
             compute_pixel_areas(simple_wcs, [1.0, 2.0], [1.0, 2.0, 3.0])
+
+    @pytest.mark.parametrize(('bad_wcs', 'error', 'match'),
+                             INVALID_WCS_PARAMS, indirect=['bad_wcs'])
+    def test_invalid_wcs(self, bad_wcs, error, match):
+        with pytest.raises(error, match=match):
+            compute_pixel_areas(bad_wcs, 10.0, 10.0)
+
+    def test_low_level_wcs(self, simple_wcs):
+        """
+        Test that a WCS with only the low-level interface is accepted.
+        """
+        cube_wcs = make_cube_wcs()
+        cube_wcs.wcs.crpix[:2] = simple_wcs.wcs.crpix
+        cube_wcs.wcs.crval[:2] = simple_wcs.wcs.crval
+        cube_wcs.wcs.cdelt[:2] = simple_wcs.wcs.cdelt
+        wcs = SlicedLowLevelWCS(cube_wcs, 0)
+        area = compute_pixel_areas(wcs, 10.0, 10.0)
+        assert_allclose(area, UNIFORM_AREA, rtol=1e-6)
 
     def test_nonsquare_pixels(self, nonsquare_wcs):
         expected = (0.03 * 3600) * (0.05 * 3600)
@@ -361,6 +382,14 @@ class TestPixelAreaMap:
             compute_pixel_area_map(simple_wcs, shape)
         with pytest.raises(ValueError, match=match):
             compute_pixel_area_map(simple_wcs, shape, interpolate=False)
+
+    @pytest.mark.parametrize('interpolate', [True, False])
+    @pytest.mark.parametrize(('bad_wcs', 'error', 'match'),
+                             INVALID_WCS_PARAMS, indirect=['bad_wcs'])
+    def test_invalid_wcs(self, bad_wcs, error, match, interpolate):
+        with pytest.raises(error, match=match):
+            compute_pixel_area_map(bad_wcs, (20, 30),
+                                   interpolate=interpolate)
 
     @pytest.mark.skipif(not HAS_GWCS, reason='gwcs is required')
     def test_gwcs_bounding_box(self):
