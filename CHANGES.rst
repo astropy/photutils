@@ -710,11 +710,15 @@ API Changes
     ``fit_image`` never returned. [#2553]
 
   - The ``step`` keyword of ``Ellipse.fit_image`` and
-    ``Ellipse.fit_isophote`` now replaces the ``step`` of the input
-    ``EllipseGeometry`` when sampling the image. Previously, the
-    ``step`` value set the sampling annulus and the gradient radius, so
-    fits with a nondefault geometry ``step`` and the default ``step``
-    are changed. [#2553]
+    ``Ellipse.fit_isophote`` now sets the elliptical annulus used
+    to sample the image and the radius where the local gradient is
+    measured, as well as the growth of the semimajor axis length.
+    Previously, the keyword set only the growth, and the annulus and
+    the gradient radius were set by the ``step`` of the input
+    ``EllipseGeometry``. Fits whose ``step`` keyword differs from the
+    ``step`` of the geometry are therefore changed. With the default
+    ``step=None``, a nondefault geometry ``step`` now also sets the
+    growth. [#2553]
 
   - The default of the ``linear_growth`` keyword of
     ``Ellipse.fit_isophote`` is now `None`, which uses the
