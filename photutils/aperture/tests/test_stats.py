@@ -2823,7 +2823,7 @@ def test_default_columns_deprecated():
     data = np.ones((10, 10))
     apstats = ApertureStats(data, CircularAperture((5, 5), r=2))
 
-    match = 'DEFAULT_COLUMNS is deprecated'
+    match = 'DEFAULT_COLUMNS was deprecated in version 3.1'
     with pytest.warns(PhotutilsDeprecationWarning, match=match):
         columns = stats_module.DEFAULT_COLUMNS
     assert 'flags' not in columns

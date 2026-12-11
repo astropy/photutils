@@ -858,7 +858,7 @@ class TestEPSFBuildResults:
         """
         Test that the old EPSFBuildResult name is a deprecated alias.
         """
-        match = 'EPSFBuildResult is deprecated'
+        match = 'EPSFBuildResult was deprecated in version 3.1'
         with pytest.warns(PhotutilsDeprecationWarning, match=match):
             cls = psf_mod.EPSFBuildResult
         assert cls is EPSFBuildResults
@@ -880,7 +880,7 @@ class TestEPSFFitter:
         """
         Test that EPSFFitter emits a deprecation warning.
         """
-        match = 'EPSFFitter is deprecated'
+        match = 'EPSFFitter was deprecated in version 3.0'
         with pytest.warns(PhotutilsDeprecationWarning, match=match):
             EPSFFitter()
 
@@ -1375,7 +1375,8 @@ class TestEPSFBuilder:
         """
         epsf_fitter = _make_epsf_fitter(fit_boxsize=7)
 
-        match = 'Passing an EPSFFitter instance'
+        match = ('Passing an EPSFFitter instance to EPSFBuilder was '
+                 'deprecated in version 3.0')
         with pytest.warns(PhotutilsDeprecationWarning, match=match):
             builder = EPSFBuilder(fitter=epsf_fitter, maxiters=3)
 
@@ -1782,7 +1783,7 @@ class TestEPSFBuilder:
         deprecated.
         """
         builder = EPSFBuilder(maxiters=1, progress_bar=False)
-        match = 'The coord_transformer attribute is deprecated'
+        match = 'The coord_transformer attribute was deprecated in version 3.1'
         with pytest.warns(PhotutilsDeprecationWarning, match=match):
             transformer = builder.coord_transformer
         assert transformer is builder._coord_transformer

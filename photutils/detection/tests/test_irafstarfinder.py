@@ -583,7 +583,8 @@ class TestIRAFStarFinder:
         Test that the deprecated 'sharplo'/'sharphi' keywords raise a
         warning and still work.
         """
-        match = "The 'sharplo' and 'sharphi' parameters are deprecated"
+        match = ("The 'sharplo' and 'sharphi' parameters were "
+                 'deprecated in version 3.0')
         with pytest.warns(PhotutilsDeprecationWarning, match=match):
             finder = IRAFStarFinder(threshold=5.0, fwhm=3.0, sharplo=0.3)
         assert finder.sharpness_range == (0.3, 2.0)
@@ -597,7 +598,8 @@ class TestIRAFStarFinder:
         Test that the deprecated 'roundlo'/'roundhi' keywords raise a
         warning and still work.
         """
-        match = "The 'roundlo' and 'roundhi' parameters are deprecated"
+        match = ("The 'roundlo' and 'roundhi' parameters were "
+                 'deprecated in version 3.0')
         with pytest.warns(PhotutilsDeprecationWarning, match=match):
             finder = IRAFStarFinder(threshold=5.0, fwhm=3.0, roundlo=-0.1)
         assert finder.roundness_range == (-0.1, 0.2)
@@ -633,7 +635,7 @@ class TestIRAFStarFinder:
         """
         fwhm = 3.0
         minsep_fwhm = 2.5
-        match = "The 'minsep_fwhm' parameter is deprecated"
+        match = "The 'minsep_fwhm' parameter was deprecated in version 3.0"
         with pytest.warns(PhotutilsDeprecationWarning, match=match):
             finder = IRAFStarFinder(threshold=5.0, fwhm=fwhm,
                                     minsep_fwhm=minsep_fwhm)
@@ -644,7 +646,7 @@ class TestIRAFStarFinder:
         """
         Test that min_separation takes priority over minsep_fwhm.
         """
-        match = "The 'minsep_fwhm' parameter is deprecated"
+        match = "The 'minsep_fwhm' parameter was deprecated in version 3.0"
         with pytest.warns(PhotutilsDeprecationWarning, match=match):
             finder = IRAFStarFinder(threshold=5.0, fwhm=3.0,
                                     minsep_fwhm=2.5, min_separation=7.0)

@@ -3663,9 +3663,9 @@ def __getattr__(name):
     # DEFAULT_COLUMNS is a deprecated public name for the 3.0 default
     # to_table() columns, which did not include the flags column.
     if name == 'DEFAULT_COLUMNS':
-        msg = ('DEFAULT_COLUMNS is deprecated and will be removed in '
-               'version 4.0. Use the ApertureStats.default_columns attribute '
-               'instead.')
+        msg = ('DEFAULT_COLUMNS was deprecated in version 3.1 and will be '
+               'removed in version 4.0. Use the '
+               'ApertureStats.default_columns attribute instead.')
         warnings.warn(msg, PhotutilsDeprecationWarning, stacklevel=2)
         return ['id', 'x_centroid', 'y_centroid', 'sky_centroid', 'sum',
                 'sum_err', 'sum_aper_area', 'center_aper_area', 'min', 'max',

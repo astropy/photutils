@@ -211,8 +211,9 @@ class _BkgZoomInterpolator:
         return result
 
 
-@deprecated(since='3.0', message=('BkgZoomInterpolator is deprecated and will '
-                                  'be removed in version 4.0.'),
+@deprecated(since='3.0', message=('BkgZoomInterpolator was deprecated in '
+                                  'version 3.0 and will be removed in '
+                                  'version 4.0.'),
             warning_type=PhotutilsDeprecationWarning)
 class BkgZoomInterpolator(_BkgZoomInterpolator):
     """
@@ -257,8 +258,9 @@ class BkgZoomInterpolator(_BkgZoomInterpolator):
         super().__init__(order=order, mode=mode, cval=cval, clip=clip)
 
 
-@deprecated(since='3.0', message=('BkgIDWInterpolator is deprecated and will '
-                                  'be removed in version 4.0.'),
+@deprecated(since='3.0', message=('BkgIDWInterpolator was deprecated in '
+                                  'version 3.0 and will be removed in '
+                                  'version 4.0.'),
             warning_type=PhotutilsDeprecationWarning)
 class BkgIDWInterpolator:
     """

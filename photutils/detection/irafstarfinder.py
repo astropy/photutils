@@ -267,8 +267,8 @@ class IRAFStarFinder(StarFinderBase):
 
         # Handle deprecated minsep_fwhm parameter
         if minsep_fwhm is not _DEPR_DEFAULT:
-            msg = ("The 'minsep_fwhm' parameter is deprecated "
-                   'and will be removed in version 4.0. Use '
+            msg = ("The 'minsep_fwhm' parameter was deprecated in "
+                   'version 3.0 and will be removed in version 4.0. Use '
                    "'min_separation' instead.")
             warnings.warn(msg, PhotutilsDeprecationWarning)
             if minsep_fwhm < 0:

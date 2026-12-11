@@ -1444,9 +1444,10 @@ class EPSFBuildResults:
 
 
 @deprecated(since='3.0',
-            message=('EPSFFitter is deprecated and will be removed in '
-                     'version 4.0. Use EPSFBuilder with the fitter, '
-                     'fit_shape, and fitter_maxiters parameters instead.'),
+            message=('EPSFFitter was deprecated in version 3.0 and will '
+                     'be removed in version 4.0. Use EPSFBuilder with the '
+                     'fitter, fit_shape, and fitter_maxiters parameters '
+                     'instead.'),
             warning_type=PhotutilsDeprecationWarning)
 class EPSFFitter:
     """
@@ -2127,6 +2128,8 @@ class EPSFBuilder:
 
     coord_transformer = deprecated_attribute(
         'coord_transformer', '3.1',
+        message=('The coord_transformer attribute was deprecated in '
+                 'version 3.1 and will be removed in version 4.0.'),
         warning_type=PhotutilsDeprecationWarning)
 
     def __init__(self, *, oversampling=4, shape=None,
@@ -2209,8 +2212,9 @@ class EPSFBuilder:
         # Handle fitter parameter. Accept both astropy Fitter and
         # deprecated EPSFFitter for backward compatibility.
         if isinstance(fitter, EPSFFitter):
-            msg = ('Passing an EPSFFitter instance to EPSFBuilder is '
-                   'deprecated. Use the fitter, fit_shape, and '
+            msg = ('Passing an EPSFFitter instance to EPSFBuilder was '
+                   'deprecated in version 3.0 and will be removed in '
+                   'version 4.0. Use the fitter, fit_shape, and '
                    'fitter_maxiters parameters instead.')
             warnings.warn(msg, PhotutilsDeprecationWarning)
             self.fitter = fitter.fitter
@@ -3826,8 +3830,8 @@ class EPSFBuilder:
 def __getattr__(name):
     # EPSFBuildResult was renamed to EPSFBuildResults in 3.1.
     if name == 'EPSFBuildResult':
-        msg = ('EPSFBuildResult is deprecated and will be removed in '
-               'version 4.0. Use EPSFBuildResults instead.')
+        msg = ('EPSFBuildResult was deprecated in version 3.1 and will be '
+               'removed in version 4.0. Use EPSFBuildResults instead.')
         warnings.warn(msg, PhotutilsDeprecationWarning, stacklevel=2)
         return EPSFBuildResults
 

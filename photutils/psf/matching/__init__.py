@@ -18,7 +18,7 @@ from photutils.utils.exceptions import PhotutilsDeprecationWarning
 __all__ = list(_fourier_all) + list(_utils_all) + list(_windows_all)
 
 _deprecation_msg = ('photutils.psf.matching is deprecated (since version '
-                    '3.0) and will be removed in a future version. Use '
+                    '3.0) and will be removed in version 4.0. Use '
                     'photutils.psf_matching instead. Please update your '
                     'imports accordingly.')
 
