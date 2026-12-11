@@ -12,9 +12,8 @@ from astropy.table import Table
 from photutils.isophote.geometry import EllipseGeometry
 from photutils.isophote.harmonics import (_coefficient_covariance,
                                           _first_and_second_harmonic_design,
-                                          _first_and_second_harmonic_function,
-                                          _fit_first_and_second_harmonics,
-                                          _fit_upper_harmonic,
+                                          _FittedColumns,
+                                          _linear_least_squares_fit,
                                           _upper_harmonic_design)
 from photutils.isophote.model import _make_model_image
 from photutils.isophote.sample import _sample_std
@@ -478,16 +477,15 @@ class Isophote:
          self.n_pixels_ellipse,
          self.n_pixels_circle) = self._compute_fluxes()
 
-        residual = self._compute_errors(pixel_weights=pixel_weights)
+        fitted = _FittedColumns(pixel_weights)
+        residual = self._compute_errors(fitted)
 
         # Deviations from a perfect ellipse. Each upper harmonic is fit
         # to the residuals of the lower harmonic fits.
         (self.a3, self.b3, self.a3_err, self.b3_err,
-         residual) = self._compute_deviations(sample, residual, 3,
-                                              pixel_weights=pixel_weights)
+         residual) = self._compute_deviations(sample, residual, 3, fitted)
         (self.a4, self.b4, self.a4_err, self.b4_err,
-         _) = self._compute_deviations(sample, residual, 4,
-                                       pixel_weights=pixel_weights)
+         _) = self._compute_deviations(sample, residual, 4, fitted)
 
     def _set_empty_values(self, sample):
         # No valid sampled points (e.g., a trial geometry that fell
@@ -924,8 +922,7 @@ class Isophote:
         return (np.sqrt(variance)
                 / (gradient_sample.geometry.sma - sample.geometry.sma))
 
-    def _compute_deviations(self, sample, residual, n, *,
-                            pixel_weights=None):
+    def _compute_deviations(self, sample, residual, n, fitted):
         """
         Compute deviations from a perfect ellipse, based on the
         amplitudes and errors for harmonic "n".
@@ -936,7 +933,8 @@ class Isophote:
         this harmonic is also subtracted are returned for the fit of
         the next harmonic. If ``residual`` is `None` (the lower harmonic
         fit could not be done) or the gradient is zero, all of the
-        returned values are NaN or `None`.
+        returned values are NaN or `None`. The columns of the fit are
+        added to ``fitted``.
         """
         # The amplitudes are divided by the gradient, so they cannot be
         # computed for a zero gradient.
@@ -945,29 +943,22 @@ class Isophote:
 
         try:
             # Upper (third and fourth) harmonics
-            phi = sample.angles
-            up_coeffs, up_inv_hessian = _fit_upper_harmonic(phi, residual, n)
+            design = _upper_harmonic_design(sample.angles, n)
+            up_coeffs, up_inv_hessian = _linear_least_squares_fit(design,
+                                                                  residual)
 
             scale = self.sma * abs(sample.gradient)
             a = up_coeffs[1] / scale
             b = up_coeffs[2] / scale
 
-            up_model = (up_coeffs[0] + up_coeffs[1] * np.sin(n * phi)
-                        + up_coeffs[2] * np.cos(n * phi))
-            residual = residual - up_model
-            design = (None if pixel_weights is None
-                      else _upper_harmonic_design(phi, n))
+            residual = residual - design @ up_coeffs
 
             # The residuals have lost the degrees of freedom of the
             # lower harmonic fits too. The constant term of each upper
             # harmonic fit repeats the mean of the first fit.
-            fitted_design = np.column_stack(
-                [_first_and_second_harmonic_design(phi)]
-                + [_upper_harmonic_design(phi, order)[:, 1:]
-                   for order in range(3, n + 1)])
+            fitted.add(design[:, 1:])
             up_covariance = _coefficient_covariance(
-                up_inv_hessian, residual, pixel_weights=pixel_weights,
-                design=design, fitted_design=fitted_design)
+                up_inv_hessian, residual, design=design, fitted=fitted)
 
             ce = np.sqrt(np.diag(up_covariance))
 
@@ -993,7 +984,7 @@ class Isophote:
 
         return a, b, a_err, b_err, residual
 
-    def _compute_errors(self, *, pixel_weights=None):
+    def _compute_errors(self, fitted):
         """
         Compute parameter errors based on the diagonal of the covariance
         matrix of the four harmonic coefficients for harmonics n=1 and
@@ -1003,7 +994,8 @@ class Isophote:
         or stop code 1 without iterations), as in the STSDAS ellipse
         task, or if they cannot be computed. The residual intensities
         of the first and second harmonic fit are returned for the upper
-        harmonic fits, or `None` if that fit could not be done.
+        harmonic fits, or `None` if that fit could not be done. The
+        columns of the fit are added to ``fitted``.
         """
         self._clear_geometry_errors()
 
@@ -1013,11 +1005,11 @@ class Isophote:
             return None
 
         try:
-            coeffs, covariance = _fit_first_and_second_harmonics(
-                self.sample.angles, self.sample.intensities)
-            model = _first_and_second_harmonic_function(self.sample.angles,
-                                                        coeffs)
-            residual = self.sample.intensities - model
+            design = _first_and_second_harmonic_design(self.sample.angles)
+            coeffs, covariance = _linear_least_squares_fit(
+                design, self.sample.intensities)
+            residual = self.sample.intensities - design @ coeffs
+            fitted.add(design)
 
             # The errors of a geometry that was not fitted are not
             # measured. The errors are divided by the gradient, so they
@@ -1027,12 +1019,8 @@ class Isophote:
                     or self.gradient == 0):
                 return residual
 
-            design = (None if pixel_weights is None
-                      else _first_and_second_harmonic_design(
-                          self.sample.angles))
             errors = np.sqrt(np.diagonal(_coefficient_covariance(
-                covariance, residual, pixel_weights=pixel_weights,
-                design=design)))
+                covariance, residual, design=design, fitted=fitted)))
 
             eps = self.sample.geometry.ellipticity
             orientation_rad = self.sample.geometry._orientation_rad

@@ -16,7 +16,7 @@ from photutils.isophote.harmonics import (_coefficient_covariance,
                                           _first_and_second_harmonic_design,
                                           _first_and_second_harmonic_function,
                                           _fit_first_and_second_harmonics,
-                                          _fit_upper_harmonic,
+                                          _fit_upper_harmonic, _FittedColumns,
                                           _upper_harmonic_design)
 from photutils.isophote.integrator import _PixelWeights
 from photutils.isophote.sample import EllipseSample
@@ -323,9 +323,10 @@ def test_coefficient_covariance_shared_pixels():
     n_pixels = 40
     design, unscaled, residual, indices, weights = _make_shared_pixel_fit(
         n_points, n_pixels)
-    covariance = _coefficient_covariance(
-        unscaled, residual, pixel_weights=_PixelWeights(indices, weights),
-        design=design)
+    fitted = _FittedColumns(_PixelWeights(indices, weights))
+    fitted.add(design)
+    covariance = _coefficient_covariance(unscaled, residual, design=design,
+                                         fitted=fitted)
 
     # The covariance matrix of the samples for pixels with unit variance
     pixel_matrix = np.zeros((n_points, n_pixels))
@@ -356,8 +357,10 @@ def test_coefficient_covariance_unconstrained():
     design, unscaled, _, _, _ = _make_shared_pixel_fit(60, 40)
     pixel_weights = _PixelWeights(np.zeros((60, 1), dtype=int),
                                   np.ones((60, 1)))
-    covariance = _coefficient_covariance(
-        unscaled, np.zeros(60), pixel_weights=pixel_weights, design=design)
+    fitted = _FittedColumns(pixel_weights)
+    fitted.add(design)
+    covariance = _coefficient_covariance(unscaled, np.zeros(60),
+                                         design=design, fitted=fitted)
     assert covariance.shape == (5, 5)
     assert np.all(np.isnan(covariance))
 
@@ -397,7 +400,6 @@ def test_coefficient_covariance_fit_in_steps(shared_pixels):
 
     lower_design = _first_and_second_harmonic_design(phi)
     upper_design = _upper_harmonic_design(phi, 3)
-    fitted_design = np.column_stack([lower_design, upper_design[:, 1:]])
 
     variances = np.empty((n_trials, 3))
     for i in range(n_trials):
@@ -406,10 +408,11 @@ def test_coefficient_covariance_fit_in_steps(shared_pixels):
         residual = values - lower_design @ coeffs
         up_coeffs, unscaled = _fit_upper_harmonic(phi, residual, 3)
         residual -= upper_design @ up_coeffs
+        fitted = _FittedColumns(pixel_weights)
+        fitted.add(lower_design)
+        fitted.add(upper_design[:, 1:])
         covariance = _coefficient_covariance(
-            unscaled, residual, pixel_weights=pixel_weights,
-            design=upper_design if shared_pixels else None,
-            fitted_design=fitted_design)
+            unscaled, residual, design=upper_design, fitted=fitted)
         variances[i] = np.diag(covariance)
 
     # The upper harmonic coefficients are linear in the values. The
@@ -428,11 +431,12 @@ def test_coefficient_covariance_too_few_points():
     leave no degrees of freedom.
     """
     phi = np.linspace(0.0, 2.0 * np.pi, 7, endpoint=False)
-    fitted_design = np.column_stack([_first_and_second_harmonic_design(phi),
-                                     _upper_harmonic_design(phi, 3)[:, 1:]])
+    fitted = _FittedColumns()
+    fitted.add(_first_and_second_harmonic_design(phi))
+    fitted.add(_upper_harmonic_design(phi, 3)[:, 1:])
     _, unscaled = _fit_upper_harmonic(phi, np.arange(7.0), 3)
     covariance = _coefficient_covariance(unscaled, np.zeros(7),
-                                         fitted_design=fitted_design)
+                                         fitted=fitted)
     assert covariance.shape == (3, 3)
     assert np.all(np.isnan(covariance))
 

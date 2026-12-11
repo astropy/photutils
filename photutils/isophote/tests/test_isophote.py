@@ -628,12 +628,17 @@ class TestIsophoteErrors:
         Test that the upper harmonics and their errors are NaN if their fit
         fails, while the geometry errors are still measured.
         """
-        def fail(*args, **kwargs):  # noqa: ARG001
-            msg = 'Singular matrix'
-            raise np.linalg.LinAlgError(msg)
+        fit = isophote_module._linear_least_squares_fit
 
-        monkeypatch.setattr('photutils.isophote.isophote._fit_upper_harmonic',
-                            fail)
+        def fail_upper(design, values):
+            # The upper harmonic fits have three coefficients.
+            if design.shape[1] == 3:
+                msg = 'Singular matrix'
+                raise np.linalg.LinAlgError(msg)
+            return fit(design, values)
+
+        monkeypatch.setattr(isophote_module, '_linear_least_squares_fit',
+                            fail_upper)
         sample = EllipseSample(make_test_image(seed=0), 40.0)
         sample._update(fixed_parameters=DEFAULT_FIX)
         isophote = Isophote(sample, 1, valid=True, stop_code=0)
