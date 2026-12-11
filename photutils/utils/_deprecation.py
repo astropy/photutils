@@ -744,16 +744,20 @@ def deprecated_positional_kwargs(since, *, until=None, stacklevel=2):
         n_positional = 0
         param_names = []
         for name, param in sig.parameters.items():
+            if param.kind not in (inspect.Parameter.POSITIONAL_ONLY,
+                                  inspect.Parameter.POSITIONAL_OR_KEYWORD):
+                continue
             param_names.append(name)
-            if (param.kind in (inspect.Parameter.POSITIONAL_ONLY,
-                               inspect.Parameter.POSITIONAL_OR_KEYWORD)
-                    and param.default is inspect.Parameter.empty):
+            if param.default is inspect.Parameter.empty:
                 n_positional += 1
 
         @wraps(func)
         def wrapper(*args, **kwargs):  # numpydoc ignore=GL08
-            if len(args) > n_positional:
-                extra_names = param_names[n_positional:len(args)]
+            # Only the optional parameters that can be passed
+            # positionally are named. Positional arguments beyond them
+            # are left to the function call.
+            extra_names = param_names[n_positional:len(args)]
+            if extra_names:
                 quoted = [f"'{name}'" for name in extra_names]
                 if len(quoted) == 1:
                     params_str = quoted[0]
