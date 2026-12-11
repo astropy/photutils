@@ -3264,6 +3264,12 @@ class ApertureStats:
 
         The tuning constant is fixed at ``c=9``, the default value
         used by `astropy.stats.biweight_midvariance`.
+
+        The biweight midvariance is not an unbiased estimate of the
+        variance of normally distributed data. For a large number of
+        pixels that are not sigma clipped, it is 1.8% larger than the
+        variance. With sigma clipping at 3 standard deviations, it is
+        within 0.3% of the variance for a few hundred pixels or more.
         """
         fast = None if self._biweight is None else self._biweight[1]
         return self._finalize_value_stat(fast, biweight_midvariance,

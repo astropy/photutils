@@ -837,6 +837,18 @@ class BiweightScaleBackgroundRMS(BackgroundRMSBase):
 
     <sigma_clip_param>
 
+    Notes
+    -----
+    The biweight scale is not an unbiased estimate of the standard
+    deviation of normally distributed data. For a large sample that is
+    not sigma clipped, it is 0.9% larger than the standard deviation
+    for the default tuning constant (4.6% for ``c=6`` and 0.3% for
+    ``c=12``). Sigma clipping lowers the result. With the default
+    clipping at 3 standard deviations and the default tuning constant,
+    the result is within 0.1% of the standard deviation for several
+    hundred values or more. For a small sample the result is smaller,
+    by about 2% for 25 values.
+
     Examples
     --------
     >>> import numpy as np
