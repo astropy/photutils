@@ -52,10 +52,10 @@ Segment Flux Area
 -----------------
 
 `~photutils.segmentation.SourceCatalog` has a new
-`~photutils.segmentation.SourceCatalog.segment_flux_area` property,
-the area of the unmasked pixels that are summed in
-`~photutils.segmentation.SourceCatalog.segment_flux`. It is always
-measured from the mask of the catalog. The
+`~photutils.segmentation.SourceCatalog.segment_flux_area`
+property, the area of the unmasked pixels that are summed
+in `~photutils.segmentation.SourceCatalog.segment_flux`.
+It is always measured from the mask of the catalog. The
 `~photutils.segmentation.SourceCatalog.area` property is instead the
 area in the ``detection_catalog`` when one is input, so it does not
 match the measured flux where the two catalogs have different masked
@@ -68,17 +68,17 @@ surface brightness of each source is::
 Adaptive Moments
 ----------------
 
-`~photutils.segmentation.SourceCatalog` can now measure the adaptive
-moments of each source. They are measured by iteration with the
-method of `Bernstein & Jarvis (2002, AJ, 123, 583)
-<https://scixplorer.org/abs/2002AJ....123..583B/abstract>`_ and
-`Hirata & Seljak (2003, MNRAS, 343, 459)
-<https://scixplorer.org/abs/2003MNRAS.343..459H/abstract>`_. These
-are the centroid, size, and shape of the elliptical Gaussian weight
-that best matches the source. Unlike the isophotal shape properties,
-they do not depend on the segment edge and they are measured on the
-unconvolved data. They are suitable as input to moment-based PSF
-corrections. The new properties are:
+`~photutils.segmentation.SourceCatalog` can now measure the
+adaptive moments of each source. They are measured by iteration
+with the method of `Bernstein & Jarvis (2002, AJ, 123, 583)
+<https://scixplorer.org/abs/2002AJ....123..583B/abstract>`_
+and `Hirata & Seljak (2003, MNRAS, 343, 459)
+<https://scixplorer.org/abs/2003MNRAS.343..459H/abstract>`_. These are
+the centroid, size, and shape of the elliptical Gaussian weight that
+best matches the source. Unlike the isophotal shape properties, they do
+not depend on the segment edge and they are measured on the unconvolved
+data. They are suitable as input to moment-based PSF corrections. The
+new properties are:
 
 * `~photutils.segmentation.SourceCatalog.centroid_adaptive`
 * `~photutils.segmentation.SourceCatalog.x_centroid_adaptive`
@@ -144,8 +144,8 @@ cov_xy], [cov_xy, var_y]]``, and for its x-y covariance term:
 * `~photutils.segmentation.SourceCatalog.centroid_adaptive_err_covariance` and
   `~photutils.segmentation.SourceCatalog.centroid_adaptive_err_covariance_xy`
 
-When a ``wcs`` is input, the sky error covariance matrices, in arcsec
-squared with rows and columns ordered (longitude, latitude), and their
+When a ``wcs`` is input, the sky error covariance matrices, in arcsec\
+:sup:`2` with rows and columns ordered (longitude, latitude), and their
 longitude-latitude covariance terms are also available:
 
 * `~photutils.segmentation.SourceCatalog.sky_centroid_err_covariance` and
@@ -157,14 +157,13 @@ longitude-latitude covariance terms are also available:
 * `~photutils.segmentation.SourceCatalog.sky_centroid_adaptive_err_covariance` and
   `~photutils.segmentation.SourceCatalog.sky_centroid_adaptive_err_covariance_lon_lat`
 
-The x and y errors of a centroid are correlated for an elongated
-source whose axes are not aligned with the pixel grid, so the
-per-axis errors (e.g.,
-`~photutils.segmentation.SourceCatalog.x_centroid_err` and
+The x and y errors of a centroid are correlated for an elongated source
+whose axes are not aligned with the pixel grid, so the per-axis errors
+(e.g., `~photutils.segmentation.SourceCatalog.x_centroid_err` and
 `~photutils.segmentation.SourceCatalog.y_centroid_err`) do not fully
-describe the position error. A rotated WCS also correlates the
-longitude and latitude errors. For a
-`~photutils.segmentation.SourceCatalog` ``cat``::
+describe the position error. A rotated WCS also correlates the longitude
+and latitude errors. For a `~photutils.segmentation.SourceCatalog`
+``cat``::
 
     >>> columns = ['label', 'x_centroid_err', 'y_centroid_err',
     ...            'centroid_err_covariance_xy',
@@ -239,6 +238,19 @@ The cutout model shares the ePSF grid data with the input model, so the
 data are not copied. See :ref:`psf-gridded-cutout` for more details.
 
 
+Faster Grouped Fits
+-------------------
+
+Grouped fits in `~photutils.psf.PSFPhotometry` and
+`~photutils.psf.IterativePSFPhotometry` now use the analytic Jacobian
+(``fit_deriv``) of the PSF model, if it has one, instead of the
+finite-difference Jacobian of the fitter. Fits of large groups are
+several times faster, about 10 times for a group of 20 sources. The
+grouped fits also no longer depend on the finite-difference step of
+the fitter, which degraded the fits at large detector coordinates with
+``astropy`` versions before 7.2.3.
+
+
 Sky Position Covariances from a WCS
 ===================================
 
@@ -253,7 +265,7 @@ the sky position errors. The pixel covariance is transported to the
 sky with the local WCS Jacobian at each position, so the result
 follows the distortion across the field and is well defined at the
 celestial poles and across the longitude wraparound. The function
-accepts any two-dimensional celestial WCS that supports the astropy
+accepts any two-dimensional celestial WCS that supports the Astropy
 shared WCS interface, including ``gwcs`` objects::
 
     >>> import numpy as np
@@ -271,13 +283,12 @@ Pill Apertures for Trailed Sources
 
 The new `~photutils.aperture.PillAperture` and
 `~photutils.aperture.SkyPillAperture` classes define a pill-shaped
-aperture, which is a rectangle with a semicircular cap on each end.
-It is the shape of a point source that trails, for example, a moving
-object or a star trailed by tracking errors. The
-``length`` is the tip-to-tip length including both round ends, the
-``width`` is the width across the long axis, and ``length - width``
-is the trail length. For a source trailed by about 12 pixels at 30
-degrees in an image ``data``::
+aperture, which is a rectangle with a semicircular cap on each end. It
+matches the shape of a trailed point source, such as a moving object
+or a star trailed by tracking errors. The ``length`` is the tip-to-tip
+length including both round ends, the ``width`` is the width across the
+long axis, and ``length - width`` is the trail length. For a source
+trailed by about 12 pixels at 30 degrees in an image ``data``::
 
     >>> import numpy as np
     >>> from photutils.aperture import AperturePhotometry, PillAperture
@@ -287,8 +298,8 @@ degrees in an image ``data``::
 
 The pill apertures support the ``'exact'``, ``'center'``, and
 ``'subpixel'`` methods and work with `~photutils.aperture.ApertureStats`
-and ASDF files. The new `~photutils.aperture.PillAnnulus` and
-`~photutils.aperture.SkyPillAnnulus` classes define the
+and ASDF files. The new `~photutils.aperture.PillAnnulus`
+and `~photutils.aperture.SkyPillAnnulus` classes define the
 constant-thickness ring between two pills that share one trail segment,
 which makes a background annulus for a pill aperture::
 
@@ -346,14 +357,17 @@ Several differences from the STSDAS ``ellipse`` task that
 `photutils.isophote` is based on were also fixed. They include the
 convergence criterion, the ``max_gradient_rel_err`` stopping criterion,
 the radius where the local intensity gradient is measured, and the
-starting geometry of the inward fits. Because of these fixes, the fitted
-isophotes differ slightly from those of previous versions. The fits of
-noisy images typically extend to larger semimajor axis lengths. See the
-:ref:`changelog` for the complete list of fixes.
+starting geometry of the inward fits. Also, the harmonic fits now use
+linear least squares instead of an iterative nonlinear fitter, so
+the fitted harmonic coefficients and their covariance matrices are
+exact. Because of these changes, the fitted isophotes differ slightly
+from those of previous versions. The fits of noisy images typically
+extend to larger semimajor axis lengths. See the :ref:`changelog` for
+the complete list of fixes.
 
 The default geometry of `~photutils.isophote.Ellipse`, used when
 no ``geometry`` is input, now has an orientation of 0 degrees (the
-semimajor axis along the x axis) instead of 90 degrees, and its
+semimajor axis along the x-axis) instead of 90 degrees, and its
 center is the center of the image instead of half a pixel away. The
 object centerer of
 :meth:`~photutils.isophote.EllipseGeometry.find_center` now samples two
@@ -373,7 +387,7 @@ center and ellipticity corrections of noisy isophotes from oscillating
 across the solution, so fewer isophotes end at the maximum number of
 iterations (stop code 2) and the fits need fewer iterations.
 
-The first isophote of a low surface brightness galaxy now fails much
+The first isophote of a low-surface-brightness galaxy now fails much
 less often, because the local gradient of the previous iteration is used
 as a reference, as in the STSDAS task. If a fit still fails, the warning
 now explains why. See :ref:`isophote-low-snr` for advice on fitting
@@ -409,8 +423,8 @@ Limiting the Center Shift
 :meth:`~photutils.isophote.Ellipse.fit_isophote` have a
 new ``max_center_shift`` keyword that limits how far the
 fitted ellipse centers can move from the center of the input
-`~photutils.isophote.EllipseGeometry`. In the outer, low
-surface-brightness regions of a galaxy, a nearby star or companion
+`~photutils.isophote.EllipseGeometry`. In the outer,
+low-surface-brightness regions of a galaxy, a nearby star or companion
 galaxy can pull the fitted centers away from the galaxy nucleus. Unlike
 ``fix_center``, the centers are still fitted within that distance. For
 an image ``data`` of a galaxy centered near (256, 256)::
@@ -494,7 +508,7 @@ The default is `None`, which means no sigma clipping, as before. The
 (see :ref:`whatsnew-3.2-isophote-sigma-clip`).
 
 
-Apertures From Ellipses
+Apertures from Ellipses
 -----------------------
 
 `~photutils.isophote.EllipseGeometry` and `~photutils.isophote.Isophote`
@@ -513,18 +527,13 @@ initial ellipse or the fitted isophotes on an image::
 See :doc:`../user_guide/isophote` for an example.
 
 
-Central Pixel Classes
----------------------
-
-The ``CentralEllipseSample``, ``CentralEllipseFitter``, and
-``CentralPixel`` classes were removed. They were not part of the public
-API, so they have no deprecation period. The central pixel is now a
-regular `~photutils.isophote.Isophote` with an ``sma`` of zero, and
-``isophote.sma == 0`` replaces ``isinstance(isophote, CentralPixel)``.
-
-
 Dependency Version Updates
 ==========================
+
+The minimum required version of the optional ``asdf`` dependency,
+which is needed to serialize Photutils objects to ASDF files, is
+now 4.4. The ``packaging`` package (24.2 or later), which Photutils
+already used, is now declared as a required dependency.
 
 
 .. _whatsnew-3.2-api-changes:
@@ -552,7 +561,7 @@ will be removed in version 4.0. Update your imports::
     from photutils.asdf.converters import CircularApertureConverter
 
 Most users never import these modules directly, because ``asdf`` loads
-the photutils extension automatically. The ASDF tags and schema URIs are
+the Photutils extension automatically. The ASDF tags and schema URIs are
 unchanged, so existing ASDF files remain readable.
 
 Isophote API Names
@@ -576,7 +585,7 @@ from::
     isolist = Ellipse(data, geometry=geometry).fit_image(maxsma=100.0,
                                                          linear=True)
     print(isolist.intens, isolist.eps, isolist.pa)
-    tbl = isolist.to_table('main')
+    tbl = isolist.to_table(columns='main')
     model = build_ellipse_model(data.shape, isolist, fill=0.0)
 
 to::
@@ -592,7 +601,7 @@ to::
 
 The ``orientation`` and ``orientation_err`` attributes, properties,
 and columns are `~astropy.units.Quantity` values in degrees, measured
-counterclockwise from the positive x axis. The deprecated ``pa`` and
+counterclockwise from the positive x-axis. The deprecated ``pa`` and
 ``pa_err`` attributes still return floats in radians until they are
 removed.
 
@@ -918,7 +927,7 @@ in favor of the new ``sigma_clip`` attribute. The
 `~photutils.isophote.Ellipse.measure_isophotes` method is new in this
 release, so it accepts only ``sigma_clip``.
 
-Isophote Keywords With No Effect
+Isophote Keywords with No Effect
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 The ``maxgerr`` and ``going_inwards`` keywords of
@@ -1008,7 +1017,7 @@ zeroth central moment were zero, which read as a measured flux of
 zero.
 
 A `~photutils.segmentation.SourceCatalog` source whose ``data``
-values are all nonfinite (NaN or inf) is completely masked, also
+values are all nonfinite (NaN or infinity) is completely masked, also
 where its ``convolved_data`` values are finite (e.g., where
 :func:`~astropy.convolution.convolve` interpolated over the NaN
 values). Previously, the moments, centroid, and shape properties of
@@ -1046,7 +1055,7 @@ available. Code that relied on array operations for the unavailable
 case (e.g., an elementwise comparison with `None`) needs to be
 updated.
 
-Gini Coefficient With a Detection Catalog
+Gini Coefficient with a Detection Catalog
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 The `~photutils.segmentation.SourceCatalog.gini` property of
@@ -1186,13 +1195,56 @@ to::
     if isophote.stop_code == 5:
         ...
 
+An isophote that is extracted without fitting (e.g., beyond
+``max_iterative_sma``) now has a stop code of 1, instead of 4, if
+fewer than ``min_valid_fraction`` of its data points are valid.
+Without ``max_sma``, `~photutils.isophote.Ellipse.fit_image` now stops
+growing outward at such an isophote.
+
+Isophote Sampling Step
+^^^^^^^^^^^^^^^^^^^^^^
+
+The ``step`` keyword of `~photutils.isophote.Ellipse.fit_image` and
+`~photutils.isophote.Ellipse.fit_isophote` now sets both the growth of
+the semimajor axis length and the elliptical annulus that is used to
+sample the image and to measure the local gradient. Previously, it set
+only the growth, and the annulus was set by the ``step`` of the input
+`~photutils.isophote.EllipseGeometry`. The ``step`` keyword now
+defaults to `None`, which uses the ``step`` of the input geometry (0.1
+for the default geometry). Fits that input a ``step`` keyword that
+differs from the ``step`` of the geometry therefore give slightly
+different isophotes. So do fits whose geometry has a nondefault
+``step``, because that value now also sets the growth.
+
+Isophote Central Pixel Classes
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The ``CentralEllipseSample``, ``CentralEllipseFitter``, and
+``CentralPixel`` classes were removed. They were not part of the public
+API, so they have no deprecation period. The central pixel is now a
+regular `~photutils.isophote.Isophote` with an ``sma`` of zero, and
+``isophote.sma == 0`` replaces ``isinstance(isophote, CentralPixel)``.
+
+Warning Classes
+^^^^^^^^^^^^^^^
+
+`~photutils.utils.NoDetectionsWarning` is now a subclass of
+`~astropy.utils.exceptions.AstropyUserWarning` instead of
+`~astropy.utils.exceptions.AstropyWarning`, like the other Photutils
+warnings. Warning filters for `UserWarning` or
+`~astropy.utils.exceptions.AstropyUserWarning` now also match it.
+Failed isophote fits now emit an
+`~astropy.utils.exceptions.AstropyUserWarning` instead of an
+``astropy`` log message, so they can be controlled with the standard
+`warnings` filters.
+
 Validation of WCS Inputs
 ^^^^^^^^^^^^^^^^^^^^^^^^
 
-A ``wcs`` input is now validated when a tool is called. An object that
-is not a WCS raises a ``TypeError``, and a WCS that is not a
-two-dimensional celestial WCS (e.g., the WCS of a spectral cube) raises
-a ``ValueError``. Previously, such an input failed later with an
+A ``wcs`` input is now validated when a tool is created or called. An
+object that is not a WCS raises a ``TypeError``, and a WCS that is not
+a two-dimensional celestial WCS (e.g., the WCS of a spectral cube)
+raises a ``ValueError``. Previously, such an input failed later with an
 unrelated error or gave invalid sky coordinates. The validated inputs
 are the ``wcs`` input of `~photutils.aperture.ApertureStats`,
 `~photutils.aperture.AperturePhotometry`,
