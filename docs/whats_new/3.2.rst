@@ -1071,11 +1071,12 @@ Quadratic Centroid of a Source With an Edge Peak
 The `~photutils.segmentation.SourceCatalog.centroid_quad`
 property of `~photutils.segmentation.SourceCatalog`, and
 the properties derived from it, now return the isophotal
-`~photutils.segmentation.SourceCatalog.centroid`, with the isophotal
-centroid errors, for a source whose peak pixel is at the edge of its
-bounding-box cutout. Previously, they returned the whole-pixel position
-of the peak pixel with NaN errors. No quadratic fit can be made for such
-a source, so it is now treated like the other sources without a fit. The
+`~photutils.segmentation.SourceCatalog.centroid` (NaN where the
+isophotal centroid is NaN), with the isophotal centroid errors, for
+a source whose peak pixel is at the edge of its bounding-box cutout.
+Previously, they returned the whole-pixel position of the peak
+pixel with NaN errors. No quadratic fit is made for such a source,
+so it is now treated like the other sources without a fit. The
 `~photutils.segmentation.SourceCatalog.centroid_quad_fallback` property
 is `True` for it, as before.
 

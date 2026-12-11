@@ -4382,23 +4382,23 @@ class SourceCatalog:
         * the bounding box of the source is smaller than 3 pixels along
           either axis
 
+        * the peak pixel is at the edge of the bounding-box cutout (no
+          fit is made)
+
         * the pixels left in the fit do not determine the quadratic
           polynomial, which requires at least 6 pixels that are not all
           in two rows or two columns of the box
 
         * the quadratic fit does not have a maximum
 
-        * the peak pixel is at the edge of the bounding-box cutout (no
-          fit is made)
-
         * the quadratic fit maximum falls on or outside the outermost
           pixel centers of the bounding-box cutout
 
         * there are no unmasked pixels within the source segment
 
-        In contrast, `~photutils.centroids.centroid_quadratic` returns
-        the position of the maximum pixel when that pixel is at the
-        edge of the data.
+        In contrast, `~photutils.centroids.centroid_quadratic` emits a
+        warning and returns the position of the maximum pixel when that
+        pixel is at the edge of the data.
         """
         return self._centroid_quad_results[:, 0:2].copy()
 
@@ -4428,23 +4428,23 @@ class SourceCatalog:
         * the bounding box of the source is smaller than 3 pixels along
           either axis
 
+        * the peak pixel is at the edge of the bounding-box cutout (no
+          fit is made)
+
         * the pixels left in the fit do not determine the quadratic
           polynomial, which requires at least 6 pixels that are not all
           in two rows or two columns of the box
 
         * the quadratic fit does not have a maximum
 
-        * the peak pixel is at the edge of the bounding-box cutout (no
-          fit is made)
-
         * the quadratic fit maximum falls on or outside the outermost
           pixel centers of the bounding-box cutout
 
         * there are no unmasked pixels within the source segment
 
-        In contrast, `~photutils.centroids.centroid_quadratic` returns
-        the position of the maximum pixel when that pixel is at the
-        edge of the data.
+        In contrast, `~photutils.centroids.centroid_quadratic` emits a
+        warning and returns the position of the maximum pixel when that
+        pixel is at the edge of the data.
 
         The `centroid_quad_fallback` property is `True` for sources
         without a quadratic-fit centroid.
@@ -4503,7 +4503,11 @@ class SourceCatalog:
 
         Sources where the quadratic centroid fell back to the
         isophotal `centroid` have the isophotal centroid errors (see
-        `centroid_err`).
+        `centroid_err`). These are the statistical errors of the
+        isophotal centroid only. They do not include its offset from
+        the true position, which can be much larger for a source that
+        is truncated by the image edge or by a mask. Use
+        `centroid_quad_fallback` to identify these sources.
 
         The delta method linearizes the peak solution at the fitted
         coefficients, whose curvature terms are noisy for faint peaks.
