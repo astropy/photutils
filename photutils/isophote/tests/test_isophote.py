@@ -890,13 +890,17 @@ class TestToTable:
         assert np.isnan(tbl['gradient_rel_err'][0])
 
     def test_default_columns(self, galaxy_isolist):
-        tbl = galaxy_isolist.to_table()
-        assert tbl.colnames == galaxy_isolist.default_columns
-        galaxy_isolist.default_columns = ['sma', 'intensity']
-        assert galaxy_isolist.to_table().colnames == ['sma', 'intensity']
-        assert galaxy_isolist[2:5].default_columns == ['sma', 'intensity']
-        tbl = galaxy_isolist.to_table(columns=galaxy_isolist.properties)
-        assert tbl.colnames == galaxy_isolist.properties
+        # Change a copy because pytest-run-parallel shares the fixture
+        # across threads and iterations, and this test first checks
+        # the unchanged default columns.
+        isolist = copy.deepcopy(galaxy_isolist)
+        tbl = isolist.to_table()
+        assert tbl.colnames == isolist.default_columns
+        isolist.default_columns = ['sma', 'intensity']
+        assert isolist.to_table().colnames == ['sma', 'intensity']
+        assert isolist[2:5].default_columns == ['sma', 'intensity']
+        tbl = isolist.to_table(columns=isolist.properties)
+        assert tbl.colnames == isolist.properties
 
     def test_default_columns_carried_as_copy(self, galaxy_isolist):
         galaxy_isolist.default_columns = ['sma', 'intensity']
