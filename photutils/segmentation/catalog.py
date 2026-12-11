@@ -83,6 +83,13 @@ _DEFAULT_COLUMNS = ('label', 'x_centroid', 'y_centroid', 'sky_centroid',
                     'max_value', 'segment_flux', 'segment_flux_err',
                     'kron_flux', 'kron_flux_err', 'flags')
 
+# The centroid property selected by each value of the ``centroid``
+# keyword of the circular aperture methods
+_APERTURE_CENTROIDS = {'isophotal': 'centroid',
+                       'windowed': 'centroid_win',
+                       'quadratic': 'centroid_quad',
+                       'adaptive': 'centroid_adaptive'}
+
 # The inner rectangle of the local background annulus is this factor
 # times the segment bounding box size
 _LOCAL_BKG_SCALE = 1.5
@@ -6129,24 +6136,62 @@ class SourceCatalog:
             bkg <<= self._data_unit
         return bkg
 
-    def _make_circular_apertures(self, radius):
+    def _aperture_centers(self, centroid):
+        """
+        Return the ``(x, y)`` centers of the circular apertures for the
+        given centroid choice.
+
+        Parameters
+        ----------
+        centroid : {'isophotal', 'windowed', 'quadratic', 'adaptive'}
+            The centroid on which the apertures are centered.
+
+        Returns
+        -------
+        centers : 2D `~numpy.ndarray`
+            The aperture centers as a new float array of shape
+            ``(n_labels, 2)``, also for a scalar catalog. The isophotal
+            `centroid` is used where the selected centroid is not
+            finite. If a ``detection_catalog`` was input, the centroids
+            are those of the detection catalog.
+        """
+        if (not isinstance(centroid, str)
+                or centroid not in _APERTURE_CENTROIDS):
+            msg = ("centroid must be 'isophotal', 'windowed', 'quadratic', "
+                   "or 'adaptive'")
+            raise ValueError(msg)
+
+        centers = np.column_stack(
+            (np.atleast_1d(self.x_centroid),
+             np.atleast_1d(self.y_centroid))).astype(float)
+        if centroid != 'isophotal':
+            selected = self._array(_APERTURE_CENTROIDS[centroid])
+            finite = np.all(np.isfinite(selected), axis=1)
+            centers[finite] = selected[finite]
+        return centers
+
+    def _make_circular_apertures(self, radius, *, centroid='isophotal'):
         """
         Make a circular aperture for each source.
 
-        The aperture for each source will be centered at its
-        `centroid` position. If a ``detection_catalog`` was input to
-        `SourceCatalog`, it will be used for the source centroids.
+        The aperture for each source will be centered at the position
+        selected by ``centroid``. If a ``detection_catalog`` was input
+        to `SourceCatalog`, it will be used for the source centroids.
 
         Parameters
         ----------
         radius : float, 1D `~numpy.ndarray`
             The radius of the circle in pixels.
 
+        centroid : {'isophotal', 'windowed', 'quadratic', 'adaptive'}, optional
+            The centroid on which the apertures are centered (see
+            ``_aperture_centers``).
+
         Returns
         -------
         result : list of `~photutils.aperture.CircularAperture`
             A list of `~photutils.aperture.CircularAperture` instances.
-            The aperture will be `None` where the source `centroid`
+            The aperture will be `None` where the isophotal `centroid`
             position is not finite or where the source is completely
             masked. If a ``detection_catalog`` was input to
             `SourceCatalog`, the apertures are made by the detection
@@ -6154,21 +6199,19 @@ class SourceCatalog:
             catalog.
         """
         if self._detection_catalog is not None:
-            return self._detection_catalog._make_circular_apertures(radius)
+            return self._detection_catalog._make_circular_apertures(
+                radius, centroid=centroid)
 
-        x_centroid = np.atleast_1d(self.x_centroid)
-        y_centroid = np.atleast_1d(self.y_centroid)
-        radius = np.broadcast_to(radius, len(x_centroid))
+        centers = self._aperture_centers(centroid)
+        radius = np.broadcast_to(radius, len(centers))
         if np.any(radius <= 0):
             msg = 'radius must be > 0'
             raise ValueError(msg)
 
         apertures = []
-        for (xcen, ycen, radius_, all_masked) in zip(x_centroid,
-                                                     y_centroid,
-                                                     radius,
-                                                     self._all_masked,
-                                                     strict=True):
+        for ((xcen, ycen), radius_, all_masked) in zip(centers, radius,
+                                                       self._all_masked,
+                                                       strict=True):
             if all_masked or np.any(~np.isfinite((xcen, ycen, radius_))):
                 apertures.append(None)
                 continue
@@ -6177,13 +6220,14 @@ class SourceCatalog:
 
         return apertures
 
-    def make_circular_apertures(self, radius):
+    def make_circular_apertures(self, radius, *, centroid='isophotal'):
         """
         Make a circular aperture for each source.
 
-        The aperture for each source will be centered at its
+        The aperture for each source will be centered at the position
+        selected by the ``centroid`` keyword, by default its isophotal
         `centroid` position. If a ``detection_catalog`` was input to
-        `SourceCatalog`, then its `centroid` values will be used.
+        `SourceCatalog`, then its centroid values will be used.
 
         Parameters
         ----------
@@ -6191,30 +6235,66 @@ class SourceCatalog:
             The radius of the circle in pixels, either a single value
             or one value per source.
 
+        centroid : {'isophotal', 'windowed', 'quadratic', 'adaptive'}, optional
+            The centroid on which the apertures are centered:
+
+            * ``'isophotal'``: the isophotal `centroid` (default).
+
+            * ``'windowed'``: the windowed centroid (`centroid_win`).
+              It is usually more accurate than the isophotal
+              centroid, in particular for small apertures on blended
+              sources. Its first use also computes the Kron
+              photometry, which the windowed centroid requires.
+
+            * ``'quadratic'``: the quadratic centroid
+              (`centroid_quad`). It is fit to the 3x3 pixel box
+              centered on the peak pixel, so it does not suit
+              extended sources.
+
+            * ``'adaptive'``: the adaptive moments centroid
+              (`centroid_adaptive`). Like the windowed centroid, it
+              is usually more accurate than the isophotal centroid.
+              Its first use also computes the adaptive moments fit.
+
+            With ``aperture_mask_method='none'``, the windowed and
+            adaptive centroids of a blended source can move onto a
+            neighboring source.
+
+            The isophotal centroid is used for a source whose
+            selected centroid is not finite or fell back to the
+            isophotal centroid (see `centroid_win_fallback`,
+            `centroid_quad_fallback`, and `adaptive_status`). If a
+            ``detection_catalog`` was input, the centroids are those
+            of the detection catalog. The Kron aperture and
+            `flux_radius` are always centered on the isophotal
+            centroid.
+
         Returns
         -------
         result : `~photutils.aperture.CircularAperture` or \
                  list of `~photutils.aperture.CircularAperture`
             The circular aperture for each source. The aperture will be
-            `None` where the source `centroid` position is not finite or
-            where the source is completely masked. If a
+            `None` where the isophotal `centroid` position is not finite
+            or where the source is completely masked. If a
             ``detection_catalog`` was input to `SourceCatalog`, then
             these are the conditions of the detection catalog.
         """
-        return self._make_scalar(self._make_circular_apertures(radius))
+        return self._make_scalar(
+            self._make_circular_apertures(radius, centroid=centroid))
 
     @deprecated_positional_kwargs(since='3.0', until='4.0')
-    def plot_circular_apertures(self, radius, ax=None, origin=(0, 0),
-                                **kwargs):
+    def plot_circular_apertures(self, radius, ax=None, origin=(0, 0), *,
+                                centroid='isophotal', **kwargs):
         """
         Plot circular apertures for each source on a matplotlib
         `~matplotlib.axes.Axes` instance.
 
-        The aperture for each source will be centered at its
+        The aperture for each source will be centered at the position
+        selected by the ``centroid`` keyword, by default its isophotal
         `centroid` position. If a ``detection_catalog`` was input to
-        `SourceCatalog`, then its `centroid` values will be used.
+        `SourceCatalog`, then its centroid values will be used.
 
-        An aperture will not be plotted for sources where the source
+        An aperture will not be plotted for sources where the isophotal
         `centroid` position is not finite or where the source is
         completely masked. If a ``detection_catalog`` was input to
         `SourceCatalog`, then these are the conditions of the detection
@@ -6233,6 +6313,40 @@ class SourceCatalog:
             The ``(x, y)`` position of the origin of the displayed
             image.
 
+        centroid : {'isophotal', 'windowed', 'quadratic', 'adaptive'}, optional
+            The centroid on which the apertures are centered:
+
+            * ``'isophotal'``: the isophotal `centroid` (default).
+
+            * ``'windowed'``: the windowed centroid (`centroid_win`).
+              It is usually more accurate than the isophotal
+              centroid, in particular for small apertures on blended
+              sources. Its first use also computes the Kron
+              photometry, which the windowed centroid requires.
+
+            * ``'quadratic'``: the quadratic centroid
+              (`centroid_quad`). It is fit to the 3x3 pixel box
+              centered on the peak pixel, so it does not suit
+              extended sources.
+
+            * ``'adaptive'``: the adaptive moments centroid
+              (`centroid_adaptive`). Like the windowed centroid, it
+              is usually more accurate than the isophotal centroid.
+              Its first use also computes the adaptive moments fit.
+
+            With ``aperture_mask_method='none'``, the windowed and
+            adaptive centroids of a blended source can move onto a
+            neighboring source.
+
+            The isophotal centroid is used for a source whose
+            selected centroid is not finite or fell back to the
+            isophotal centroid (see `centroid_win_fallback`,
+            `centroid_quad_fallback`, and `adaptive_status`). If a
+            ``detection_catalog`` was input, the centroids are those
+            of the detection catalog. The Kron aperture and
+            `flux_radius` are always centered on the isophotal
+            centroid.
+
         **kwargs : dict, optional
             Any keyword arguments accepted by
             `matplotlib.patches.Patch`.
@@ -6244,7 +6358,7 @@ class SourceCatalog:
             The matplotlib patch for each plotted aperture. The patches
             can be used, for example, when adding a plot legend.
         """
-        apertures = self._make_circular_apertures(radius)
+        apertures = self._make_circular_apertures(radius, centroid=centroid)
         patches = []
         for aperture in apertures:
             if aperture is not None:
@@ -6253,13 +6367,15 @@ class SourceCatalog:
         return self._make_scalar(patches)
 
     @deprecated_positional_kwargs(since='3.0', until='4.0')
-    def circular_photometry(self, radius, name=None, overwrite=False):
+    def circular_photometry(self, radius, name=None, overwrite=False, *,
+                            centroid='isophotal'):
         """
         Perform circular aperture photometry for each source.
 
-        The circular aperture for each source will be centered at its
-        `centroid` position. If a ``detection_catalog`` was input to
-        `SourceCatalog`, then its `centroid` values will be used.
+        The circular aperture for each source will be centered at the
+        position selected by the ``centroid`` keyword, by default its
+        isophotal `centroid` position. If a ``detection_catalog`` was
+        input to `SourceCatalog`, then its centroid values will be used.
 
         See the `SourceCatalog` ``aperture_mask_method`` keyword for
         options to mask neighboring sources.
@@ -6281,12 +6397,46 @@ class SourceCatalog:
             If True, overwrite the attributes ``[name]_flux`` and
             ``[name]_flux_err`` if they exist.
 
+        centroid : {'isophotal', 'windowed', 'quadratic', 'adaptive'}, optional
+            The centroid on which the apertures are centered:
+
+            * ``'isophotal'``: the isophotal `centroid` (default).
+
+            * ``'windowed'``: the windowed centroid (`centroid_win`).
+              It is usually more accurate than the isophotal
+              centroid, in particular for small apertures on blended
+              sources. Its first use also computes the Kron
+              photometry, which the windowed centroid requires.
+
+            * ``'quadratic'``: the quadratic centroid
+              (`centroid_quad`). It is fit to the 3x3 pixel box
+              centered on the peak pixel, so it does not suit
+              extended sources.
+
+            * ``'adaptive'``: the adaptive moments centroid
+              (`centroid_adaptive`). Like the windowed centroid, it
+              is usually more accurate than the isophotal centroid.
+              Its first use also computes the adaptive moments fit.
+
+            With ``aperture_mask_method='none'``, the windowed and
+            adaptive centroids of a blended source can move onto a
+            neighboring source.
+
+            The isophotal centroid is used for a source whose
+            selected centroid is not finite or fell back to the
+            isophotal centroid (see `centroid_win_fallback`,
+            `centroid_quad_fallback`, and `adaptive_status`). If a
+            ``detection_catalog`` was input, the centroids are those
+            of the detection catalog. The Kron aperture and
+            `flux_radius` are always centered on the isophotal
+            centroid.
+
         Returns
         -------
         flux, flux_err : float, `~numpy.ndarray`, or \
                          `~astropy.units.Quantity`
             The aperture fluxes and flux errors, in the units of the
-            input ``data``. NaN will be returned where the source
+            input ``data``. NaN will be returned where the isophotal
             `centroid` position is not finite or where the source is
             completely masked in this catalog. If ``error`` was not
             input, then the flux errors are NaN.
@@ -6295,7 +6445,8 @@ class SourceCatalog:
             msg = 'radius must be > 0'
             raise ValueError(msg)
 
-        flux, flux_err = self._calc_circular_photometry(radius)
+        flux, flux_err = self._calc_circular_photometry(radius,
+                                                        centroid=centroid)
 
         if self._data_unit is not None:
             flux <<= self._data_unit
@@ -6644,6 +6795,10 @@ class SourceCatalog:
         radius (``kron_params[2]``), then the Kron aperture will be a
         circle with this minimum radius.
 
+        The Kron aperture is always centered on the isophotal
+        `centroid`, which is measured from the same pixels as its shape
+        parameters.
+
         The aperture will be `None` where the source `centroid`
         position, elliptical shape parameters, or `kron_radius` are not
         finite or where the source is completely masked.
@@ -6662,8 +6817,9 @@ class SourceCatalog:
         Make Kron apertures for each source.
 
         The aperture for each source will be centered at its
-        `centroid` position. If a ``detection_catalog`` was input to
-        `SourceCatalog`, then its `centroid` values will be used.
+        isophotal `centroid` position. If a ``detection_catalog`` was
+        input to `SourceCatalog`, then its `centroid` values will be
+        used.
 
         Note that changing ``kron_params`` from the values
         input into `SourceCatalog` does not change the Kron
@@ -6713,8 +6869,9 @@ class SourceCatalog:
         `~matplotlib.axes.Axes` instance.
 
         The aperture for each source will be centered at its
-        `centroid` position. If a ``detection_catalog`` was input to
-        `SourceCatalog`, then its `centroid` values will be used.
+        isophotal `centroid` position. If a ``detection_catalog`` was
+        input to `SourceCatalog`, then its `centroid` values will be
+        used.
 
         An aperture will not be plotted for sources where the source
         `centroid` position, elliptical shape parameters, or
@@ -6801,7 +6958,7 @@ class SourceCatalog:
             return 0, 1
         return 0, kwargs.get('subpixels', 5)
 
-    def _calc_circular_photometry(self, radius):
+    def _calc_circular_photometry(self, radius, *, centroid='isophotal'):
         """
         Calculate the flux and flux error (without units) in a circular
         aperture of the given radius centered on each source centroid.
@@ -6809,13 +6966,17 @@ class SourceCatalog:
         See the `SourceCatalog` ``aperture_mask_method`` keyword for
         options to mask neighboring sources.
 
-        If ``detection_catalog`` is input, then its `centroid` values
+        If ``detection_catalog`` is input, then its centroid values
         will be used.
 
         Parameters
         ----------
         radius : float
             The radius of the circle in pixels.
+
+        centroid : {'isophotal', 'windowed', 'quadratic', 'adaptive'}, optional
+            The centroid on which the apertures are centered (see
+            ``_aperture_centers``).
 
         Returns
         -------
@@ -6825,8 +6986,7 @@ class SourceCatalog:
             aperture does not overlap the data or has no contributing
             pixels, or the aperture is unreasonably large.
         """
-        xcen = np.atleast_1d(self.x_centroid).astype(float)
-        ycen = np.atleast_1d(self.y_centroid).astype(float)
+        xcen, ycen = self._aperture_centers(centroid).T
         n_src = len(xcen)
         flux = np.full(n_src, np.nan)
         flux_err = np.full(n_src, np.nan)
@@ -7107,6 +7267,9 @@ class SourceCatalog:
         alternate ``kron_params`` (e.g., different scalings of the Kron
         radius).
 
+        The Kron apertures are always centered on the isophotal
+        `centroid` (see `kron_aperture`).
+
         See the `SourceCatalog` ``aperture_mask_method`` keyword for
         options to mask neighboring sources.
 
@@ -7322,10 +7485,11 @@ class SourceCatalog:
 
         The radius is measured in the ``data`` of this catalog, after
         subtracting its local background, in circular apertures centered
-        on the source `centroid`. It encloses the given fraction of the
-        `kron_flux` of this catalog. The largest radius that is searched
-        is the semimajor axis of the Kron aperture (or its radius for a
-        circular Kron aperture).
+        on the isophotal `centroid` (also when `circular_photometry` is
+        called with another ``centroid``). It encloses the given
+        fraction of the `kron_flux` of this catalog. The largest radius
+        that is searched is the semimajor axis of the Kron aperture (or
+        its radius for a circular Kron aperture).
 
         If a ``detection_catalog`` was input to `SourceCatalog`, the
         radius is still measured in the ``data`` of this catalog, with
