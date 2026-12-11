@@ -605,9 +605,11 @@ def centroid_quadratic(data, mask=None, fit_boxsize=5, xpeak=None,
     within a box of size ``search_boxsize``.
 
     Vakili & Hogg (2016) [1]_ demonstrate that 2D quadratic centroiding
-    comes very close to saturating the `Cramér-Rao lower bound
+    of a smoothed image comes very close to saturating the `Cramér-Rao
+    lower bound
     <https://en.wikipedia.org/wiki/Cram%C3%A9r%E2%80%93Rao_bound>`_ in a
-    wide range of conditions.
+    wide range of conditions. This function does not smooth the data
+    (see the Notes section).
 
     Parameters
     ----------
@@ -668,8 +670,23 @@ def centroid_quadratic(data, mask=None, fit_boxsize=5, xpeak=None,
 
     Notes
     -----
-    Use ``fit_boxsize = (3, 3)`` to match the work of Vakili & Hogg
-    (2016) [1]_ for their 2D second-order polynomial centroiding method.
+    Vakili & Hogg (2016) [1]_ fit the polynomial to the 3x3 pixels
+    around the brightest pixel of the image after smoothing it, either
+    with the PSF or with a Gaussian kernel with a FWHM of 2.8 pixels.
+    To match their method, smooth the image first (e.g., by convolving
+    it with a kernel with a width similar to that of the PSF) and use
+    ``fit_boxsize=3``. Without the smoothing, the fit is sensitive to
+    the noise of the few pixels in the fitting box, and the centroid
+    errors can be several times larger than the Cramér-Rao lower bound.
+
+    The fit assumes that the source profile is a quadratic polynomial
+    over the fitting box. Typical source profiles, such as Gaussian or
+    Moffat profiles, flatten into wings and are not quadratic, so the
+    centroid of a source that is not centered on a pixel is biased,
+    whatever its signal-to-noise ratio. The centroid is pulled toward
+    the center of the brightest pixel. The bias is largest for a source
+    that is barely resolved and decreases as the source becomes wider.
+    It also increases with ``fit_boxsize``.
 
     Because this centroid is based on fitting data, it can fail for
     several reasons. In each of these cases, an
