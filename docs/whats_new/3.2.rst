@@ -171,6 +171,37 @@ and latitude errors. For a `~photutils.segmentation.SourceCatalog`
     >>> tbl = cat.to_table(columns=columns)
 
 
+Centroid Choice for Circular Apertures
+--------------------------------------
+
+The `~photutils.segmentation.SourceCatalog.circular_photometry`,
+`~photutils.segmentation.SourceCatalog.make_circular_apertures`, and
+`~photutils.segmentation.SourceCatalog.plot_circular_apertures` methods
+of `~photutils.segmentation.SourceCatalog` have a new ``centroid``
+keyword that selects the centroid on which the circular apertures are
+centered. The options are ``'isophotal'`` (the default, as before),
+``'windowed'`` (`~photutils.segmentation.SourceCatalog.centroid_win`),
+``'quadratic'`` (`~photutils.segmentation.SourceCatalog.centroid_quad`),
+and ``'adaptive'``
+(`~photutils.segmentation.SourceCatalog.centroid_adaptive`).
+
+The isophotal centroid of a source depends on the shape of
+its segment, so it can be offset for a deblended source. The
+windowed and adaptive centroids are usually more accurate, which
+matters most for small apertures on blended sources. For a
+`~photutils.segmentation.SourceCatalog` ``cat``::
+
+    >>> flux, flux_err = cat.circular_photometry(
+    ...     3.0, centroid='windowed', name='circ3_win')
+
+The Kron photometry (`~photutils.segmentation.SourceCatalog.kron_flux`
+and `~photutils.segmentation.SourceCatalog.kron_photometry`) and
+`~photutils.segmentation.SourceCatalog.flux_radius` do not have this
+option. Their apertures are always centered on the isophotal centroid,
+which is measured from the same pixels as the shape of the Kron
+aperture.
+
+
 PSF Photometry Improvements
 ===========================
 
