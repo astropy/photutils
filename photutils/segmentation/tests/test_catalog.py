@@ -23,7 +23,7 @@ from numpy.testing import assert_allclose, assert_equal
 
 import photutils
 from photutils.aperture import (BoundingBox, CircularAperture,
-                                EllipticalAperture)
+                                EllipticalAperture, aperture_photometry)
 from photutils.background import Background2D, MedianBackground
 from photutils.centroids import centroid_quadratic
 from photutils.datasets import (make_100gaussians_image, make_gwcs,
@@ -6053,3 +6053,390 @@ def test_default_columns_deprecated():
     match = 'has no attribute'
     with pytest.raises(AttributeError, match=match):
         _ = catalog_module.NOT_AN_ATTRIBUTE
+
+
+@pytest.fixture
+def centroid_choice_inputs():
+    """
+    Two noisy Gaussian sources whose isophotal, windowed, quadratic,
+    and adaptive centroids all differ.
+    """
+    yy, xx = np.mgrid[0:61, 0:61]
+    data = (100 * np.exp(-((xx - 20.3)**2 + (yy - 20.6)**2) / 8.0)
+            + 60 * np.exp(-((xx - 40.7)**2 + (yy - 39.2)**2) / 18.0))
+    data += np.random.default_rng(0).normal(0, 0.5, data.shape)
+    error = np.full(data.shape, 0.5)
+    segm = detect_sources(data, 3.0, n_pixels=5)
+    return data, error, segm
+
+
+CENTROID_CHOICES = (('windowed', 'centroid_win'),
+                    ('quadratic', 'centroid_quad'),
+                    ('adaptive', 'centroid_adaptive'))
+
+
+def test_circular_photometry_centroid_default(centroid_choice_inputs):
+    """
+    Test that centroid='isophotal' is the default and that it does
+    not compute the other centroids.
+    """
+    data, error, segm = centroid_choice_inputs
+    cat = SourceCatalog(data, segm, error=error)
+    flux0, flux_err0 = cat.circular_photometry(2.0)
+    flux1, flux_err1 = cat.circular_photometry(2.0, centroid='isophotal')
+    assert_equal(flux1, flux0)
+    assert_equal(flux_err1, flux_err0)
+    assert '_centroid_win_results' not in cat.__dict__
+    assert '_centroid_quad_results' not in cat.__dict__
+    assert '_adaptive_moments_results' not in cat.__dict__
+
+
+@pytest.mark.parametrize(('centroid', 'prop'), CENTROID_CHOICES)
+def test_circular_photometry_centroid(centroid_choice_inputs, centroid,
+                                      prop):
+    """
+    Test that circular_photometry is centered on the selected
+    centroid.
+    """
+    data, error, segm = centroid_choice_inputs
+    cat = SourceCatalog(data, segm, error=error,
+                        aperture_mask_method='none')
+    assert segm.n_labels == 2
+    flux, flux_err = cat.circular_photometry(2.0, centroid=centroid,
+                                             name='circ')
+    aper = CircularAperture(getattr(cat, prop), 2.0)
+    tbl = aperture_photometry(data, aper, error=error)
+    assert_allclose(flux, tbl['aperture_sum'], rtol=1e-12)
+    assert_allclose(flux_err, tbl['aperture_sum_err'], rtol=1e-12)
+    assert_equal(cat.circ_flux, flux)
+    assert_equal(cat.circ_flux_err, flux_err)
+
+    flux_iso, _ = cat.circular_photometry(2.0)
+    assert not np.any(np.isclose(flux, flux_iso, rtol=1e-7))
+
+    # A scalar catalog returns scalars
+    flux1, flux_err1 = cat[1].circular_photometry(2.0, centroid=centroid)
+    assert np.isscalar(flux1)
+    assert_equal(flux1, flux[1])
+    assert_equal(flux_err1, flux_err[1])
+
+    # Multithreaded results are identical
+    cat2 = SourceCatalog(data, segm, error=error,
+                         aperture_mask_method='none', n_threads=2)
+    flux2, flux_err2 = cat2.circular_photometry(2.0, centroid=centroid)
+    assert_equal(flux2, flux)
+    assert_equal(flux_err2, flux_err)
+
+
+@pytest.mark.parametrize('centroid', ['windowed', 'quadratic',
+                                      'adaptive'])
+def test_circular_photometry_centroid_isolation(centroid_choice_inputs,
+                                                centroid):
+    """
+    Test that a call with a non-default centroid changes no other
+    result.
+    """
+    data, error, segm = centroid_choice_inputs
+    wcs = make_wcs(data.shape)
+    ref = SourceCatalog(data, segm, error=error, wcs=wcs)
+    cat = SourceCatalog(data, segm, error=error, wcs=wcs)
+    cat.circular_photometry(2.0, centroid=centroid)
+    cat.make_circular_apertures(2.0, centroid=centroid)
+
+    # Every centroid and Kron property
+    names = [name for name in ref.properties
+             if 'centroid' in name or 'kron' in name]
+    for name in ('centroid', 'centroid_win', 'centroid_quad',
+                 'centroid_adaptive', 'centroid_win_fallback',
+                 'sky_centroid_quad', 'kron_flux', 'kron_flux_err',
+                 'kron_radius', 'kron_aperture'):
+        assert name in names
+    for name in names:
+        value = getattr(cat, name)
+        expected = getattr(ref, name)
+        if isinstance(value, SkyCoord):
+            assert np.all(value == expected)
+        else:
+            assert_equal(value, expected)
+
+    assert_equal(cat.flux_radius(0.5), ref.flux_radius(0.5))
+    assert_equal(cat.circular_photometry(2.0), ref.circular_photometry(2.0))
+    assert_equal(cat.make_circular_apertures(2.0),
+                 ref.make_circular_apertures(2.0))
+
+
+@pytest.mark.parametrize('centroid', ['windowed', 'quadratic',
+                                      'adaptive'])
+def test_circular_photometry_centroid_units_and_mask(
+        centroid_choice_inputs, centroid):
+    """
+    Test that a non-default centroid keeps the data unit and gives
+    NaN for a completely masked source.
+    """
+    data, error, segm = centroid_choice_inputs
+    mask = segm.data == 1
+    cat = SourceCatalog(data << u.Jy, segm, error=error << u.Jy,
+                        mask=mask)
+    flux, flux_err = cat.circular_photometry(2.0, centroid=centroid)
+    assert flux.unit == u.Jy
+    assert flux_err.unit == u.Jy
+    assert np.isnan(flux[0])
+    assert np.isfinite(flux[1])
+
+
+@pytest.mark.parametrize(('centroid', 'prop'),
+                         [('windowed', 'centroid_win'),
+                          ('adaptive', 'centroid_adaptive')])
+def test_circular_photometry_centroid_nonfinite_fallback(centroid, prop):
+    """
+    Test that the isophotal centroid is used where the selected
+    centroid is not finite.
+    """
+    # The data are zero inside the Kron aperture, so the Kron flux is
+    # zero and the half-light radius and the windowed centroid are NaN.
+    # The adaptive moments fit also fails, so the adaptive centroid is
+    # NaN. The isophotal centroid, from the convolved data, is finite.
+    # A single bright pixel on the edge of a large circular aperture
+    # makes the flux depend on the position of the aperture.
+    yy, xx = np.mgrid[0:61, 0:61]
+    conv = 100 * np.exp(-((xx - 30.2)**2 + (yy - 30.4)**2) / 8.0)
+    segm = detect_sources(conv, 3.0, n_pixels=5)
+    data = np.zeros(conv.shape)
+    data[30, 42] = 1.0
+    cat = SourceCatalog(data, segm, convolved_data=conv)
+    assert np.all(np.isfinite(cat.centroid))
+    assert np.all(np.isnan(getattr(cat, prop)))
+
+    radius = 12.0
+    flux, _ = cat.circular_photometry(radius, centroid=centroid)
+    aper = CircularAperture(cat.centroid, radius)
+    expected = aperture_photometry(data, aper)['aperture_sum']
+    assert 0.1 < expected[0] < 0.9
+    assert_allclose(flux, expected, rtol=1e-12)
+    assert_equal(flux, cat.circular_photometry(radius)[0])
+
+    apers = cat.make_circular_apertures(radius, centroid=centroid)
+    assert_equal(apers[0].positions, cat.centroid[0])
+
+
+def test_circular_photometry_centroid_quadratic_fallback():
+    """
+    Test that the isophotal centroid is used where the quadratic
+    centroid fell back to it.
+    """
+    # Monotonic gradient: the maximum is at the segment cutout edge
+    yy, xx = np.mgrid[0:11, 0:11]
+    data = (xx + yy).astype(float)
+    segment_data = np.zeros(data.shape, dtype=int)
+    segment_data[3:8, 3:8] = 1
+    cat = SourceCatalog(data, SegmentationImage(segment_data),
+                        convolved_data=data, error=np.ones(data.shape),
+                        aperture_mask_method='none')
+    assert cat.centroid_quad_fallback
+    flux, flux_err = cat.circular_photometry(2.0, centroid='quadratic')
+    flux_iso, flux_err_iso = cat.circular_photometry(2.0)
+    assert np.isfinite(flux)
+    assert_equal(flux, flux_iso)
+    assert_equal(flux_err, flux_err_iso)
+
+
+def test_circular_photometry_centroid_correct_mirror():
+    """
+    Test that the 'correct' method mirrors neighbor pixels across the
+    selected center.
+    """
+    # The target is symmetric about (20, 20), but its segment is only
+    # the left half, so its isophotal centroid is near x = 18.4. A
+    # neighbor block lies inside the aperture. Mirroring the block
+    # across the windowed center restores the symmetric target.
+    yy, xx = np.mgrid[0:61, 0:61]
+    gauss = 100 * np.exp(-((xx - 20.0)**2 + (yy - 20.0)**2) / 12.5)
+    data = gauss.copy()
+    segm_data = np.zeros(data.shape, dtype=int)
+    segm_data[((xx - 20)**2 + (yy - 20)**2 <= 36) & (xx <= 20)] = 1
+    block = (xx >= 23) & (xx <= 24) & (yy >= 19) & (yy <= 21)
+    segm_data[block] = 2
+    data[block] = 500.0
+    cat = SourceCatalog(data, SegmentationImage(segm_data),
+                        aperture_mask_method='correct')
+    assert cat.centroid[0, 0] < 19.0
+    assert_allclose(cat.centroid_win[0], [20.0, 20.0], atol=1e-4)
+
+    flux, _ = cat.circular_photometry(5.0, centroid='windowed')
+    aper = CircularAperture(cat.centroid_win[0], 5.0)
+    expected = aperture_photometry(gauss, aper)['aperture_sum'][0]
+    assert_allclose(flux[0], expected, rtol=1e-12)
+    flux_iso, _ = cat.circular_photometry(5.0)
+    assert not np.isclose(flux_iso[0], expected, rtol=1e-3)
+
+
+@pytest.fixture
+def centroid_choice_second_band(centroid_choice_inputs):
+    """
+    A second image of the same sources with different noise, so that
+    its own centroids differ from those of the first image.
+    """
+    data, _, _ = centroid_choice_inputs
+    rng = np.random.default_rng(1)
+    return 2.0 * data + rng.normal(0, 1.0, data.shape)
+
+
+@pytest.mark.parametrize(('centroid', 'prop'), CENTROID_CHOICES)
+def test_circular_photometry_centroid_detection_catalog(
+        centroid_choice_inputs, centroid_choice_second_band, centroid,
+        prop):
+    """
+    Test that the selected centroid is that of the detection catalog.
+    """
+    data, error, segm = centroid_choice_inputs
+    data2 = centroid_choice_second_band
+    detcat = SourceCatalog(data, segm, error=error,
+                           aperture_mask_method='none')
+    cat = SourceCatalog(data2, segm, error=error,
+                        detection_catalog=detcat)
+    flux, _ = cat.circular_photometry(2.0, centroid=centroid)
+    aper = CircularAperture(getattr(detcat, prop), 2.0)
+    tbl = aperture_photometry(data2, aper)
+    assert_allclose(flux, tbl['aperture_sum'], rtol=1e-12)
+
+    # The second image has different centroids of its own
+    own = SourceCatalog(data2, segm, error=error,
+                        aperture_mask_method='none')
+    assert not np.any(np.isclose(getattr(own, prop), getattr(detcat, prop),
+                                 atol=1e-6))
+    flux_own, _ = own.circular_photometry(2.0, centroid=centroid)
+    assert not np.any(np.isclose(flux, flux_own, rtol=1e-9))
+
+
+@pytest.mark.parametrize(('centroid', 'prop'), CENTROID_CHOICES)
+def test_circular_centroid_scalar_before_cache(centroid_choice_inputs,
+                                               centroid, prop):
+    """
+    Test a single-source catalog that is sliced before any property is
+    computed.
+    """
+    data, error, segm = centroid_choice_inputs
+    full = SourceCatalog(data, segm, error=error)
+    flux, flux_err = full.circular_photometry(2.0, centroid=centroid)
+
+    obj = SourceCatalog(data, segm, error=error)[1]
+    assert obj.isscalar
+    flux1, flux_err1 = obj.circular_photometry(2.0, centroid=centroid)
+    assert np.isscalar(flux1)
+    assert_equal(flux1, flux[1])
+    assert_equal(flux_err1, flux_err[1])
+
+    obj = SourceCatalog(data, segm, error=error)[1]
+    aper = obj.make_circular_apertures(2.0, centroid=centroid)
+    assert isinstance(aper, CircularAperture)
+    assert_equal(aper.positions, getattr(full, prop)[1])
+
+
+@pytest.mark.parametrize('method', [
+    'circular_photometry',
+    'make_circular_apertures',
+    pytest.param('plot_circular_apertures',
+                 marks=pytest.mark.skipif(not HAS_MATPLOTLIB,
+                                          reason='matplotlib is required')),
+])
+@pytest.mark.parametrize('centroid', ['Windowed', 'win', 'peak', None,
+                                      ['windowed'], np.array([[20.0, 20.0]])],
+                         ids=['case', 'suffix', 'unknown', 'none', 'list',
+                              'positions'])
+def test_circular_centroid_invalid(centroid_choice_inputs, method,
+                                   centroid):
+    """
+    Test that an invalid centroid raises an error in each circular
+    aperture method.
+    """
+    data, error, segm = centroid_choice_inputs
+    cat = SourceCatalog(data, segm, error=error)
+    match = ("centroid must be 'isophotal', 'windowed', 'quadratic', or "
+             "'adaptive'")
+    with pytest.raises(ValueError, match=match):
+        getattr(cat, method)(2.0, centroid=centroid)
+
+
+@pytest.mark.parametrize(('centroid', 'prop'), CENTROID_CHOICES)
+def test_make_circular_apertures_centroid(centroid_choice_inputs,
+                                          centroid, prop):
+    """
+    Test that the circular apertures are placed on the selected
+    centroid.
+    """
+    data, error, segm = centroid_choice_inputs
+    cat = SourceCatalog(data, segm, error=error)
+    radii = np.array([2.0, 3.5])
+    apers = cat.make_circular_apertures(radii, centroid=centroid)
+    xycen = getattr(cat, prop)
+    for aper, xy, radius in zip(apers, xycen, radii, strict=True):
+        assert_equal(aper.positions, xy)
+        assert aper.r == radius
+    assert not np.array_equal(apers[0].positions, cat.centroid[0])
+
+    apers_iso = cat.make_circular_apertures(2.0, centroid='isophotal')
+    assert_equal(apers_iso[0].positions, cat.centroid[0])
+    assert_equal(cat.make_circular_apertures(2.0)[0].positions,
+                 cat.centroid[0])
+
+    # A scalar catalog returns one aperture
+    aper = cat[1].make_circular_apertures(2.0, centroid=centroid)
+    assert isinstance(aper, CircularAperture)
+    assert_equal(aper.positions, xycen[1])
+
+
+@pytest.mark.parametrize('centroid', ['windowed', 'quadratic',
+                                      'adaptive'])
+def test_make_circular_apertures_centroid_masked(centroid_choice_inputs,
+                                                 centroid):
+    """
+    Test that a completely masked source has no aperture for a
+    non-default centroid, also with a detection catalog.
+    """
+    data, error, segm = centroid_choice_inputs
+    mask = segm.data == 1
+    cat = SourceCatalog(data, segm, error=error, mask=mask)
+    apers = cat.make_circular_apertures(2.0, centroid=centroid)
+    assert apers[0] is None
+    assert isinstance(apers[1], CircularAperture)
+
+    detcat = SourceCatalog(data, segm, error=error)
+    cat2 = SourceCatalog(2.0 * data, segm, detection_catalog=detcat)
+    apers2 = cat2.make_circular_apertures(2.0, centroid=centroid)
+    prop = dict(CENTROID_CHOICES)[centroid]
+    assert_equal(apers2[1].positions, getattr(detcat, prop)[1])
+
+
+@pytest.mark.skipif(not HAS_MATPLOTLIB, reason='matplotlib is required')
+def test_plot_circular_apertures_centroid(centroid_choice_inputs):
+    """
+    Test that the plotted apertures are placed on the selected
+    centroid.
+    """
+    data, error, segm = centroid_choice_inputs
+    cat = SourceCatalog(data, segm, error=error)
+    patches = cat.plot_circular_apertures(2.0, centroid='windowed',
+                                          color='red')
+    assert len(patches) == 2
+    for patch_, xy in zip(patches, cat.centroid_win, strict=True):
+        assert_allclose(patch_.center, xy)
+
+
+@pytest.mark.skipif(not HAS_MATPLOTLIB, reason='matplotlib is required')
+@pytest.mark.parametrize(('centroid', 'prop'), CENTROID_CHOICES)
+def test_plot_circular_apertures_centroid_detection_catalog(
+        centroid_choice_inputs, centroid_choice_second_band, centroid,
+        prop):
+    """
+    Test that the plotted apertures are placed on the selected
+    centroid of the detection catalog.
+    """
+    data, error, segm = centroid_choice_inputs
+    detcat = SourceCatalog(data, segm, error=error)
+    cat = SourceCatalog(centroid_choice_second_band, segm,
+                        detection_catalog=detcat)
+    patches = cat.plot_circular_apertures(2.0, centroid=centroid)
+    assert len(patches) == 2
+    for patch_, xy in zip(patches, getattr(detcat, prop), strict=True):
+        assert_equal(patch_.center, xy)
+    assert not np.array_equal(patches[0].center, detcat.centroid[0])

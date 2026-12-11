@@ -200,6 +200,12 @@ New Features
     pixel and sky error covariance matrices of the centroid positions
     and their off-diagonal covariance terms. [#2594]
 
+  - Added a ``centroid`` keyword to the ``SourceCatalog``
+    ``circular_photometry``, ``make_circular_apertures``, and
+    ``plot_circular_apertures`` methods to center the circular
+    apertures on the isophotal (default), windowed, quadratic, or
+    adaptive moments centroid. [#2610]
+
 - ``photutils.utils``
 
   - Added a ``pixel_to_sky_covariance`` function to convert the
