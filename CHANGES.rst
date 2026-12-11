@@ -6,6 +6,9 @@ General
 
 - The minimum required asdf is now 4.4. [#2539]
 
+- ``packaging`` 24.2 or later is now a declared required dependency.
+  Photutils already used it. [#2539]
+
 New Features
 ^^^^^^^^^^^^
 
