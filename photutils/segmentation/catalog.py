@@ -2878,6 +2878,17 @@ class SourceCatalog:
         error close to zero along an axis where the pixels that carry
         the error span less than a pixel (e.g., an unresolved source).
         An error variance that already exceeds this value is unchanged.
+
+        If ``convolved_data`` was input, the isophotal `centroid` is
+        measured from the convolved data, but the errors are still
+        propagated from the input ``error`` array as if the pixels of
+        the convolved data were independent. The convolution reduces the
+        noise and correlates neighboring pixels, so the errors are then
+        overestimated, especially for segments that are not much larger
+        than the kernel. SourceExtractor computes its isophotal position
+        errors in the same way. The errors of the windowed centroid
+        (`centroid_win_err`) are not affected, because the windowed
+        centroid is always measured from ``data``.
         """
         cov = self._array('centroid_err_covariance')
         return np.sqrt(np.stack((cov[:, 0, 0], cov[:, 1, 1]), axis=1))
