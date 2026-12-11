@@ -15,6 +15,8 @@ Photutils has the following strict requirements:
 
 * `Astropy`_ 7.0 or later
 
+* `packaging <https://packaging.pypa.io/>`_ 24.2 or later
+
 Photutils also optionally depends on other packages for some features:
 
 * `Matplotlib <https://matplotlib.org/>`_ 3.10 or later: Used to power a
