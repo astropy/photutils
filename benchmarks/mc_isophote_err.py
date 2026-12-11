@@ -85,11 +85,16 @@ With ``--amplitude 4``, the ``'bilinear'`` geometry ratios fall from
 about 1.0 to between 0.8 and 0.9. The ``'nearest_neighbor'`` fits,
 whose samples change in steps as the ellipse moves, sometimes stop at
 the maximum number of iterations and have geometry ratios of 0.85 to
-0.95 with the default model.
+0.95 with the default model. With ``--sma 10 15 20``, so do most of
+the ``'nearest_neighbor'`` fits at the smallest ellipse and about a
+quarter of the ``'mean'`` and ``'median'`` fits at a semimajor axis
+length of 20 pixels, whose geometry ratios fall to 0.8 to 0.95.
 
-Small ellipses. The ``'nearest_neighbor'`` samples of an ellipse with
-a semimajor axis length of 10 pixels repeat many pixels, and their
-third and fourth harmonic ratios are 0.86 to 0.93
+Small ellipses. The ``'nearest_neighbor'`` gradient of an ellipse
+with a semimajor axis length of 10 pixels comes from few pixels, and
+its relative error is about 40%. The harmonic amplitudes are divided
+by the gradient, which then scatters too far from linear for the
+error formulas, and their ratios are 0.86 to 0.93
 (``--which fixed --sma 10 15 20``).
 
 The model has no third or fourth harmonic deviations, so only the
@@ -100,9 +105,9 @@ The output starts with a short guide to these effects. Each table
 has an ``expected`` column, the ratio predicted for the simulated
 scene from the pixel sampling (measured on the noiseless image,
 except in the ``'median'`` mode), the geometry of a fitted isophote,
-and the gradient. It does not include the ``'nearest_neighbor'``
-fits that stop at the maximum number of iterations, the faint
-isophotes, or the small ``'nearest_neighbor'`` ellipses.
+and the gradient. It does not include the fits that stop at the
+maximum number of iterations, the faint isophotes, or the small
+``'nearest_neighbor'`` ellipses.
 
 Run ``python benchmarks/mc_isophote_err.py --help`` to see the
 available options.
@@ -166,13 +171,15 @@ GUIDE = (
      'shallower than the model derivative (the gradient ratio printed '
      'below each table), so their expected ratios are lowered by that '
      'ratio.'),
-    ('Three effects are not included in the expected ratios. Some '
-     'nearest_neighbor fits stop at the maximum number of iterations, '
-     'and their geometry ratios are 0.85 to 0.95. The geometry of a '
-     'faint isophote responds nonlinearly to the noise (--amplitude 4). '
-     'The nearest_neighbor samples of a small ellipse repeat many '
-     'pixels, and at sma 10 their harmonic ratios are about 10% below '
-     'the expected ratios (--sma 10 15 20).'),
+    ('Three effects are not included in the expected ratios. Some fits '
+     'stop at the maximum number of iterations (the count is printed '
+     'below each table), and their geometry ratios are 0.8 to 0.95. The '
+     'geometry of a faint isophote responds nonlinearly to the noise '
+     '(--amplitude 4). The nearest_neighbor gradient of a small ellipse '
+     'comes from few pixels, and at sma 10 its relative error is about '
+     '40%, too large for the linear error formulas of the harmonic '
+     'amplitudes, which are divided by it. Their ratios are then 0.86 to '
+     '0.93 (--sma 10 15 20).'),
 )
 
 SAMPLE_QUANTITIES = (('intensity', 'intensity'),

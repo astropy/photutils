@@ -560,17 +560,19 @@ ratios are not one in these cases:
 - where the errors move the ellipse by a large fraction of a pixel,
   the fitted geometry scatters less than a linear response to the
   noise would give (`--amplitude 4` gives ratios of 0.8 to 0.9)
-- the `'nearest_neighbor'` samples of a small ellipse repeat many
-  pixels, and their third and fourth harmonic ratios are 0.86 to 0.93
-  at a semimajor axis length of 10 pixels (`--sma 10 15 20`)
+- the `'nearest_neighbor'` gradient of a small ellipse comes from
+  few pixels, and at a semimajor axis length of 10 pixels its relative
+  error is about 40%. The harmonic amplitudes are divided by the
+  gradient, which then scatters too far from linear for the error
+  formulas, and their ratios are 0.86 to 0.93 (`--sma 10 15 20`)
 
 The output starts with a short guide to these effects, and each table
 has an `expected` column, the ratio predicted for the simulated scene
 from all of them except the nonlinear response of faint isophotes,
-the `'nearest_neighbor'` fits that stop at the maximum number of
-iterations, and the small `'nearest_neighbor'` ellipses. The pixel sampling term is measured on the noiseless
-image, except in the `'median'` mode, which is not linear in the
-pixel values.
+the fits that stop at the maximum number of iterations, and the small
+`'nearest_neighbor'` ellipses. The pixel sampling term is measured on
+the noiseless image, except in the `'median'` mode, which is not
+linear in the pixel values.
 
 ```bash
 python benchmarks/mc_isophote_err.py
