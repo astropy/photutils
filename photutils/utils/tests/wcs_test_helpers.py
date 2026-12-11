@@ -225,6 +225,14 @@ def make_frameless_gwcs():
 
 _NON_CELESTIAL_MATCH = 'exactly one celestial longitude axis'
 
+# Before astropy 8.1 (astropy PR 19862), the first concurrent calls to
+# the world axis methods of one shared WCS with a spectral axis can
+# fail with an unrelated error, so the tests of that WCS run
+# single-threaded with pytest-run-parallel. Remove this marker when the
+# minimum required astropy version is 8.1 or later.
+_SPECTRAL_THREAD_UNSAFE = pytest.mark.thread_unsafe(
+    reason='astropy spectral WCS world axis methods are not thread-safe')
+
 # Functions that build the invalid WCS objects that an NDData object
 # accepts as its ``wcs``, with the error type and message that each
 # object must raise. The ``bad_wcs`` fixture calls the function, so the
@@ -233,7 +241,7 @@ _NON_CELESTIAL_MATCH = 'exactly one celestial longitude axis'
 # collected.
 INVALID_NDDATA_WCS_PARAMS = [
     pytest.param(make_noncelestial_wcs, ValueError, _NON_CELESTIAL_MATCH,
-                 id='non_celestial'),
+                 marks=_SPECTRAL_THREAD_UNSAFE, id='non_celestial'),
     pytest.param(make_cube_wcs, ValueError, 'exactly two pixel dimensions',
                  id='cube'),
     pytest.param(make_noncelestial_gwcs, ValueError, _NON_CELESTIAL_MATCH,
