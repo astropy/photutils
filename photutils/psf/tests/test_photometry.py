@@ -281,7 +281,8 @@ def test_psf_photometry(test_data):
     for col in colnames:
         assert not isinstance(photu[col], u.Quantity)
 
-    match = 'The fit_params function is deprecated'
+    match = ('The fit_params attribute was deprecated in version '
+             '2.3 and will be removed in version 4.0')
     with pytest.warns(PhotutilsDeprecationWarning, match=match):
         assert isinstance(psfphot.fit_params, Table)
 
@@ -2596,7 +2597,8 @@ def test_psf_photometry_methods(test_data):
     psfphot = PSFPhotometry(psf_model, fit_shape, finder=finder,
                             aperture_radius=4)
 
-    match = 'The fit_params function is deprecated'
+    match = ('The fit_params attribute was deprecated in version '
+             '2.3 and will be removed in version 4.0')
     with pytest.warns(PhotutilsDeprecationWarning, match=match):
         assert psfphot.fit_params is None
 
@@ -2617,7 +2619,8 @@ def test_psf_photometry_methods(test_data):
 
     assert isinstance(psfphot.fit_info, list)
 
-    match = 'The fit_params function is deprecated'
+    match = ('The fit_params attribute was deprecated in version '
+             '2.3 and will be removed in version 4.0')
     with pytest.warns(PhotutilsDeprecationWarning, match=match):
         assert isinstance(psfphot.fit_params, Table)
 
@@ -4177,7 +4180,8 @@ class TestSkyColumns:
         psfphot = PSFPhotometry(psf_model, (7, 7), aperture_radius=4)
         psfphot(data, error=error, init_params=init_params,
                 wcs=make_rotated_wcs())
-        match = 'The fit_params function is deprecated'
+        match = ('The fit_params attribute was deprecated in version '
+                 '2.3 and will be removed in version 4.0')
         with pytest.warns(PhotutilsDeprecationWarning, match=match):
             fit_params = psfphot.fit_params
         assert fit_params.colnames == ['id', 'x_fit', 'y_fit', 'flux_fit',

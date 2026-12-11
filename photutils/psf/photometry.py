@@ -1963,7 +1963,10 @@ class PSFPhotometry(_ModelImageMixin):
         self._state.clear()
 
     @property
-    @deprecated('2.3.0', alternative='results',
+    @deprecated('2.3.0',
+                message=('The fit_params attribute was deprecated in '
+                         'version 2.3 and will be removed in version 4.0. '
+                         'Use the results attribute instead.'),
                 warning_type=PhotutilsDeprecationWarning)
     def fit_params(self):
         """
