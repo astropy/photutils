@@ -4406,6 +4406,21 @@ class SourceCatalog:
         In contrast, `~photutils.centroids.centroid_quadratic` emits a
         warning and returns the position of the maximum pixel when that
         pixel is at the edge of the data.
+
+        The fit is always made on the unconvolved ``data``, even when
+        ``convolved_data`` was input. The centroid of a source that is
+        not centered on a pixel is biased, and the centroid is sensitive
+        to the noise of the few pixels in the fit (see
+        `~photutils.centroids.centroid_quadratic`). For the best
+        precision on isolated sources, use the windowed centroid
+        (`centroid_win`).
+
+        Because the fit uses only the 3x3 box around the peak, the
+        quadratic centroid is less affected by a close neighbor than
+        the windowed centroid, so it can be the better choice for
+        blended sources. Smoothing the data would spread the light of
+        the neighbor into the fitting box and remove most of this
+        advantage.
         """
         return self._centroid_quad_results[:, 0:2].copy()
 
@@ -4455,6 +4470,21 @@ class SourceCatalog:
 
         The `centroid_quad_fallback` property is `True` for sources
         without a quadratic-fit centroid.
+
+        The fit is always made on the unconvolved ``data``, even when
+        ``convolved_data`` was input. The centroid of a source that is
+        not centered on a pixel is biased, and the centroid is sensitive
+        to the noise of the few pixels in the fit (see
+        `~photutils.centroids.centroid_quadratic`). For the best
+        precision on isolated sources, use the windowed centroid
+        (`centroid_win`).
+
+        Because the fit uses only the 3x3 box around the peak, the
+        quadratic centroid is less affected by a close neighbor than
+        the windowed centroid, so it can be the better choice for
+        blended sources. Smoothing the data would spread the light of
+        the neighbor into the fitting box and remove most of this
+        advantage.
         """
         origin = np.transpose((self.bbox_xmin, self.bbox_ymin))
         return self.cutout_centroid_quad + origin
