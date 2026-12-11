@@ -1036,6 +1036,14 @@ API Changes
     accessed, with an unrelated error or invalid sky coordinates.
     [#2603]
 
+  - The ``SourceCatalog`` quadratic centroid (``centroid_quad`` and
+    the properties derived from it) now returns the isophotal centroid
+    (NaN where the isophotal centroid is NaN), with the isophotal
+    centroid errors, for a source whose peak pixel is at the edge of its
+    bounding-box cutout. Previously, it returned the position of the
+    peak pixel with NaN errors. The ``centroid_quad_fallback`` property
+    is ``True`` for such a source, as before. [#2609]
+
 - ``photutils.utils``
 
   - ``NoDetectionsWarning`` is now a subclass of

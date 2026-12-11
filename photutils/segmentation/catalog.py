@@ -4219,8 +4219,8 @@ class SourceCatalog:
         cov_xy, fallback)`` and shape ``(n_labels, 6)``.
 
         The ``fallback`` column is 1.0 for sources whose centroid is not
-        the maximum of a quadratic fit (the peak pixel position, the
-        isophotal centroid, or NaN), and 0.0 otherwise.
+        the maximum of a quadratic fit (the isophotal centroid or NaN),
+        and 0.0 otherwise.
 
         This is the single computation behind `cutout_centroid_quad`,
         `centroid_quad`, `centroid_quad_err`, and
@@ -4261,13 +4261,8 @@ class SourceCatalog:
 
         results = np.full((n_src, 6), np.nan)
 
-        # If the peak is at the edge of the cutout, return the peak
-        # position. No fit is performed, so no errors can be propagated.
-        edge = status == 3
-        results[edge, 0] = peak[edge, 0]
-        results[edge, 1] = peak[edge, 1]
-
-        # Fit the quadratic to the 3x3 box of the remaining sources.
+        # Fit the quadratic to the 3x3 box. A source whose peak pixel
+        # is at the edge of the cutout has no fit and stays NaN here.
         fit = status == 0
         xidx0 = peak[:, 0] - 1
         yidx0 = peak[:, 1] - 1
@@ -4345,9 +4340,10 @@ class SourceCatalog:
                 results[fit, 3] = np.sum(u_y**2 * box_var, axis=1)[fit]
                 results[fit, 4] = np.sum(u_x * u_y * box_var, axis=1)[fit]
 
-        # Use the segment barycenter if the fit returned NaN. Fallback
-        # sources use the isophotal centroid, so also use the isophotal
-        # centroid error covariance.
+        # Use the segment barycenter if there is no fit result, either
+        # because the fit failed or because the peak pixel is at the
+        # edge of the cutout. Fallback sources use the isophotal
+        # centroid, so also use the isophotal centroid error covariance.
         nan_mask = (np.isnan(results[:, 0]) | np.isnan(results[:, 1]))
         if np.any(nan_mask):
             cutout_centroid = self._array('cutout_centroid')
@@ -4386,6 +4382,9 @@ class SourceCatalog:
         * the bounding box of the source is smaller than 3 pixels along
           either axis
 
+        * the peak pixel is at the edge of the bounding-box cutout (no
+          fit is made)
+
         * the pixels left in the fit do not determine the quadratic
           polynomial, which requires at least 6 pixels that are not all
           in two rows or two columns of the box
@@ -4397,9 +4396,9 @@ class SourceCatalog:
 
         * there are no unmasked pixels within the source segment
 
-        A fit is not performed if the peak pixel is at the edge of the
-        bounding-box cutout. In this case, the position of the peak
-        pixel is returned.
+        In contrast, `~photutils.centroids.centroid_quadratic` emits a
+        warning and returns the position of the maximum pixel when that
+        pixel is at the edge of the data.
         """
         return self._centroid_quad_results[:, 0:2].copy()
 
@@ -4429,6 +4428,9 @@ class SourceCatalog:
         * the bounding box of the source is smaller than 3 pixels along
           either axis
 
+        * the peak pixel is at the edge of the bounding-box cutout (no
+          fit is made)
+
         * the pixels left in the fit do not determine the quadratic
           polynomial, which requires at least 6 pixels that are not all
           in two rows or two columns of the box
@@ -4440,9 +4442,9 @@ class SourceCatalog:
 
         * there are no unmasked pixels within the source segment
 
-        A fit is not performed if the peak pixel is at the edge of the
-        bounding-box cutout. In this case, the position of the peak
-        pixel is returned.
+        In contrast, `~photutils.centroids.centroid_quadratic` emits a
+        warning and returns the position of the maximum pixel when that
+        pixel is at the edge of the data.
 
         The `centroid_quad_fallback` property is `True` for sources
         without a quadratic-fit centroid.
@@ -4457,11 +4459,10 @@ class SourceCatalog:
         A boolean array that is `True` where the quadratic centroid
         (`centroid_quad`) is not the maximum of a quadratic fit.
 
-        This is the case where the maximum data value is at the edge
-        of the bounding-box cutout (the position of the maximum pixel is
-        returned), where the fit failed (the isophotal `centroid` is
-        returned), or where the centroid is NaN. See `centroid_quad`
-        for details.
+        This is the case where the isophotal `centroid` is returned
+        instead (e.g., the peak pixel is at the edge of the bounding-box
+        cutout or the fit failed) or where the centroid is NaN. See
+        `centroid_quad` for details.
         """
         return self._centroid_quad_results[:, 5].astype(bool)
 
@@ -4502,9 +4503,11 @@ class SourceCatalog:
 
         Sources where the quadratic centroid fell back to the
         isophotal `centroid` have the isophotal centroid errors (see
-        `centroid_err`). The errors are NaN for sources where the
-        peak pixel is at the edge of the bounding-box cutout (where the
-        position of the peak pixel is returned instead of a fit).
+        `centroid_err`). These are the statistical errors of the
+        isophotal centroid only. They do not include its offset from
+        the true position, which can be much larger for a source that
+        is truncated by the image edge or by a mask. Use
+        `centroid_quad_fallback` to identify these sources.
 
         The delta method linearizes the peak solution at the fitted
         coefficients, whose curvature terms are noisy for faint peaks.
@@ -4527,8 +4530,7 @@ class SourceCatalog:
         `y_centroid_quad_err`. Sources where the quadratic centroid fell
         back to the isophotal `centroid` hold the isophotal covariance
         (see `centroid_err_covariance`). The matrix is NaN where the
-        errors are unavailable, including sources where the position of
-        the peak pixel is returned instead of a fit.
+        errors are unavailable.
         """
         results = self._centroid_quad_results
         cov = np.empty((len(results), 2, 2))
@@ -4869,8 +4871,7 @@ class SourceCatalog:
         an equatorial frame (e.g., ICRS), these are the Right Ascension
         and Declination directions. Sources where the quadratic centroid
         fell back to the isophotal `centroid` use the isophotal centroid
-        error covariance. The errors are NaN for sources where the peak
-        pixel position is returned instead of a fit.
+        error covariance.
 
         `None` if ``wcs`` is not input. NaN where the pixel errors are
         unavailable (e.g., no ``error`` input) or where the centroid is

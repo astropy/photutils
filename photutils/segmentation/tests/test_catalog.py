@@ -2346,12 +2346,13 @@ class TestSourceCatalogFlags:
 
     def test_centroid_quad_fallback(self):
         """
-        Test that centroid_quad_fallback marks the peak pixel and
-        isophotal substitutions, whose values are finite.
+        Test that centroid_quad_fallback marks the isophotal
+        substitutions, whose values are finite.
         """
         data = np.zeros((30, 30))
         segm_data = np.zeros((30, 30), dtype=int)
-        # Peak on the segment edge (the peak pixel is returned)
+        # Peak on the segment edge (the isophotal centroid is
+        # returned)
         data[2:7, 2:7] = 1.0 + np.arange(5)
         segm_data[2:7, 2:7] = 1
         # A saddle without a maximum (the isophotal centroid is
@@ -2367,7 +2368,8 @@ class TestSourceCatalogFlags:
 
         assert_equal(cat.centroid_quad_fallback, [True, True, False])
         assert np.all(np.isfinite(cat.centroid_quad))
-        assert_equal(cat.centroid_quad[0], [6.0, 2.0])
+        assert_equal(cat.centroid_quad[0], cat.centroid[0])
+        assert not np.array_equal(cat.centroid_quad[0], [6.0, 2.0])
         assert_allclose(cat.centroid_quad[2], [23.3, 23.6], atol=0.05)
 
     def test_kron_partial_overlap(self):
@@ -4807,10 +4809,10 @@ def test_centroid_quad_err_fallback():
     assert_allclose(cat.centroid_quad_err, cat.centroid_err)
 
 
-def test_centroid_quad_err_peak_at_edge():
+def test_centroid_quad_peak_at_edge():
     """
-    Test that sources whose maximum value is at the edge of the
-    cutout return the peak-pixel position with NaN errors.
+    Test that a source whose maximum value is at the edge of the
+    cutout has the isophotal centroid and its errors.
     """
     # Monotonic gradient: the maximum is at the segment cutout edge
     yy, xx = np.mgrid[0:11, 0:11]
@@ -4822,8 +4824,13 @@ def test_centroid_quad_err_peak_at_edge():
     cat = SourceCatalog(data, segment_map, convolved_data=data,
                         error=error, aperture_mask_method='none')
 
-    assert np.all(np.isfinite(cat.centroid_quad))
-    assert np.all(np.isnan(cat.centroid_quad_err))
+    assert cat.centroid_quad_fallback
+    assert_equal(cat.centroid_quad, cat.centroid)
+    assert_equal(cat.cutout_centroid_quad, cat.cutout_centroid)
+    assert np.all(np.isfinite(cat.centroid_quad_err))
+    assert_equal(cat.centroid_quad_err, cat.centroid_err)
+    assert_equal(cat.centroid_quad_err_covariance,
+                 cat.centroid_err_covariance)
 
 
 def test_centroid_quad_err_columns():
