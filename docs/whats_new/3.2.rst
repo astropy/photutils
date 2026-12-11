@@ -45,8 +45,11 @@ new `~photutils.background.make_morans_i_map` function.
 See :ref:`morans_i_mask` for more details.
 
 
-Segment Flux Area in SourceCatalog
-==================================
+SourceCatalog Improvements
+==========================
+
+Segment Flux Area
+-----------------
 
 `~photutils.segmentation.SourceCatalog` has a new
 `~photutils.segmentation.SourceCatalog.segment_flux_area` property,
@@ -62,8 +65,8 @@ surface brightness of each source is::
     >>> surface_brightness = cat.segment_flux / cat.segment_flux_area
 
 
-Adaptive Moments in SourceCatalog
-=================================
+Adaptive Moments
+----------------
 
 `~photutils.segmentation.SourceCatalog` can now measure the adaptive
 moments of each source. They are measured by iteration with the
@@ -125,8 +128,8 @@ sources. See :ref:`photutils-segmentation-adaptive-moments` for more
 details.
 
 
-Centroid Error Covariance in SourceCatalog
-==========================================
+Centroid Error Covariance
+-------------------------
 
 `~photutils.segmentation.SourceCatalog` has new properties for the
 pixel error covariance matrix of each centroid position, ``[[var_x,
@@ -167,6 +170,160 @@ longitude and latitude errors. For a
     ...            'centroid_err_covariance_xy',
     ...            'sky_centroid_err_covariance_lon_lat']
     >>> tbl = cat.to_table(columns=columns)
+
+
+PSF Photometry Improvements
+===========================
+
+Sky Positions in PSF Photometry Results
+---------------------------------------
+
+The results tables of `~photutils.psf.PSFPhotometry` and
+`~photutils.psf.IterativePSFPhotometry` now include a
+``position_err_covariance_xy`` column with the covariance of the fitted
+x and y positions. The covariance is nonzero for an elliptical PSF that
+is rotated with respect to the pixel axes. The ``x_err`` and ``y_err``
+columns alone do not describe the position uncertainty in that case.
+
+Both classes also accept a new ``wcs`` keyword in their ``__call__``
+method. If a WCS is input, the results table includes the sky position
+of each fitted source (``sky_position``) and its errors in arcsec along
+the longitude and latitude directions of the celestial frame of the
+WCS (``sky_position_lon_err`` and ``sky_position_lat_err``). For an
+equatorial frame, these are the errors along the Right Ascension and
+Declination directions. The covariance of the two sky errors is in the
+``sky_position_err_covariance_lon_lat`` column. The sky errors and their
+covariance are computed with `~photutils.utils.pixel_to_sky_covariance`
+from the pixel errors and the ``position_err_covariance_xy`` column. For
+an `~astropy.nddata.NDData` input, the WCS is taken from its ``wcs``
+attribute, so these columns are added whenever the input has a WCS. The
+WCS must be a two-dimensional celestial WCS. For an image ``data`` with
+errors ``error``, a PSF model ``psf_model``, a fit shape ``fit_shape``,
+and a star finder ``finder``::
+
+    >>> from photutils.datasets import make_wcs
+    >>> wcs = make_wcs(data.shape)
+    >>> psfphot = PSFPhotometry(psf_model, fit_shape, finder=finder,
+    ...                         aperture_radius=4)
+    >>> phot = psfphot(data, error=error, wcs=wcs)
+    >>> for colname in phot.colnames[-4:]:
+    ...     print(colname)
+    sky_position
+    sky_position_lon_err
+    sky_position_lat_err
+    sky_position_err_covariance_lon_lat
+
+
+Gridded PSF Models on Image Cutouts
+-----------------------------------
+
+The `~photutils.psf.GriddedPSFModel` class has a new
+:meth:`~photutils.psf.GriddedPSFModel.make_cutout_model` method for PSF
+photometry on a cutout of an image or on a detector subarray. A gridded
+PSF model interpolates its grid of ePSFs at the detector position
+of each source, so it cannot be used as is on a cutout, whose pixel
+coordinates are offset from the detector coordinates. The new method
+returns a model for the cutout, given the position of the cutout origin
+in the full image. For a full-frame image ``data``, a gridded PSF model
+``psf_model``, and a star finder ``finder``::
+
+    >>> from photutils.psf import PSFPhotometry
+    >>> xstart, ystart = 800, 500
+    >>> cutout = data[ystart:ystart + 200, xstart:xstart + 200]
+    >>> cutout_model = psf_model.make_cutout_model((xstart, ystart))
+    >>> psfphot = PSFPhotometry(cutout_model, (5, 5), finder=finder,
+    ...                         aperture_radius=4)
+    >>> phot = psfphot(cutout)
+
+The cutout model shares the ePSF grid data with the input model, so the
+data are not copied. See :ref:`psf-gridded-cutout` for more details.
+
+
+Sky Position Covariances from a WCS
+===================================
+
+The new :func:`~photutils.utils.pixel_to_sky_covariance` function
+converts the covariance matrices of pixel positions, such as those
+from centroiding or PSF fitting, to the covariance matrices of the
+sky positions in arcsec\ :sup:`2`. The rows and columns of the output
+are ordered along the longitude and latitude directions of the
+celestial frame of the WCS (e.g., Right Ascension and Declination for
+an equatorial frame). The square roots of its diagonal elements are
+the sky position errors. The pixel covariance is transported to the
+sky with the local WCS Jacobian at each position, so the result
+follows the distortion across the field and is well defined at the
+celestial poles and across the longitude wraparound. The function
+accepts any two-dimensional celestial WCS that supports the astropy
+shared WCS interface, including ``gwcs`` objects::
+
+    >>> import numpy as np
+    >>> from photutils.datasets import make_wcs
+    >>> from photutils.utils import pixel_to_sky_covariance
+    >>> wcs = make_wcs((100, 100))  # 0.1 arcsec pixels
+    >>> covariance = np.array([[0.01, 0.01], [0.01, 0.04]])
+    >>> sky_cov = pixel_to_sky_covariance(wcs, 50.0, 50.0, covariance)
+    >>> np.sqrt(np.diagonal(sky_cov))
+    <Quantity [0.01544012, 0.01617413] arcsec>
+
+
+Pill Apertures for Trailed Sources
+==================================
+
+The new `~photutils.aperture.PillAperture` and
+`~photutils.aperture.SkyPillAperture` classes define a pill-shaped
+aperture, which is a rectangle with a semicircular cap on each end.
+It is the shape of a point source that trails, for example, a moving
+object or a star trailed by tracking errors. The
+``length`` is the tip-to-tip length including both round ends, the
+``width`` is the width across the long axis, and ``length - width``
+is the trail length. For a source trailed by about 12 pixels at 30
+degrees in an image ``data``::
+
+    >>> import numpy as np
+    >>> from photutils.aperture import AperturePhotometry, PillAperture
+    >>> aperture = PillAperture((31.4, 32.9), length=16.0, width=4.0,
+    ...                         theta=np.deg2rad(30.0))
+    >>> phot = AperturePhotometry(data, aperture)
+
+The pill apertures support the ``'exact'``, ``'center'``, and
+``'subpixel'`` methods and work with `~photutils.aperture.ApertureStats`
+and ASDF files. The new `~photutils.aperture.PillAnnulus` and
+`~photutils.aperture.SkyPillAnnulus` classes define the
+constant-thickness ring between two pills that share one trail segment,
+which makes a background annulus for a pill aperture::
+
+    >>> from photutils.aperture import PillAnnulus
+    >>> annulus = PillAnnulus((31.4, 32.9), length_in=20.0,
+    ...                       length_out=28.0, width_in=8.0,
+    ...                       theta=np.deg2rad(30.0))
+    >>> print(annulus.width_out)
+    16.0
+
+See :ref:`pill-apertures` for more details.
+
+
+Source Tables as Input to ``extract_stars``
+===========================================
+
+The :func:`~photutils.psf.extract_stars` function now recognizes common
+alternative names for the pixel position columns of its input catalogs,
+such as ``x_centroid``, ``x_fit``, ``x_center``, and ``x_peak`` (and
+the same for ``y``). The output tables of the star finders and of the
+PSF photometry classes can therefore be input directly, without first
+creating a table with ``x`` and ``y`` columns. For an image ``data``::
+
+    >>> from photutils.detection import DAOStarFinder
+    >>> from photutils.psf import extract_stars
+    >>> finder = DAOStarFinder(threshold=100.0, fwhm=1.5)
+    >>> sources = finder(data)
+    >>> stars = extract_stars(data, sources, size=25)
+
+The x and y columns must have the same suffix. If a catalog has more
+than one pair of position columns, the fitted positions are used first.
+:func:`~photutils.psf.extract_stars`, `~photutils.psf.PSFPhotometry`,
+and `~photutils.psf.IterativePSFPhotometry` now search for the position
+columns in the same priority order. See :ref:`build-epsf` for more
+details.
 
 
 Isophote Improvements
@@ -364,157 +521,6 @@ The ``CentralEllipseSample``, ``CentralEllipseFitter``, and
 API, so they have no deprecation period. The central pixel is now a
 regular `~photutils.isophote.Isophote` with an ``sma`` of zero, and
 ``isophote.sma == 0`` replaces ``isinstance(isophote, CentralPixel)``.
-
-
-Source Tables as Input to ``extract_stars``
-===========================================
-
-The :func:`~photutils.psf.extract_stars` function now recognizes common
-alternative names for the pixel position columns of its input catalogs,
-such as ``x_centroid``, ``x_fit``, ``x_center``, and ``x_peak`` (and
-the same for ``y``). The output tables of the star finders and of the
-PSF photometry classes can therefore be input directly, without first
-creating a table with ``x`` and ``y`` columns. For an image ``data``::
-
-    >>> from photutils.detection import DAOStarFinder
-    >>> from photutils.psf import extract_stars
-    >>> finder = DAOStarFinder(threshold=100.0, fwhm=1.5)
-    >>> sources = finder(data)
-    >>> stars = extract_stars(data, sources, size=25)
-
-The x and y columns must have the same suffix. If a catalog has more
-than one pair of position columns, the fitted positions are used first.
-:func:`~photutils.psf.extract_stars`, `~photutils.psf.PSFPhotometry`,
-and `~photutils.psf.IterativePSFPhotometry` now search for the position
-columns in the same priority order. See :ref:`build-epsf` for more
-details.
-
-
-Gridded PSF Models on Image Cutouts
-===================================
-
-The `~photutils.psf.GriddedPSFModel` class has a new
-:meth:`~photutils.psf.GriddedPSFModel.make_cutout_model` method for PSF
-photometry on a cutout of an image or on a detector subarray. A gridded
-PSF model interpolates its grid of ePSFs at the detector position
-of each source, so it cannot be used as is on a cutout, whose pixel
-coordinates are offset from the detector coordinates. The new method
-returns a model for the cutout, given the position of the cutout origin
-in the full image. For a full-frame image ``data``, a gridded PSF model
-``psf_model``, and a star finder ``finder``::
-
-    >>> from photutils.psf import PSFPhotometry
-    >>> xstart, ystart = 800, 500
-    >>> cutout = data[ystart:ystart + 200, xstart:xstart + 200]
-    >>> cutout_model = psf_model.make_cutout_model((xstart, ystart))
-    >>> psfphot = PSFPhotometry(cutout_model, (5, 5), finder=finder,
-    ...                         aperture_radius=4)
-    >>> phot = psfphot(cutout)
-
-The cutout model shares the ePSF grid data with the input model, so the
-data are not copied. See :ref:`psf-gridded-cutout` for more details.
-
-
-Pill Apertures for Trailed Sources
-==================================
-
-The new `~photutils.aperture.PillAperture` and
-`~photutils.aperture.SkyPillAperture` classes define a pill-shaped
-aperture, which is a rectangle with a semicircular cap on each end.
-It is the shape of a point source that trails, for example, a moving
-object or a star trailed by tracking errors. The
-``length`` is the tip-to-tip length including both round ends, the
-``width`` is the width across the long axis, and ``length - width``
-is the trail length. For a source trailed by about 12 pixels at 30
-degrees in an image ``data``::
-
-    >>> import numpy as np
-    >>> from photutils.aperture import AperturePhotometry, PillAperture
-    >>> aperture = PillAperture((31.4, 32.9), length=16.0, width=4.0,
-    ...                         theta=np.deg2rad(30.0))
-    >>> phot = AperturePhotometry(data, aperture)
-
-The pill apertures support the ``'exact'``, ``'center'``, and
-``'subpixel'`` methods and work with `~photutils.aperture.ApertureStats`
-and ASDF files. The new `~photutils.aperture.PillAnnulus` and
-`~photutils.aperture.SkyPillAnnulus` classes define the
-constant-thickness ring between two pills that share one trail segment,
-which makes a background annulus for a pill aperture::
-
-    >>> from photutils.aperture import PillAnnulus
-    >>> annulus = PillAnnulus((31.4, 32.9), length_in=20.0,
-    ...                       length_out=28.0, width_in=8.0,
-    ...                       theta=np.deg2rad(30.0))
-    >>> print(annulus.width_out)
-    16.0
-
-See :ref:`pill-apertures` for more details.
-
-
-Sky Position Covariances from a WCS
-===================================
-
-The new :func:`~photutils.utils.pixel_to_sky_covariance` function
-converts the covariance matrices of pixel positions, such as those
-from centroiding or PSF fitting, to the covariance matrices of the
-sky positions in arcsec\ :sup:`2`. The rows and columns of the output
-are ordered along the longitude and latitude directions of the
-celestial frame of the WCS (e.g., Right Ascension and Declination for
-an equatorial frame). The square roots of its diagonal elements are
-the sky position errors. The pixel covariance is transported to the
-sky with the local WCS Jacobian at each position, so the result
-follows the distortion across the field and is well defined at the
-celestial poles and across the longitude wraparound. The function
-accepts any two-dimensional celestial WCS that supports the astropy
-shared WCS interface, including ``gwcs`` objects::
-
-    >>> import numpy as np
-    >>> from photutils.datasets import make_wcs
-    >>> from photutils.utils import pixel_to_sky_covariance
-    >>> wcs = make_wcs((100, 100))  # 0.1 arcsec pixels
-    >>> covariance = np.array([[0.01, 0.01], [0.01, 0.04]])
-    >>> sky_cov = pixel_to_sky_covariance(wcs, 50.0, 50.0, covariance)
-    >>> np.sqrt(np.diagonal(sky_cov))
-    <Quantity [0.01544012, 0.01617413] arcsec>
-
-
-Sky Positions in PSF Photometry Results
-=======================================
-
-The results tables of `~photutils.psf.PSFPhotometry` and
-`~photutils.psf.IterativePSFPhotometry` now include a
-``position_err_covariance_xy`` column with the covariance of the fitted
-x and y positions. The covariance is nonzero for an elliptical PSF that
-is rotated with respect to the pixel axes. The ``x_err`` and ``y_err``
-columns alone do not describe the position uncertainty in that case.
-
-Both classes also accept a new ``wcs`` keyword in their ``__call__``
-method. If a WCS is input, the results table includes the sky position
-of each fitted source (``sky_position``) and its errors in arcsec along
-the longitude and latitude directions of the celestial frame of the
-WCS (``sky_position_lon_err`` and ``sky_position_lat_err``). For an
-equatorial frame, these are the errors along the Right Ascension and
-Declination directions. The covariance of the two sky errors is in the
-``sky_position_err_covariance_lon_lat`` column. The sky errors and their
-covariance are computed with `~photutils.utils.pixel_to_sky_covariance`
-from the pixel errors and the ``position_err_covariance_xy`` column. For
-an `~astropy.nddata.NDData` input, the WCS is taken from its ``wcs``
-attribute, so these columns are added whenever the input has a WCS. The
-WCS must be a two-dimensional celestial WCS. For an image ``data`` with
-errors ``error``, a PSF model ``psf_model``, a fit shape ``fit_shape``,
-and a star finder ``finder``::
-
-    >>> from photutils.datasets import make_wcs
-    >>> wcs = make_wcs(data.shape)
-    >>> psfphot = PSFPhotometry(psf_model, fit_shape, finder=finder,
-    ...                         aperture_radius=4)
-    >>> phot = psfphot(data, error=error, wcs=wcs)
-    >>> for colname in phot.colnames[-4:]:
-    ...     print(colname)
-    sky_position
-    sky_position_lon_err
-    sky_position_lat_err
-    sky_position_err_covariance_lon_lat
 
 
 Dependency Version Updates
