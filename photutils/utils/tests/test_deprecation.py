@@ -802,6 +802,47 @@ class TestDeprecatedPositionalKwargs:
         msg = str(record[0].message)
         assert "'b'" in msg
 
+    def test_keyword_only_params_not_named(self):
+        @deprecated_positional_kwargs('1.0')
+        def _func(a, b=10, *, c=20):
+            return a + b + c
+
+        # The extra positional argument cannot be bound to the
+        # keyword-only parameter, so the call fails and the warning
+        # names only the optional positional parameter
+        with (pytest.warns(PhotutilsDeprecationWarning) as record,
+              pytest.raises(TypeError, match='positional argument')):
+            _func(1, 2, 3)
+        assert len(record) == 1
+        msg = str(record[0].message)
+        assert "Passing 'b' positionally" in msg
+        assert "'c'" not in msg
+
+    def test_no_warning_without_optional_positional(self):
+        @deprecated_positional_kwargs('1.0')
+        def _func(a, *, b=10):
+            return a + b
+
+        # No parameter can be passed positionally by mistake, so only
+        # the TypeError of the call is raised
+        with warnings.catch_warnings():
+            warnings.simplefilter('error')
+            with pytest.raises(TypeError, match='positional argument'):
+                _func(1, 2)
+
+    def test_var_positional_params_not_named(self):
+        @deprecated_positional_kwargs('1.0')
+        def _func(a, b=10, *args):
+            return a + b + sum(args)
+
+        with pytest.warns(PhotutilsDeprecationWarning) as record:
+            result = _func(1, 2, 3, 4)
+        assert result == 10
+        assert len(record) == 1
+        msg = str(record[0].message)
+        assert "Passing 'b' positionally" in msg
+        assert "'args'" not in msg
+
 
 @deprecated_renamed_argument('b', 'new', '1.0', until='2.0')
 def _example_func2(a, new, *, c=20):

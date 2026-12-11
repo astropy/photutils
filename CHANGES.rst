@@ -572,6 +572,11 @@ Bug Fixes
     data points on a regular grid). All of those data points are now
     used. [#2548]
 
+  - Fixed the deprecation warning for passing optional arguments
+    positionally so that it no longer names keyword-only arguments
+    (e.g., the ``n_threads`` keyword of ``LocalBackground``) when too
+    many positional arguments are input. [#2612]
+
 API Changes
 ^^^^^^^^^^^
 
