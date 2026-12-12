@@ -1071,8 +1071,9 @@ def _handle_deprecated_range(old_lower, old_upper, new_range,
         The resolved range.
     """
     if old_lower is not _DEPR_DEFAULT or old_upper is not _DEPR_DEFAULT:
-        msg = (f"The '{old_name}lo' and '{old_name}hi' parameters are "
-               'deprecated and will be removed in version 4.0. '
+        msg = (f"The '{old_name}lo' and '{old_name}hi' parameters were "
+               'deprecated in version 3.0 and will be removed in version '
+               '4.0. '
                f"Use '{new_name}=(lower, upper)' instead.")
         warnings.warn(msg, PhotutilsDeprecationWarning)
         _default = new_range if new_range is not None else default_range

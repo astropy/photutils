@@ -931,7 +931,7 @@ class TestBackground2D:
         """
         Test that the interpolator keyword is deprecated.
         """
-        match = 'BkgZoomInterpolator is deprecated'
+        match = 'BkgZoomInterpolator was deprecated in version 3.0'
         with pytest.warns(PhotutilsDeprecationWarning, match=match):
             interp = BkgZoomInterpolator()
 

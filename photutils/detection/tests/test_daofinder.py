@@ -657,7 +657,8 @@ class TestDAOStarFinder:
         Test that the deprecated 'sharplo'/'sharphi' keywords raise a
         warning and still work.
         """
-        match = "The 'sharplo' and 'sharphi' parameters are deprecated"
+        match = ("The 'sharplo' and 'sharphi' parameters were "
+                 'deprecated in version 3.0')
         with pytest.warns(PhotutilsDeprecationWarning, match=match):
             finder = DAOStarFinder(threshold=5.0, fwhm=3.0, sharplo=0.1)
         assert finder.sharpness_range == (0.1, 1.0)
@@ -676,7 +677,8 @@ class TestDAOStarFinder:
         Test that the deprecated 'roundlo'/'roundhi' keywords raise a
         warning and still work.
         """
-        match = "The 'roundlo' and 'roundhi' parameters are deprecated"
+        match = ("The 'roundlo' and 'roundhi' parameters were "
+                 'deprecated in version 3.0')
         with pytest.warns(PhotutilsDeprecationWarning, match=match):
             finder = DAOStarFinder(threshold=5.0, fwhm=3.0, roundlo=-0.5)
         assert finder.roundness_range == (-0.5, 1.0)

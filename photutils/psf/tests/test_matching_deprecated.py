@@ -9,7 +9,8 @@ from photutils import psf_matching
 from photutils.psf import matching as old_matching
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
-DEPRECATION_MATCH = 'photutils.psf.matching is deprecated'
+DEPRECATION_MATCH = ('photutils.psf.matching is deprecated.*removed in '
+                     'version 4.0')
 
 
 @pytest.mark.parametrize('name', old_matching.__all__)

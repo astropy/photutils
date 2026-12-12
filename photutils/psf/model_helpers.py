@@ -359,7 +359,10 @@ def _shift_model_param(model, param_name, *, shift=2):
 
 
 @deprecated_positional_kwargs(since='3.0', until='4.0')
-@deprecated(since='3.0', alternative='`GriddedPSFModel`',
+@deprecated(since='3.0',
+            message=('grid_from_epsfs was deprecated in version 3.0 and '
+                     'will be removed in version 4.0. Use GriddedPSFModel '
+                     'instead.'),
             warning_type=PhotutilsDeprecationWarning)
 def grid_from_epsfs(epsfs, grid_xypos=None, meta=None):  # pragma: no cover
     """

@@ -32,8 +32,8 @@ def __getattr__(name):
 
         from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
-        msg = ('EPSFBuildResult is deprecated and will be removed in '
-               'version 4.0. Use EPSFBuildResults instead.')
+        msg = ('EPSFBuildResult was deprecated in version 3.1 and will be '
+               'removed in version 4.0. Use EPSFBuildResults instead.')
         warnings.warn(msg, PhotutilsDeprecationWarning, stacklevel=2)
         return EPSFBuildResults
 
