@@ -1165,10 +1165,12 @@ table had no sky columns. The ``sky_position`` column is a
 VOTable) cannot write. To get a table without the sky columns, remove
 them from the results table or input an `~astropy.nddata.NDData` object
 without a ``wcs``. Like the ``wcs`` keyword, a ``wcs`` attribute must
-be a two-dimensional celestial WCS, so a ``wcs`` attribute that was
-ignored before (e.g., the WCS of a long-slit spectrum) now raises a
-``ValueError``. To measure such data, set the ``wcs`` attribute of the
-`~astropy.nddata.NDData` object to `None`.
+be a two-dimensional celestial WCS. A ``wcs`` attribute that is not
+(e.g., the WCS of a long-slit spectrum) is deprecated. It now emits a
+`~photutils.utils.exceptions.PhotutilsDeprecationWarning` and is
+ignored, as before, so the results table has no sky columns. It will
+raise an error in version 4.0. To measure such data, set the ``wcs``
+attribute of the `~astropy.nddata.NDData` object to `None`.
 
 Isophote Missing Values
 ^^^^^^^^^^^^^^^^^^^^^^^

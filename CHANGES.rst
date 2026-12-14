@@ -618,7 +618,7 @@ API Changes
     and will raise an error in version 4.0. To measure data whose WCS
     is not celestial (e.g., a long-slit spectrum), input ``wcs=None``
     or set the ``wcs`` attribute of the ``NDData`` object to ``None``.
-    [#2603]
+    [#2614]
 
 - ``photutils.asdf``
 
@@ -949,7 +949,7 @@ API Changes
   - A ``wcs`` input of ``data_properties`` that is not a
     two-dimensional celestial WCS (e.g., the WCS of a spectral cube) is
     deprecated. It now emits a ``PhotutilsDeprecationWarning`` and will
-    raise an error in version 4.0. [#2603]
+    raise an error in version 4.0. [#2614]
 
 - ``photutils.psf``
 
@@ -993,12 +993,19 @@ API Changes
     emits a ``PhotutilsDeprecationWarning`` and will raise an error in
     version 4.0. If a catalog gives the star positions in sky
     coordinates, such an input now also raises a ``ValueError``.
-    Previously, it failed with an unrelated error. [#2603]
+    Previously, it failed with an unrelated error. [#2603, 2614]
 
   - A ``wcs_large`` input of ``EPSFStar`` that is not a
     two-dimensional celestial WCS (e.g., the WCS of a spectral cube) is
     deprecated. It now emits a ``PhotutilsDeprecationWarning`` and will
-    raise an error in version 4.0. [#2603]
+    raise an error in version 4.0. [#2614]
+
+  - A ``wcs`` attribute of an ``NDData`` input to ``PSFPhotometry``
+    or ``IterativePSFPhotometry`` that is not a two-dimensional
+    celestial WCS (e.g., the WCS of a long-slit spectrum) is
+    deprecated. It now emits a ``PhotutilsDeprecationWarning`` and is
+    ignored, as before, so the results table has no sky columns. It
+    will raise an error in version 4.0. [#2614]
 
 - ``photutils.segmentation``
 
@@ -1045,7 +1052,7 @@ API Changes
     now emits a ``PhotutilsDeprecationWarning`` when the catalog is
     created and will raise an error in version 4.0. Previously, such an
     input failed only when a sky-based property was accessed, with an
-    unrelated error or invalid sky coordinates. [#2603]
+    unrelated error or invalid sky coordinates. [#2614]
 
   - The ``SourceCatalog`` quadratic centroid (``centroid_quad`` and
     the properties derived from it) now returns the isophotal centroid

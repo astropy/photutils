@@ -267,6 +267,11 @@ def warn_invalid_wcs(wcs, *, high_level=True, stacklevel=3):
         The stack level of the warning. The default attributes the
         warning to the caller of the function that calls this one.
 
+    Returns
+    -------
+    valid : bool
+        Whether ``wcs`` is a two-dimensional celestial WCS.
+
     Warns
     -----
     PhotutilsDeprecationWarning
@@ -279,6 +284,8 @@ def warn_invalid_wcs(wcs, *, high_level=True, stacklevel=3):
                f'and will raise a {type(exc).__name__} in version 4.0. Use '
                'a two-dimensional celestial WCS or None instead.')
         warnings.warn(msg, PhotutilsDeprecationWarning, stacklevel=stacklevel)
+        return False
+    return True
 
 
 def pixel_to_world_radians(wcs, x, y):
