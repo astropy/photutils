@@ -1317,7 +1317,7 @@ class TestEPSFBuilder:
             EPSFBuilder(oversampling=[-1, 4])
 
         for sigma_clip in [[], 'a']:
-            match = 'sigma_clip must be an astropy.stats.SigmaClip instance'
+            match = 'sigma_clip must be an astropy SigmaClip instance'
             with pytest.raises(TypeError, match=match):
                 EPSFBuilder(sigma_clip=sigma_clip)
 

@@ -8,7 +8,12 @@ import warnings
 
 import astropy.units as u
 import numpy as np
+from astropy.stats import SigmaClip
 from astropy.utils.exceptions import AstropyUserWarning
+
+from photutils.utils._parameters import (SigmaClipSentinelDefault,
+                                         create_default_sigmaclip)
+from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 
 def validate_positive_int(value, name, *, minimum=1, maximum=None):
@@ -150,6 +155,72 @@ def validate_bool(value, name):
         msg = f'{name} must be a boolean, got {value!r}'
         raise TypeError(msg)
     return bool(value)
+
+
+def validate_sigma_clip(sigma_clip, *, warn_callable=False, stacklevel=3):
+    """
+    Validate a ``sigma_clip`` input.
+
+    A `~photutils.utils._parameters.SigmaClipSentinelDefault` sentinel
+    is replaced by a new `~astropy.stats.SigmaClip` instance with the
+    sentinel's ``sigma`` and ``maxiters`` values. `None` means no sigma
+    clipping.
+
+    Parameters
+    ----------
+    sigma_clip : `~astropy.stats.SigmaClip`, \
+            `~photutils.utils._parameters.SigmaClipSentinelDefault`, \
+            callable, or `None`
+        The input ``sigma_clip`` value.
+
+    warn_callable : bool, optional
+        Whether a callable that is not a `~astropy.stats.SigmaClip`
+        instance is accepted with a deprecation warning. If `False`, it
+        raises a `TypeError`. This is used for the inputs that accepted
+        any callable before version 3.2.
+
+    stacklevel : int, optional
+        The stack level of the deprecation warning. The default
+        attributes the warning to the caller of the function that calls
+        this one.
+
+    Returns
+    -------
+    sigma_clip : `~astropy.stats.SigmaClip`, callable, or `None`
+        The validated ``sigma_clip`` value.
+
+    Raises
+    ------
+    TypeError
+        If ``sigma_clip`` is not `None`, a sentinel, a
+        `~astropy.stats.SigmaClip` instance, or (when ``warn_callable``
+        is `True`) a callable.
+
+    Warns
+    -----
+    PhotutilsDeprecationWarning
+        If ``warn_callable`` is `True` and ``sigma_clip`` is a callable
+        that is not a `~astropy.stats.SigmaClip` instance.
+    """
+    if isinstance(sigma_clip, SigmaClipSentinelDefault):
+        return create_default_sigmaclip(sigma=sigma_clip.sigma,
+                                        maxiters=sigma_clip.maxiters)
+
+    if sigma_clip is None or isinstance(sigma_clip, SigmaClip):
+        return sigma_clip
+
+    msg = ('sigma_clip must be an astropy SigmaClip instance or None, '
+           f'got {sigma_clip!r}')
+
+    # Remove in 4.0, along with the warn_callable and stacklevel
+    # keywords
+    if warn_callable and callable(sigma_clip):
+        msg = (f'{msg}. A callable that is not a SigmaClip instance is '
+               'deprecated and will raise a TypeError in version 4.0.')
+        warnings.warn(msg, PhotutilsDeprecationWarning, stacklevel=stacklevel)
+        return sigma_clip
+
+    raise TypeError(msg)
 
 
 def as_pair(name, value, *, minimum=None, upper_bound=None,

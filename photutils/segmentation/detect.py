@@ -6,7 +6,6 @@ Tools for detecting sources in an image.
 import warnings
 
 import numpy as np
-from astropy.stats import SigmaClip
 from astropy.utils.exceptions import AstropyUserWarning
 from scipy.ndimage import find_objects
 from scipy.ndimage import label as ndi_label
@@ -15,13 +14,13 @@ from photutils.segmentation.core import SegmentationImage
 from photutils.segmentation.utils import _make_binary_structure
 from photutils.utils._deprecation import deprecated_renamed_argument
 from photutils.utils._misc import split_masked_array
-from photutils.utils._parameters import (SigmaClipSentinelDefault,
-                                         create_default_sigmaclip)
+from photutils.utils._parameters import SigmaClipSentinelDefault
 from photutils.utils._quantity_helpers import check_units, process_quantities
 from photutils.utils._stats import nanmean, nanstd
 from photutils.utils._validation import (validate_array, validate_mask,
                                          validate_positive_int,
-                                         validate_positive_number)
+                                         validate_positive_number,
+                                         validate_sigma_clip)
 from photutils.utils.exceptions import NoDetectionsWarning
 
 __all__ = ['detect_sources', 'detect_threshold']
@@ -118,12 +117,7 @@ def detect_threshold(data, n_sigma, *, background=None, error=None, mask=None,
     inputs, unit = process_quantities(inputs, names)
     (data, background, error) = inputs
 
-    if sigma_clip is SIGMA_CLIP:
-        sigma_clip = create_default_sigmaclip(sigma=SIGMA_CLIP.sigma,
-                                              maxiters=SIGMA_CLIP.maxiters)
-    if sigma_clip is not None and not isinstance(sigma_clip, SigmaClip):
-        msg = 'sigma_clip must be a SigmaClip object or None'
-        raise TypeError(msg)
+    sigma_clip = validate_sigma_clip(sigma_clip)
 
     mask = validate_mask(mask)
     if background is None or error is None:

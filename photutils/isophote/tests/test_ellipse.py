@@ -1139,7 +1139,7 @@ class TestInvalidInputs:
         made.
         """
         ellipse = Ellipse(galaxy_image)
-        match = 'sigma_clip must be a SigmaClip instance'
+        match = 'sigma_clip must be an astropy SigmaClip instance'
         with pytest.raises(TypeError, match=match):
             ellipse.fit_image(fix_center=True, fix_orientation=True,
                               fix_ellipticity=True, sigma_clip=3.0)

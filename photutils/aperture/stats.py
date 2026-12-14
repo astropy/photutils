@@ -65,6 +65,7 @@ from photutils.utils._moments import (centroid_from_moments,
 from photutils.utils._quantity_helpers import process_quantities
 from photutils.utils._validation import (validate_array, validate_mask,
                                          validate_positive_int,
+                                         validate_sigma_clip,
                                          validate_table_columns)
 from photutils.utils._wcs_helpers import warn_invalid_wcs
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
@@ -520,10 +521,7 @@ class ApertureStats:
                                     shape=data_shape)
         self._wcs = wcs
 
-        if sigma_clip is not None and not isinstance(sigma_clip, SigmaClip):
-            msg = 'sigma_clip must be a SigmaClip instance'
-            raise TypeError(msg)
-        self.sigma_clip = sigma_clip
+        self.sigma_clip = validate_sigma_clip(sigma_clip)
 
         # Validate the mask-method keywords here so that an invalid
         # value is reported at construction rather than at the first

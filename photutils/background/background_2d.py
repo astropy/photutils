@@ -29,12 +29,12 @@ from photutils.background.interpolators import (BkgIDWInterpolator,
 from photutils.utils import ShepardIDWInterpolator
 from photutils.utils._deprecation import (deprecated,
                                           deprecated_renamed_argument)
-from photutils.utils._parameters import create_default_sigmaclip
 from photutils.utils._repr import make_repr
 from photutils.utils._stats import nanmedian, nanmin
 from photutils.utils._validation import (as_pair, validate_array,
                                          validate_mask, validate_positive_int,
-                                         validate_positive_number)
+                                         validate_positive_number,
+                                         validate_sigma_clip)
 
 __all__ = ['Background2D']
 
@@ -176,6 +176,11 @@ class Background2D:
         clipping parameters. If `None` then no sigma clipping will
         be performed. The default is a `~astropy.stats.SigmaClip`
         instance with ``sigma=3.0`` and ``maxiters=10``.
+
+        .. deprecated:: 3.2
+           A callable that is not a `~astropy.stats.SigmaClip`
+           instance is deprecated and will raise a ``TypeError`` in
+           version 4.0.
 
     bkg_estimator : callable, optional
         A callable object (a function or, e.g., an instance of
@@ -338,10 +343,10 @@ class Background2D:
 
         self.n_threads = validate_positive_int(n_threads, 'n_threads')
 
-        if sigma_clip is SIGMA_CLIP:
-            sigma_clip = create_default_sigmaclip(sigma=SIGMA_CLIP.sigma,
-                                                  maxiters=SIGMA_CLIP.maxiters)
-        self.sigma_clip = sigma_clip
+        # The stack level skips the frames of the two
+        # deprecated_renamed_argument decorators.
+        self.sigma_clip = validate_sigma_clip(sigma_clip, warn_callable=True,
+                                              stacklevel=5)
 
         if interpolator is None:
             interpolator = _BkgZoomInterpolator()

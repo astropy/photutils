@@ -6,13 +6,17 @@ Tests for the validation module.
 import astropy.units as u
 import numpy as np
 import pytest
+from astropy.stats import SigmaClip
 from astropy.utils.exceptions import AstropyUserWarning
 from numpy.testing import assert_equal
 
+from photutils.utils._parameters import SigmaClipSentinelDefault
 from photutils.utils._validation import (as_pair, validate_array,
                                          validate_bool, validate_positive_int,
                                          validate_positive_number,
+                                         validate_sigma_clip,
                                          validate_table_columns)
+from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 
 class TestAsPairBasic:
@@ -359,3 +363,56 @@ class TestValidateArray:
         with pytest.raises(ValueError, match=match):
             validate_array(np.ones((2, 3)), 'mask', shape=(3, 2),
                            ref_name='segmentation_image')
+
+
+class TestValidateSigmaClip:
+    """
+    Tests for the ``validate_sigma_clip`` helper function.
+    """
+
+    def test_sentinel(self):
+        sentinel = SigmaClipSentinelDefault(sigma=2.5, maxiters=4)
+        result = validate_sigma_clip(sentinel)
+        assert isinstance(result, SigmaClip)
+        assert result.sigma == 2.5
+        assert result.maxiters == 4
+
+    def test_sentinel_new_instance(self):
+        sentinel = SigmaClipSentinelDefault()
+        assert validate_sigma_clip(sentinel) is not validate_sigma_clip(
+            sentinel)
+
+    def test_none(self):
+        assert validate_sigma_clip(None) is None
+
+    def test_sigmaclip(self):
+        sigma_clip = SigmaClip(sigma=2.0)
+        assert validate_sigma_clip(sigma_clip) is sigma_clip
+
+    @pytest.mark.parametrize('value', [3.0, 'sigma', np.mean])
+    def test_invalid(self, value):
+        match = 'sigma_clip must be an astropy SigmaClip instance or None'
+        with pytest.raises(TypeError, match=match):
+            validate_sigma_clip(value)
+
+    def test_warn_callable(self):
+        match = ('sigma_clip must be an astropy SigmaClip instance or '
+                 'None, got .* A callable that is not a SigmaClip instance '
+                 'is deprecated and will raise a TypeError in version 4.0')
+        with pytest.warns(PhotutilsDeprecationWarning, match=match) as record:
+            result = validate_sigma_clip(np.mean, warn_callable=True,
+                                         stacklevel=1)
+        assert result is np.mean
+        assert record[0].filename.endswith('_validation.py')
+
+    @pytest.mark.parametrize('value', [3.0, 'sigma'])
+    def test_warn_callable_not_callable(self, value):
+        match = 'sigma_clip must be an astropy SigmaClip instance or None'
+        with pytest.raises(TypeError, match=match):
+            validate_sigma_clip(value, warn_callable=True)
+
+    def test_warn_callable_sigmaclip(self, recwarn):
+        sigma_clip = SigmaClip(sigma=2.0)
+        result = validate_sigma_clip(sigma_clip, warn_callable=True)
+        assert result is sigma_clip
+        assert len(recwarn) == 0

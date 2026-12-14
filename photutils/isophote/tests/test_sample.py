@@ -534,7 +534,7 @@ class TestSigmaClip:
         assert np.max(values) < 5000.0
 
     def test_invalid(self, noise_image):
-        match = 'sigma_clip must be a SigmaClip instance'
+        match = 'sigma_clip must be an astropy SigmaClip instance'
         with pytest.raises(TypeError, match=match):
             EllipseSample(noise_image, 40.0, sigma_clip=3.0)
 

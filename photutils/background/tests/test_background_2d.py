@@ -1413,15 +1413,41 @@ class TestFastBoxStatistics:
         assert spec.rms_kind == 'std'
         assert spec.do_clip
 
+    def test_invalid_sigma_clip(self, test_data):
+        """
+        Test that a sigma_clip that is not a SigmaClip instance raises
+        an error if it is not callable.
+        """
+        match = 'sigma_clip must be an astropy SigmaClip instance or None'
+        with pytest.raises(TypeError, match=match):
+            Background2D(test_data, (25, 25), sigma_clip=3.0)
+
+    def test_callable_sigma_clip_deprecated(self, test_data):
+        """
+        Test that a callable sigma_clip that is not a SigmaClip instance
+        is deprecated but still used.
+        """
+
+        class NoClip:
+            def __call__(self, data, **_kwargs):
+                return np.asarray(data)
+
+        match = ('A callable that is not a SigmaClip instance is '
+                 'deprecated')
+        with pytest.warns(PhotutilsDeprecationWarning, match=match) as record:
+            bkg = Background2D(test_data, (25, 25), sigma_clip=NoClip())
+        assert record[0].filename == __file__
+        assert bkg._box_stats_spec is None
+        assert np.all(np.isfinite(bkg.background_mesh))
+
+        bkg2 = Background2D(test_data, (25, 25), sigma_clip=None)
+        assert_allclose(bkg.background, bkg2.background)
+
     def test_unsupported_inputs_fall_back(self, test_data):
         """
         Test that unsupported sigma_clip and estimator inputs fall back
         to the generic path and still produce finite results.
         """
-
-        class UnknownClip:
-            def __call__(self, data, **_kwargs):
-                return np.asarray(data)
 
         class MySExtractorBackground(SExtractorBackground):
             pass
@@ -1436,7 +1462,6 @@ class TestFastBoxStatistics:
         m_array = np.ones((4, 4))
 
         unsupported = [
-            {'sigma_clip': UnknownClip()},
             {'sigma_clip': SigmaClip(cenfunc=np.nanmedian)},
             {'sigma_clip': SigmaClip(stdfunc=np.nanstd)},
             {'sigma_clip': SigmaClip(grow=1.0)},

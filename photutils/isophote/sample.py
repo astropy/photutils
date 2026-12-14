@@ -21,7 +21,7 @@ from photutils.utils._deprecation import (deprecated_attribute,
                                           deprecated_positional_kwargs,
                                           deprecated_renamed_argument,
                                           warn_deprecated_attribute)
-from photutils.utils._validation import validate_array
+from photutils.utils._validation import validate_array, validate_sigma_clip
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 # Remove in 4.0
@@ -81,12 +81,7 @@ def _copy_sigma_clip(sigma_clip):
         If ``sigma_clip`` is not a `~astropy.stats.SigmaClip` instance
         or `None`.
     """
-    if sigma_clip is None:
-        return None
-    if not isinstance(sigma_clip, SigmaClip):
-        msg = 'sigma_clip must be a SigmaClip instance'
-        raise TypeError(msg)
-    return copy.copy(sigma_clip)
+    return copy.copy(validate_sigma_clip(sigma_clip))
 
 
 # Remove in 4.0

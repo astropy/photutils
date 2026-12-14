@@ -10,13 +10,13 @@ import textwrap
 import warnings
 
 import numpy as np
-from astropy.stats import SigmaClip, biweight_location, biweight_scale, mad_std
+from astropy.stats import biweight_location, biweight_scale, mad_std
 
 from photutils.utils._deprecation import deprecated_positional_kwargs
-from photutils.utils._parameters import (SigmaClipSentinelDefault,
-                                         create_default_sigmaclip)
+from photutils.utils._parameters import SigmaClipSentinelDefault
 from photutils.utils._repr import make_repr
 from photutils.utils._stats import nanmean, nanmedian, nanstd
+from photutils.utils._validation import validate_sigma_clip
 
 __all__ = [
     'BackgroundBase',
@@ -65,36 +65,6 @@ def _insert_sigma_clip_doc(cls):
 
     cls.__doc__ = _SIGMA_CLIP_PLACEHOLDER_RE.sub(replace, cls.__doc__)
     return cls
-
-
-def _validate_sigma_clip(sigma_clip):
-    """
-    Validate and generate the ``sigma_clip`` parameter.
-
-    If ``sigma_clip`` is the sentinel default, a fresh
-    `~astropy.stats.SigmaClip` instance is created from its stored
-    parameters. `None` is accepted (meaning no sigma clipping). Any
-    other value must be a `~astropy.stats.SigmaClip` instance.
-
-    Parameters
-    ----------
-    sigma_clip : `~photutils.utils._parameters.SigmaClipSentinelDefault`,\
-            `~astropy.stats.SigmaClip`, or `None`
-        The value supplied to a base-class ``__init__``.
-
-    Returns
-    -------
-    sigma_clip : `~astropy.stats.SigmaClip` or `None`
-        A concrete `~astropy.stats.SigmaClip` instance, or `None`.
-    """
-    if sigma_clip is SIGMA_CLIP:
-        return create_default_sigmaclip(sigma=SIGMA_CLIP.sigma,
-                                        maxiters=SIGMA_CLIP.maxiters)
-    if not isinstance(sigma_clip, SigmaClip) and sigma_clip is not None:
-        msg = 'sigma_clip must be an astropy SigmaClip instance or None'
-        raise TypeError(msg)
-
-    return sigma_clip
 
 
 def _use_fast_flat_clip(sigma_clip):
@@ -253,7 +223,7 @@ class _BackgroundCommonBase:
 
     @deprecated_positional_kwargs(since='3.0', until='4.0')
     def __init__(self, sigma_clip=SIGMA_CLIP):
-        self.sigma_clip = _validate_sigma_clip(sigma_clip)
+        self.sigma_clip = validate_sigma_clip(sigma_clip)
 
     def __repr__(self):
         return make_repr(self, ('sigma_clip',))

@@ -813,7 +813,7 @@ class TestInputValidation(BaseApertureStatsData):
         with pytest.raises(TypeError, match=match):
             ApertureStats(self.data, 10.0)
 
-        match = 'sigma_clip must be a SigmaClip instance'
+        match = 'sigma_clip must be an astropy SigmaClip instance'
         with pytest.raises(TypeError, match=match):
             ApertureStats(self.data, self.aperture, sigma_clip=10)
 

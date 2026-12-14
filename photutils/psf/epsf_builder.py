@@ -14,7 +14,6 @@ from typing import NamedTuple
 import numpy as np
 from astropy.modeling.fitting import TRFLSQFitter
 from astropy.nddata import NoOverlapError, PartialOverlapError
-from astropy.stats import SigmaClip
 from astropy.table import Table
 from astropy.utils.decorators import deprecated, deprecated_attribute
 from astropy.utils.exceptions import AstropyUserWarning
@@ -25,14 +24,14 @@ from photutils.psf.epsf_stars import EPSFStar, EPSFStars, LinkedEPSFStar
 from photutils.psf.image_models import ImagePSF
 from photutils.psf.utils import _interpolate_missing_data
 from photutils.utils._overlap import overlap_slices
-from photutils.utils._parameters import (SigmaClipSentinelDefault,
-                                         create_default_sigmaclip)
+from photutils.utils._parameters import SigmaClipSentinelDefault
 from photutils.utils._progress_bars import add_progress_bar
 from photutils.utils._round import round_half_away
 from photutils.utils._stats import nanmedian
 from photutils.utils._validation import (as_pair, validate_array,
                                          validate_bool, validate_positive_int,
-                                         validate_positive_number)
+                                         validate_positive_number,
+                                         validate_sigma_clip)
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 __all__ = ['EPSFBuildResults', 'EPSFBuilder', 'EPSFFitter']
@@ -2249,14 +2248,7 @@ class EPSFBuilder:
 
         self.progress_bar = progress_bar
 
-        if sigma_clip is SIGMA_CLIP:
-            sigma_clip = create_default_sigmaclip(sigma=SIGMA_CLIP.sigma,
-                                                  maxiters=SIGMA_CLIP.maxiters)
-        if sigma_clip is not None and not isinstance(sigma_clip, SigmaClip):
-            msg = ('sigma_clip must be an astropy.stats.SigmaClip '
-                   'instance or None')
-            raise TypeError(msg)
-        self._sigma_clip = sigma_clip
+        self._sigma_clip = validate_sigma_clip(sigma_clip)
 
     def __call__(self, stars):
         """

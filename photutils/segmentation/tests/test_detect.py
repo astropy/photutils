@@ -234,7 +234,7 @@ class TestDetectThreshold:
         """
         Test invalid sigma clip.
         """
-        match = 'sigma_clip must be a SigmaClip object'
+        match = 'sigma_clip must be an astropy SigmaClip instance'
         with pytest.raises(TypeError, match=match):
             detect_threshold(DATA, 1.0, sigma_clip=10)
 
