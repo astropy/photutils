@@ -21,6 +21,7 @@ from photutils.utils._deprecation import (deprecated_attribute,
                                           deprecated_positional_kwargs,
                                           deprecated_renamed_argument,
                                           warn_deprecated_attribute)
+from photutils.utils._validation import validate_array
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 # Remove in 4.0
@@ -232,12 +233,7 @@ def _validate_image(image):
         msg = ('image must not be a Quantity array. Input the image '
                'values without units, e.g., image.value.')
         raise TypeError(msg)
-    image = np.asanyarray(image)
-    if image.ndim != 2:
-        msg = 'image must be a 2D array'
-        raise ValueError(msg)
-
-    return image
+    return validate_array(image, 'image')
 
 
 class EllipseSample:

@@ -15,7 +15,8 @@ from astropy.utils.exceptions import AstropyUserWarning
 from scipy.ndimage import label, uniform_filter1d
 
 from photutils.utils._misc import split_masked_array
-from photutils.utils._validation import (validate_mask, validate_positive_int,
+from photutils.utils._validation import (validate_array, validate_mask,
+                                         validate_positive_int,
                                          validate_positive_number)
 
 __all__ = ['make_morans_i_map', 'make_morans_i_mask']
@@ -413,30 +414,23 @@ def _make_map(data, *, patch_size, mask, weights, with_count=False):
     data, mask = split_masked_array(data, mask)
     if isinstance(data, Quantity):
         data = data.value
-    data = _as_real_array(data, 'data')
-    if data.ndim != 2:
-        msg = 'data must be a 2D array'
-        raise ValueError(msg)
+    data = validate_array(_as_real_array(data, 'data'), 'data')
 
     patch_size = validate_positive_int(patch_size, 'patch_size')
     if patch_size <= 3 or patch_size % 2 == 0:
         msg = 'patch_size must be an odd integer larger than 3'
         raise ValueError(msg)
 
+    validate_array(mask, 'mask', shape=data.shape)
     valid = np.isfinite(data)
     if mask is not None:
-        if mask.shape != data.shape:
-            msg = 'mask must have the same shape as data'
-            raise ValueError(msg)
         valid &= ~mask
 
     typical_weight = 1.0
     if weights is not None:
         weights, weights_mask = split_masked_array(weights, None)
-        weights = _as_real_array(weights, 'weights')
-        if weights.shape != data.shape:
-            msg = 'weights must have the same shape as data'
-            raise ValueError(msg)
+        weights = validate_array(_as_real_array(weights, 'weights'),
+                                 'weights', shape=data.shape)
         with np.errstate(invalid='ignore'):
             valid &= np.isfinite(weights) & (weights > 0)
         if weights_mask is not None:

@@ -18,6 +18,7 @@ plain `~numpy.ndarray` without units.
 
 import numpy as np
 
+from photutils.utils._validation import validate_array
 from photutils.utils._wcs_helpers import (compute_pixel_to_sky_jacobians,
                                           get_low_level_wcs, is_gwcs)
 
@@ -55,11 +56,7 @@ def image_moments(data, *, center=(0, 0), order=1):
     moments : 2D `~numpy.ndarray`
         The image moments.
     """
-    data = np.asarray(data).astype(float)
-
-    if data.ndim != 2:
-        msg = 'data must be a 2D array'
-        raise ValueError(msg)
+    data = validate_array(np.asarray(data).astype(float), 'data')
 
     if order < 0:
         msg = 'order must be nonnegative'

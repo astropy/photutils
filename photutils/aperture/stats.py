@@ -37,7 +37,7 @@ from photutils.aperture._batch_stats import (batch_aperture_gather,
 from photutils.aperture._common import (SCALAR_COLLAPSE_TYPES,
                                         batch_driver_inputs,
                                         collapse_scalar_value, unpack_nddata,
-                                        validate_array, validate_mask_method)
+                                        validate_mask_method)
 from photutils.aperture._segmentation import (make_segmentation_exclusion,
                                               process_segmentation_inputs)
 from photutils.aperture.core import (PixelAperture, _aperture_metadata,
@@ -63,7 +63,8 @@ from photutils.utils._moments import (centroid_from_moments,
                                       regularize_covariance,
                                       sky_orientation_from_covariance)
 from photutils.utils._quantity_helpers import process_quantities
-from photutils.utils._validation import (validate_mask, validate_positive_int,
+from photutils.utils._validation import (validate_array, validate_mask,
+                                         validate_positive_int,
                                          validate_table_columns)
 from photutils.utils._wcs_helpers import warn_invalid_wcs
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
@@ -515,8 +516,8 @@ class ApertureStats:
 
         data_shape = self._data.shape
         self._error = validate_array(error, 'error', shape=data_shape)
-        self._mask = validate_mask(validate_array(mask, 'mask',
-                                                  shape=data_shape))
+        self._mask = validate_array(validate_mask(mask), 'mask',
+                                    shape=data_shape)
         self._wcs = wcs
 
         if sigma_clip is not None and not isinstance(sigma_clip, SigmaClip):
@@ -544,10 +545,8 @@ class ApertureStats:
 
         self._local_bkg = np.zeros(self.n_positions)  # no local bkg
         if local_bkg is not None:
-            local_bkg = np.atleast_1d(local_bkg)
-            if local_bkg.ndim != 1:
-                msg = 'local_bkg must be a 1D array'
-                raise ValueError(msg)
+            local_bkg = validate_array(np.atleast_1d(local_bkg), 'local_bkg',
+                                       ndim=1)
 
             n_local_bkg = len(local_bkg)
             if n_local_bkg not in (1, self.n_positions):

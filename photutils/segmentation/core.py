@@ -20,8 +20,8 @@ from photutils.utils._deprecation import (deprecated_getattr,
                                           deprecated_positional_kwargs)
 from photutils.utils._misc import deepcopy_instance, get_cached_property_names
 from photutils.utils._optional_deps import HAS_RASTERIO, HAS_SHAPELY
-from photutils.utils._validation import (as_pair, validate_mask,
-                                         validate_positive_int)
+from photutils.utils._validation import (as_pair, validate_array,
+                                         validate_mask, validate_positive_int)
 from photutils.utils.colormaps import make_random_cmap
 
 __all__ = ['Segment', 'SegmentationImage']
@@ -3136,9 +3136,8 @@ class Segment:
         result : 2D `~numpy.ndarray` or `~numpy.ma.MaskedArray`
             The cutout array.
         """
-        if data.shape != self._segment_data_shape:
-            msg = 'data must have the same shape as the segmentation array'
-            raise ValueError(msg)
+        validate_array(data, 'data', shape=self._segment_data_shape,
+                       ref_name='the segmentation array')
 
         if masked_array:
             mask = (self._segment_data_cutout != self.label)

@@ -9,8 +9,8 @@ import pytest
 from astropy.utils.exceptions import AstropyUserWarning
 from numpy.testing import assert_equal
 
-from photutils.utils._validation import (as_pair, validate_bool,
-                                         validate_positive_int,
+from photutils.utils._validation import (as_pair, validate_array,
+                                         validate_bool, validate_positive_int,
                                          validate_positive_number,
                                          validate_table_columns)
 
@@ -311,3 +311,51 @@ class TestValidateBool:
         match = 'flag must be a boolean, got'
         with pytest.raises(TypeError, match=match):
             validate_bool(value, 'flag')
+
+
+class TestValidateArray:
+    """
+    Tests for the ``validate_array`` helper function.
+    """
+
+    def test_none(self):
+        assert validate_array(None, 'error', shape=(3, 3)) is None
+
+    def test_valid(self):
+        result = validate_array([[1, 2], [3, 4]], 'data')
+        assert isinstance(result, np.ndarray)
+        assert result.shape == (2, 2)
+
+    def test_subclass_preserved(self):
+        data = np.ma.MaskedArray(np.ones((3, 3)))
+        result = validate_array(data, 'data', shape=(3, 3))
+        assert isinstance(result, np.ma.MaskedArray)
+
+    def test_ndim(self):
+        result = validate_array(np.arange(3), 'xpos', ndim=1)
+        assert result.ndim == 1
+
+        match = 'xpos must be a 1D array'
+        with pytest.raises(ValueError, match=match):
+            validate_array(np.ones((2, 2)), 'xpos', ndim=1)
+
+    @pytest.mark.parametrize('value', [np.ones(3), np.ones((2, 2, 2)), 1.0])
+    def test_not_2d(self, value):
+        match = 'error must be a 2D array'
+        with pytest.raises(ValueError, match=match):
+            validate_array(value, 'error')
+
+    def test_shape(self):
+        match = 'error must have the same shape as data'
+        with pytest.raises(ValueError, match=match):
+            validate_array(np.ones((2, 3)), 'error', shape=(3, 2))
+
+    def test_shape_list(self):
+        result = validate_array(np.ones((2, 3)), 'error', shape=[2, 3])
+        assert result.shape == (2, 3)
+
+    def test_ref_name(self):
+        match = 'mask must have the same shape as segmentation_image'
+        with pytest.raises(ValueError, match=match):
+            validate_array(np.ones((2, 3)), 'mask', shape=(3, 2),
+                           ref_name='segmentation_image')

@@ -222,12 +222,12 @@ class TestRadialProfile:
         match = 'error must have the same shape as data'
         edge_radii = np.arange(10)
         with pytest.raises(ValueError, match=match):
-            RadialProfile(data, xycen, edge_radii, error=np.ones(3),
+            RadialProfile(data, xycen, edge_radii, error=np.ones((3, 3)),
                           mask=None)
 
         match = 'mask must have the same shape as data'
         edge_radii = np.arange(10)
-        mask = np.ones(3, dtype=bool)
+        mask = np.ones((3, 3), dtype=bool)
         with pytest.raises(ValueError, match=match):
             RadialProfile(data, xycen, edge_radii, error=None, mask=mask)
 

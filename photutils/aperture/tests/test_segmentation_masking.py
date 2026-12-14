@@ -60,7 +60,7 @@ class TestProcessSegmentationInputs:
 
     def test_wrong_shape(self):
         segm = SegmentationImage(np.zeros((10, 10), dtype=int))
-        match = 'same shape as the data'
+        match = 'same shape as data'
         with pytest.raises(ValueError, match=match):
             process_segmentation_inputs(segm, [1], 'mask', [(1, 1)],
                                         (50, 50))

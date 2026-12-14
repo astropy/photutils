@@ -521,7 +521,7 @@ class TestDetectSources:
         """
         Test mask shape.
         """
-        match = 'mask must have the same shape as the input image'
+        match = 'mask must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             detect_sources(self.data, 1.0, 1,
                            mask=np.ones((5, 5), dtype=bool))

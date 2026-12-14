@@ -606,11 +606,11 @@ class TestSourceCatalog:
         with pytest.raises(ValueError, match=match):
             SourceCatalog(wrong_shape, self.segm)
 
-        match = 'data and error must have the same shape'
+        match = 'error must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             SourceCatalog(self.data, self.segm, error=wrong_shape)
 
-        match = 'data and background must have the same shape'
+        match = 'background must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             SourceCatalog(self.data, self.segm, background=wrong_shape)
 
@@ -618,7 +618,7 @@ class TestSourceCatalog:
         with pytest.raises(ValueError, match=match):
             SourceCatalog(self.data, self.segm, background=5.1)
 
-        match = 'data and mask must have the same shape'
+        match = 'mask must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             SourceCatalog(self.data, self.segm,
                           mask=wrong_shape.astype(bool))

@@ -68,7 +68,7 @@ from photutils.utils._moments import (PIXEL_VARIANCE, adaptive_moments_errors,
                                       regularize_covariance,
                                       sky_orientation_from_covariance)
 from photutils.utils._quantity_helpers import process_quantities
-from photutils.utils._validation import (validate_positive_int,
+from photutils.utils._validation import (validate_array, validate_positive_int,
                                          validate_positive_number,
                                          validate_table_columns)
 from photutils.utils._wcs_helpers import warn_invalid_wcs
@@ -897,14 +897,17 @@ class SourceCatalog:
         (data, convolved_data, error, background) = inputs
 
         self._data_unit = unit
-        self._data = self._validate_array(data, 'data', shape=False)
-        self._convolved_data = self._validate_array(convolved_data,
-                                                    'convolved_data')
+        self._data = validate_array(data, 'data')
+        data_shape = self._data.shape
+        self._convolved_data = validate_array(convolved_data,
+                                              'convolved_data',
+                                              shape=data_shape)
         self._segmentation_image = self._validate_segmentation_image(
             segmentation_image)
-        self._error = self._validate_array(error, 'error')
-        self._mask = self._validate_array(mask, 'mask')
-        self._background = self._validate_array(background, 'background')
+        self._error = validate_array(error, 'error', shape=data_shape)
+        self._mask = validate_array(mask, 'mask', shape=data_shape)
+        self._background = validate_array(background, 'background',
+                                          shape=data_shape)
         self.wcs = wcs
         self.local_bkg_width = validate_positive_int(
             local_bkg_width, 'local_bkg_width', minimum=0)
@@ -976,21 +979,6 @@ class SourceCatalog:
             msg = 'segmentation_image and data must have the same shape'
             raise ValueError(msg)
         return segmentation_image
-
-    def _validate_array(self, array, name, *, shape=True):
-        if name == 'mask' and array is np.ma.nomask:
-            array = None
-        if array is not None:
-            # UFuncTypeError is raised when subtracting float
-            # local_background from int data, so convert to float
-            array = np.asanyarray(array)
-            if array.ndim != 2:
-                msg = f'{name} must be a 2D array'
-                raise ValueError(msg)
-            if shape and array.shape != self._data.shape:
-                msg = f'data and {name} must have the same shape'
-                raise ValueError(msg)
-        return array
 
     @staticmethod
     def _validate_aperture_mask_method(aperture_mask_method):
@@ -7631,9 +7619,8 @@ class SourceCatalog:
         """
         if array is None:
             array = self._data
-        elif array.shape != self._data.shape:
-            msg = 'array must have the same shape as data'
-            raise ValueError(msg)
+        else:
+            array = validate_array(array, 'array', shape=self._data.shape)
 
         if mode not in ('partial', 'trim'):
             msg = "mode must be 'partial' or 'trim'"

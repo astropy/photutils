@@ -635,7 +635,7 @@ class TestSegmentationImage:
         """
         match = 'data must have the same shape as the segmentation array'
         with pytest.raises(ValueError, match=match):
-            self.segm.segments[0].make_cutout(np.arange(10))
+            self.segm.segments[0].make_cutout(np.ones((3, 3)))
 
     @pytest.mark.thread_unsafe(reason='rasterio is not thread-safe')
     def test_segment_no_full_array_reference(self):

@@ -790,14 +790,14 @@ class TestInputValidation:
     def test_error_shape_mismatch(self):
         data = np.ones((11, 11))
         aper = CircularAperture((5, 5), r=3)
-        match = 'data and error must have the same shape'
+        match = 'error must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             AperturePhotometry(data, aper, error=np.ones((5, 5)))
 
     def test_mask_shape_mismatch(self):
         data = np.ones((11, 11))
         aper = CircularAperture((5, 5), r=3)
-        match = 'data and mask must have the same shape'
+        match = 'mask must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             AperturePhotometry(data, aper, mask=np.zeros((5, 5), dtype=bool))
 

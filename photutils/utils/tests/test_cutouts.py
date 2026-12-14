@@ -278,7 +278,7 @@ class TestMakeCutouts:
         """
         Test that non-1D xpos/ypos arrays raise ValueError.
         """
-        match = 'xpos and ypos must be 1D arrays'
+        match = 'xpos must be a 1D array'
         with pytest.raises(ValueError, match=match):
             _make_cutouts(self.data, np.ones((2, 2)),
                           np.array([5.0]), (3, 3))

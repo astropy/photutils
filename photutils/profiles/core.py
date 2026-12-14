@@ -19,6 +19,7 @@ from photutils.utils._deprecation import deprecated_positional_kwargs
 from photutils.utils._misc import deepcopy_instance, split_masked_array
 from photutils.utils._quantity_helpers import process_quantities
 from photutils.utils._stats import nanmax, nansum
+from photutils.utils._validation import validate_array
 
 __all__ = ['ProfileBase']
 
@@ -102,15 +103,11 @@ class ProfileBase(metaclass=abc.ABCMeta):
         (data, error), unit = process_quantities((data, error),
                                                  ('data', 'error'))
 
-        if np.ndim(data) != 2:
-            msg = 'data must be a 2D array'
-            raise ValueError(msg)
+        validate_array(data, 'data')
 
         validate_mask_method(method, subpixels, method_name='method')
 
-        if error is not None and error.shape != data.shape:
-            msg = 'error must have the same shape as data'
-            raise ValueError(msg)
+        validate_array(error, 'error', shape=data.shape)
 
         self.data = data
         self.unit = unit
@@ -163,13 +160,11 @@ class ProfileBase(metaclass=abc.ABCMeta):
         Compute the mask array, automatically masking nonfinite data or
         error values.
         """
+        validate_array(mask, 'mask', shape=data.shape)
         badmask = ~np.isfinite(data)
         if error is not None:
             badmask |= ~np.isfinite(error)
         if mask is not None:
-            if mask.shape != data.shape:
-                msg = 'mask must have the same shape as data'
-                raise ValueError(msg)
             # Keep only nonfinite values not already masked by the user
             badmask &= ~mask
             combined_mask = mask | badmask  # all masked pixels

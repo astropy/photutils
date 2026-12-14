@@ -32,8 +32,8 @@ from photutils.utils._deprecation import (deprecated,
 from photutils.utils._parameters import create_default_sigmaclip
 from photutils.utils._repr import make_repr
 from photutils.utils._stats import nanmedian, nanmin
-from photutils.utils._validation import (as_pair, validate_mask,
-                                         validate_positive_int,
+from photutils.utils._validation import (as_pair, validate_array,
+                                         validate_mask, validate_positive_int,
                                          validate_positive_number)
 
 __all__ = ['Background2D']
@@ -297,7 +297,7 @@ class Background2D:
 
         # self._data is a temporary instance variable to store the input
         # data (the variable is deleted in self._calculate_stats)
-        self._data = self._validate_array(data, 'data', shape=False)
+        self._data = validate_array(data, 'data')
         self._data_dtype = self._data.dtype
         self._data_shape = self._data.shape
         nonfinite_mask = ~np.isfinite(self._data)
@@ -309,15 +309,17 @@ class Background2D:
         # self._mask is a temporary instance variable to store the input
         # mask array (deleted in self._calculate_stats). self._has_mask
         # records whether a mask was provided for use after deletion.
-        self._mask = self._validate_array(mask, 'mask')
+        self._mask = validate_array(validate_mask(mask), 'mask',
+                                    shape=self._data_shape)
         if data_mask is not None:
             if self._mask is None:
                 self._mask = data_mask
             else:
                 self._mask = np.logical_or(self._mask, data_mask)
         self._has_mask = self._mask is not None
-        self.coverage_mask = self._validate_array(coverage_mask,
-                                                  'coverage_mask')
+        self.coverage_mask = validate_array(
+            validate_mask(coverage_mask, name='coverage_mask'),
+            'coverage_mask', shape=self._data_shape)
 
         # box_size cannot be larger than the data array size
         self.box_size = as_pair('box_size', box_size, minimum=1,
@@ -435,22 +437,6 @@ class Background2D:
     def __str__(self):
         params, overrides = self._repr_str_params()
         return make_repr(self, params, overrides=overrides, long=True)
-
-    def _validate_array(self, array, name, *, shape=True):
-        """
-        Validate the input data, mask, and coverage_mask arrays.
-        """
-        if name in ('mask', 'coverage_mask'):
-            array = validate_mask(array, name=name)
-        if array is not None:
-            array = np.asanyarray(array)
-            if array.ndim != 2:
-                msg = f'{name} must be a 2D array'
-                raise ValueError(msg)
-            if shape and array.shape != self._data.shape:
-                msg = f'data and {name} must have the same shape'
-                raise ValueError(msg)
-        return array
 
     def _apply_units(self, data):
         """

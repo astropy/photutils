@@ -825,7 +825,7 @@ class TestInputValidation(BaseApertureStatsData):
         with pytest.raises(ValueError, match=match):
             ApertureStats(self.data, self.aperture, error=np.ones(3))
 
-        match = 'data and error must have the same shape'
+        match = 'error must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             ApertureStats(self.data, self.aperture, error=np.ones((3, 3)))
 

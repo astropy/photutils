@@ -12,6 +12,7 @@ from photutils.utils._deprecation import deprecated_positional_kwargs
 from photutils.utils._misc import deepcopy_instance
 from photutils.utils._overlap import overlap_slices
 from photutils.utils._round import round_half_away
+from photutils.utils._validation import validate_array
 
 __all__ = ['CutoutImage']
 
@@ -314,16 +315,9 @@ def _make_cutouts(data, xpos, ypos, cutout_shape, *, fill_value=0.0):
         * No overlap (entirely outside): ``~overlap_mask[i].any()``
         * Partial overlap: neither of the above
     """
-    data = np.asarray(data)
-    if data.ndim != 2:
-        msg = 'data must be a 2D array'
-        raise ValueError(msg)
-
-    xpos = np.atleast_1d(np.asarray(xpos))
-    ypos = np.atleast_1d(np.asarray(ypos))
-    if xpos.ndim != 1 or ypos.ndim != 1:
-        msg = 'xpos and ypos must be 1D arrays'
-        raise ValueError(msg)
+    data = validate_array(np.asarray(data), 'data')
+    xpos = validate_array(np.atleast_1d(np.asarray(xpos)), 'xpos', ndim=1)
+    ypos = validate_array(np.atleast_1d(np.asarray(ypos)), 'ypos', ndim=1)
 
     if len(xpos) != len(ypos):
         msg = 'xpos and ypos must have the same length'

@@ -15,7 +15,8 @@ from photutils.utils._deprecation import deprecated_renamed_argument
 from photutils.utils._misc import _get_meta, split_masked_array
 from photutils.utils._quantity_helpers import process_quantities
 from photutils.utils._stats import nanmin
-from photutils.utils._validation import (as_pair, validate_positive_int,
+from photutils.utils._validation import (as_pair, validate_array,
+                                         validate_positive_int,
                                          validate_positive_number)
 from photutils.utils._wcs_helpers import validate_wcs
 from photutils.utils.exceptions import NoDetectionsWarning
@@ -628,11 +629,7 @@ def find_peaks(data, threshold, *, box_size=3, footprint=None, mask=None,
         return None
 
     if not np.isscalar(threshold):
-        threshold = np.asanyarray(threshold)
-        if data.shape != threshold.shape:
-            msg = ('threshold array must have the same shape as the '
-                   'input data')
-            raise ValueError(msg)
+        threshold = validate_array(threshold, 'threshold', shape=data.shape)
 
     if border_width is not None:
         border_width = as_pair('border_width', border_width,
@@ -642,11 +639,9 @@ def find_peaks(data, threshold, *, box_size=3, footprint=None, mask=None,
     # NaN pixels are replaced by the minimum finite data value before
     # peak detection so that they can neither be detected as peaks nor
     # suppress nearby peaks within the local region.
+    validate_array(mask, 'mask', shape=data.shape)
     nan_mask = np.isnan(data)
     if mask is not None:
-        if data.shape != mask.shape:
-            msg = 'data and mask must have the same shape'
-            raise ValueError(msg)
         mask = mask | nan_mask
     elif np.any(nan_mask):
         mask = nan_mask

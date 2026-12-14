@@ -266,7 +266,7 @@ class TestPixelAperturePhotometry:
         Test that photometry raises ValueError when the error array
         does not match the data shape.
         """
-        match = 'error and data must have the same shape'
+        match = 'error must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             self.aper._photometry(self.data, error=np.ones((5, 5)))
 

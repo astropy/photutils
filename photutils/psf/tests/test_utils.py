@@ -348,7 +348,7 @@ def test_interpolate_missing_data():
     with pytest.raises(ValueError, match=match):
         _interpolate_missing_data(np.arange(10), mask)
 
-    match = 'mask and data must have the same shape'
+    match = 'mask must have the same shape as data'
     with pytest.raises(ValueError, match=match):
         _interpolate_missing_data(data, mask[1:, :])
 

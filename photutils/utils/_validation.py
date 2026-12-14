@@ -309,6 +309,53 @@ def check_pair(name, value, *, minimum, check_odd):
         raise ValueError(msg)
 
 
+def validate_array(array, name, *, ndim=2, shape=None, ref_name='data'):
+    """
+    Validate the dimensionality and shape of an array.
+
+    Parameters
+    ----------
+    array : array_like or `None`
+        The array to validate. `None` is returned unchanged.
+
+    name : str
+        The name of the array used in the error messages.
+
+    ndim : int, optional
+        The required number of dimensions.
+
+    shape : tuple of int or `None`, optional
+        The required shape. If `None`, the shape is not checked.
+
+    ref_name : str, optional
+        The name of the array that defines ``shape``, used in the error
+        message.
+
+    Returns
+    -------
+    array : `~numpy.ndarray` or `None`
+        The input array as an `~numpy.ndarray` (subclasses are
+        preserved), or `None` if ``array`` is `None`.
+
+    Raises
+    ------
+    ValueError
+        If ``array`` does not have ``ndim`` dimensions or does not have
+        the required ``shape``.
+    """
+    if array is None:
+        return None
+
+    array = np.asanyarray(array)
+    if array.ndim != ndim:
+        msg = f'{name} must be a {ndim}D array'
+        raise ValueError(msg)
+    if shape is not None and array.shape != tuple(shape):
+        msg = f'{name} must have the same shape as {ref_name}'
+        raise ValueError(msg)
+    return array
+
+
 def validate_mask(mask, *, name='mask'):
     """
     Validate that a mask is a boolean array.

@@ -1051,7 +1051,7 @@ class TestInputValidation:
             aperture_photometry(data_ma, aper, mask=np.zeros(data.shape,
                                                              dtype=int))
 
-        match = 'mask and data must have the same shape'
+        match = 'mask must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             aperture_photometry(data, aper,
                                 mask=np.zeros((3, 3), dtype=bool))

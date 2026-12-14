@@ -8,7 +8,7 @@ import numpy as np
 from scipy.fft import fft2, fftshift, ifftshift
 from scipy.ndimage import map_coordinates
 
-from photutils.utils._validation import validate_positive_int
+from photutils.utils._validation import validate_array, validate_positive_int
 
 __all__ = ['resize_psf']
 
@@ -87,9 +87,7 @@ def _validate_psf(psf, name):
         If the PSF is not 2D, has even dimensions, contains NaN or Inf
         values, or has a zero sum.
     """
-    if psf.ndim != 2:
-        msg = f'{name} must be a 2D array.'
-        raise ValueError(msg)
+    validate_array(psf, name)
 
     if psf.shape[0] % 2 == 0 or psf.shape[1] % 2 == 0:
         msg = (f'{name} must have odd dimensions, got '
@@ -218,9 +216,7 @@ def _convert_psf_to_otf(psf, shape):
     otf : 2D `~numpy.ndarray`
         The optical transfer function (complex array).
     """
-    if psf.ndim != 2:
-        msg = 'psf must be a 2D array.'
-        raise ValueError(msg)
+    validate_array(psf, 'psf')
 
     if psf.shape[0] % 2 == 0 or psf.shape[1] % 2 == 0:
         msg = f'psf must have odd dimensions, got shape {psf.shape}.'

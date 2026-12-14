@@ -268,9 +268,9 @@ class TestGetValues:
         aper = CircularAperture((24.5, 24.5), r=10.0)
         data = np.ones((51, 51))
         mask = aper.to_mask()
-        match = 'mask and data must have the same shape'
+        match = 'mask must have the same shape as data'
         with pytest.raises(ValueError, match=match):
-            mask.get_values(data, mask=np.ones(3, dtype=bool))
+            mask.get_values(data, mask=np.ones((3, 3), dtype=bool))
 
         match = 'mask must be a boolean array'
         for dtype in (int, float):

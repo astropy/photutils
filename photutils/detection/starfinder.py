@@ -16,7 +16,8 @@ from photutils.utils._deprecation import (deprecated_positional_kwargs,
 from photutils.utils._misc import split_masked_array
 from photutils.utils._quantity_helpers import check_units
 from photutils.utils._repr import make_repr
-from photutils.utils._validation import validate_positive_number
+from photutils.utils._validation import (validate_array,
+                                         validate_positive_number)
 from photutils.utils.exceptions import NoDetectionsWarning
 
 __all__ = ['StarFinder']
@@ -97,10 +98,7 @@ class StarFinder(StarFinderBase):
 
         self.threshold = threshold
 
-        kernel = np.asarray(kernel)
-        if kernel.ndim != 2:
-            msg = 'kernel must be a 2D array'
-            raise ValueError(msg)
+        kernel = validate_array(np.asarray(kernel), 'kernel')
         if not np.all(np.isfinite(kernel)):
             msg = 'kernel must contain only finite values'
             raise ValueError(msg)

@@ -8,7 +8,7 @@ import warnings
 import numpy as np
 from astropy.utils.exceptions import AstropyUserWarning
 
-from photutils.utils._validation import validate_mask
+from photutils.utils._validation import validate_array, validate_mask
 
 
 def _validate_data(data, *, ndim=2):
@@ -34,23 +34,6 @@ def _validate_data(data, *, ndim=2):
         msg = f'data must be a {ndim}D array'
         raise ValueError(msg)
     return data
-
-
-def _validate_mask_shape(data, mask):
-    """
-    Validate that the data and mask have the same shape.
-
-    Parameters
-    ----------
-    data : `~numpy.ndarray`
-        The input data array.
-
-    mask : bool `~numpy.ndarray` or `None`
-        The input mask array.
-    """
-    if mask is not None and data.shape != mask.shape:
-        msg = 'data and mask must have the same shape'
-        raise ValueError(msg)
 
 
 def _process_data_mask(data, mask, *, ndim=2, fill_value=np.nan):
@@ -87,8 +70,8 @@ def _process_data_mask(data, mask, *, ndim=2, fill_value=np.nan):
     """
     data = _validate_data(data, ndim=ndim)
     is_copied = False
-    mask = validate_mask(mask)
-    _validate_mask_shape(data, mask)
+    mask = validate_array(validate_mask(mask), 'mask', ndim=data.ndim,
+                          shape=data.shape)
 
     # Work on the plain array of a MaskedArray. An assignment to a
     # masked element of an array with a hard mask is silently ignored,
@@ -156,10 +139,8 @@ def _validate_gaussian_inputs(data, mask, error):
     combined_mask = ~np.isfinite(data)
 
     if error is not None:
-        error = np.asanyarray(error, dtype=float)
-        if data.shape != error.shape:
-            msg = 'data and error must have the same shape'
-            raise ValueError(msg)
+        error = validate_array(np.asanyarray(error, dtype=float), 'error',
+                               ndim=data.ndim, shape=data.shape)
 
         error_mask = ~np.isfinite(error)
         if np.any(error_mask):

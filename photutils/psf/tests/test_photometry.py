@@ -150,13 +150,13 @@ def test_invalid_inputs():
     with pytest.raises(ValueError, match=match):
         _ = psfphot(np.arange(3))
 
-    match = 'data and error must have the same shape'
+    match = 'error must have the same shape as data'
     data = np.ones((11, 11))
     error = np.ones((3, 3))
     with pytest.raises(ValueError, match=match):
         _ = psfphot(data, error=error)
 
-    match = 'data and mask must have the same shape'
+    match = 'mask must have the same shape as data'
     data = np.ones((11, 11))
     mask = np.ones((3, 3), dtype=bool)
     with pytest.raises(ValueError, match=match):

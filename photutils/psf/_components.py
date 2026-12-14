@@ -378,47 +378,6 @@ class PSFDataProcessor:
         # Cache for offset grids
         self._cached_offsets = None
 
-    def validate_array(self, array, name, *, data_shape=None):
-        """
-        Validate input arrays (data, error, mask).
-
-        Parameters
-        ----------
-        array : array-like or None
-            Input array to validate. Can be None for optional arrays.
-
-        name : str
-            Name of the array, used in error messages (e.g., 'data',
-            'error', 'mask'). If 'mask', `numpy.ma.nomask` is converted
-            to None.
-
-        data_shape : tuple of int, optional
-            Expected shape of the array. If provided, validates that
-            the array shape matches this shape.
-
-        Returns
-        -------
-        array : `~numpy.ndarray` or None
-            Validated 2D array or None if input was None.
-
-        Raises
-        ------
-        ValueError
-            If the array is not 2D or if the shape doesn't match
-            ``data_shape`` when provided.
-        """
-        if name == 'mask' and array is np.ma.nomask:
-            array = None
-        if array is not None:
-            array = np.asanyarray(array)
-            if array.ndim != 2:
-                msg = f'{name} must be a 2D array'
-                raise ValueError(msg)
-            if data_shape is not None and array.shape != data_shape:
-                msg = f'data and {name} must have the same shape'
-                raise ValueError(msg)
-        return array
-
     def normalize_init_units(self, init_params, colname):
         """
         Normalize the units of a column in the input init_params table

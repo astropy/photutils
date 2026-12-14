@@ -11,7 +11,7 @@ import numpy as np
 
 from photutils.utils._deprecation import deprecated_positional_kwargs
 from photutils.utils._misc import deepcopy_instance
-from photutils.utils._validation import validate_mask
+from photutils.utils._validation import validate_array, validate_mask
 
 __all__ = ['ApertureMask']
 
@@ -185,10 +185,7 @@ class ApertureMask:
         get_values : Get the mask-weighted pixel values as a 1D array.
         to_image : Return an image of the mask with a given shape.
         """
-        data = np.asanyarray(data)
-        if data.ndim != 2:
-            msg = 'data must be a 2D array'
-            raise ValueError(msg)
+        data = validate_array(data, 'data')
 
         # Find the overlap of the mask on the output image shape
         slices_large, slices_small = self.get_overlap_slices(data.shape)
@@ -309,10 +306,7 @@ class ApertureMask:
         applying the same slices, aper_weights, and pixel_mask to
         multiple associated arrays (e.g., data and error arrays).
         """
-        mask = validate_mask(mask)
-        if mask is not None and mask.shape != shape:
-            msg = 'mask and data must have the same shape'
-            raise ValueError(msg)
+        mask = validate_array(validate_mask(mask), 'mask', shape=shape)
 
         slc_large, slc_small = self.get_overlap_slices(shape)
         if slc_large is None:  # no overlap

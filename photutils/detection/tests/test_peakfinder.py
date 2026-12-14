@@ -127,7 +127,7 @@ class TestFindPeaks:
         """
         Test if mask shape doesn't match data shape.
         """
-        match = 'data and mask must have the same shape'
+        match = 'mask must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             find_peaks(data, 0.1, mask=np.ones((5, 5), dtype=bool))
 
@@ -163,7 +163,7 @@ class TestFindPeaks:
         """
         mask = np.zeros(data.shape, dtype=bool)
         mask[0:50, :] = True
-        match = 'data and mask must have the same shape'
+        match = 'mask must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             find_peaks(np.ma.MaskedArray(data, mask=mask), 0.1,
                        mask=np.ones((5, 5), dtype=bool))
@@ -172,7 +172,7 @@ class TestFindPeaks:
         """
         Test if threshold shape doesn't match data shape.
         """
-        match = 'threshold array must have the same shape as the input data'
+        match = 'threshold must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             find_peaks(data, np.ones((2, 2)))
 

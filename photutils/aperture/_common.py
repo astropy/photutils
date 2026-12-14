@@ -103,44 +103,6 @@ def unpack_nddata(data, error, mask, wcs, *, strict_wcs=True):
     return data, error, mask, wcs
 
 
-def validate_array(array, name, *, ndim=2, shape=None):
-    """
-    Validate the dimensionality and shape of an input array.
-
-    Parameters
-    ----------
-    array : array_like or `None`
-        The array to validate. `None` is returned unchanged. For a
-        mask, `numpy.ma.nomask` is converted to `None`.
-
-    name : str
-        The name of the array, used in the error messages.
-
-    ndim : int, optional
-        The required number of dimensions.
-
-    shape : tuple of int or `None`, optional
-        The required shape. If `None`, the shape is not checked.
-
-    Returns
-    -------
-    array : `~numpy.ndarray` or `None`
-        The input array as an ndarray (subclasses are preserved), or
-        `None`.
-    """
-    if name == 'mask' and array is np.ma.nomask:
-        array = None
-    if array is not None:
-        array = np.asanyarray(array)
-        if array.ndim != ndim:
-            msg = f'{name} must be a {ndim}D array'
-            raise ValueError(msg)
-        if shape is not None and array.shape != shape:
-            msg = f'data and {name} must have the same shape'
-            raise ValueError(msg)
-    return array
-
-
 def collapse_scalar_value(value):
     """
     Collapse the leading length-1 (source) axis of a per-source value.

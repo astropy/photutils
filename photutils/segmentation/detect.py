@@ -19,7 +19,8 @@ from photutils.utils._parameters import (SigmaClipSentinelDefault,
                                          create_default_sigmaclip)
 from photutils.utils._quantity_helpers import check_units, process_quantities
 from photutils.utils._stats import nanmean, nanstd
-from photutils.utils._validation import (validate_mask, validate_positive_int,
+from photutils.utils._validation import (validate_array, validate_mask,
+                                         validate_positive_int,
                                          validate_positive_number)
 from photutils.utils.exceptions import NoDetectionsWarning
 
@@ -440,10 +441,8 @@ def detect_sources(data, threshold, n_pixels, *, connectivity=8, mask=None):
 
     n_pixels = validate_positive_int(n_pixels, 'n_pixels')
 
+    validate_array(mask, 'mask', shape=data.shape)
     if mask is not None:
-        if mask.shape != data.shape:
-            msg = 'mask must have the same shape as the input image'
-            raise ValueError(msg)
         if mask.all():
             msg = ('mask must not be True for every pixel. There are no '
                    'unmasked pixels in the image to detect sources.')

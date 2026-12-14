@@ -36,7 +36,8 @@ from photutils.utils._misc import split_masked_array
 from photutils.utils._progress_bars import add_progress_bar
 from photutils.utils._quantity_helpers import process_quantities
 from photutils.utils._repr import make_repr
-from photutils.utils._validation import (as_pair, validate_positive_int,
+from photutils.utils._validation import (as_pair, validate_array,
+                                         validate_positive_int,
                                          validate_positive_number)
 from photutils.utils._wcs_helpers import validate_wcs, warn_invalid_wcs
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
@@ -1500,11 +1501,9 @@ class PSFPhotometry(_ModelImageMixin):
         self.data_unit = unit
         self._sync_data_unit()  # sync with components
 
-        data = self._data_processor.validate_array(data, 'data')
-        error = self._data_processor.validate_array(error, 'error',
-                                                    data_shape=data.shape)
-        mask = self._data_processor.validate_array(mask, 'mask',
-                                                   data_shape=data.shape)
+        data = validate_array(data, 'data')
+        error = validate_array(error, 'error', shape=data.shape)
+        mask = validate_array(mask, 'mask', shape=data.shape)
         mask = _make_mask(data, mask)
 
         init_params = self._data_processor.validate_init_params(init_params)

@@ -30,8 +30,8 @@ from photutils.utils._parameters import (SigmaClipSentinelDefault,
 from photutils.utils._progress_bars import add_progress_bar
 from photutils.utils._round import round_half_away
 from photutils.utils._stats import nanmedian
-from photutils.utils._validation import (as_pair, validate_bool,
-                                         validate_positive_int,
+from photutils.utils._validation import (as_pair, validate_array,
+                                         validate_bool, validate_positive_int,
                                          validate_positive_number)
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
@@ -479,10 +479,7 @@ class _SmoothingKernel:
         ``'quadratic'`` kernel is the degree 2 counterpart.
         """
         if isinstance(kernel_type, np.ndarray):
-            if kernel_type.ndim != 2:
-                msg = 'smoothing_kernel must be a 2D array'
-                raise ValueError(msg)
-            return kernel_type
+            return validate_array(kernel_type, 'smoothing_kernel')
         if kernel_type == 'quartic':
             return cls.QUARTIC_KERNEL
         if kernel_type == 'quadratic':

@@ -780,7 +780,7 @@ class TestBackground2D:
         Test that an error is raised if the mask has an invalid shape or
         number of dimensions.
         """
-        match = 'data and mask must have the same shape'
+        match = 'mask must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             Background2D(test_data, (25, 25), filter_size=(1, 1),
                          mask=np.zeros((2, 2), dtype=bool))
@@ -795,7 +795,7 @@ class TestBackground2D:
         Test that an error is raised if the coverage_mask has an invalid
         shape or number of dimensions.
         """
-        match = 'data and coverage_mask must have the same shape'
+        match = 'coverage_mask must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             Background2D(test_data, (25, 25), filter_size=(1, 1),
                          coverage_mask=np.zeros((2, 2), dtype=bool))
