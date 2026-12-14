@@ -513,7 +513,7 @@ Bug Fixes
   - Fixed ``extract_stars`` using a nonboolean ``NDData`` mask as an
     index array, which masked the wrong cutout pixels (e.g., the first
     two rows of each cutout for an integer mask of zeros and ones). A
-    nonboolean ``NDData`` mask now raises a ``TypeError``. [#2614]
+    nonboolean ``NDData`` mask now raises a ``TypeError``. [#2616]
 
 - ``photutils.segmentation``
 
@@ -637,7 +637,7 @@ API Changes
     ``AperturePhotometry``, and the ``do_photometry`` and
     ``area_overlap`` aperture methods now also raises a ``TypeError``
     for ``MaskedArray`` data. Previously, it was converted to a boolean
-    array. [#2614]
+    array. [#2616]
 
 - ``photutils.asdf``
 
@@ -654,7 +654,7 @@ API Changes
     ``TypeError`` if ``mask`` is not a boolean array. They and
     ``Background2D`` also raise a ``TypeError`` if the mask of an
     ``NDData`` input is not a boolean array. Previously, a nonboolean
-    mask was converted to a boolean array. [#2614]
+    mask was converted to a boolean array. [#2616]
 
 - ``photutils.centroids``
 
@@ -663,7 +663,7 @@ API Changes
     ``centroid_sources`` now raise a ``TypeError`` if ``mask`` is not a
     boolean array. Previously, a nonboolean mask raised an unrelated
     NumPy error or, in ``centroid_sources``, was converted to a boolean
-    array. [#2614]
+    array. [#2616]
 
 - ``photutils.datasets``
 
@@ -688,7 +688,7 @@ API Changes
   - ``find_peaks``, ``DAOStarFinder``, ``IRAFStarFinder``, and
     ``StarFinder`` now raise a ``TypeError`` if ``mask`` is not a
     boolean array. Previously, a nonboolean mask was converted to a
-    boolean array. [#2614]
+    boolean array. [#2616]
 
 - ``photutils.isophote``
 
@@ -994,7 +994,7 @@ API Changes
 
   - ``data_properties`` and ``gini`` now raise a ``TypeError`` if
     ``mask`` is not a boolean array. Previously, a nonboolean mask was
-    converted to a boolean array. [#2614]
+    converted to a boolean array. [#2616]
 
 - ``photutils.profiles``
 
@@ -1002,7 +1002,7 @@ API Changes
     and ``EllipticalCurveOfGrowth`` now raise a ``TypeError`` if
     ``mask`` is not a boolean array. Previously, a nonboolean mask
     raised an unrelated NumPy error or, for ``MaskedArray`` data, was
-    converted to a boolean array. [#2614]
+    converted to a boolean array. [#2616]
 
 - ``photutils.psf``
 
@@ -1065,7 +1065,7 @@ API Changes
     a boolean array. Previously, a nonboolean mask was converted to a
     boolean array. ``fit_2dgaussian`` and ``fit_fwhm`` now raise a
     ``TypeError`` if ``mask`` is not a boolean array. Previously, they
-    raised an unrelated NumPy error. [#2614]
+    raised an unrelated NumPy error. [#2616]
 
 - ``photutils.segmentation``
 
@@ -1126,7 +1126,7 @@ API Changes
     ``SourceCatalog``, and ``SegmentationImage.remove_masked_labels``
     now raise a ``TypeError`` if ``mask`` is not a boolean array.
     Previously, a nonboolean mask was converted to a boolean array.
-    [#2614]
+    [#2616]
 
 - ``photutils.utils``
 
@@ -1143,7 +1143,7 @@ API Changes
 
   - ``ImageDepth`` now raises a ``TypeError`` if ``mask`` is not a
     boolean array. Previously, a nonboolean mask was converted to a
-    boolean array. [#2614]
+    boolean array. [#2616]
 
 
 3.1.1 (2026-10-16)
