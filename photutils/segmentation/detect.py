@@ -131,8 +131,16 @@ def detect_threshold(data, n_sigma, *, background=None, error=None, mask=None,
                                     mask=np.ma.getmaskarray(data))
             clipped_data[masked] = np.nan
         else:
-            clipped_data = sigma_clip(data, masked=False,
-                                      return_bounds=False, copy=True)
+            # Warn about the unmasked nonfinite values here and suppress
+            # the equivalent astropy sigma-clipping warning, which is
+            # also emitted for masked nonfinite values
+            mask_nonfinite(np.ma.getdata(data), mask=np.ma.getmaskarray(data))
+            with warnings.catch_warnings():
+                warnings.filterwarnings(
+                    'ignore', message='Input data contains invalid values',
+                    category=AstropyUserWarning)
+                clipped_data = sigma_clip(data, masked=False,
+                                          return_bounds=False, copy=True)
 
     if background is None:
         background = nanmean(clipped_data)

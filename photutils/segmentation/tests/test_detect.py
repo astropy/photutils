@@ -230,6 +230,27 @@ class TestDetectThreshold:
                                      sigma_clip=None)
         assert_allclose(threshold, expected)
 
+    @pytest.mark.parametrize('value', [np.nan, np.inf, -np.inf])
+    def test_sigma_clip_nonfinite(self, value):
+        """
+        Test that a SigmaClip instance emits only the photutils warning
+        about the unmasked nonfinite values.
+        """
+        rng = np.random.default_rng(0)
+        data = rng.normal(5.0, 1.0, (50, 50))
+        data[10, 10] = value
+        good = np.isfinite(data)
+        sigma_clip = SigmaClip(sigma=3.0, maxiters=10)
+        expected = detect_threshold(data, n_sigma=2.0, mask=~good,
+                                    sigma_clip=sigma_clip)
+
+        match = 'Input data contains nonfinite values'
+        with pytest.warns(AstropyUserWarning, match=match) as record:
+            threshold = detect_threshold(data, n_sigma=2.0,
+                                         sigma_clip=sigma_clip)
+        assert len(record) == 1
+        assert_allclose(threshold, expected)
+
     def test_invalid_sigma_clip(self):
         """
         Test invalid sigma clip.

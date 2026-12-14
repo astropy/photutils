@@ -1389,9 +1389,11 @@ API Changes
     Previously, it raised an unrelated NumPy error. [#2617]
 
   - The warning that ``detect_threshold`` emits for nonfinite ``data``
-    values when ``sigma_clip`` is `None` now reads "Input data contains
-    nonfinite values (NaN or inf) that were automatically masked.", the
-    same wording as the other tools. [#2619]
+    values now reads "Input data contains nonfinite values (NaN or inf)
+    that were automatically masked.", the same wording as the other
+    tools. With a ``SigmaClip`` instance, this warning replaces the
+    astropy sigma-clipping warning and is emitted only for the values
+    that are not already masked. [#2619]
 
 - ``photutils.utils``
 
