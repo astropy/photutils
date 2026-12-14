@@ -29,6 +29,7 @@ from photutils.background.interpolators import (BkgIDWInterpolator,
 from photutils.utils import ShepardIDWInterpolator
 from photutils.utils._deprecation import (deprecated,
                                           deprecated_renamed_argument)
+from photutils.utils._misc import validate_mask
 from photutils.utils._parameters import as_pair, create_default_sigmaclip
 from photutils.utils._repr import make_repr
 from photutils.utils._stats import nanmedian, nanmin
@@ -440,14 +441,10 @@ class Background2D:
         """
         Validate the input data, mask, and coverage_mask arrays.
         """
-        if name in ('mask', 'coverage_mask') and array is np.ma.nomask:
-            array = None
+        if name in ('mask', 'coverage_mask'):
+            array = validate_mask(array, name=name)
         if array is not None:
             array = np.asanyarray(array)
-            if (name in ('mask', 'coverage_mask')
-                    and array.dtype != bool):
-                msg = f'{name} must be a boolean array'
-                raise TypeError(msg)
             if array.ndim != 2:
                 msg = f'{name} must be a 2D array'
                 raise ValueError(msg)

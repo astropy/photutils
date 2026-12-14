@@ -50,7 +50,7 @@ from photutils.utils._deprecation import (DeprecatedDimensionlessArray,
                                           deprecated, deprecated_getattr,
                                           deprecated_positional_kwargs)
 from photutils.utils._misc import (_get_meta, deepcopy_instance,
-                                   get_cached_property_names)
+                                   get_cached_property_names, validate_mask)
 from photutils.utils._moments import (centroid_from_moments,
                                       covariance_determinant,
                                       covariance_from_moments,
@@ -514,10 +514,8 @@ class ApertureStats:
 
         data_shape = self._data.shape
         self._error = validate_array(error, 'error', shape=data_shape)
-        self._mask = validate_array(mask, 'mask', shape=data_shape)
-        if self._mask is not None and self._mask.dtype != bool:
-            msg = 'mask must be a boolean array'
-            raise TypeError(msg)
+        self._mask = validate_mask(validate_array(mask, 'mask',
+                                                  shape=data_shape))
         self._wcs = wcs
 
         if sigma_clip is not None and not isinstance(sigma_clip, SigmaClip):

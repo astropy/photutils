@@ -3,7 +3,8 @@
 Tools for getting the installed package versions and the current date
 and time for use in output metadata, for finding the cached properties
 of a class, for deep copying instances that other threads may modify,
-and for splitting a masked array into its data and mask.
+for validating masks, and for splitting a masked array into its data and
+mask.
 """
 
 import inspect
@@ -116,6 +117,44 @@ def deepcopy_instance(obj, memo, *, cache_names=()):
     for name, value in deepcopy(slots, memo).items():
         setattr(result, name, value)
     return result
+
+
+def validate_mask(mask, *, name='mask'):
+    """
+    Validate that a mask is a boolean array.
+
+    Parameters
+    ----------
+    mask : array_like of bool or `None`
+        The input mask, where `True` values indicate masked pixels.
+        `~numpy.ma.nomask` is treated as `None`.
+
+    name : str, optional
+        The name of the mask used in the error message.
+
+    Returns
+    -------
+    mask : `~numpy.ndarray` of bool or `None`
+        The mask as a plain boolean array, or `None` if ``mask`` is
+        `None` or `~numpy.ma.nomask`.
+
+    Raises
+    ------
+    TypeError
+        If ``mask`` does not have a boolean dtype.
+    """
+    if mask is None or mask is np.ma.nomask:
+        return None
+
+    # The asarray call demotes ndarray subclasses (e.g., a boolean
+    # MaskedArray) to a plain array of the underlying data. A
+    # nonboolean mask is rejected because it would be used as a fancy
+    # index instead of a mask.
+    mask = np.asarray(mask)
+    if mask.dtype != bool:
+        msg = f'{name} must be a boolean array'
+        raise TypeError(msg)
+    return mask
 
 
 def split_masked_array(data, mask):

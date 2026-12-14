@@ -37,7 +37,7 @@ from photutils.utils._deprecation import (deprecated,
 from photutils.utils._flags import define_flag_docstring
 from photutils.utils._misc import (deepcopy_instance,
                                    get_cached_property_names,
-                                   split_masked_array)
+                                   split_masked_array, validate_mask)
 
 __all__ = ['Aperture', 'PixelAperture', 'SkyAperture']
 
@@ -255,17 +255,8 @@ def _validate_mask(mask, shape):
         The validated mask as a boolean array, or `None` if ``mask`` is
         `None`.
     """
-    if mask is None:
-        return None
-
-    # asarray demotes ndarray subclasses (e.g., a boolean MaskedArray)
-    # to a plain array of the underlying data, which the batch and
-    # mask-based code paths handle identically.
-    mask = np.asarray(mask)
-    if mask.dtype != bool:
-        msg = 'mask must be a boolean array'
-        raise TypeError(msg)
-    if mask.shape != shape:
+    mask = validate_mask(mask)
+    if mask is not None and mask.shape != shape:
         msg = 'mask and data must have the same shape'
         raise ValueError(msg)
     return mask
