@@ -142,17 +142,14 @@ def detect_threshold(data, n_sigma, *, background=None, error=None, mask=None,
     if background is None:
         background = nanmean(clipped_data)
 
-    if np.ndim(background) != 0 and background.shape != data.shape:
-        msg = ('If input background is 2D, then it must have the same '
-               'shape as the input data.')
-        raise ValueError(msg)
+    if np.ndim(background) != 0:
+        validate_array(background, 'background', ndim=None,
+                       shape=data.shape)
 
     if error is None:
         error = nanstd(clipped_data)
-    if np.ndim(error) != 0 and error.shape != data.shape:
-        msg = ('If input error is 2D, then it must have the same shape '
-               'as the input data.')
-        raise ValueError(msg)
+    if np.ndim(error) != 0:
+        validate_array(error, 'error', ndim=None, shape=data.shape)
 
     threshold = (np.broadcast_to(background, data.shape)
                  + np.broadcast_to(error * n_sigma, data.shape))
@@ -434,7 +431,7 @@ def detect_sources(data, threshold, n_pixels, *, connectivity=8, mask=None):
 
     n_pixels = validate_int(n_pixels, 'n_pixels')
 
-    validate_array(mask, 'mask', shape=data.shape)
+    validate_array(mask, 'mask', ndim=None, shape=data.shape)
     if mask is not None:
         if mask.all():
             msg = ('mask must not be True for every pixel. There are no '

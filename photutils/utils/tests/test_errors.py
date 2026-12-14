@@ -25,7 +25,7 @@ def test_error_shape():
     """
     Test that mismatched bkg_error shape raises ValueError.
     """
-    match = 'bkg_error must have the same shape as the input data'
+    match = 'bkg_error must have the same shape as data'
     with pytest.raises(ValueError, match=match):
         calc_total_error(DATA, WRONG_SHAPE, EFFGAIN)
 
@@ -34,7 +34,7 @@ def test_gain_shape():
     """
     Test that mismatched effective_gain shape raises ValueError.
     """
-    match = 'must have the same shape as the input data'
+    match = 'effective_gain must have the same shape as data'
     with pytest.raises(ValueError, match=match):
         calc_total_error(DATA, BKG_ERROR, WRONG_SHAPE)
 

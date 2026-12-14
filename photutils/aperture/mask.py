@@ -34,10 +34,9 @@ class ApertureMask:
     """
 
     def __init__(self, data, bbox):
-        self.data = np.asanyarray(data)
-        if self.data.shape != bbox.shape:
-            msg = 'mask data and bounding box must have the same shape'
-            raise ValueError(msg)
+        self.data = validate_array(data, 'mask data', ndim=None,
+                                   shape=bbox.shape,
+                                   ref_name='the bounding box')
         self.bbox = bbox
 
     def __deepcopy__(self, memo):

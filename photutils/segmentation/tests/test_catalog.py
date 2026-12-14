@@ -602,7 +602,7 @@ class TestSourceCatalog:
             SourceCatalog(img1d, segm)
 
         wrong_shape = np.ones((3, 3), dtype=int)
-        match = 'segmentation_image and data must have the same shape'
+        match = 'segmentation_image must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             SourceCatalog(wrong_shape, self.segm)
 
@@ -624,7 +624,7 @@ class TestSourceCatalog:
                           mask=wrong_shape.astype(bool))
 
         segm = SegmentationImage(wrong_shape)
-        match = 'segmentation_image and data must have the same shape'
+        match = 'segmentation_image must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             SourceCatalog(self.data, segm)
 

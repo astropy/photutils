@@ -398,6 +398,15 @@ class TestValidateArray:
             validate_array(np.ones((2, 3)), 'mask', shape=(3, 2),
                            ref_name='segmentation_image')
 
+    @pytest.mark.parametrize('value', [np.ones(3), np.ones((2, 2, 2))])
+    def test_ndim_none(self, value):
+        result = validate_array(value, 'y', ndim=None, shape=value.shape)
+        assert result.shape == value.shape
+
+        match = 'y must have the same shape as x'
+        with pytest.raises(ValueError, match=match):
+            validate_array(value, 'y', ndim=None, shape=(4,), ref_name='x')
+
 
 class TestValidateSigmaClip:
     """

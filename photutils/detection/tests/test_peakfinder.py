@@ -209,6 +209,21 @@ class TestFindPeaks:
         with pytest.raises(ValueError, match=match):
             find_peaks(np.empty((0, 0)), 0.0)
 
+    @pytest.mark.parametrize('shape', [(30,), (3, 30, 30)])
+    def test_data_not_2d(self, shape):
+        """
+        Test that data that is not 2D raises a ValueError, with or
+        without a mask or threshold array.
+        """
+        data = np.zeros(shape)
+        match = 'data must be a 2D array'
+        with pytest.raises(ValueError, match=match):
+            find_peaks(data, 1.0)
+        with pytest.raises(ValueError, match=match):
+            find_peaks(data, 1.0, mask=np.zeros(shape, dtype=bool))
+        with pytest.raises(ValueError, match=match):
+            find_peaks(data, np.zeros(shape))
+
     def test_border_width(self, data):
         """
         Test border exclusion.

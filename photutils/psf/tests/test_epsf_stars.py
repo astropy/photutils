@@ -369,7 +369,7 @@ class TestEPSFStar:
         Test EPSFStar initialization with invalid data.
         """
         # Test 1D data
-        match = 'Input data must be 2-dimensional'
+        match = 'data must be a 2D array'
         with pytest.raises(ValueError, match=match):
             EPSFStar(np.ones(10))
 
@@ -390,7 +390,7 @@ class TestEPSFStar:
 
         # Test mismatched weights shape
         wrong_weights = np.ones((3, 3))
-        match = 'Weights shape .* must match data shape'
+        match = 'weights must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             EPSFStar(data, weights=wrong_weights)
 

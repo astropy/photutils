@@ -660,12 +660,12 @@ class TestGriddedPSFModel:
         data = np.ones((4, 5, 5))
 
         # Check if NDData
-        match = 'data must be an NDData instance'
+        match = 'nddata must be an NDData instance'
         with pytest.raises(TypeError, match=match):
             GriddedPSFModel(data)
 
         # Check PSF data dimension
-        match = 'The NDData data attribute must be a 3D numpy ndarray'
+        match = 'nddata.data must be a 3D array'
         with pytest.raises(ValueError, match=match):
             GriddedPSFModel(NDData(np.ones((3, 3))))
 

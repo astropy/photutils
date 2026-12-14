@@ -490,8 +490,9 @@ def validate_array(array, name, *, ndim=2, shape=None, ref_name='data'):
     name : str
         The name of the array used in the error messages.
 
-    ndim : int, optional
-        The required number of dimensions.
+    ndim : int or `None`, optional
+        The required number of dimensions. If `None`, the number of
+        dimensions is not checked.
 
     shape : tuple of int or `None`, optional
         The required shape. If `None`, the shape is not checked.
@@ -509,14 +510,14 @@ def validate_array(array, name, *, ndim=2, shape=None, ref_name='data'):
     Raises
     ------
     ValueError
-        If ``array`` does not have ``ndim`` dimensions or does not have
-        the required ``shape``.
+        If ``array`` does not have ``ndim`` dimensions (when ``ndim``
+        is not `None`) or does not have the required ``shape``.
     """
     if array is None:
         return None
 
     array = np.asanyarray(array)
-    if array.ndim != ndim:
+    if ndim is not None and array.ndim != ndim:
         msg = f'{name} must be a {ndim}D array'
         raise ValueError(msg)
     if shape is not None and array.shape != tuple(shape):

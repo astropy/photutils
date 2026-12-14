@@ -1896,9 +1896,11 @@ class SegmentationImage:
                [7, 7, 0, 5, 5, 5],
                [7, 7, 0, 0, 5, 5]])
         """
-        mask = validate_mask(mask)
-        if mask is None or mask.shape != self.shape:
-            msg = 'mask must have the same shape as the segmentation array'
+        mask = validate_array(validate_mask(mask), 'mask', ndim=None,
+                              shape=self.shape,
+                              ref_name='the segmentation array')
+        if mask is None:
+            msg = 'mask must not be None'
             raise ValueError(msg)
         remove_labels = _get_labels(self.data[mask])
         if not partial_overlap:
@@ -2756,14 +2758,11 @@ class SegmentationImage:
         {1: array([1, 3])}
         """
         if not isinstance(other, SegmentationImage):
-            msg = ('The other segmentation image must be a '
-                   'SegmentationImage instance')
+            msg = 'other must be a SegmentationImage instance'
             raise TypeError(msg)
 
-        if other.shape != self.shape:
-            msg = ('The other segmentation image must have the same '
-                   'shape as this one')
-            raise ValueError(msg)
+        validate_array(other.data, 'other', ndim=None, shape=self.shape,
+                       ref_name='this segmentation image')
 
         mask = self._data > 0
         parents = self._data[mask]

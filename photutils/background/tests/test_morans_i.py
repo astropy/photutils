@@ -575,7 +575,7 @@ class TestMakeMoransIMap:
         with pytest.raises(ValueError, match=match):
             make_morans_i_map(noise, weights=np.ones((3, 3)))
 
-        match = 'mask of the NDData input must have the same shape'
+        match = 'NDData mask must have the same shape as NDData data'
         data = NDData(noise, mask=np.zeros((3, 3), dtype=bool))
         with pytest.raises(ValueError, match=match):
             make_morans_i_map(data)

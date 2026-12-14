@@ -111,8 +111,8 @@ def data_properties(data, mask=None, background=None, wcs=None):
         if background.ndim == 0:
             background = np.full(data.shape, 1.0) * background
         elif background.shape != data.shape:
-            msg = ('background must be a scalar or a 2D array '
-                   'with the same shape as data')
+            msg = ('background must be a scalar or a 2D array with the '
+                   'same shape as data')
             raise ValueError(msg)
 
     # mask is encoded in seg_arr (masked pixels set to 0), so

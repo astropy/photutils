@@ -24,8 +24,9 @@ from photutils.segmentation.core import (SegmentationImage, _get_labels,
 from photutils.segmentation.flags import SEGMENTATION_FLAGS
 from photutils.segmentation.utils import _make_binary_structure
 from photutils.utils._deprecation import deprecated_renamed_argument
-from photutils.utils._validation import (validate_bool, validate_choice,
-                                         validate_int, validate_number)
+from photutils.utils._validation import (validate_array, validate_bool,
+                                         validate_choice, validate_int,
+                                         validate_number)
 from photutils.utils.exceptions import DeblendWarning
 
 __all__ = ['deblend_sources']
@@ -299,9 +300,8 @@ def deblend_sources(data, segmentation_image, n_pixels, *, labels=None,
         msg = 'segmentation_image must be a SegmentationImage'
         raise TypeError(msg)
 
-    if segmentation_image.shape != data.shape:
-        msg = 'segmentation_image must have the same shape as data'
-        raise ValueError(msg)
+    validate_array(segmentation_image.data, 'segmentation_image',
+                   ndim=None, shape=data.shape)
 
     if segmentation_image.n_labels == 0:
         msg = 'segmentation_image must have at least one nonzero label'

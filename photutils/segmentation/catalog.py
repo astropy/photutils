@@ -975,9 +975,8 @@ class SourceCatalog:
         if not isinstance(segmentation_image, SegmentationImage):
             msg = 'segmentation_image must be a SegmentationImage'
             raise TypeError(msg)
-        if segmentation_image.shape != self._data.shape:
-            msg = 'segmentation_image and data must have the same shape'
-            raise ValueError(msg)
+        validate_array(segmentation_image.data, 'segmentation_image',
+                       ndim=None, shape=self._data.shape)
         return segmentation_image
 
     @staticmethod

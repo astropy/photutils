@@ -403,10 +403,8 @@ def _make_map(data, *, patch_size, mask, weights, with_count=False):
     """
     if isinstance(data, NDData):
         if (nddata_mask := validate_mask(data.mask)) is not None:
-            if nddata_mask.shape != data.data.shape:
-                msg = ('the mask of the NDData input must have the same '
-                       'shape as its data')
-                raise ValueError(msg)
+            validate_array(nddata_mask, 'NDData mask', ndim=None,
+                           shape=data.data.shape, ref_name='NDData data')
             data = np.ma.MaskedArray(data.data, mask=nddata_mask)
         else:
             data = data.data

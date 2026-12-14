@@ -243,6 +243,7 @@ class TestImagePSF:
         with pytest.raises(TypeError, match=match):
             ImagePSF(42)
 
+        match = 'data must be a 2D array'
         with pytest.raises(ValueError, match=match):
             ImagePSF(np.ones(10))
 
@@ -622,6 +623,7 @@ class TestImagePSF:
         match = 'Input data must be a 2D numpy array'
         with pytest.raises(TypeError, match=match):
             model.data = 42
+        match = 'data must be a 2D array'
         with pytest.raises(ValueError, match=match):
             model.data = np.ones(10)
 

@@ -114,7 +114,7 @@ class TestSourceGrouper:
         xx = np.array([1, 2, 3, 4])
         yy = np.array([1, 2])
         grouper = SourceGrouper(min_separation=10)
-        match = 'x and y must have the same shape'
+        match = 'y must have the same shape as x'
         with pytest.raises(ValueError, match=match):
             grouper(xx, yy)
 
@@ -644,7 +644,7 @@ class TestSourceGroups:
         y = np.array([1, 2])
         groups = np.array([1, 1, 1])
 
-        match = 'x, y, and groups must have the same shape'
+        match = 'y must have the same shape as x'
         with pytest.raises(ValueError, match=match):
             SourceGroups(x, y, groups)
 
@@ -656,7 +656,7 @@ class TestSourceGroups:
         y = np.array([1, 2, 3])
         groups = np.array([1, 1])
 
-        match = 'x, y, and groups must have the same shape'
+        match = 'groups must have the same shape as x'
         with pytest.raises(ValueError, match=match):
             SourceGroups(x, y, groups)
 

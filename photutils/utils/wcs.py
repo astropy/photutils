@@ -14,7 +14,8 @@ from astropy.utils.masked import Masked
 from photutils.utils._moments import PSD_RTOL, is_invalid_xy_covariance
 from photutils.utils._moments import (
     pixel_to_sky_covariance as transport_covariance)
-from photutils.utils._validation import validate_bool, validate_int
+from photutils.utils._validation import (validate_array, validate_bool,
+                                         validate_int)
 from photutils.utils._wcs_helpers import (compute_pixel_to_sky_jacobians,
                                           validate_wcs)
 
@@ -84,9 +85,7 @@ def compute_pixel_areas(wcs, x, y):
 
     x = np.asarray(x, dtype=float)
     y = np.asarray(y, dtype=float)
-    if x.shape != y.shape:
-        msg = 'x and y must have the same shape'
-        raise ValueError(msg)
+    validate_array(y, 'y', ndim=None, shape=x.shape, ref_name='x')
 
     jacobians = compute_pixel_to_sky_jacobians(wcs, x, y)
 
@@ -433,9 +432,7 @@ def pixel_to_sky_covariance(wcs, x, y, covariance):
 
     x = _as_pixel_array(x, 'x', u.pix)
     y = _as_pixel_array(y, 'y', u.pix)
-    if x.shape != y.shape:
-        msg = 'x and y must have the same shape'
-        raise ValueError(msg)
+    validate_array(y, 'y', ndim=None, shape=x.shape, ref_name='x')
 
     # The tolerances of the symmetry and positive semidefinite tests
     # follow the precision of the input matrices. A matrix computed in

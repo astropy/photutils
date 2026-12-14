@@ -28,7 +28,7 @@ class TestApertureMaskConstruction:
     def test_input_shapes(self):
         mask_data = np.ones((10, 10))
         bbox = BoundingBox(5, 10, 5, 10)
-        match = 'mask data and bounding box must have the same shape'
+        match = 'mask data must have the same shape as the bounding box'
         with pytest.raises(ValueError, match=match):
             ApertureMask(mask_data, bbox)
 

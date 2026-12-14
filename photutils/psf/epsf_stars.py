@@ -20,7 +20,7 @@ from photutils.psf.utils import (_XY_COLNAME_SUFFIXES,
                                  _update_colname_docstring)
 from photutils.utils._misc import deepcopy_instance
 from photutils.utils._overlap import overlap_slices
-from photutils.utils._validation import as_pair, validate_mask
+from photutils.utils._validation import as_pair, validate_array, validate_mask
 from photutils.utils._wcs_helpers import (get_celestial_axis_indices,
                                           get_low_level_wcs,
                                           pixel_to_world_radians, validate_wcs,
@@ -98,12 +98,7 @@ class EPSFStar:
                    'pixels')
             raise TypeError(msg)
 
-        self._data = np.asanyarray(data)
-
-        # Validate data dimensionality and shape
-        if self._data.ndim != 2:
-            msg = f'Input data must be 2-dimensional, got {self._data.ndim}D'
-            raise ValueError(msg)
+        self._data = validate_array(data, 'data')
         if self._data.size == 0:
             msg = 'Input data cannot be empty'
             raise ValueError(msg)
@@ -112,11 +107,8 @@ class EPSFStar:
 
         # Validate and process weights
         if weights is not None:
-            weights = np.asanyarray(weights)
-            if weights.shape != self._data.shape:
-                msg = (f'Weights shape {weights.shape} must match data shape '
-                       f'{self._data.shape}')
-                raise ValueError(msg)
+            weights = validate_array(weights, 'weights', ndim=None,
+                                     shape=self._data.shape)
 
             # Check for valid weight values
             if not np.all(np.isfinite(weights)):

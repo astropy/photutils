@@ -15,7 +15,8 @@ from photutils.background.core import (BiweightLocationBackground,
                                        SExtractorBackground, StdBackgroundRMS)
 from photutils.utils._deprecation import deprecated_positional_kwargs
 from photutils.utils._repr import make_repr
-from photutils.utils._validation import validate_int, validate_number
+from photutils.utils._validation import (validate_array, validate_int,
+                                         validate_number)
 
 __all__ = ['LocalBackground']
 
@@ -246,9 +247,7 @@ class LocalBackground:
         """
         x = np.atleast_1d(x)
         y = np.atleast_1d(y)
-        if x.shape != y.shape:
-            msg = 'x and y must have the same shape'
-            raise ValueError(msg)
+        validate_array(y, 'y', ndim=None, shape=x.shape, ref_name='x')
 
         positions = np.column_stack((x, y))
         return CircularAnnulus(positions, self.inner_radius,

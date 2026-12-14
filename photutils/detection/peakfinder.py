@@ -604,6 +604,7 @@ def find_peaks(data, threshold, *, box_size=3, footprint=None, mask=None,
     data, threshold, error = arrays
     data = np.asanyarray(data)
     data, mask = split_masked_array(data, mask)
+    data = validate_array(data, 'data')
 
     if data.size == 0:
         msg = 'data must not be empty'

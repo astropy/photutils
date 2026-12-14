@@ -1078,6 +1078,10 @@ class TestSegmentationImage:
         with pytest.raises(ValueError, match=match):
             segm.remove_masked_labels(mask)
 
+        match = 'mask must not be None'
+        with pytest.raises(ValueError, match=match):
+            segm.remove_masked_labels(None)
+
     @pytest.mark.parametrize('partial_overlap', [True, False])
     def test_remove_masked_labels_list_mask(self, partial_overlap):
         """
@@ -2109,7 +2113,7 @@ class TestGetLabelMapping:
         """
         Test that a non-SegmentationImage other raises a TypeError.
         """
-        match = 'must be a SegmentationImage instance'
+        match = 'other must be a SegmentationImage instance'
         with pytest.raises(TypeError, match=match):
             self.parent.get_label_mapping(self.child.data)
 
@@ -2118,7 +2122,7 @@ class TestGetLabelMapping:
         Test that a shape mismatch raises a ValueError.
         """
         segm = SegmentationImage(np.array([[1, 1], [0, 2]]))
-        match = 'must have the same shape'
+        match = 'other must have the same shape as this segmentation image'
         with pytest.raises(ValueError, match=match):
             self.parent.get_label_mapping(segm)
 

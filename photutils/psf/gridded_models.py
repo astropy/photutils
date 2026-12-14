@@ -23,7 +23,7 @@ from photutils.psf.model_io import (GriddedPSFModelRead, _get_metadata,
 from photutils.psf.model_plotting import (_ModelGridPlotter,
                                           _plot_grid_docstring)
 from photutils.psf.utils import _copy_model_sharing_data, _out_of_grid_mask
-from photutils.utils._validation import as_pair
+from photutils.utils._validation import as_pair, validate_array
 
 __all__ = ['GriddedPSFModel', 'STDPSFGrid']
 __doctest_skip__ = ['STDPSFGrid']
@@ -365,12 +365,10 @@ class GriddedPSFModel(Fittable2DModel):
             4 pixels, or has no ``'oversampling'`` key in its ``meta``.
         """
         if not isinstance(data, NDData):
-            msg = 'data must be an NDData instance'
+            msg = 'nddata must be an NDData instance'
             raise TypeError(msg)
 
-        if data.data.ndim != 3:
-            msg = 'The NDData data attribute must be a 3D numpy ndarray'
-            raise ValueError(msg)
+        validate_array(data.data, 'nddata.data', ndim=3)
 
         if not np.all(np.isfinite(data.data)):
             msg = 'All elements of input data must be finite'
