@@ -13,7 +13,7 @@ or symmetric-correction behavior to per-aperture cutouts.
 import numpy as np
 
 from photutils.utils._round import round_half_away
-from photutils.utils._validation import validate_array
+from photutils.utils._validation import validate_array, validate_choice
 
 __all__ = []
 
@@ -126,9 +126,7 @@ def process_segmentation_inputs(segmentation_image, labels,
         ``mask_method`` is ``'none'``. For ``'background_only'``,
         which does not use the labels, an array of zeros.
     """
-    if mask_method not in MASK_METHODS:
-        msg = f'mask_method must be one of {MASK_METHODS}'
-        raise ValueError(msg)
+    validate_choice(mask_method, 'mask_method', MASK_METHODS)
 
     positions = np.atleast_2d(positions)
     n_positions = positions.shape[0]

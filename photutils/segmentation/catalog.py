@@ -68,7 +68,8 @@ from photutils.utils._moments import (PIXEL_VARIANCE, adaptive_moments_errors,
                                       regularize_covariance,
                                       sky_orientation_from_covariance)
 from photutils.utils._quantity_helpers import process_quantities
-from photutils.utils._validation import (validate_array, validate_positive_int,
+from photutils.utils._validation import (validate_array, validate_choice,
+                                         validate_positive_int,
                                          validate_positive_number,
                                          validate_table_columns)
 from photutils.utils._wcs_helpers import warn_invalid_wcs
@@ -982,10 +983,8 @@ class SourceCatalog:
 
     @staticmethod
     def _validate_aperture_mask_method(aperture_mask_method):
-        if aperture_mask_method not in ('none', 'mask', 'correct'):
-            msg = 'Invalid aperture_mask_method value'
-            raise ValueError(msg)
-        return aperture_mask_method
+        return validate_choice(aperture_mask_method, 'aperture_mask_method',
+                               ('none', 'mask', 'correct'))
 
     @staticmethod
     def _validate_kron_params(kron_params):
@@ -6125,11 +6124,7 @@ class SourceCatalog:
             finite. If a ``detection_catalog`` was input, the centroids
             are those of the detection catalog.
         """
-        if (not isinstance(centroid, str)
-                or centroid not in _APERTURE_CENTROIDS):
-            msg = ("centroid must be 'isophotal', 'windowed', 'quadratic', "
-                   "or 'adaptive'")
-            raise ValueError(msg)
+        validate_choice(centroid, 'centroid', tuple(_APERTURE_CENTROIDS))
 
         centers = np.column_stack(
             (np.atleast_1d(self.x_centroid),
@@ -7620,9 +7615,7 @@ class SourceCatalog:
         else:
             array = validate_array(array, 'array', shape=self._data.shape)
 
-        if mode not in ('partial', 'trim'):
-            msg = "mode must be 'partial' or 'trim'"
-            raise ValueError(msg)
+        validate_choice(mode, 'mode', ('partial', 'trim'))
 
         # The centroids are those of the detection catalog, if input, so
         # its mask defines the completely masked sources

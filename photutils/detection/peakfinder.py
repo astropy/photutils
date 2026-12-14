@@ -16,6 +16,7 @@ from photutils.utils._misc import _get_meta, split_masked_array
 from photutils.utils._quantity_helpers import process_quantities
 from photutils.utils._stats import nanmin
 from photutils.utils._validation import (as_pair, validate_array,
+                                         validate_callable,
                                          validate_positive_int,
                                          validate_positive_number)
 from photutils.utils._wcs_helpers import validate_wcs
@@ -609,9 +610,7 @@ def find_peaks(data, threshold, *, box_size=3, footprint=None, mask=None,
         msg = 'data must not be empty'
         raise ValueError(msg)
 
-    if centroid_func is not None and not callable(centroid_func):
-        msg = 'centroid_func must be a callable object'
-        raise TypeError(msg)
+    validate_callable(centroid_func, 'centroid_func', allow_none=True)
 
     if min_separation is not None:
         validate_positive_number(min_separation, 'min_separation',

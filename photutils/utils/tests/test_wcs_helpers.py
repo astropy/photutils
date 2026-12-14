@@ -1567,3 +1567,12 @@ class TestValidateWCS:
         match = 'wcs must have exactly two world axes, but it has 3'
         with pytest.raises(ValueError, match=match):
             validate_wcs(wcs, high_level=False)
+
+    @pytest.mark.parametrize(('bad_wcs', 'error', 'match'),
+                             INVALID_WCS_PARAMS, indirect=['bad_wcs'])
+    def test_name(self, bad_wcs, error, match):
+        """
+        Test that the name keyword sets the name in the error message.
+        """
+        with pytest.raises(error, match=f'^my_wcs .*{match}'):
+            validate_wcs(bad_wcs, name='my_wcs')

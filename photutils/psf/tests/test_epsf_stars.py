@@ -339,6 +339,8 @@ class TestEPSFStar:
             star = EPSFStar(np.ones((11, 11)), wcs_large=bad_wcs)
         assert record[0].filename == __file__
         message = str(record[0].message)
+        assert message.startswith('wcs_large ')
+        assert 'An invalid wcs_large input is deprecated' in message
         assert f'will raise a {error.__name__} in version 4.0' in message
         assert star.wcs_large is bad_wcs
 

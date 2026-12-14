@@ -665,7 +665,7 @@ class TestInvalidInputs:
             EllipseSample(noise_image, sma, geometry=geometry)
 
     def test_invalid_integration_mode(self, noise_image):
-        match = 'integration_mode must be one of'
+        match = "integration_mode must be 'bilinear', 'mean'"
         with pytest.raises(ValueError, match=match):
             EllipseSample(noise_image, 10.0, integration_mode='foo')
         with pytest.raises(ValueError, match=match):

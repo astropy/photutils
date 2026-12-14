@@ -19,7 +19,7 @@ from photutils.utils._deprecation import deprecated_positional_kwargs
 from photutils.utils._misc import deepcopy_instance, split_masked_array
 from photutils.utils._quantity_helpers import process_quantities
 from photutils.utils._stats import nanmax, nansum
-from photutils.utils._validation import validate_array
+from photutils.utils._validation import validate_array, validate_choice
 
 __all__ = ['ProfileBase']
 
@@ -341,13 +341,8 @@ class ProfileBase(metaclass=abc.ABCMeta):
             nonfinite. In that case, the current normalization is left
             unchanged.
         """
-        if method == 'max':
-            func = nanmax
-        elif method == 'sum':
-            func = nansum
-        else:
-            msg = "invalid method, must be 'max' or 'sum'"
-            raise ValueError(msg)
+        validate_choice(method, 'method', ('max', 'sum'))
+        func = nanmax if method == 'max' else nansum
 
         with warnings.catch_warnings():
             warnings.simplefilter('ignore', RuntimeWarning)

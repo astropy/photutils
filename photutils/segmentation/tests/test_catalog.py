@@ -647,7 +647,7 @@ class TestSourceCatalog:
                               local_bkg_width=local_bkg_width)
 
         aperture_mask_method = 'invalid'
-        match = 'Invalid aperture_mask_method value'
+        match = "aperture_mask_method must be 'none', 'mask', or 'correct'"
         with pytest.raises(ValueError, match=match):
             SourceCatalog(self.data, self.segm,
                           aperture_mask_method=aperture_mask_method)
@@ -6611,7 +6611,7 @@ def test_photometry_aperture_mask_method_invalid(blended_pair_inputs,
     """
     data, error, segm = blended_pair_inputs
     cat = SourceCatalog(data, segm, error=error)
-    match = 'Invalid aperture_mask_method value'
+    match = "aperture_mask_method must be 'none', 'mask', or 'correct'"
     with pytest.raises(ValueError, match=match):
         run_photometry(cat, method, aperture_mask_method='blank')
 

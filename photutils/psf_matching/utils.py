@@ -8,7 +8,8 @@ import numpy as np
 from scipy.fft import fft2, fftshift, ifftshift
 from scipy.ndimage import map_coordinates
 
-from photutils.utils._validation import validate_array, validate_positive_int
+from photutils.utils._validation import (validate_array, validate_callable,
+                                         validate_positive_int)
 
 __all__ = ['resize_psf']
 
@@ -57,9 +58,7 @@ def _validate_kernel_inputs(source_psf, target_psf, window):
                '(i.e., registered with the same pixel scale).')
         raise ValueError(msg)
 
-    if window is not None and not callable(window):
-        msg = 'window must be a callable.'
-        raise TypeError(msg)
+    validate_callable(window, 'window', allow_none=True)
 
     # Ensure input PSFs are normalized
     source_psf /= source_psf.sum()

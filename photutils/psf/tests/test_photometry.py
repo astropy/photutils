@@ -127,7 +127,7 @@ def test_invalid_inputs():
 
     kwargs = {'finder': 1, 'fitter': 1}
     for key, val in kwargs.items():
-        match = f"'{key}' must be a callable object"
+        match = f'{key} must be a callable'
         with pytest.raises(TypeError, match=match):
             _ = PSFPhotometry(model, 1, **{key: val})
 
@@ -141,7 +141,7 @@ def test_invalid_inputs():
         with pytest.raises(ValueError, match=match):
             _ = PSFPhotometry(model, 1, aperture_radius=radius)
 
-    match = "'grouper' must be a callable object"
+    match = 'grouper must be a callable or None'
     with pytest.raises(TypeError, match=match):
         _ = PSFPhotometry(model, (5, 5), grouper=1)
 

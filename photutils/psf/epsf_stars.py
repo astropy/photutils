@@ -86,7 +86,7 @@ class EPSFStar:
         # Only the low-level WCS interface is used for a linked star.
         # Remove in 4.0, and validate the wcs instead.
         if wcs_large is not None:
-            warn_invalid_wcs(wcs_large, high_level=False)
+            warn_invalid_wcs(wcs_large, high_level=False, name='wcs_large')
 
         if isinstance(data, u.Quantity):
             msg = ('data must be a plain ndarray. Quantity inputs are '

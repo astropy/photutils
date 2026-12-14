@@ -276,7 +276,7 @@ class TestFindPeaks:
         """
         Test that centroid_func is callable.
         """
-        match = 'centroid_func must be a callable object'
+        match = 'centroid_func must be a callable or None'
         with pytest.raises(TypeError, match=match):
             find_peaks(data, 0.1, box_size=2, centroid_func=True)
 

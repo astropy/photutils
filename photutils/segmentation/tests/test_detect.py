@@ -494,7 +494,7 @@ class TestDetectSources:
         """
         Test if an error is raised when connectivity is invalid.
         """
-        match = f'Invalid connectivity={connectivity}'
+        match = f'connectivity must be 4 or 8, got {connectivity}'
         with pytest.raises(ValueError, match=match):
             detect_sources(self.data, threshold=1, n_pixels=1,
                            connectivity=connectivity)

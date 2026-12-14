@@ -19,7 +19,8 @@ from photutils.utils._deprecation import (deprecated_positional_kwargs,
                                           deprecated_renamed_argument)
 from photutils.utils._misc import split_masked_array
 from photutils.utils._repr import make_repr
-from photutils.utils._validation import as_pair, validate_positive_int
+from photutils.utils._validation import (as_pair, validate_choice,
+                                         validate_positive_int)
 from photutils.utils._wcs_helpers import warn_invalid_wcs
 from photutils.utils.exceptions import NoDetectionsWarning
 
@@ -331,9 +332,7 @@ class IterativePSFPhotometry(_ModelImageMixin):
 
         self.maxiters = validate_positive_int(maxiters, 'maxiters')
 
-        if mode not in ['new', 'all']:
-            msg = "mode must be 'new' or 'all'"
-            raise ValueError(msg)
+        validate_choice(mode, 'mode', ('new', 'all'))
         if mode == 'all' and grouper is None:
             msg = "grouper must be input for the 'all' mode"
             raise ValueError(msg)

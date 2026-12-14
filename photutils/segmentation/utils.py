@@ -9,7 +9,8 @@ from astropy.stats import gaussian_fwhm_to_sigma
 from scipy.ndimage import generate_binary_structure
 
 from photutils.utils._deprecation import deprecated_positional_kwargs
-from photutils.utils._validation import as_pair, validate_positive_number
+from photutils.utils._validation import (as_pair, validate_choice,
+                                         validate_positive_number)
 
 __all__ = ['make_2dgaussian_kernel']
 
@@ -94,13 +95,11 @@ def _make_binary_structure(ndim, connectivity):
     if ndim == 1:
         footprint = np.array((1, 1, 1))
     elif ndim == 2:
+        validate_choice(connectivity, 'connectivity', (4, 8))
         if connectivity == 4:
             footprint = np.array(((0, 1, 0), (1, 1, 1), (0, 1, 0)))
-        elif connectivity == 8:
-            footprint = np.ones((3, 3), dtype=int)
         else:
-            msg = f'Invalid connectivity={connectivity}. Options are 4 or 8'
-            raise ValueError(msg)
+            footprint = np.ones((3, 3), dtype=int)
     else:
         footprint = generate_binary_structure(ndim, 1)
 

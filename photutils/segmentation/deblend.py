@@ -24,7 +24,8 @@ from photutils.segmentation.core import (SegmentationImage, _get_labels,
 from photutils.segmentation.flags import SEGMENTATION_FLAGS
 from photutils.segmentation.utils import _make_binary_structure
 from photutils.utils._deprecation import deprecated_renamed_argument
-from photutils.utils._validation import (validate_bool, validate_positive_int,
+from photutils.utils._validation import (validate_bool, validate_choice,
+                                         validate_positive_int,
                                          validate_positive_number)
 from photutils.utils.exceptions import DeblendWarning
 
@@ -57,17 +58,10 @@ def _validate_deblend_kwargs(*, n_levels, contrast, contrast_method, mode,
     validate_positive_number(contrast, 'contrast', allow_zero=True,
                              maximum=1)
 
-    if contrast_method not in (None, 'basin', 'saddle'):
-        msg = "contrast_method must be None, 'basin', or 'saddle'"
-        raise ValueError(msg)
-
-    if mode not in ('exponential', 'linear', 'sinh'):
-        msg = "mode must be 'exponential', 'linear', or 'sinh'"
-        raise ValueError(msg)
-
-    if connectivity not in (4, 8):
-        msg = f'Invalid connectivity={connectivity}. Options are 4 or 8'
-        raise ValueError(msg)
+    validate_choice(contrast_method, 'contrast_method',
+                    (None, 'basin', 'saddle'))
+    validate_choice(mode, 'mode', ('exponential', 'linear', 'sinh'))
+    validate_choice(connectivity, 'connectivity', (4, 8))
 
     validate_positive_int(n_threads, 'n_threads')
 

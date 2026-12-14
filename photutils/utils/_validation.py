@@ -179,6 +179,81 @@ def validate_bool(value, name):
     return bool(value)
 
 
+def validate_choice(value, name, choices):
+    """
+    Validate that a value is one of a set of allowed values.
+
+    Bools and arrays are always rejected, so that, e.g., `True` does
+    not match a choice of 1.
+
+    Parameters
+    ----------
+    value : object
+        The value to validate.
+
+    name : str
+        The name of the value used in the error message.
+
+    choices : tuple
+        The allowed values.
+
+    Returns
+    -------
+    value : object
+        The input ``value``.
+
+    Raises
+    ------
+    ValueError
+        If ``value`` is not one of ``choices``.
+    """
+    if (not isinstance(value, (bool, np.bool_, np.ndarray))
+            and value in choices):
+        return value
+
+    options = [repr(choice) for choice in choices]
+    if len(options) > 2:
+        options = ', '.join(options[:-1]) + f', or {options[-1]}'
+    else:
+        options = ' or '.join(options)
+    msg = f'{name} must be {options}, got {value!r}'
+    raise ValueError(msg)
+
+
+def validate_callable(value, name, *, allow_none=False):
+    """
+    Validate that a value is callable.
+
+    Parameters
+    ----------
+    value : callable or `None`
+        The value to validate.
+
+    name : str
+        The name of the value used in the error message.
+
+    allow_none : bool, optional
+        Whether `None` is a valid value.
+
+    Returns
+    -------
+    value : callable or `None`
+        The input ``value``.
+
+    Raises
+    ------
+    TypeError
+        If ``value`` is not callable (or `None` when ``allow_none`` is
+        `True`).
+    """
+    if callable(value) or (allow_none and value is None):
+        return value
+
+    kind = 'a callable or None' if allow_none else 'a callable'
+    msg = f'{name} must be {kind}, got {value!r}'
+    raise TypeError(msg)
+
+
 def validate_sigma_clip(sigma_clip, *, warn_callable=False, stacklevel=3):
     """
     Validate a ``sigma_clip`` input.

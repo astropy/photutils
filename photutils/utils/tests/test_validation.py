@@ -12,7 +12,9 @@ from numpy.testing import assert_equal
 
 from photutils.utils._parameters import SigmaClipSentinelDefault
 from photutils.utils._validation import (as_pair, validate_array,
-                                         validate_bool, validate_positive_int,
+                                         validate_bool, validate_callable,
+                                         validate_choice,
+                                         validate_positive_int,
                                          validate_positive_number,
                                          validate_sigma_clip,
                                          validate_table_columns)
@@ -450,3 +452,59 @@ class TestValidateSigmaClip:
         result = validate_sigma_clip(sigma_clip, warn_callable=True)
         assert result is sigma_clip
         assert len(recwarn) == 0
+
+
+class TestValidateChoice:
+    """
+    Tests for the ``validate_choice`` helper function.
+    """
+
+    @pytest.mark.parametrize('value', ['a', 'b', None])
+    def test_valid(self, value):
+        assert validate_choice(value, 'x', ('a', 'b', None)) is value
+
+    def test_numpy_int(self):
+        assert validate_choice(np.int64(4), 'x', (4, 8)) == 4
+
+    def test_invalid_three(self):
+        match = "x must be 'a', 'b', or None, got 'c'"
+        with pytest.raises(ValueError, match=match):
+            validate_choice('c', 'x', ('a', 'b', None))
+
+    def test_invalid_two(self):
+        match = 'x must be 4 or 8, got 6'
+        with pytest.raises(ValueError, match=match):
+            validate_choice(6, 'x', (4, 8))
+
+    def test_invalid_one(self):
+        match = "x must be 'a', got 'c'"
+        with pytest.raises(ValueError, match=match):
+            validate_choice('c', 'x', ('a',))
+
+    @pytest.mark.parametrize('value', [True, np.True_, np.array([1]),
+                                       np.array(1)])
+    def test_bool_array(self, value):
+        match = 'x must be 1 or 2, got'
+        with pytest.raises(ValueError, match=match):
+            validate_choice(value, 'x', (1, 2))
+
+
+class TestValidateCallable:
+    """
+    Tests for the ``validate_callable`` helper function.
+    """
+
+    def test_valid(self):
+        assert validate_callable(np.mean, 'func') is np.mean
+
+    def test_none(self):
+        assert validate_callable(None, 'func', allow_none=True) is None
+
+        match = 'func must be a callable, got None'
+        with pytest.raises(TypeError, match=match):
+            validate_callable(None, 'func')
+
+    def test_invalid(self):
+        match = 'func must be a callable or None, got 3'
+        with pytest.raises(TypeError, match=match):
+            validate_callable(3, 'func', allow_none=True)

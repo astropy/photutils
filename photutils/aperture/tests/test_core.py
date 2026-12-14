@@ -197,7 +197,7 @@ class TestPixelAperture:
         _translate_mask_method).
         """
         aper = CircularAperture(SCALAR_POS, r=3)
-        match = 'Invalid mask method'
+        match = "mask method must be 'center', 'subpixel', or 'exact'"
         with pytest.raises(ValueError, match=match):
             aper.to_mask(method='invalid')
 

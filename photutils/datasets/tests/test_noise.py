@@ -89,7 +89,7 @@ def test_make_noise_image_nomean():
     Test invalid inputs to make_noise_image.
     """
     shape = (100, 100)
-    match = 'Invalid distribution:'
+    match = "distribution must be 'gaussian' or 'poisson'"
     with pytest.raises(ValueError, match=match):
         make_noise_image(shape, distribution='invalid', mean=0, stddev=2.0)
 

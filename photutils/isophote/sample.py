@@ -21,7 +21,8 @@ from photutils.utils._deprecation import (deprecated_attribute,
                                           deprecated_positional_kwargs,
                                           deprecated_renamed_argument,
                                           warn_deprecated_attribute)
-from photutils.utils._validation import validate_array, validate_sigma_clip
+from photutils.utils._validation import (validate_array, validate_choice,
+                                         validate_sigma_clip)
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 # Remove in 4.0
@@ -530,10 +531,8 @@ class EllipseSample:
         """
         image = _validate_image(image)
         _validate_sma(sma)
-        if integration_mode not in _INTEGRATORS:
-            msg = ('integration_mode must be one of '
-                   f'{sorted(_INTEGRATORS)}')
-            raise ValueError(msg)
+        validate_choice(integration_mode, 'integration_mode',
+                        tuple(sorted(_INTEGRATORS)))
         self.image = image
         self.integration_mode = integration_mode
 

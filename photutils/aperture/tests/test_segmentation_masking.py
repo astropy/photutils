@@ -31,7 +31,7 @@ class TestProcessSegmentationInputs:
 
     def test_invalid_method(self):
         data, segm = make_scene()
-        match = 'mask_method must be one of'
+        match = "mask_method must be 'none', 'mask', 'source_only'"
         with pytest.raises(ValueError, match=match):
             process_segmentation_inputs(SegmentationImage(segm),
                                         None, 'invalid', [(21, 21)],

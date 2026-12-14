@@ -21,7 +21,7 @@ from astropy.utils.exceptions import AstropyUserWarning
 
 from photutils.aperture._segmentation import (SEG_METHOD_CODES,
                                               batch_segmentation_image)
-from photutils.utils._validation import validate_positive_int
+from photutils.utils._validation import validate_choice, validate_positive_int
 from photutils.utils._wcs_helpers import validate_wcs, warn_invalid_wcs
 
 __all__ = []
@@ -150,9 +150,7 @@ def validate_mask_method(method, subpixels, *, method_name='mask method'):
         ``'subpixel'``, or if ``subpixels`` is not a strictly positive
         integer when ``method='subpixel'``.
     """
-    if method not in ('center', 'subpixel', 'exact'):
-        msg = f'Invalid {method_name}: {method!r}'
-        raise ValueError(msg)
+    validate_choice(method, method_name, ('center', 'subpixel', 'exact'))
 
     if method == 'subpixel':
         validate_positive_int(subpixels, 'subpixels')

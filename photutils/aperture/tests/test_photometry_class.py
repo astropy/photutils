@@ -826,10 +826,10 @@ class TestInputValidation:
         """
         data = np.ones((11, 11))
         aper = CircularAperture((5, 5), r=3)
-        match = f'Invalid method: {method!r}'
+        match = f'method must be .*, got {method!r}'
         with pytest.raises(ValueError, match=match):
             AperturePhotometry(data, aper, method=method)
-        match = f'Invalid sum_method: {method!r}'
+        match = f'sum_method must be .*, got {method!r}'
         with pytest.raises(ValueError, match=match):
             ApertureStats(data, aper, sum_method=method)
 
@@ -876,7 +876,7 @@ class TestInputValidation:
     def test_invalid_mask_method_at_init(self):
         data = np.ones((11, 11))
         aper = CircularAperture((5, 5), r=3)
-        match = 'mask_method must be one of'
+        match = "mask_method must be 'none', 'mask', 'source_only'"
         with pytest.raises(ValueError, match=match):
             AperturePhotometry(data, aper, mask_method='invalid')
         with pytest.raises(ValueError, match=match):

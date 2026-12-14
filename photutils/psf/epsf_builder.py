@@ -29,7 +29,8 @@ from photutils.utils._progress_bars import add_progress_bar
 from photutils.utils._round import round_half_away
 from photutils.utils._stats import nanmedian
 from photutils.utils._validation import (as_pair, validate_array,
-                                         validate_bool, validate_positive_int,
+                                         validate_bool, validate_callable,
+                                         validate_positive_int,
                                          validate_positive_number,
                                          validate_sigma_clip)
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
@@ -2195,10 +2196,7 @@ class EPSFBuilder:
         else:
             if fitter is None:
                 fitter = TRFLSQFitter()
-            if not callable(fitter):
-                msg = 'fitter must be a callable astropy Fitter instance'
-                raise TypeError(msg)
-            self.fitter = fitter
+            self.fitter = validate_callable(fitter, 'fitter')
 
             # Validate fit_shape
             if isinstance(fit_shape, str) and not self._is_auto(fit_shape):
