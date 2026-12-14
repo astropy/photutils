@@ -902,9 +902,21 @@ class TestSegmentationImage:
         Test relabel consecutive start invalid.
         """
         segm = SegmentationImage(self.data.copy())
-        match = 'start_label must be > 0'
+        match = 'start_label must be a positive integer'
         with pytest.raises(ValueError, match=match):
             segm.relabel_consecutive(start_label=start_label)
+
+    @pytest.mark.parametrize('start_label', [2.0, 2.5, np.nan, True])
+    def test_relabel_consecutive_start_type(self, start_label):
+        """
+        Test that a non-integer start label raises an error and leaves
+        the image unchanged.
+        """
+        segm = SegmentationImage(self.data.copy())
+        match = 'start_label must be an integer'
+        with pytest.raises(TypeError, match=match):
+            segm.relabel_consecutive(start_label=start_label)
+        assert_equal(segm.data, self.data)
 
     def test_keep_labels(self):
         """
@@ -1001,6 +1013,17 @@ class TestSegmentationImage:
         segm = SegmentationImage(self.data.copy())
         match = 'border_width must be a positive integer'
         with pytest.raises(ValueError, match=match):
+            segm.remove_border_labels(border_width=border_width)
+
+    @pytest.mark.parametrize('border_width', [1.0, 1.5, np.nan, True])
+    def test_remove_border_labels_border_width_type(self, border_width):
+        """
+        Test that remove_border_labels raises for a non-integer border
+        width.
+        """
+        segm = SegmentationImage(self.data.copy())
+        match = 'border_width must be an integer'
+        with pytest.raises(TypeError, match=match):
             segm.remove_border_labels(border_width=border_width)
 
     def test_remove_border_labels_no_remaining_segments(self):
@@ -1147,18 +1170,26 @@ class TestSegmentationImage:
         assert segm.n_labels == 0
         assert_equal(segm.data, 0)
 
-    @pytest.mark.parametrize('new_label', [-1, 2.5, np.nan, 'a', [1, 2],
-                                           None])
-    def test_reassign_labels_invalid_new_label(self, new_label):
+    @pytest.mark.parametrize(('new_label', 'error', 'match'), [
+        (-1, ValueError, 'new_label must be a nonnegative integer'),
+        (2.0, TypeError, 'new_label must be an integer'),
+        (2.5, TypeError, 'new_label must be an integer'),
+        (np.nan, TypeError, 'new_label must be an integer'),
+        (True, TypeError, 'new_label must be an integer'),
+        ('a', TypeError, 'new_label must be an integer'),
+        ([1, 2], TypeError, 'new_label must be an integer'),
+        (None, TypeError, 'new_label must be an integer'),
+    ])
+    def test_reassign_labels_invalid_new_label(self, new_label, error,
+                                               match):
         """
         Test that a negative or noninteger new label raises an error
         and leaves the image unchanged.
         """
         segm = SegmentationImage(self.data.copy())
-        match = 'new_label must be a nonnegative integer'
-        with pytest.raises(ValueError, match=match):
+        with pytest.raises(error, match=match):
             segm.reassign_label(1, new_label)
-        with pytest.raises(ValueError, match=match):
+        with pytest.raises(error, match=match):
             segm.reassign_labels([1, 3], new_label, relabel=True)
         assert_equal(segm.data, self.data)
 
@@ -1185,12 +1216,11 @@ class TestSegmentationImage:
 
     def test_reassign_labels_integer_valued_new_label(self):
         """
-        Test that zero, NumPy integers, and integer-valued floats are
-        valid new labels.
+        Test that zero and NumPy integers are valid new labels.
         """
         segm = SegmentationImage(self.data.copy())
         segm.reassign_label(1, np.int16(9))
-        segm.reassign_label(3, 11.0)
+        segm.reassign_label(3, np.uint8(11))
         segm.reassign_label(4, 0)
         assert_equal(segm.labels, [5, 7, 9, 11])
 

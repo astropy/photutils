@@ -637,12 +637,14 @@ class TestSourceCatalog:
         with pytest.raises(TypeError, match=match):
             len(obj)
 
-        match = 'local_bkg_width must be >= 0'
+        match = 'local_bkg_width must be a nonnegative integer'
         with pytest.raises(ValueError, match=match):
             SourceCatalog(self.data, self.segm, local_bkg_width=-1)
         match = 'local_bkg_width must be an integer'
-        with pytest.raises(ValueError, match=match):
-            SourceCatalog(self.data, self.segm, local_bkg_width=3.4)
+        for local_bkg_width in (3.0, 3.4, True):
+            with pytest.raises(TypeError, match=match):
+                SourceCatalog(self.data, self.segm,
+                              local_bkg_width=local_bkg_width)
 
         aperture_mask_method = 'invalid'
         match = 'Invalid aperture_mask_method value'
@@ -5786,8 +5788,12 @@ class TestNThreads:
         """
         data, segm, _, _ = many_source_inputs
         match = 'n_threads must be a positive integer'
-        for n_threads in (0, -1, 2.5, True):
+        for n_threads in (0, -1):
             with pytest.raises(ValueError, match=match):
+                SourceCatalog(data, segm, n_threads=n_threads)
+        match = 'n_threads must be an integer'
+        for n_threads in (2.0, 2.5, True, np.True_):
+            with pytest.raises(TypeError, match=match):
                 SourceCatalog(data, segm, n_threads=n_threads)
 
 

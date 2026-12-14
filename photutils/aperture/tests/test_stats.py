@@ -1262,11 +1262,14 @@ class TestDdof(BaseApertureStatsData):
 
     def test_ddof_invalid(self):
         """
-        Test that an invalid ``ddof`` raises a ``ValueError``.
+        Test that an invalid ``ddof`` raises an error.
         """
         match = 'ddof must be a nonnegative integer'
-        for bad in (-1, 1.5, True, False):
-            with pytest.raises(ValueError, match=match):
+        with pytest.raises(ValueError, match=match):
+            ApertureStats(self.data, self.aperture, ddof=-1)
+        match = 'ddof must be an integer'
+        for bad in (1.0, 1.5, True, False):
+            with pytest.raises(TypeError, match=match):
                 ApertureStats(self.data, self.aperture, ddof=bad)
 
 
@@ -1760,8 +1763,12 @@ class TestNThreads:
         data = np.ones((40, 40))
         aper = CircularAperture((20, 20), r=5.0)
         match = 'n_threads must be a positive integer'
-        for n_threads in (0, -1, 2.5, True):
+        for n_threads in (0, -1):
             with pytest.raises(ValueError, match=match):
+                ApertureStats(data, aper, n_threads=n_threads)
+        match = 'n_threads must be an integer'
+        for n_threads in (2.0, 2.5, True, np.True_):
+            with pytest.raises(TypeError, match=match):
                 ApertureStats(data, aper, n_threads=n_threads)
 
 

@@ -136,30 +136,22 @@ class TestValidateNBrightest:
     Parametrized tests for the _validate_n_brightest function.
     """
 
-    @pytest.mark.parametrize('n_brightest', [-1, -0.5, -100])
-    def test_n_brightest_negative(self, n_brightest):
+    @pytest.mark.parametrize('n_brightest', [-1, -100, 0])
+    def test_n_brightest_not_positive(self, n_brightest):
         """
-        Test that negative n_brightest values raise ValueError.
+        Test that nonpositive n_brightest values raise ValueError.
         """
-        match = 'n_brightest must be > 0'
+        match = 'n_brightest must be a positive integer'
         with pytest.raises(ValueError, match=match):
             _validate_n_brightest(n_brightest)
 
-    def test_n_brightest_zero(self):
-        """
-        Test that n_brightest=0 raises ValueError.
-        """
-        match = 'n_brightest must be > 0'
-        with pytest.raises(ValueError, match=match):
-            _validate_n_brightest(0)
-
-    @pytest.mark.parametrize('n_brightest', [3.1, 2.5, 1.9])
+    @pytest.mark.parametrize('n_brightest', [3.1, 2.5, 1.9, 2.0, -0.5])
     def test_n_brightest_not_integer(self, n_brightest):
         """
-        Test that noninteger n_brightest values raise ValueError.
+        Test that noninteger n_brightest values raise TypeError.
         """
         match = 'n_brightest must be an integer'
-        with pytest.raises(ValueError, match=match):
+        with pytest.raises(TypeError, match=match):
             _validate_n_brightest(n_brightest)
 
     @pytest.mark.parametrize('n_brightest', [1, 5, 100])
@@ -175,7 +167,7 @@ class TestValidateNBrightest:
         """
         assert _validate_n_brightest(None) is None
 
-    @pytest.mark.parametrize('n_brightest', [True, False])
+    @pytest.mark.parametrize('n_brightest', [True, False, np.True_])
     def test_n_brightest_bool(self, n_brightest):
         """
         Test that boolean n_brightest values raise TypeError.

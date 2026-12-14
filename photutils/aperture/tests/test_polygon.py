@@ -908,6 +908,12 @@ class TestRegularPolygon:
         with pytest.raises(ValueError, match=match):
             PolygonAperture.from_regular_polygon((0.0, 0.0), 2, 1.0)
 
+        match = 'n_vertices must be an integer'
+        for n_vertices in (4.0, 4.5, True):
+            with pytest.raises(TypeError, match=match):
+                PolygonAperture.from_regular_polygon((0.0, 0.0), n_vertices,
+                                                     1.0)
+
     def test_invalid_radius(self):
         match = 'radius must be a finite positive number'
         with pytest.raises(ValueError, match=match):
@@ -1155,6 +1161,10 @@ class TestSkyRegularPolygon:
         match = 'n_vertices must be at least 3, got 2'
         with pytest.raises(ValueError, match=match):
             SkyPolygonAperture.from_regular_polygon(pos, 2, 1.0 * u.arcsec)
+
+        match = 'n_vertices must be an integer'
+        with pytest.raises(TypeError, match=match):
+            SkyPolygonAperture.from_regular_polygon(pos, 4.0, 1.0 * u.arcsec)
 
     def test_invalid_radius(self):
         pos = SkyCoord(ra=10.0 * u.deg, dec=30.0 * u.deg)

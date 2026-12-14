@@ -47,12 +47,12 @@ class TestIRAFStarFinder:
             with pytest.raises(ValueError, match=match):
                 IRAFStarFinder(threshold=3.0, fwhm=fwhm)
 
-        match = 'n_brightest must be > 0'
+        match = 'n_brightest must be a positive integer'
         with pytest.raises(ValueError, match=match):
             IRAFStarFinder(10, 1.5, n_brightest=-1)
 
         match = 'n_brightest must be an integer'
-        with pytest.raises(ValueError, match=match):
+        with pytest.raises(TypeError, match=match):
             IRAFStarFinder(10, 1.5, n_brightest=3.1)
 
         match = 'minsep_fwhm must be >= 0'
@@ -387,9 +387,12 @@ class TestIRAFStarFinder:
         assert len(tbl2) > len(tbl)
         assert np.min(tbl2['n_pixels']) == 2
 
-        match = 'min_n_pixels must be >= 1'
+        match = 'min_n_pixels must be a positive integer'
         with pytest.raises(ValueError, match=match):
             IRAFStarFinder(threshold=0.5, fwhm=2.0, min_n_pixels=0)
+        match = 'min_n_pixels must be an integer'
+        with pytest.raises(TypeError, match=match):
+            IRAFStarFinder(threshold=0.5, fwhm=2.0, min_n_pixels=2.5)
 
     def test_centroid_outside_image(self):
         """

@@ -58,9 +58,12 @@ def test_make_model_params():
     with pytest.raises(ValueError, match=match):
         make_model_params(shape, n_sources, flux=(1, 2), alpha=(1, 2, 3))
 
-    match = 'n_sources must be >= 0'
+    match = 'n_sources must be a nonnegative integer'
     with pytest.raises(ValueError, match=match):
         make_model_params(shape, -1, flux=(1, 2))
+    match = 'n_sources must be an integer'
+    with pytest.raises(TypeError, match=match):
+        make_model_params(shape, 2.0, flux=(1, 2))
 
 
 def test_make_model_params_meta():
@@ -148,9 +151,12 @@ def test_make_random_models_table_inputs():
     with pytest.raises(ValueError, match=match):
         make_random_models_table(3, {'amplitude': 5})
 
-    match = 'n_sources must be >= 0'
+    match = 'n_sources must be a nonnegative integer'
     with pytest.raises(ValueError, match=match):
         make_random_models_table(-1, {'amplitude': (1, 2)})
+    match = 'n_sources must be an integer'
+    with pytest.raises(TypeError, match=match):
+        make_random_models_table(2.0, {'amplitude': (1, 2)})
 
     match = "param_ranges cannot contain an 'id' key"
     with pytest.raises(ValueError, match=match):

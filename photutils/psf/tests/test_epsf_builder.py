@@ -596,7 +596,7 @@ class TestEPSFValidator:
         """
         Test validate_maxiters with nonpositive values.
         """
-        match = 'maxiters must be a positive number'
+        match = 'maxiters must be a positive integer'
         with pytest.raises(ValueError, match=match):
             _EPSFValidator.validate_maxiters(0)
 
@@ -1309,7 +1309,7 @@ class TestEPSFBuilder:
         with pytest.raises(ValueError, match=match):
             EPSFBuilder(oversampling=-1)
 
-        match = 'maxiters must be a positive number'
+        match = 'maxiters must be a positive integer'
         with pytest.raises(ValueError, match=match):
             EPSFBuilder(maxiters=-1)
 
@@ -3097,7 +3097,7 @@ def test_invalid_fit_shape_string(value):
                           (2.5, TypeError), (True, TypeError),
                           ('5', TypeError), (None, TypeError)])
 def test_invalid_recentering_maxiters(value, error):
-    match = 'recentering_maxiters must be a strictly-positive integer'
+    match = 'recentering_maxiters must be (a positive|an) integer'
     with pytest.raises(error, match=match):
         EPSFBuilder(recentering_maxiters=value)
 
@@ -3374,7 +3374,7 @@ def test_alias_passband_changes_epsf():
                           (True, TypeError), ('auto', TypeError),
                           (None, TypeError)])
 def test_invalid_refinement_iters(value, error):
-    match = 'refinement_iters must be a nonnegative integer'
+    match = 'refinement_iters must be (a nonnegative|an) integer'
     with pytest.raises(error, match=match):
         EPSFBuilder(refinement_iters=value)
 

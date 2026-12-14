@@ -990,10 +990,16 @@ class TestPixelIntegratedProfiles:
         assert model_class().n_nodes == 9
 
         match = 'n_nodes must be a positive integer'
-        for n_nodes in (0, -1, 2.5, True):
+        for n_nodes in (0, -1):
             with pytest.raises(ValueError, match=match):
                 model_class(n_nodes=n_nodes)
             with pytest.raises(ValueError, match=match):
+                model.n_nodes = n_nodes
+        match = 'n_nodes must be an integer'
+        for n_nodes in (2.0, 2.5, True):
+            with pytest.raises(TypeError, match=match):
+                model_class(n_nodes=n_nodes)
+            with pytest.raises(TypeError, match=match):
                 model.n_nodes = n_nodes
         assert model.n_nodes == 5
 

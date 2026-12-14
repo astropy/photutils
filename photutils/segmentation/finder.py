@@ -198,7 +198,7 @@ class SourceFinder:
                  n_threads=1,
                  nproc=1,  # noqa: ARG002
                  n_processes=1, progress_bar=True):
-        self.n_pixels = as_pair('n_pixels', n_pixels, check_odd=False)
+        self.n_pixels = as_pair('n_pixels', n_pixels, lower_bound=(0, 0))
         for name, value in (('deblend', deblend), ('relabel', relabel)):
             if not isinstance(value, (bool, np.bool_)):
                 msg = f'{name} must be a boolean, got {value!r}'

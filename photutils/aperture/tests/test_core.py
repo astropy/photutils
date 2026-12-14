@@ -218,8 +218,8 @@ class TestPixelAperture:
         of int, so True would otherwise be silently used as subpixels=1.
         """
         aper = CircularAperture(SCALAR_POS, r=3)
-        match = 'subpixels must be a strictly positive integer'
-        with pytest.raises(ValueError, match=match):
+        match = 'subpixels must be an integer'
+        with pytest.raises(TypeError, match=match):
             aper.to_mask(method='subpixel', subpixels=subpixels)
 
     def test_area_overlap_does_not_modify_mask(self):

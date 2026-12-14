@@ -9,6 +9,7 @@ from scipy.spatial import cKDTree
 from photutils.utils._deprecation import (deprecated_getattr,
                                           deprecated_positional_kwargs,
                                           deprecated_renamed_argument)
+from photutils.utils._validation import validate_positive_int
 
 __all__ = ['ShepardIDWInterpolator']
 
@@ -191,6 +192,7 @@ class ShepardIDWInterpolator:
         self.coords_ndim = coordinates.shape[1]
         self.values = values
         self.weights = weights
+        leafsize = validate_positive_int(leafsize, 'leafsize')
         self.kdtree = cKDTree(coordinates, leafsize=leafsize)
 
     def __getattr__(self, name):
@@ -345,10 +347,7 @@ class ShepardIDWInterpolator:
             returned. NaN is returned where the total weight of the
             neighbors is zero.
         """
-        n_neighbors = int(n_neighbors)
-        if n_neighbors < 1:
-            msg = 'n_neighbors must be a positive integer'
-            raise ValueError(msg)
+        n_neighbors = validate_positive_int(n_neighbors, 'n_neighbors')
 
         if conf_dist is not None and conf_dist <= 0.0:
             conf_dist = None

@@ -19,6 +19,7 @@ from photutils.utils._parameters import (SigmaClipSentinelDefault,
                                          create_default_sigmaclip)
 from photutils.utils._progress_bars import add_progress_bar
 from photutils.utils._repr import make_repr
+from photutils.utils._validation import validate_positive_int
 from photutils.utils.footprints import circular_footprint
 
 __all__ = ['ImageDepth']
@@ -259,18 +260,12 @@ class ImageDepth:
         if mask_pad < 0:
             msg = 'mask_pad must be >= 0'
             raise ValueError(msg)
-        if n_apertures < 1:
-            msg = 'n_apertures must be >= 1'
-            raise ValueError(msg)
-        if n_iters < 1:
-            msg = 'n_iters must be >= 1'
-            raise ValueError(msg)
 
         self.aper_radius = aper_radius
         self.n_sigma = n_sigma
         self.mask_pad = mask_pad
-        self.n_apertures = n_apertures
-        self.n_iters = n_iters
+        self.n_apertures = validate_positive_int(n_apertures, 'n_apertures')
+        self.n_iters = validate_positive_int(n_iters, 'n_iters')
         self.overlap = overlap
         self.overlap_maxiters = overlap_maxiters  # remove in 4.0
         self.seed = seed

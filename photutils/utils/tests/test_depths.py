@@ -223,15 +223,23 @@ class TestImageDepth:
                        mask_pad=-7.1, overlap=True, seed=123, zeropoint=23.9,
                        progress_bar=False)
 
-        match = 'n_apertures must be >= 1'
+        match = 'n_apertures must be a positive integer'
         with pytest.raises(ValueError, match=match):
             ImageDepth(4.0, n_sigma=5.0, n_apertures=0, n_iters=2,
                        progress_bar=False)
 
-        match = 'n_iters must be >= 1'
+        match = 'n_iters must be a positive integer'
         with pytest.raises(ValueError, match=match):
             ImageDepth(4.0, n_sigma=5.0, n_apertures=500, n_iters=0,
                        progress_bar=False)
+
+        match = 'n_apertures must be an integer'
+        with pytest.raises(TypeError, match=match):
+            ImageDepth(4.0, n_apertures=500.0, progress_bar=False)
+
+        match = 'n_iters must be an integer'
+        with pytest.raises(TypeError, match=match):
+            ImageDepth(4.0, n_iters=True, progress_bar=False)
 
         match = 'sigma_clip must be a callable'
         with pytest.raises(TypeError, match=match):

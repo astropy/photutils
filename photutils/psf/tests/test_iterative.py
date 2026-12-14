@@ -643,29 +643,19 @@ def test_iterative_psf_photometry_inputs():
         _ = IterativePSFPhotometry(psf_model, fit_shape, finder=finder,
                                    aperture_radius=None)
 
-    match = 'maxiters must be a strictly-positive scalar'
+    match = 'maxiters must be a positive integer'
     with pytest.raises(ValueError, match=match):
         _ = IterativePSFPhotometry(psf_model, fit_shape, finder=finder,
                                    aperture_radius=4, maxiters=-1)
-    with pytest.raises(ValueError, match=match):
-        _ = IterativePSFPhotometry(psf_model, fit_shape, finder=finder,
-                                   aperture_radius=4, maxiters=[1, 2])
-
-    match = 'maxiters must be a strictly-positive scalar'
-    with pytest.raises(ValueError, match=match):
-        _ = IterativePSFPhotometry(psf_model, fit_shape, finder=finder,
-                                   aperture_radius=4, maxiters='3')
-    with pytest.raises(ValueError, match=match):
-        _ = IterativePSFPhotometry(psf_model, fit_shape, finder=finder,
-                                   aperture_radius=4, maxiters=True)
 
     match = 'maxiters must be an integer'
-    with pytest.raises(ValueError, match=match):
-        _ = IterativePSFPhotometry(psf_model, fit_shape, finder=finder,
-                                   aperture_radius=4, maxiters=3.14)
+    for maxiters in ([1, 2], '3', True, 3.14, 3.0):
+        with pytest.raises(TypeError, match=match):
+            _ = IterativePSFPhotometry(psf_model, fit_shape, finder=finder,
+                                       aperture_radius=4, maxiters=maxiters)
 
     psfphot = IterativePSFPhotometry(psf_model, fit_shape, finder=finder,
-                                     aperture_radius=4, maxiters=3.0)
+                                     aperture_radius=4, maxiters=np.int64(3))
     assert psfphot.maxiters == 3
     assert isinstance(psfphot.maxiters, int)
 

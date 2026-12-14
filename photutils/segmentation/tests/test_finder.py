@@ -153,22 +153,32 @@ def test_finder_n_threads():
     assert_equal(segm.data, expected.data)
 
 
-@pytest.mark.parametrize(('kwargs', 'match'), [
-    ({'connectivity': 3}, 'Invalid connectivity'),
-    ({'n_levels': 0}, 'n_levels must be a positive integer'),
-    ({'n_levels': 2.5}, 'n_levels must be a positive integer'),
-    ({'contrast': 1.5}, 'contrast must be'),
-    ({'contrast_method': 'invalid'}, 'contrast_method must be'),
-    ({'mode': 'invalid'}, 'mode must be'),
-    ({'n_threads': 0}, 'n_threads must be a positive integer'),
-    ({'n_threads': True}, 'n_threads must be a positive integer'),
+@pytest.mark.parametrize(('kwargs', 'error', 'match'), [
+    ({'connectivity': 3}, ValueError, 'Invalid connectivity'),
+    ({'n_levels': 0}, ValueError, 'n_levels must be a positive integer'),
+    ({'n_levels': 2.5}, TypeError, 'n_levels must be an integer'),
+    ({'contrast': 1.5}, ValueError, 'contrast must be'),
+    ({'contrast_method': 'invalid'}, ValueError, 'contrast_method must be'),
+    ({'mode': 'invalid'}, ValueError, 'mode must be'),
+    ({'n_threads': 0}, ValueError, 'n_threads must be a positive integer'),
+    ({'n_threads': True}, TypeError, 'n_threads must be an integer'),
 ])
-def test_finder_invalid_kwargs(kwargs, match):
+def test_finder_invalid_kwargs(kwargs, error, match):
     """
     Test that invalid keyword values are rejected at construction.
     """
-    with pytest.raises(ValueError, match=match):
+    with pytest.raises(error, match=match):
         SourceFinder(n_pixels=5, **kwargs)
+
+
+@pytest.mark.parametrize('n_pixels', [0, -1, (5, 0)])
+def test_finder_invalid_n_pixels(n_pixels):
+    """
+    Test that a nonpositive n_pixels is rejected at construction.
+    """
+    match = 'n_pixels must be > 0'
+    with pytest.raises(ValueError, match=match):
+        SourceFinder(n_pixels=n_pixels)
 
 
 @pytest.mark.parametrize('name', ['deblend', 'relabel'])

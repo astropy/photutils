@@ -249,13 +249,15 @@ class TestToPolygon:
         radii = np.hypot(*poly.vertex_offsets.T)
         assert_allclose(radii, 5.0)
 
-    def test_pixel_float_n_vertices(self):
+    @pytest.mark.parametrize('n_vertices', [50.0, 4.5, True])
+    def test_pixel_float_n_vertices(self, n_vertices):
         """
-        Test that a float n_vertices is coerced to an integer.
+        Test that a non-integer n_vertices is rejected.
         """
         aper = CircularAperture((10.0, 20.0), r=1.0)
-        poly = aper.to_polygon(n_vertices=50.0)
-        assert poly.n_vertices == 50
+        match = 'n_vertices must be an integer'
+        with pytest.raises(TypeError, match=match):
+            aper.to_polygon(n_vertices=n_vertices)
 
     def test_pixel_multi_position(self):
         aper = CircularAperture([(10.0, 20.0), (30.0, 40.0)], r=3.0)

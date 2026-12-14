@@ -68,7 +68,8 @@ from photutils.utils._moments import (PIXEL_VARIANCE, adaptive_moments_errors,
                                       regularize_covariance,
                                       sky_orientation_from_covariance)
 from photutils.utils._quantity_helpers import process_quantities
-from photutils.utils._validation import validate_table_columns
+from photutils.utils._validation import (validate_positive_int,
+                                         validate_table_columns)
 from photutils.utils._wcs_helpers import warn_invalid_wcs
 from photutils.utils.cutouts import CutoutImage
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
@@ -904,8 +905,8 @@ class SourceCatalog:
         self._mask = self._validate_array(mask, 'mask')
         self._background = self._validate_array(background, 'background')
         self.wcs = wcs
-        self.local_bkg_width = self._validate_local_bkg_width(
-            local_bkg_width)
+        self.local_bkg_width = validate_positive_int(
+            local_bkg_width, 'local_bkg_width', allow_zero=True)
         self.aperture_mask_method = self._validate_aperture_mask_method(
             aperture_mask_method)
         self.kron_params = self._validate_kron_params(kron_params)
@@ -917,12 +918,7 @@ class SourceCatalog:
             adaptive_max_moment, 'adaptive_max_moment', finite=True)
         self.progress_bar = progress_bar
 
-        if (isinstance(n_threads, bool)
-                or not isinstance(n_threads, (int, np.integer))
-                or n_threads < 1):
-            msg = 'n_threads must be a positive integer'
-            raise ValueError(msg)
-        self.n_threads = int(n_threads)
+        self.n_threads = validate_positive_int(n_threads, 'n_threads')
 
         # Needed for ordering and isscalar
         # NOTE: calculate slices before labels for performance.
@@ -993,17 +989,6 @@ class SourceCatalog:
         return array
 
     @staticmethod
-    def _validate_local_bkg_width(local_bkg_width):
-        if local_bkg_width < 0:
-            msg = 'local_bkg_width must be >= 0'
-            raise ValueError(msg)
-        local_bkg_width_int = int(local_bkg_width)
-        if local_bkg_width_int != local_bkg_width:
-            msg = 'local_bkg_width must be an integer'
-            raise ValueError(msg)
-        return local_bkg_width_int
-
-    @staticmethod
     def _validate_aperture_mask_method(aperture_mask_method):
         if aperture_mask_method not in ('none', 'mask', 'correct'):
             msg = 'Invalid aperture_mask_method value'
@@ -1032,15 +1017,16 @@ class SourceCatalog:
 
     @staticmethod
     def _validate_adaptive_max_iter(adaptive_max_iter):
+        adaptive_max_iter = validate_positive_int(adaptive_max_iter,
+                                                  'adaptive_max_iter')
+
         # The upper limit is the largest value of the C int that the
         # adaptive moments kernel takes
-        if (isinstance(adaptive_max_iter, bool)
-                or not isinstance(adaptive_max_iter, (int, np.integer))
-                or not 1 <= adaptive_max_iter <= _ADAPTIVE_MAX_ITER_LIMIT):
+        if adaptive_max_iter > _ADAPTIVE_MAX_ITER_LIMIT:
             msg = ('adaptive_max_iter must be a positive integer no larger '
                    f'than {_ADAPTIVE_MAX_ITER_LIMIT}')
             raise ValueError(msg)
-        return int(adaptive_max_iter)
+        return adaptive_max_iter
 
     @staticmethod
     def _validate_positive_number(value, name, *, finite):

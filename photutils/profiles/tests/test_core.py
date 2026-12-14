@@ -34,7 +34,7 @@ class TestProfileInputs:
         with pytest.raises(ValueError, match=match):
             cls(data, xycen, radii, method='invalid', **kwargs)
 
-        match = 'subpixels must be a strictly positive integer'
+        match = 'subpixels must be a positive integer'
         with pytest.raises(ValueError, match=match):
             cls(data, xycen, radii, method='subpixel', subpixels=0,
                 **kwargs)

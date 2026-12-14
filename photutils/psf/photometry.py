@@ -36,7 +36,7 @@ from photutils.utils._misc import split_masked_array
 from photutils.utils._progress_bars import add_progress_bar
 from photutils.utils._quantity_helpers import process_quantities
 from photutils.utils._repr import make_repr
-from photutils.utils._validation import as_pair
+from photutils.utils._validation import as_pair, validate_positive_int
 from photutils.utils._wcs_helpers import validate_wcs, warn_invalid_wcs
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
@@ -943,12 +943,7 @@ class PSFPhotometry(_ModelImageMixin):
             local_bkg_estimator, 'local_bkg_estimator')
         self.group_warning_threshold = self._validate_group_threshold(
             group_warning_threshold)
-        if (isinstance(n_threads, bool)
-                or not isinstance(n_threads, (int, np.integer))
-                or n_threads < 1):
-            msg = 'n_threads must be a positive integer'
-            raise ValueError(msg)
-        self.n_threads = int(n_threads)
+        self.n_threads = validate_positive_int(n_threads, 'n_threads')
         self.progress_bar = progress_bar
 
         self._data_processor = PSFDataProcessor(
@@ -1244,15 +1239,13 @@ class PSFPhotometry(_ModelImageMixin):
 
         Raises
         ------
+        TypeError
+            If value is not an integer.
+
         ValueError
-            If value is not a positive integer.
+            If value is not positive.
         """
-        if (isinstance(value, bool)
-                or not isinstance(value, (int, np.integer))
-                or value <= 0):
-            msg = 'group_warning_threshold must be a positive integer'
-            raise ValueError(msg)
-        return int(value)
+        return validate_positive_int(value, 'group_warning_threshold')
 
     def _validate_localbkg(self, value, name):
         """
@@ -1297,15 +1290,13 @@ class PSFPhotometry(_ModelImageMixin):
 
         Raises
         ------
+        TypeError
+            If maxiters is not an integer.
+
         ValueError
-            If maxiters is not a strictly-positive integer.
+            If maxiters is not positive.
         """
-        if (isinstance(maxiters, bool)
-                or not isinstance(maxiters, (int, np.integer))
-                or maxiters <= 0):
-            msg = 'fitter_maxiters must be a strictly-positive integer'
-            raise ValueError(msg)
-        maxiters = int(maxiters)
+        maxiters = validate_positive_int(maxiters, 'fitter_maxiters')
 
         spec = inspect.signature(self.fitter.__call__)
         if 'maxiter' not in spec.parameters:

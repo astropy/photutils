@@ -851,19 +851,25 @@ class TestInputValidation:
         mask = aper.to_mask(method='subpixel', subpixels=int_type(5))
         assert_allclose(mask.data.sum(), expected.flux)
 
-    @pytest.mark.parametrize('subpixels', [0, -1, 2.5, True, np.True_])
-    def test_invalid_subpixels_at_init(self, subpixels):
+    @pytest.mark.parametrize(('subpixels', 'error', 'match'), [
+        (0, ValueError, 'subpixels must be a positive integer'),
+        (-1, ValueError, 'subpixels must be a positive integer'),
+        (2.0, TypeError, 'subpixels must be an integer'),
+        (2.5, TypeError, 'subpixels must be an integer'),
+        (True, TypeError, 'subpixels must be an integer'),
+        (np.True_, TypeError, 'subpixels must be an integer'),
+    ])
+    def test_invalid_subpixels_at_init(self, subpixels, error, match):
         """
         Test that an invalid subpixels value is reported at
         construction.
         """
         data = np.ones((11, 11))
         aper = CircularAperture((5, 5), r=3)
-        match = 'subpixels must be a strictly positive integer'
-        with pytest.raises(ValueError, match=match):
+        with pytest.raises(error, match=match):
             AperturePhotometry(data, aper, method='subpixel',
                                subpixels=subpixels)
-        with pytest.raises(ValueError, match=match):
+        with pytest.raises(error, match=match):
             ApertureStats(data, aper, sum_method='subpixel',
                           subpixels=subpixels)
 
@@ -1298,8 +1304,12 @@ class TestNThreads:
         data = np.ones((40, 40))
         aper = CircularAperture((20, 20), r=5.0)
         match = 'n_threads must be a positive integer'
-        for n_threads in (0, -1, 2.5, True):
+        for n_threads in (0, -1):
             with pytest.raises(ValueError, match=match):
+                AperturePhotometry(data, aper, n_threads=n_threads)
+        match = 'n_threads must be an integer'
+        for n_threads in (2.0, 2.5, True, np.True_):
+            with pytest.raises(TypeError, match=match):
                 AperturePhotometry(data, aper, n_threads=n_threads)
 
     def test_repr_and_meta(self):

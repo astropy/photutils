@@ -1064,6 +1064,21 @@ class TestInvalidInputs:
         with pytest.raises(ValueError, match=match):
             ellipse.fit_image(sma_start=sma_start)
 
+    @pytest.mark.parametrize(('kwargs', 'error', 'match'), [
+        ({'maxiters': 0}, ValueError, 'maxiters must be a positive integer'),
+        ({'maxiters': 2.0}, TypeError, 'maxiters must be an integer'),
+        ({'maxiters': True}, TypeError, 'maxiters must be an integer'),
+        ({'miniters': -1}, ValueError,
+         'miniters must be a nonnegative integer'),
+        ({'miniters': 2.5}, TypeError, 'miniters must be an integer'),
+    ])
+    def test_invalid_iters(self, kwargs, error, match):
+        ellipse = Ellipse(self.data)
+        with pytest.raises(error, match=match):
+            ellipse.fit_isophote(20.0, **kwargs)
+        with pytest.raises(error, match=match):
+            ellipse.fit_image(max_sma=30.0, **kwargs)
+
     @pytest.mark.parametrize('kwargs', [{'min_sma': np.nan},
                                         {'max_sma': np.nan}])
     def test_nan_sma_limits(self, kwargs):

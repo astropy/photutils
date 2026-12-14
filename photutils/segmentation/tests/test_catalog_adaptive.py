@@ -659,9 +659,6 @@ def test_catalog_adaptive_max_shift():
 @pytest.mark.parametrize(('name', 'value', 'match'), [
     ('adaptive_max_iter', 0, 'must be a positive integer'),
     ('adaptive_max_iter', -3, 'must be a positive integer'),
-    ('adaptive_max_iter', 400.0, 'must be a positive integer'),
-    ('adaptive_max_iter', True, 'must be a positive integer'),
-    ('adaptive_max_iter', None, 'must be a positive integer'),
     ('adaptive_max_iter', 2**31, 'must be a positive integer no larger'),
     ('adaptive_max_shift', 0.0, 'must be a positive number'),
     ('adaptive_max_shift', -15.0, 'must be a positive number'),
@@ -679,6 +676,13 @@ def test_catalog_adaptive_max_shift():
 def test_catalog_adaptive_limits_invalid(scene, name, value, match):
     with pytest.raises(ValueError, match=f'{name} {match}'):
         SourceCatalog(scene['data'], scene['segm'], **{name: value})
+
+
+@pytest.mark.parametrize('value', [400.0, True, np.True_, None])
+def test_catalog_adaptive_max_iter_type(scene, value):
+    match = 'adaptive_max_iter must be an integer'
+    with pytest.raises(TypeError, match=match):
+        SourceCatalog(scene['data'], scene['segm'], adaptive_max_iter=value)
 
 
 def test_catalog_adaptive_max_iter_limit():

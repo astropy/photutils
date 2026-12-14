@@ -15,7 +15,7 @@ from photutils.utils._deprecation import deprecated_renamed_argument
 from photutils.utils._misc import _get_meta, split_masked_array
 from photutils.utils._quantity_helpers import process_quantities
 from photutils.utils._stats import nanmin
-from photutils.utils._validation import as_pair
+from photutils.utils._validation import as_pair, validate_positive_int
 from photutils.utils._wcs_helpers import validate_wcs
 from photutils.utils.exceptions import NoDetectionsWarning
 
@@ -616,17 +616,10 @@ def find_peaks(data, threshold, *, box_size=3, footprint=None, mask=None,
         raise ValueError(msg)
 
     if n_peaks != np.inf:
-        if isinstance(n_peaks, bool):
-            msg = 'n_peaks must be an integer'
-            raise TypeError(msg)
-        if n_peaks <= 0:
-            msg = 'n_peaks must be > 0'
-            raise ValueError(msg)
-        n_peaks_int = int(n_peaks)
-        if n_peaks_int != n_peaks:
-            msg = 'n_peaks must be an integer'
-            raise ValueError(msg)
-        n_peaks = n_peaks_int
+        n_peaks = validate_positive_int(n_peaks, 'n_peaks')
+
+    if footprint is None:
+        box_size = as_pair('box_size', box_size, lower_bound=(0, 0))
 
     if np.all(data == data.flat[0]):
         msg = 'Input data is constant. No local peaks can be found.'

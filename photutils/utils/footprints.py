@@ -6,6 +6,7 @@ Tools for generating footprints.
 import numpy as np
 
 from photutils.utils._deprecation import deprecated_positional_kwargs
+from photutils.utils._validation import validate_positive_int
 
 __all__ = ['circular_footprint']
 
@@ -22,9 +23,9 @@ def circular_footprint(radius, dtype=int):
 
     Parameters
     ----------
-    radius : int or float
-        The radius of the circular footprint. If float, must be a
-        positive finite whole number (e.g., 2.0 is accepted).
+    radius : int
+        The radius of the circular footprint. It must be a positive
+        integer.
 
     dtype : data-type, optional
         The data type of the output `~numpy.ndarray`.
@@ -45,9 +46,7 @@ def circular_footprint(radius, dtype=int):
            [0, 1, 1, 1, 0],
            [0, 0, 1, 0, 0]])
     """
-    if not np.isfinite(radius) or radius <= 0 or int(radius) != radius:
-        msg = 'radius must be a positive, finite integer greater than 0'
-        raise ValueError(msg)
+    radius = validate_positive_int(radius, 'radius')
 
     x = np.arange(-radius, radius + 1)
     xx, yy = np.meshgrid(x, x)

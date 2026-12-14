@@ -16,6 +16,7 @@ from photutils.aperture.core import (PixelAperture, SkyAperture,
                                      _enable_batch_photometry,
                                      _update_method_subpixels_docstring)
 from photutils.geometry._polygon_overlap import polygon_overlap_grid
+from photutils.utils._validation import validate_positive_int
 from photutils.utils._wcs_helpers import validate_wcs
 
 __all__ = [
@@ -582,7 +583,7 @@ class PolygonAperture(PixelAperture):
         --------
         from_vertices
         """
-        n_vertices = int(n_vertices)
+        n_vertices = validate_positive_int(n_vertices, 'n_vertices')
         if n_vertices < 3:
             msg = f'n_vertices must be at least 3, got {n_vertices}'
             raise ValueError(msg)
@@ -684,7 +685,7 @@ class PolygonAperture(PixelAperture):
         aperture : `PolygonAperture`
             The star-shaped polygon aperture.
         """
-        n_spikes = int(n_spikes)
+        n_spikes = validate_positive_int(n_spikes, 'n_spikes')
         if n_spikes < 2:
             msg = f'n_spikes must be at least 2, got {n_spikes}'
             raise ValueError(msg)
@@ -1260,7 +1261,7 @@ class SkyPolygonAperture(SkyAperture):
         --------
         from_vertices
         """
-        n_vertices = int(n_vertices)
+        n_vertices = validate_positive_int(n_vertices, 'n_vertices')
         if n_vertices < 3:
             msg = f'n_vertices must be at least 3, got {n_vertices}'
             raise ValueError(msg)

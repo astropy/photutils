@@ -16,7 +16,7 @@ from astropy.utils.exceptions import AstropyUserWarning
 from scipy.ndimage import label, uniform_filter1d
 
 from photutils.utils._misc import split_masked_array
-from photutils.utils._validation import validate_mask
+from photutils.utils._validation import validate_mask, validate_positive_int
 
 __all__ = ['make_morans_i_map', 'make_morans_i_mask']
 
@@ -418,9 +418,8 @@ def _make_map(data, *, patch_size, mask, weights, with_count=False):
         msg = 'data must be a 2D array'
         raise ValueError(msg)
 
-    if (isinstance(patch_size, bool)
-            or not isinstance(patch_size, (int, np.integer))
-            or patch_size <= 3 or patch_size % 2 == 0):
+    patch_size = validate_positive_int(patch_size, 'patch_size')
+    if patch_size <= 3 or patch_size % 2 == 0:
         msg = 'patch_size must be an odd integer larger than 3'
         raise ValueError(msg)
 
@@ -1020,12 +1019,9 @@ def make_morans_i_mask(data, *, patch_size=21, n_sigma=3.0, percent=None,
                  or not 0 < percent < 100)):
         msg = 'percent must be a number between 0 and 100 (exclusive)'
         raise ValueError(msg)
-    if (opening_iterations is not None
-            and (isinstance(opening_iterations, bool)
-                 or not isinstance(opening_iterations, (int, np.integer))
-                 or opening_iterations < 0)):
-        msg = 'opening_iterations must be a nonnegative integer'
-        raise ValueError(msg)
+    if opening_iterations is not None:
+        opening_iterations = validate_positive_int(
+            opening_iterations, 'opening_iterations', allow_zero=True)
 
     stat, count = _make_map(data, patch_size=patch_size, mask=mask,
                             weights=weights, with_count=percent is None)

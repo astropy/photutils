@@ -9,6 +9,7 @@ import numpy as np
 
 from photutils.utils._deprecation import (deprecated_positional_kwargs,
                                           deprecated_renamed_argument)
+from photutils.utils._validation import validate_positive_int
 
 __all__ = ['make_random_cmap']
 
@@ -38,9 +39,7 @@ def make_random_cmap(n_colors=256, seed=None):
     cmap : `matplotlib.colors.ListedColormap`
         The matplotlib colormap with random colors in RGBA format.
     """
-    if n_colors < 1:
-        msg = 'n_colors must be at least 1'
-        raise ValueError(msg)
+    n_colors = validate_positive_int(n_colors, 'n_colors')
 
     # matplotlib is an optional dependency
     from matplotlib import colors

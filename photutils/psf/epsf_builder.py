@@ -30,7 +30,7 @@ from photutils.utils._parameters import (SigmaClipSentinelDefault,
 from photutils.utils._progress_bars import add_progress_bar
 from photutils.utils._round import round_half_away
 from photutils.utils._stats import nanmedian
-from photutils.utils._validation import as_pair
+from photutils.utils._validation import as_pair, validate_positive_int
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 __all__ = ['EPSFBuildResults', 'EPSFBuilder', 'EPSFFitter']
@@ -797,14 +797,7 @@ class _EPSFValidator:
         ValueError
             If maxiters is not positive.
         """
-        if isinstance(maxiters, bool) or not isinstance(maxiters,
-                                                        numbers.Integral):
-            msg = f'maxiters must be an integer, got {type(maxiters)}'
-            raise TypeError(msg)
-
-        if maxiters <= 0:
-            msg = 'maxiters must be a positive number'
-            raise ValueError(msg)
+        validate_positive_int(maxiters, 'maxiters')
 
         maxiters_warn_threshold = 100
         if maxiters > maxiters_warn_threshold:
@@ -2163,13 +2156,8 @@ class EPSFBuilder:
         self.shape = shape
 
         self.recentering_func = recentering_func
-        msg = 'recentering_maxiters must be a strictly-positive integer'
-        if (isinstance(recentering_maxiters, bool)
-                or not isinstance(recentering_maxiters, numbers.Integral)):
-            raise TypeError(msg)
-        if recentering_maxiters <= 0:
-            raise ValueError(msg)
-        self.recentering_maxiters = int(recentering_maxiters)
+        self.recentering_maxiters = validate_positive_int(
+            recentering_maxiters, 'recentering_maxiters')
         self.recentering_boxsize = as_pair('recentering_boxsize',
                                            recentering_boxsize,
                                            lower_bound=(3, 1), check_odd=True)
@@ -2270,13 +2258,8 @@ class EPSFBuilder:
         _EPSFValidator.validate_maxiters(maxiters)
         self.maxiters = maxiters
 
-        msg = 'refinement_iters must be a nonnegative integer'
-        if (isinstance(refinement_iters, bool)
-                or not isinstance(refinement_iters, numbers.Integral)):
-            raise TypeError(msg)
-        if refinement_iters < 0:
-            raise ValueError(msg)
-        self.refinement_iters = int(refinement_iters)
+        self.refinement_iters = validate_positive_int(
+            refinement_iters, 'refinement_iters', allow_zero=True)
 
         if not isinstance(wing_smoothing, (bool, np.bool_)):
             msg = 'wing_smoothing must be a bool'
@@ -2431,14 +2414,8 @@ class EPSFBuilder:
             The validated value, or `None` if the fitter does not
             support the ``maxiter`` parameter.
         """
-        if isinstance(fitter_maxiters, bool) or not isinstance(
-                fitter_maxiters, numbers.Integral):
-            msg = ('fitter_maxiters must be an integer, got '
-                   f'{type(fitter_maxiters)}')
-            raise TypeError(msg)
-        if fitter_maxiters <= 0:
-            msg = 'fitter_maxiters must be a positive integer'
-            raise ValueError(msg)
+        fitter_maxiters = validate_positive_int(fitter_maxiters,
+                                                'fitter_maxiters')
 
         spec = inspect.signature(self.fitter.__call__)
         has_maxiter = ('maxiter' in spec.parameters

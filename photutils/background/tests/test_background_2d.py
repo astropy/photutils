@@ -317,8 +317,12 @@ class TestBackground2D:
         integer.
         """
         match = 'n_threads must be a positive integer'
-        for n_threads in (0, -1, 2.5, True):
+        for n_threads in (0, -1):
             with pytest.raises(ValueError, match=match):
+                Background2D(test_data, (25, 25), n_threads=n_threads)
+        match = 'n_threads must be an integer'
+        for n_threads in (2.0, 2.5, True, np.True_):
+            with pytest.raises(TypeError, match=match):
                 Background2D(test_data, (25, 25), n_threads=n_threads)
 
     def test_no_sigma_clipping(self, test_data):

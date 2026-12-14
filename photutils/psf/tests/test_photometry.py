@@ -2804,8 +2804,12 @@ def test_group_warning_threshold_validation():
     """
     model = CircularGaussianPRF(fwhm=2.7)
     match = 'group_warning_threshold must be a positive integer'
-    for value in (None, -1, 2.5):
+    for value in (0, -1):
         with pytest.raises(ValueError, match=match):
+            PSFPhotometry(model, (5, 5), group_warning_threshold=value)
+    match = 'group_warning_threshold must be an integer'
+    for value in (None, 2.0, 2.5, True):
+        with pytest.raises(TypeError, match=match):
             PSFPhotometry(model, (5, 5), group_warning_threshold=value)
 
 
@@ -3473,11 +3477,17 @@ def test_masked_array(test_data):
     assert_allclose(phot1['flux_fit'], phot0['flux_fit'])
 
 
-@pytest.mark.parametrize('maxiters', [-5, 0, 3.7, 'abc', True])
-def test_invalid_fitter_maxiters(maxiters):
+@pytest.mark.parametrize(('maxiters', 'error', 'match'), [
+    (-5, ValueError, 'fitter_maxiters must be a positive integer'),
+    (0, ValueError, 'fitter_maxiters must be a positive integer'),
+    (3.0, TypeError, 'fitter_maxiters must be an integer'),
+    (3.7, TypeError, 'fitter_maxiters must be an integer'),
+    ('abc', TypeError, 'fitter_maxiters must be an integer'),
+    (True, TypeError, 'fitter_maxiters must be an integer'),
+])
+def test_invalid_fitter_maxiters(maxiters, error, match):
     model = CircularGaussianPRF(fwhm=2.7)
-    match = 'fitter_maxiters must be a strictly-positive integer'
-    with pytest.raises(ValueError, match=match):
+    with pytest.raises(error, match=match):
         PSFPhotometry(model, (5, 5), fitter_maxiters=maxiters)
 
 
@@ -3698,11 +3708,17 @@ def test_fitter_non_dict_fit_info(test_data):
         assert np.all(np.isnan(phot[name]))
 
 
-@pytest.mark.parametrize('n_threads', [-1, 0, 2.5, 'abc', True])
-def test_invalid_n_threads(n_threads):
+@pytest.mark.parametrize(('n_threads', 'error', 'match'), [
+    (-1, ValueError, 'n_threads must be a positive integer'),
+    (0, ValueError, 'n_threads must be a positive integer'),
+    (2.0, TypeError, 'n_threads must be an integer'),
+    (2.5, TypeError, 'n_threads must be an integer'),
+    ('abc', TypeError, 'n_threads must be an integer'),
+    (True, TypeError, 'n_threads must be an integer'),
+])
+def test_invalid_n_threads(n_threads, error, match):
     model = CircularGaussianPRF(fwhm=2.7)
-    match = 'n_threads must be a positive integer'
-    with pytest.raises(ValueError, match=match):
+    with pytest.raises(error, match=match):
         PSFPhotometry(model, (5, 5), n_threads=n_threads)
 
 

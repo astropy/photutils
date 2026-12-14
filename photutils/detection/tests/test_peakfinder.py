@@ -183,31 +183,23 @@ class TestFindPeaks:
         tbl = find_peaks(data, 0.1, box_size=3, n_peaks=1)
         assert len(tbl) == 1
 
-    def test_n_peaks_integral_float(self, data):
-        """
-        Test that an integral float n_peaks works like the integer.
-        """
-        tbl1 = find_peaks(data, 0.1, box_size=3, n_peaks=5)
-        tbl2 = find_peaks(data, 0.1, box_size=3, n_peaks=5.0)
-        assert_array_equal(tbl1, tbl2)
-
-    @pytest.mark.parametrize('n_peaks', [0, -1, 5.5])
+    @pytest.mark.parametrize('n_peaks', [0, -1])
     def test_n_peaks_invalid(self, data, n_peaks):
         """
-        Test that nonpositive or nonintegral n_peaks values raise a
-        ValueError.
+        Test that nonpositive n_peaks values raise a ValueError.
         """
-        match = 'n_peaks must be'
+        match = 'n_peaks must be a positive integer'
         with pytest.raises(ValueError, match=match):
             find_peaks(data, 0.1, box_size=3, n_peaks=n_peaks)
 
-    def test_n_peaks_bool(self, data):
+    @pytest.mark.parametrize('n_peaks', [5.0, 5.5, True, np.True_])
+    def test_n_peaks_type(self, data, n_peaks):
         """
-        Test that a boolean n_peaks raises a TypeError.
+        Test that a non-integer n_peaks raises a TypeError.
         """
         match = 'n_peaks must be an integer'
         with pytest.raises(TypeError, match=match):
-            find_peaks(data, 0.1, box_size=3, n_peaks=True)
+            find_peaks(data, 0.1, box_size=3, n_peaks=n_peaks)
 
     def test_empty_data(self):
         """
@@ -254,12 +246,30 @@ class TestFindPeaks:
             tbl = find_peaks(data, 0.1, box_size=3, border_width=100)
         assert tbl is None
 
-    def test_box_size_int(self, data):
+    @pytest.mark.parametrize('box_size', [5.0, 5.5, True, np.True_])
+    def test_box_size_noninteger(self, data, box_size):
         """
-        Test noninteger box_size.
+        Test that a non-integer box_size raises a ValueError.
         """
-        tbl1 = find_peaks(data, 0.1, box_size=5.0)
-        tbl2 = find_peaks(data, 0.1, box_size=5.5)
+        match = 'box_size must have integer values'
+        with pytest.raises(ValueError, match=match):
+            find_peaks(data, 0.1, box_size=box_size)
+
+    @pytest.mark.parametrize('box_size', [0, -1, (3, 0)])
+    def test_box_size_not_positive(self, data, box_size):
+        """
+        Test that a nonpositive box_size raises a ValueError.
+        """
+        match = 'box_size must be > 0'
+        with pytest.raises(ValueError, match=match):
+            find_peaks(data, 0.1, box_size=box_size)
+
+    def test_box_size_tuple(self, data):
+        """
+        Test that a scalar box_size matches the equivalent tuple.
+        """
+        tbl1 = find_peaks(data, 0.1, box_size=5)
+        tbl2 = find_peaks(data, 0.1, box_size=(5, 5))
         assert_array_equal(tbl1, tbl2)
 
     def test_centroid_func_callable(self, data):

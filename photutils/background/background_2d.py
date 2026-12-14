@@ -32,7 +32,8 @@ from photutils.utils._deprecation import (deprecated,
 from photutils.utils._parameters import create_default_sigmaclip
 from photutils.utils._repr import make_repr
 from photutils.utils._stats import nanmedian, nanmin
-from photutils.utils._validation import as_pair, validate_mask
+from photutils.utils._validation import (as_pair, validate_mask,
+                                         validate_positive_int)
 
 __all__ = ['Background2D']
 
@@ -330,12 +331,7 @@ class Background2D:
                                    lower_bound=(0, 0), check_odd=True)
         self.filter_threshold = filter_threshold
 
-        if (isinstance(n_threads, bool)
-                or not isinstance(n_threads, (int, np.integer))
-                or n_threads < 1):
-            msg = 'n_threads must be a positive integer'
-            raise ValueError(msg)
-        self.n_threads = int(n_threads)
+        self.n_threads = validate_positive_int(n_threads, 'n_threads')
 
         if sigma_clip is SIGMA_CLIP:
             sigma_clip = create_default_sigmaclip(sigma=SIGMA_CLIP.sigma,

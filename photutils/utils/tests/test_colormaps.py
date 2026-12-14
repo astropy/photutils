@@ -37,11 +37,14 @@ def test_colormap_n_colors_invalid():
     """
     Test make_random_cmap with invalid n_colors.
     """
-    match = 'n_colors must be at least 1'
+    match = 'n_colors must be a positive integer'
     with pytest.raises(ValueError, match=match):
         make_random_cmap(n_colors=0)
     with pytest.raises(ValueError, match=match):
         make_random_cmap(n_colors=-1)
+    match = 'n_colors must be an integer'
+    with pytest.raises(TypeError, match=match):
+        make_random_cmap(n_colors=2.0)
 
 
 @pytest.mark.skipif(not HAS_MATPLOTLIB, reason='matplotlib is required')

@@ -153,6 +153,28 @@ class TestShepardIDWInterpolator:
         with pytest.raises(ValueError, match=match):
             self.f(0.5, n_neighbors=-1)
 
+    @pytest.mark.parametrize('n_neighbors', [2.0, 2.5, True])
+    def test_n_neighbors_type(self, n_neighbors):
+        """
+        Test that a non-integer n_neighbors raises TypeError.
+        """
+        match = 'n_neighbors must be an integer'
+        with pytest.raises(TypeError, match=match):
+            self.f(0.5, n_neighbors=n_neighbors)
+
+    @pytest.mark.parametrize(('leafsize', 'error', 'match'), [
+        (0, ValueError, 'leafsize must be a positive integer'),
+        (2.5, TypeError, 'leafsize must be an integer'),
+        (True, TypeError, 'leafsize must be an integer'),
+    ])
+    def test_invalid_leafsize(self, leafsize, error, match):
+        """
+        Test that an invalid leafsize raises an error.
+        """
+        with pytest.raises(error, match=match):
+            IDWInterp(np.arange(5.0), np.arange(5.0),
+                      leafsize=leafsize)
+
     def test_conf_dist_negative(self):
         """
         Test IDW interpolation with negative conf_dist.

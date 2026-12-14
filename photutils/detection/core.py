@@ -26,7 +26,8 @@ from photutils.utils._misc import (_get_meta, deepcopy_instance,
 from photutils.utils._quantity_helpers import check_units
 from photutils.utils._repr import make_repr
 from photutils.utils._round import round_half_away
-from photutils.utils._validation import validate_table_columns
+from photutils.utils._validation import (validate_positive_int,
+                                         validate_table_columns)
 from photutils.utils.cutouts import _make_cutouts
 from photutils.utils.exceptions import (NoDetectionsWarning,
                                         PhotutilsDeprecationWarning)
@@ -981,27 +982,19 @@ def _validate_n_brightest(n_brightest):
     """
     Validate the ``n_brightest`` parameter.
 
-    It must be >0 and an integer.
-
     Parameters
     ----------
     n_brightest : int or `None`
         The number of brightest sources to select. If `None`, all
-        sources are selected. If a boolean is passed, a `TypeError` is
-        raised.
+        sources are selected.
+
+    Returns
+    -------
+    n_brightest : int or `None`
+        The validated value.
     """
     if n_brightest is not None:
-        if isinstance(n_brightest, bool):
-            msg = 'n_brightest must be an integer'
-            raise TypeError(msg)
-        if n_brightest <= 0:
-            msg = 'n_brightest must be > 0'
-            raise ValueError(msg)
-        bright_int = int(n_brightest)
-        if bright_int != n_brightest:
-            msg = 'n_brightest must be an integer'
-            raise ValueError(msg)
-        n_brightest = bright_int
+        n_brightest = validate_positive_int(n_brightest, 'n_brightest')
     return n_brightest
 
 

@@ -12,6 +12,8 @@ from astropy.modeling.utils import ellipse_extent
 from astropy.units import UnitsError
 from scipy.special import erf, j0, j1, jn_zeros, ndtr, owens_t
 
+from photutils.utils._validation import validate_positive_int
+
 __all__ = [
     'AiryDiskPRF',
     'AiryDiskPSF',
@@ -560,11 +562,7 @@ def _validate_n_nodes(n_nodes):
     """
     Validate the number of quadrature nodes along each axis of a pixel.
     """
-    if (isinstance(n_nodes, bool)
-            or not isinstance(n_nodes, (int, np.integer)) or n_nodes < 1):
-        msg = 'n_nodes must be a positive integer'
-        raise ValueError(msg)
-    return int(n_nodes)
+    return validate_positive_int(n_nodes, 'n_nodes')
 
 
 class _PixelQuadratureMixin:

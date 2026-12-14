@@ -546,10 +546,20 @@ class TestMakeMoransIMap:
         mask = np.ones(noise.shape, dtype=bool)
         assert np.all(np.isnan(make_morans_i_map(noise, mask=mask)))
 
-    @pytest.mark.parametrize('patch_size', [20, 1, 3, -5, 21.0, True, '21'])
+    @pytest.mark.parametrize('patch_size', [20, 1, 3])
     def test_invalid_patch_size(self, noise, patch_size):
         match = 'patch_size must be an odd integer'
         with pytest.raises(ValueError, match=match):
+            make_morans_i_map(noise, patch_size=patch_size)
+
+        match = 'patch_size must be a positive integer'
+        with pytest.raises(ValueError, match=match):
+            make_morans_i_map(noise, patch_size=-5)
+
+    @pytest.mark.parametrize('patch_size', [21.0, True, np.True_, '21'])
+    def test_invalid_patch_size_type(self, noise, patch_size):
+        match = 'patch_size must be an integer'
+        with pytest.raises(TypeError, match=match):
             make_morans_i_map(noise, patch_size=patch_size)
 
     def test_invalid_shapes(self, noise):
@@ -1076,10 +1086,16 @@ class TestMakeMoransIMask:
         with pytest.raises(ValueError, match=match):
             make_morans_i_mask(noise, percent=percent)
 
-    @pytest.mark.parametrize('opening_iterations', [-1, 1.5, True, '2'])
-    def test_invalid_opening_iterations(self, noise, opening_iterations):
+    def test_invalid_opening_iterations(self, noise):
         match = 'opening_iterations must be a nonnegative integer'
         with pytest.raises(ValueError, match=match):
+            make_morans_i_mask(noise, opening_iterations=-1)
+
+    @pytest.mark.parametrize('opening_iterations', [2.0, 1.5, True, '2'])
+    def test_invalid_opening_iterations_type(self, noise,
+                                             opening_iterations):
+        match = 'opening_iterations must be an integer'
+        with pytest.raises(TypeError, match=match):
             make_morans_i_mask(noise, opening_iterations=opening_iterations)
 
     def test_invalid_patch_size(self, noise):
