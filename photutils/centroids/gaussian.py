@@ -25,10 +25,11 @@ def centroid_1dg(data, error=None, mask=None):
     Nonfinite values (e.g., NaN or inf) in the ``data`` or ``error``
     arrays are automatically masked. An
     `~astropy.utils.exceptions.AstropyUserWarning` is emitted if any
-    nonfinite ``data`` value is not already masked. The final mask is
-    a logical OR combination of the input ``mask``, the automatically
-    generated mask for nonfinite values, and the mask of the input
-    ``data`` if it is a `~numpy.ma.MaskedArray`.
+    nonfinite ``data`` value is not already masked, and a separate
+    warning is emitted if any nonfinite ``error`` value is not already
+    masked. The final mask is a logical OR combination of the input
+    ``mask``, the automatically generated mask for nonfinite values, and
+    the mask of the input ``data`` if it is a `~numpy.ma.MaskedArray`.
 
     Masked pixels are excluded by substituting zero into the
     marginal sums, and the fit weights are zeroed only for
@@ -143,11 +144,12 @@ def centroid_2dg(data, error=None, mask=None):
     Nonfinite values (e.g., NaN or inf) in the ``data`` or ``error``
     arrays are automatically masked. An
     `~astropy.utils.exceptions.AstropyUserWarning` is emitted if any
-    nonfinite ``data`` value is not already masked. The final mask is
-    a logical OR combination of the input ``mask``, the automatically
-    generated mask for nonfinite values, and the mask of the input
-    ``data`` if it is a `~numpy.ma.MaskedArray`. The centroid is
-    calculated using only the unmasked data values.
+    nonfinite ``data`` value is not already masked, and a separate
+    warning is emitted if any nonfinite ``error`` value is not already
+    masked. The final mask is a logical OR combination of the input
+    ``mask``, the automatically generated mask for nonfinite values, and
+    the mask of the input ``data`` if it is a `~numpy.ma.MaskedArray`.
+    The centroid is calculated using only the unmasked data values.
 
     A `ValueError` is raised if there are fewer than 6 unmasked values
     or if the unmasked data are constant. The fitter emits an

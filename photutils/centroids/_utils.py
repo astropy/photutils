@@ -127,9 +127,8 @@ def _validate_gaussian_inputs(data, mask, error):
         error = validate_array(np.asanyarray(error, dtype=float), 'error',
                                ndim=data.ndim, shape=data.shape)
 
-        error_mask = ~np.isfinite(error)
-        if np.any(error_mask):
-            combined_mask |= error_mask
+        combined_mask = mask_nonfinite(error, mask=combined_mask,
+                                       name='error')
 
         # Zero error at all invalid pixel positions, copying only if needed
         if np.any(combined_mask):

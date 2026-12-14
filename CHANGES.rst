@@ -733,6 +733,11 @@ API Changes
     that were automatically masked.", the same wording as the other
     tools. [#2619]
 
+  - ``centroid_1dg`` and ``centroid_2dg`` now emit a separate
+    ``AstropyUserWarning`` that names ``error`` if any nonfinite
+    ``error`` value is not already masked. These values were already
+    masked without a warning. [#2619]
+
 - ``photutils.datasets``
 
   - ``make_model_image`` now adds the mean of the ``local_bkg`` values

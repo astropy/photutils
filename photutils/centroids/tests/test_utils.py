@@ -13,6 +13,8 @@ from photutils.centroids._utils import (_gaussian2d_moments,
                                         _process_data_mask, _validate_data,
                                         _validate_gaussian_inputs)
 
+ERROR_MATCH = 'Input error contains nonfinite values'
+
 
 class TestValidateData:
     """
@@ -198,8 +200,9 @@ class TestValidateGaussianInputs:
     def test_nan_in_error_sets_combined_mask(self, gauss_data):
         error = np.ones_like(gauss_data)
         error[5, 5] = np.nan
-        data, combined_mask, _ = _validate_gaussian_inputs(
-            gauss_data, None, error)
+        with pytest.warns(AstropyUserWarning, match=ERROR_MATCH):
+            data, combined_mask, _ = _validate_gaussian_inputs(
+                gauss_data, None, error)
         assert combined_mask[5, 5]
         assert data[5, 5] == 0.0
 
@@ -218,14 +221,16 @@ class TestValidateGaussianInputs:
         error[5, 5] = np.nan
         mask = np.zeros(gauss_data.shape, dtype=bool)
         mask_orig = mask.copy()
-        _validate_gaussian_inputs(gauss_data, mask, error)
+        with pytest.warns(AstropyUserWarning, match=ERROR_MATCH):
+            _validate_gaussian_inputs(gauss_data, mask, error)
         assert_array_equal(mask, mask_orig)
 
     def test_input_error_not_mutated(self, gauss_data):
         error = np.ones_like(gauss_data)
         error[5, 5] = np.nan
         error_orig = error.copy()
-        _validate_gaussian_inputs(gauss_data, None, error)
+        with pytest.warns(AstropyUserWarning, match=ERROR_MATCH):
+            _validate_gaussian_inputs(gauss_data, None, error)
         assert_array_equal(error, error_orig)
 
     def test_data_not_mutated_when_error_nan(self, gauss_data):
@@ -241,7 +246,8 @@ class TestValidateGaussianInputs:
         error = np.ones_like(gauss_data)
         error[5, 5] = np.nan
         data_orig = gauss_data.copy()
-        _validate_gaussian_inputs(gauss_data, None, error)
+        with pytest.warns(AstropyUserWarning, match=ERROR_MATCH):
+            _validate_gaussian_inputs(gauss_data, None, error)
         assert_array_equal(gauss_data, data_orig)
 
     def test_error_zeroed_at_combined_mask(self, gauss_data):
@@ -249,7 +255,9 @@ class TestValidateGaussianInputs:
         mask[2, 2] = True
         error = np.ones_like(gauss_data)
         error[5, 5] = np.nan
-        _, _, out_error = _validate_gaussian_inputs(gauss_data, mask, error)
+        with pytest.warns(AstropyUserWarning, match=ERROR_MATCH):
+            _, _, out_error = _validate_gaussian_inputs(gauss_data, mask,
+                                                        error)
         assert out_error[2, 2] == 0.0   # masked by input mask
         assert out_error[5, 5] == 0.0   # masked by NaN in error
 

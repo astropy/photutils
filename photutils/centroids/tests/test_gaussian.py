@@ -304,13 +304,50 @@ def test_no_input_mutation():
     mask_orig = mask.copy()
     error_orig = error.copy()
 
-    centroid_1dg(data, error=error, mask=mask)
+    match = 'Input error contains nonfinite values'
+    with pytest.warns(AstropyUserWarning, match=match):
+        centroid_1dg(data, error=error, mask=mask)
     assert_array_equal(mask, mask_orig)
     assert_array_equal(error, error_orig)
 
-    centroid_2dg(data, error=error, mask=mask)
+    with pytest.warns(AstropyUserWarning, match=match):
+        centroid_2dg(data, error=error, mask=mask)
     assert_array_equal(mask, mask_orig)
     assert_array_equal(error, error_orig)
+
+
+@pytest.mark.parametrize('centroid_func', [centroid_1dg, centroid_2dg])
+@pytest.mark.parametrize('value', [np.nan, np.inf])
+def test_nonfinite_error(centroid_func, value):
+    """
+    Test that nonfinite error values are masked with a separate warning
+    that names ``error``, and that no warning is emitted if they are
+    already masked.
+    """
+    data = make_gaussian_source((50, 50), 2.4, 25.0, 25.0, 5.0, 5.0, 0.0)
+    error = np.sqrt(np.abs(data)) + 0.1
+    mask = np.zeros(data.shape, dtype=bool)
+    mask[15, 15] = True
+    expected = centroid_func(data, error=error, mask=mask)
+
+    error[15, 15] = value
+    match = 'Input error contains nonfinite values'
+    with pytest.warns(AstropyUserWarning, match=match) as record:
+        result = centroid_func(data, error=error)
+    assert len(record) == 1
+    assert_allclose(result, expected)
+
+    # No warning is emitted if the nonfinite error value is masked
+    result = centroid_func(data, error=error, mask=mask)
+    assert_allclose(result, expected)
+
+    # Nonfinite data and error at the same pixel give only the data
+    # warning
+    data[15, 15] = np.nan
+    with pytest.warns(AstropyUserWarning, match='Input data') as record:
+        result = centroid_func(data, error=error)
+    assert len(record) == 1
+    assert_allclose(result, expected)
 
 
 def test_masked_array_input():
