@@ -69,7 +69,7 @@ from photutils.utils._moments import (PIXEL_VARIANCE, adaptive_moments_errors,
                                       sky_orientation_from_covariance)
 from photutils.utils._parameters import validate_table_columns
 from photutils.utils._quantity_helpers import process_quantities
-from photutils.utils._wcs_helpers import validate_wcs
+from photutils.utils._wcs_helpers import warn_invalid_wcs
 from photutils.utils.cutouts import CutoutImage
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
@@ -880,8 +880,11 @@ class SourceCatalog:
                  adaptive_max_moment=_ADAPTIVE_MAX_MOMENT,
                  detection_catalog=None, n_threads=1, progress_bar=False):
 
+        # Remove in 4.0, and validate the wcs instead. The stack level
+        # skips the frames of the five deprecated_renamed_argument
+        # decorators.
         if wcs is not None:
-            validate_wcs(wcs)
+            warn_invalid_wcs(wcs, stacklevel=8)
 
         data, mask = split_masked_array(data, mask)
         convolved_data, mask = split_masked_array(convolved_data, mask)

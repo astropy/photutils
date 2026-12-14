@@ -6,12 +6,15 @@ between the pixel and sky frames.
 """
 
 import sys
+import warnings
 
 import astropy.units as u
 import numpy as np
 from astropy.coordinates import (Angle, BaseCoordinateFrame,
                                  frame_transform_graph)
 from astropy.wcs.wcsapi import high_level_objects_to_values
+
+from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 
 def get_low_level_wcs(wcs):
@@ -239,6 +242,50 @@ def validate_wcs(wcs, *, high_level=True):
                f'{low_level_wcs.world_n_dim}')
         raise ValueError(msg)
     get_celestial_axis_indices(low_level_wcs)
+
+
+# Remove in 4.0
+def warn_invalid_wcs(wcs, *, high_level=True, stacklevel=3):
+    """
+    Warn that an input is not a two-dimensional celestial WCS.
+
+    The input is checked as in `validate_wcs`, but an invalid input
+    emits a deprecation warning instead of raising an error. This is
+    used for the inputs that were not validated before version 3.2,
+    where an invalid WCS was accepted as long as it was not used.
+
+    Parameters
+    ----------
+    wcs : object
+        The input to validate.
+
+    high_level : bool, optional
+        Whether ``wcs`` must support the high-level interface (e.g.,
+        ``pixel_to_world``).
+
+    stacklevel : int, optional
+        The stack level of the warning. The default attributes the
+        warning to the caller of the function that calls this one.
+
+    Returns
+    -------
+    valid : bool
+        Whether ``wcs`` is a two-dimensional celestial WCS.
+
+    Warns
+    -----
+    PhotutilsDeprecationWarning
+        If ``wcs`` is not a two-dimensional celestial WCS.
+    """
+    try:
+        validate_wcs(wcs, high_level=high_level)
+    except (TypeError, ValueError) as exc:
+        msg = (f'{str(exc).rstrip(".")}. An invalid wcs input is deprecated '
+               f'and will raise a {type(exc).__name__} in version 4.0. Use '
+               'a two-dimensional celestial WCS or None instead.')
+        warnings.warn(msg, PhotutilsDeprecationWarning, stacklevel=stacklevel)
+        return False
+    return True
 
 
 def pixel_to_world_radians(wcs, x, y):

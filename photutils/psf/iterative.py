@@ -20,6 +20,7 @@ from photutils.utils._deprecation import (deprecated_positional_kwargs,
 from photutils.utils._misc import split_masked_array
 from photutils.utils._parameters import as_pair
 from photutils.utils._repr import make_repr
+from photutils.utils._wcs_helpers import warn_invalid_wcs
 from photutils.utils.exceptions import NoDetectionsWarning
 
 __all__ = ['IterativePSFPhotometry']
@@ -591,8 +592,14 @@ class IterativePSFPhotometry(_ModelImageMixin):
             PSFPhotometry._check_nddata_kwargs(mask=mask, error=error,
                                                wcs=wcs)
             data_, mask, error = PSFPhotometry._coerce_nddata(data)
+
+            # An invalid NDData WCS is ignored. Remove in 4.0, and pass
+            # the NDData wcs to be validated instead.
+            wcs = data.wcs
+            if wcs is not None and not warn_invalid_wcs(wcs):
+                wcs = None
             return self.__call__(data_, mask=mask, error=error,
-                                 init_params=init_params, wcs=data.wcs)
+                                 init_params=init_params, wcs=wcs)
 
         data, mask = split_masked_array(data, mask)
 

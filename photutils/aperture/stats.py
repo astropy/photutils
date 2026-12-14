@@ -64,7 +64,7 @@ from photutils.utils._moments import (centroid_from_moments,
                                       sky_orientation_from_covariance)
 from photutils.utils._parameters import validate_table_columns
 from photutils.utils._quantity_helpers import process_quantities
-from photutils.utils._wcs_helpers import validate_wcs
+from photutils.utils._wcs_helpers import warn_invalid_wcs
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 __all__ = ['ApertureStats']
@@ -486,11 +486,13 @@ class ApertureStats:
                  local_bkg=None, segmentation_image=None, labels=None,
                  mask_method='none', n_threads=1):
 
+        # Remove in 4.0, and validate the wcs instead
         if wcs is not None:
-            validate_wcs(wcs)
+            warn_invalid_wcs(wcs)
 
         if isinstance(data, NDData):
-            data, error, mask, wcs = unpack_nddata(data, error, mask, wcs)
+            data, error, mask, wcs = unpack_nddata(data, error, mask, wcs,
+                                                   strict_wcs=False)
 
         inputs = (data, error, local_bkg)
         names = ('data', 'error', 'local_bkg')

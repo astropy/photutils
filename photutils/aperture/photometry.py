@@ -24,7 +24,7 @@ from photutils.utils._misc import _get_meta, deepcopy_instance
 from photutils.utils._parameters import validate_table_columns
 from photutils.utils._quantity_helpers import process_quantities
 from photutils.utils._repr import make_repr
-from photutils.utils._wcs_helpers import validate_wcs
+from photutils.utils._wcs_helpers import validate_wcs, warn_invalid_wcs
 
 __all__ = ['AperturePhotometry', 'aperture_photometry']
 
@@ -210,11 +210,13 @@ class AperturePhotometry:
                  method='exact', subpixels=5, segmentation_image=None,
                  labels=None, mask_method='none', n_threads=1):
 
+        # Remove in 4.0, and validate the wcs instead
         if wcs is not None:
-            validate_wcs(wcs)
+            warn_invalid_wcs(wcs)
 
         if isinstance(data, NDData):
-            data, error, mask, wcs = unpack_nddata(data, error, mask, wcs)
+            data, error, mask, wcs = unpack_nddata(data, error, mask, wcs,
+                                                   strict_wcs=False)
 
         (data, error), unit = process_quantities(
             (data, error), ('data', 'error'))

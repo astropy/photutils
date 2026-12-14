@@ -4229,9 +4229,9 @@ class TestSkyColumns:
 
     def test_non_celestial_wcs(self):
         """
-        Test that a noncelestial WCS raises an error, whether it is
-        input with the ``wcs`` keyword or as the ``wcs`` attribute of an
-        NDData input.
+        Test that a noncelestial WCS raises an error if it is input
+        with the ``wcs`` keyword, and that it is deprecated and ignored
+        if it is the ``wcs`` attribute of an NDData input.
         """
         psf_model, data, error, init_params = self.make_data()
         psfphot = PSFPhotometry(psf_model, (7, 7), aperture_radius=4)
@@ -4243,13 +4243,14 @@ class TestSkyColumns:
             psfphot(data, error=error, init_params=init_params, wcs=wcs)
 
         nddata = NDData(data, uncertainty=StdDevUncertainty(error), wcs=wcs)
-        with pytest.raises(ValueError, match=match):
-            psfphot(nddata, init_params=init_params)
+        with pytest.warns(PhotutilsDeprecationWarning, match=match):
+            phot = psfphot(nddata, init_params=init_params)
+        assert not set(self.sky_colnames) & set(phot.colnames)
 
     def test_invalid_wcs_before_fit(self, monkeypatch):
         """
-        Test that an invalid ``wcs`` is rejected before the sources are
-        fit.
+        Test that an invalid ``wcs`` keyword is rejected before the
+        sources are fit.
         """
         psf_model, data, error, init_params = self.make_data()
         psfphot = PSFPhotometry(psf_model, (7, 7), aperture_radius=4)
@@ -4265,11 +4266,6 @@ class TestSkyColumns:
         match = 'wcs must have exactly one celestial longitude axis'
         with pytest.raises(ValueError, match=match):
             psfphot(data, error=error, init_params=init_params, wcs=wcs)
-        assert psfphot.results is None
-
-        nddata = NDData(data, uncertainty=StdDevUncertainty(error), wcs=wcs)
-        with pytest.raises(ValueError, match=match):
-            psfphot(nddata, init_params=init_params)
         assert psfphot.results is None
 
         match = 'wcs must be a WCS object'
@@ -4310,17 +4306,24 @@ class TestSkyColumns:
     def test_nddata_invalid_wcs(self, make_invalid_wcs, match):
         """
         Test that an NDData WCS that is not a two-dimensional celestial
-        WCS is rejected.
+        WCS is deprecated and ignored.
 
         The frameless gwcs cannot describe its world axes, and the WCS
         with one pixel axis would ignore the y position.
         """
         psf_model, data, error, init_params = self.make_data()
         psfphot = PSFPhotometry(psf_model, (7, 7), aperture_radius=4)
+        expected = psfphot(data, error=error, init_params=init_params)
+
         nddata = NDData(data, uncertainty=StdDevUncertainty(error),
                         wcs=make_invalid_wcs())
-        with pytest.raises(ValueError, match=match):
-            psfphot(nddata, init_params=init_params)
+        with pytest.warns(PhotutilsDeprecationWarning, match=match) as record:
+            phot = psfphot(nddata, init_params=init_params)
+        assert record[0].filename == __file__
+        message = str(record[0].message)
+        assert 'will raise a ValueError in version 4.0' in message
+        assert phot.colnames == expected.colnames
+        assert_allclose(phot['flux_fit'], expected['flux_fit'])
 
     def test_frameless_gwcs_keyword(self):
         """

@@ -21,7 +21,7 @@ from astropy.utils.exceptions import AstropyUserWarning
 
 from photutils.aperture._segmentation import (SEG_METHOD_CODES,
                                               batch_segmentation_image)
-from photutils.utils._wcs_helpers import validate_wcs
+from photutils.utils._wcs_helpers import validate_wcs, warn_invalid_wcs
 
 __all__ = []
 
@@ -31,7 +31,7 @@ __all__ = []
 SCALAR_COLLAPSE_TYPES = (np.ndarray, SkyCoord, list, tuple)
 
 
-def unpack_nddata(data, error, mask, wcs):
+def unpack_nddata(data, error, mask, wcs, *, strict_wcs=True):
     """
     Extract the data, error, mask, and WCS from a
     `~astropy.nddata.NDData` object.
@@ -39,7 +39,7 @@ def unpack_nddata(data, error, mask, wcs):
     A warning is emitted for each of the ``error``, ``mask``, and
     ``wcs`` keywords that was also input directly, because the
     `~astropy.nddata.NDData` attributes take precedence. The NDData
-    WCS is validated in the same way as a ``wcs`` keyword.
+    WCS is checked in the same way as a ``wcs`` keyword.
 
     Parameters
     ----------
@@ -49,6 +49,11 @@ def unpack_nddata(data, error, mask, wcs):
     error, mask, wcs : object
         The values input directly by the user. These are ignored and
         are used only to emit the warnings.
+
+    strict_wcs : bool, optional
+        Whether an NDData WCS that is not a two-dimensional celestial
+        WCS raises an error. If `False`, it emits a deprecation
+        warning instead.
 
     Returns
     -------
@@ -76,7 +81,11 @@ def unpack_nddata(data, error, mask, wcs):
     mask = data.mask
     wcs = data.wcs
     if wcs is not None:
-        validate_wcs(wcs)
+        # Remove strict_wcs in 4.0, and always validate the wcs
+        if strict_wcs:
+            validate_wcs(wcs)
+        else:
+            warn_invalid_wcs(wcs, stacklevel=4)
 
     error = None
     if isinstance(data.uncertainty, StdDevUncertainty):

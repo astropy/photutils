@@ -754,28 +754,48 @@ class TestInputValidation(BaseApertureStatsData):
     @pytest.mark.parametrize(('bad_wcs', 'error', 'match'),
                              INVALID_WCS_PARAMS, indirect=['bad_wcs'])
     def test_invalid_wcs(self, bad_wcs, error, match):
-        with pytest.raises(error, match=match):
-            ApertureStats(self.data, self.aperture, wcs=bad_wcs)
+        """
+        Test that an invalid WCS is deprecated and that the pixel-based
+        measurements are still made.
+        """
+        expected = ApertureStats(self.data, self.aperture).sum
+        with pytest.warns(PhotutilsDeprecationWarning, match=match) as record:
+            apstats = ApertureStats(self.data, self.aperture, wcs=bad_wcs)
+        assert record[0].filename == __file__
+        message = str(record[0].message)
+        assert f'will raise a {error.__name__} in version 4.0' in message
+        assert_allclose(apstats.sum, expected)
+
+        # A sky aperture cannot be converted with an invalid WCS
         sky_aperture = self.aperture.to_sky(self.wcs)
-        with pytest.raises(error, match=match):
+        with (pytest.warns(PhotutilsDeprecationWarning, match=match),
+              pytest.raises(error, match=match)):
             ApertureStats(self.data, sky_aperture, wcs=bad_wcs)
+
         nddata = NDData(self.data, wcs=self.wcs)
-        with pytest.raises(error, match=match):
+        ignored_match = "The 'wcs' keyword is ignored"
+        with (pytest.warns(PhotutilsDeprecationWarning, match=match),
+              pytest.warns(AstropyUserWarning, match=ignored_match)):
             ApertureStats(nddata, self.aperture, wcs=bad_wcs)
 
     @pytest.mark.parametrize(('bad_wcs', 'error', 'match'),
                              INVALID_NDDATA_WCS_PARAMS, indirect=['bad_wcs'])
     def test_nddata_invalid_wcs(self, bad_wcs, error, match):
         """
-        Test that an invalid NDData WCS is rejected for both pixel and
-        sky apertures.
+        Test that an invalid NDData WCS is deprecated and that the
+        pixel-based measurements are still made.
         """
+        expected = ApertureStats(self.data, self.aperture).sum
         nddata = NDData(self.data, wcs=bad_wcs)
-        with pytest.raises(error, match=match):
-            ApertureStats(nddata, self.aperture)
+        with pytest.warns(PhotutilsDeprecationWarning, match=match) as record:
+            apstats = ApertureStats(nddata, self.aperture)
+        assert record[0].filename == __file__
+        assert_allclose(apstats.sum, expected)
 
+        # A sky aperture cannot be converted with an invalid WCS
         sky_aperture = self.aperture.to_sky(self.wcs)
-        with pytest.raises(error, match=match):
+        with (pytest.warns(PhotutilsDeprecationWarning, match=match),
+              pytest.raises(error, match=match)):
             ApertureStats(nddata, sky_aperture)
 
     @pytest.mark.parametrize('dtype', [int, np.uint8, float])

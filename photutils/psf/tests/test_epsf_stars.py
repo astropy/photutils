@@ -29,6 +29,7 @@ from photutils.psf.epsf_stars import (EPSFStar, EPSFStars, LinkedEPSFStar,
                                       _prepare_uncertainty_info, extract_stars)
 from photutils.psf.functional_models import CircularGaussianPRF
 from photutils.psf.image_models import ImagePSF
+from photutils.utils.exceptions import PhotutilsDeprecationWarning
 from photutils.utils.tests.thread_test_helpers import check_concurrent_deepcopy
 from photutils.utils.tests.wcs_test_helpers import (INVALID_NDDATA_WCS_PARAMS,
                                                     INVALID_WCS_PARAMS,
@@ -332,10 +333,14 @@ class TestEPSFStar:
                              INVALID_WCS_PARAMS, indirect=['bad_wcs'])
     def test_invalid_wcs_large(self, bad_wcs, error, match):
         """
-        Test that an invalid wcs_large is rejected.
+        Test that an invalid wcs_large is deprecated.
         """
-        with pytest.raises(error, match=match):
-            EPSFStar(np.ones((11, 11)), wcs_large=bad_wcs)
+        with pytest.warns(PhotutilsDeprecationWarning, match=match) as record:
+            star = EPSFStar(np.ones((11, 11)), wcs_large=bad_wcs)
+        assert record[0].filename == __file__
+        message = str(record[0].message)
+        assert f'will raise a {error.__name__} in version 4.0' in message
+        assert star.wcs_large is bad_wcs
 
     def test_low_level_wcs_large(self):
         """
@@ -1663,23 +1668,32 @@ class TestExtractStars:
     def test_extract_stars_invalid_wcs(self, simple_data, bad_wcs, error,
                                        match):
         """
-        Test that an invalid NDData WCS is rejected when the catalog
-        gives either sky or pixel coordinates.
+        Test that an invalid NDData WCS is deprecated, that it is
+        rejected when the catalog gives sky coordinates, and that the
+        stars are still extracted when the catalog gives pixel
+        coordinates.
         """
         nddata = NDData(simple_data, wcs=bad_wcs)
         table = Table()
         table['skycoord'] = [SkyCoord(0, 0, unit='deg')]
-        with pytest.raises(error, match=match):
+        with (pytest.warns(PhotutilsDeprecationWarning, match=match),
+              pytest.raises(error, match=match)):
             extract_stars(nddata, table, size=11)
-        with pytest.raises(error, match=match):
+        with (pytest.warns(PhotutilsDeprecationWarning, match=match),
+              pytest.raises(error, match=match)):
             extract_stars([nddata, nddata], table, size=11)
 
         table = Table({'x': [25.0], 'y': [25.0]})
-        with pytest.raises(error, match=match):
-            extract_stars(nddata, table, size=11)
-        with pytest.raises(error, match=match):
-            extract_stars([NDData(simple_data), nddata], [table, table],
-                          size=11)
+        with pytest.warns(PhotutilsDeprecationWarning, match=match) as record:
+            stars = extract_stars(nddata, table, size=11)
+        assert record[0].filename == __file__
+        assert len(stars) == 1
+        assert stars[0].wcs_large is bad_wcs
+
+        with pytest.warns(PhotutilsDeprecationWarning, match=match):
+            stars = extract_stars([NDData(simple_data), nddata],
+                                  [table, table], size=11)
+        assert len(stars) == 2
 
     def test_extract_stars_pixel_catalog_keeps_wcs(self, simple_data,
                                                    simple_wcs):

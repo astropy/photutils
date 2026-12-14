@@ -10,6 +10,7 @@ from numpy.testing import assert_allclose
 
 from photutils.datasets import make_wcs
 from photutils.morphology import data_properties
+from photutils.utils.exceptions import PhotutilsDeprecationWarning
 from photutils.utils.tests.wcs_test_helpers import INVALID_WCS_PARAMS
 
 
@@ -38,10 +39,14 @@ def test_data_properties():
                          indirect=['bad_wcs'])
 def test_data_properties_invalid_wcs(bad_wcs, error, match):
     """
-    Test that an invalid WCS is rejected.
+    Test that an invalid WCS is deprecated and that the pixel-based
+    properties are still measured.
     """
-    with pytest.raises(error, match=match):
-        data_properties(np.ones((5, 5)), wcs=bad_wcs)
+    with pytest.warns(PhotutilsDeprecationWarning, match=match) as record:
+        props = data_properties(np.ones((5, 5)), wcs=bad_wcs)
+    message = str(record[0].message)
+    assert f'will raise a {error.__name__} in version 4.0' in message
+    assert_allclose(props.x_centroid, 2.0)
 
 
 def test_data_properties_invalid_data_shape():

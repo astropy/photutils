@@ -23,7 +23,8 @@ from photutils.utils._overlap import overlap_slices
 from photutils.utils._parameters import as_pair
 from photutils.utils._wcs_helpers import (get_celestial_axis_indices,
                                           get_low_level_wcs,
-                                          pixel_to_world_radians, validate_wcs)
+                                          pixel_to_world_radians, validate_wcs,
+                                          warn_invalid_wcs)
 
 __all__ = ['EPSFStar', 'EPSFStars', 'LinkedEPSFStar', 'extract_stars']
 
@@ -82,9 +83,10 @@ class EPSFStar:
     def __init__(self, data, *, weights=None, cutout_center=None, flux=None,
                  origin=(0, 0), wcs_large=None, id_label=None):
 
-        # Only the low-level WCS interface is used for a linked star
+        # Only the low-level WCS interface is used for a linked star.
+        # Remove in 4.0, and validate the wcs instead.
         if wcs_large is not None:
-            validate_wcs(wcs_large, high_level=False)
+            warn_invalid_wcs(wcs_large, high_level=False)
 
         if isinstance(data, u.Quantity):
             msg = ('data must be a plain ndarray. Quantity inputs are '
@@ -997,8 +999,13 @@ def _validate_nddata_list(data):
         If any element is not an NDData object.
 
     ValueError
-        If any NDData object does not have 2D data or has a ``wcs``
-        attribute that is not a two-dimensional celestial WCS.
+        If any NDData object does not have 2D data.
+
+    Warns
+    -----
+    PhotutilsDeprecationWarning
+        If any NDData object has a ``wcs`` attribute that is not a
+        two-dimensional celestial WCS.
     """
     for i, img in enumerate(data):
         if not isinstance(img, NDData):
@@ -1009,8 +1016,9 @@ def _validate_nddata_list(data):
             msg = (f'All input images must be 2D. The image at index '
                    f'{i} has {img.data.ndim}D data')
             raise ValueError(msg)
+        # Remove in 4.0, and validate the wcs instead
         if img.wcs is not None:
-            validate_wcs(img.wcs)
+            warn_invalid_wcs(img.wcs, stacklevel=4)
 
 
 def _validate_catalog_list(catalogs):
@@ -1462,6 +1470,8 @@ def _extract_stars(data, catalog, *, size=(11, 11), use_xy=True):
     colnames = catalog.colnames
     xy_colnames = _find_xy_colnames(catalog) if use_xy else None
     if xy_colnames is None:
+        # Remove in 4.0, when extract_stars validates the wcs
+        validate_wcs(data.wcs)
         xcenters, ycenters = data.wcs.world_to_pixel(catalog['skycoord'])
     else:
         xcenters = _get_pixel_positions(catalog[xy_colnames[0]])

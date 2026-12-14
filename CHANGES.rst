@@ -607,22 +607,24 @@ API Changes
     it returned an object array of ``None`` values, although it
     returns a list when ``error`` is input. [#2591]
 
-  - The ``wcs`` input of ``ApertureStats``, ``AperturePhotometry``, and
-    ``aperture_photometry``, and of the ``to_sky`` and ``to_pixel``
-    methods of the aperture classes, is now validated before any other
-    work. An object that is not a WCS raises a ``TypeError``, and a WCS
-    that is not a two-dimensional celestial WCS (e.g., the WCS of a
-    spectral cube) raises a ``ValueError``. Previously, such an input
-    failed later with an unrelated error or gave invalid sky
-    coordinates. [#2603]
+  - The ``wcs`` input of ``aperture_photometry`` and of the ``to_sky``
+    and ``to_pixel`` methods of the aperture classes is now validated
+    before any other work. An object that is not a WCS raises a
+    ``TypeError``, and a WCS that is not a two-dimensional celestial
+    WCS (e.g., the WCS of a spectral cube) raises a ``ValueError``.
+    Previously, such an input failed later with an unrelated error or
+    gave invalid sky coordinates. The ``wcs`` attribute of an
+    ``NDData`` input to ``aperture_photometry`` is validated in the
+    same way. [#2603]
 
-  - The ``wcs`` attribute of an ``NDData`` input to ``ApertureStats``,
-    ``AperturePhotometry``, and ``aperture_photometry`` is now
-    validated in the same way as the ``wcs`` keyword. Previously, a
-    ``wcs`` attribute that is not a two-dimensional celestial WCS gave
-    invalid sky coordinates or raised an unrelated error. To measure
-    data whose WCS is not celestial (e.g., a long-slit spectrum), set
-    the ``wcs`` attribute of the ``NDData`` object to ``None``. [#2603]
+  - A ``wcs`` input of ``ApertureStats`` or ``AperturePhotometry`` that
+    is not a two-dimensional celestial WCS (e.g., the WCS of a spectral
+    cube) is deprecated, as is such a ``wcs`` attribute of an
+    ``NDData`` input. It now emits a ``PhotutilsDeprecationWarning``
+    and will raise an error in version 4.0. To measure data whose WCS
+    is not celestial (e.g., a long-slit spectrum), input ``wcs=None``
+    or set the ``wcs`` attribute of the ``NDData`` object to ``None``.
+    [#2614]
 
 - ``photutils.asdf``
 
@@ -950,10 +952,10 @@ API Changes
 
 - ``photutils.morphology``
 
-  - The ``wcs`` input of ``data_properties`` is now validated when the
-    function is called. An object that is not a WCS raises a
-    ``TypeError``, and a WCS that is not a two-dimensional celestial WCS
-    (e.g., the WCS of a spectral cube) raises a ``ValueError``. [#2603]
+  - A ``wcs`` input of ``data_properties`` that is not a
+    two-dimensional celestial WCS (e.g., the WCS of a spectral cube) is
+    deprecated. It now emits a ``PhotutilsDeprecationWarning`` and will
+    raise an error in version 4.0. [#2614]
 
 - ``photutils.psf``
 
@@ -992,18 +994,24 @@ API Changes
     source was included, so the background was counted more than once.
     [#2601]
 
-  - ``extract_stars`` now raises a ``ValueError`` before any star is
-    extracted if the ``wcs`` attribute of an ``NDData`` input is not
-    a two-dimensional celestial WCS. Previously, such an input failed
-    with an unrelated error if a catalog gave the star positions in
-    sky coordinates, and it was otherwise used as the ``wcs_large``
-    attribute of the extracted stars. [#2603]
+  - A ``wcs`` attribute of an ``NDData`` input to ``extract_stars``
+    that is not a two-dimensional celestial WCS is deprecated. It now
+    emits a ``PhotutilsDeprecationWarning`` and will raise an error in
+    version 4.0. If a catalog gives the star positions in sky
+    coordinates, such an input now also raises a ``ValueError``.
+    Previously, it failed with an unrelated error. [#2603, 2614]
 
-  - The ``wcs_large`` input of ``EPSFStar`` is now validated when the
-    star is created. An object that is not a WCS raises a
-    ``TypeError``, and a WCS that is not a two-dimensional celestial
-    WCS (e.g., the WCS of a spectral cube) raises a ``ValueError``.
-    [#2603]
+  - A ``wcs_large`` input of ``EPSFStar`` that is not a
+    two-dimensional celestial WCS (e.g., the WCS of a spectral cube) is
+    deprecated. It now emits a ``PhotutilsDeprecationWarning`` and will
+    raise an error in version 4.0. [#2614]
+
+  - A ``wcs`` attribute of an ``NDData`` input to ``PSFPhotometry``
+    or ``IterativePSFPhotometry`` that is not a two-dimensional
+    celestial WCS (e.g., the WCS of a long-slit spectrum) is
+    deprecated. It now emits a ``PhotutilsDeprecationWarning`` and is
+    ignored, as before, so the results table has no sky columns. It
+    will raise an error in version 4.0. [#2614]
 
 - ``photutils.segmentation``
 
@@ -1045,13 +1053,12 @@ API Changes
     are Right Ascension and Declination only for an equatorial frame.
     [#2594]
 
-  - The ``wcs`` input of ``SourceCatalog`` is now validated when the
-    catalog is created. An object that is not a WCS raises a
-    ``TypeError``, and a WCS that is not a two-dimensional celestial WCS
-    (e.g., the WCS of a spectral cube) raises a ``ValueError``.
-    Previously, such an input failed only when a sky-based property was
-    accessed, with an unrelated error or invalid sky coordinates.
-    [#2603]
+  - A ``wcs`` input of ``SourceCatalog`` that is not a two-dimensional
+    celestial WCS (e.g., the WCS of a spectral cube) is deprecated. It
+    now emits a ``PhotutilsDeprecationWarning`` when the catalog is
+    created and will raise an error in version 4.0. Previously, such an
+    input failed only when a sky-based property was accessed, with an
+    unrelated error or invalid sky coordinates. [#2614]
 
   - The ``SourceCatalog`` quadratic centroid (``centroid_quad`` and
     the properties derived from it) now returns the isophotal centroid
