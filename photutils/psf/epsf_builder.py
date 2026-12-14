@@ -30,7 +30,8 @@ from photutils.utils._parameters import (SigmaClipSentinelDefault,
 from photutils.utils._progress_bars import add_progress_bar
 from photutils.utils._round import round_half_away
 from photutils.utils._stats import nanmedian
-from photutils.utils._validation import (as_pair, validate_positive_int,
+from photutils.utils._validation import (as_pair, validate_bool,
+                                         validate_positive_int,
                                          validate_positive_number)
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
@@ -2229,10 +2230,8 @@ class EPSFBuilder:
         self._fitter_has_fit_info = hasattr(self.fitter, 'fit_info')
         self._fitter_accepts_weights = _fitter_accepts_weights(self.fitter)
 
-        if not isinstance(constrain_fluxes, (bool, np.bool_)):
-            msg = 'constrain_fluxes must be a bool'
-            raise TypeError(msg)
-        self.constrain_fluxes = bool(constrain_fluxes)
+        self.constrain_fluxes = validate_bool(constrain_fluxes,
+                                              'constrain_fluxes')
 
         # Validate center accuracy using the validator
         _EPSFValidator.validate_center_accuracy(center_accuracy)
@@ -2249,10 +2248,7 @@ class EPSFBuilder:
         self.refinement_iters = validate_positive_int(
             refinement_iters, 'refinement_iters', allow_zero=True)
 
-        if not isinstance(wing_smoothing, (bool, np.bool_)):
-            msg = 'wing_smoothing must be a bool'
-            raise TypeError(msg)
-        self.wing_smoothing = bool(wing_smoothing)
+        self.wing_smoothing = validate_bool(wing_smoothing, 'wing_smoothing')
 
         self.progress_bar = progress_bar
 

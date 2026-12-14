@@ -24,7 +24,7 @@ from photutils.segmentation.core import (SegmentationImage, _get_labels,
 from photutils.segmentation.flags import SEGMENTATION_FLAGS
 from photutils.segmentation.utils import _make_binary_structure
 from photutils.utils._deprecation import deprecated_renamed_argument
-from photutils.utils._validation import (validate_positive_int,
+from photutils.utils._validation import (validate_bool, validate_positive_int,
                                          validate_positive_number)
 from photutils.utils.exceptions import DeblendWarning
 
@@ -316,6 +316,7 @@ def deblend_sources(data, segmentation_image, n_pixels, *, labels=None,
         raise ValueError(msg)
 
     n_pixels = validate_positive_int(n_pixels, 'n_pixels')
+    relabel = validate_bool(relabel, 'relabel')
 
     _validate_deblend_kwargs(n_levels=n_levels, contrast=contrast,
                              contrast_method=contrast_method, mode=mode,

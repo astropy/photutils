@@ -14,7 +14,7 @@ from astropy.utils.masked import Masked
 from photutils.utils._moments import PSD_RTOL, is_invalid_xy_covariance
 from photutils.utils._moments import (
     pixel_to_sky_covariance as transport_covariance)
-from photutils.utils._validation import validate_positive_int
+from photutils.utils._validation import validate_bool, validate_positive_int
 from photutils.utils._wcs_helpers import (compute_pixel_to_sky_jacobians,
                                           validate_wcs)
 
@@ -228,10 +228,7 @@ def compute_pixel_area_map(wcs, shape, *, interpolate=True, step=None):
     if not (_is_positive_int(ny) and _is_positive_int(nx)):
         raise ValueError(msg)
 
-    if not isinstance(interpolate, (bool, np.bool_)):
-        msg = f'interpolate must be a boolean, got {interpolate!r}'
-        raise TypeError(msg)
-    if not interpolate:
+    if not validate_bool(interpolate, 'interpolate'):
         if step is not None:
             msg = 'step must be None when interpolate=False'
             raise ValueError(msg)

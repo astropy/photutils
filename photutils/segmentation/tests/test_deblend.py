@@ -337,6 +337,16 @@ class TestDeblendSources:
             deblend_sources(self.data, self.segm, self.n_pixels,
                             n_levels=n_levels)
 
+    @pytest.mark.parametrize('relabel', ['no', 0, None])
+    def test_invalid_relabel(self, relabel):
+        """
+        Test that a non-bool relabel value raises a TypeError.
+        """
+        match = 'relabel must be a boolean'
+        with pytest.raises(TypeError, match=match):
+            deblend_sources(self.data, self.segm, self.n_pixels,
+                            relabel=relabel)
+
     def test_invalid_contrast(self):
         """
         Test invalid contrast.
