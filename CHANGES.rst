@@ -1130,6 +1130,10 @@ API Changes
     ``mask`` is not a boolean array. Previously, a nonboolean mask was
     converted to a boolean array. [#2616]
 
+  - ``gini`` now emits an ``AstropyUserWarning`` if any nonfinite
+    ``data`` value is not already masked. These values were already
+    excluded without a warning. [#2619]
+
 - ``photutils.profiles``
 
   - ``RadialProfile``, ``CurveOfGrowth``, ``EnsquaredCurveOfGrowth``,

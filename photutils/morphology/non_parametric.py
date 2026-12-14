@@ -6,7 +6,8 @@ Tools for measuring nonparametric morphologies of sources.
 import numpy as np
 
 from photutils.utils._deprecation import deprecated_positional_kwargs
-from photutils.utils._validation import validate_array, validate_mask
+from photutils.utils._validation import (mask_nonfinite, validate_array,
+                                         validate_mask)
 
 __all__ = ['gini']
 
@@ -46,10 +47,11 @@ def gini(data, mask=None):
     is left to the user.
 
     Negative pixel values are used via their absolute value. Invalid
-    values (NaN and inf) in the input are automatically excluded from
-    the calculation. If only a single finite pixel remains after
-    filtering, the Gini coefficient is 0.0. If no finite, unmasked
-    pixels remain, NaN is returned.
+    values (NaN and inf) in the input are automatically masked, and an
+    `~astropy.utils.exceptions.AstropyUserWarning` is emitted if any
+    of them is not already masked. If only a single unmasked pixel
+    remains, the Gini coefficient is 0.0. If no unmasked pixels remain,
+    NaN is returned.
 
     Parameters
     ----------
@@ -93,10 +95,9 @@ def gini(data, mask=None):
     else:
         mask = data_mask
 
+    mask = mask_nonfinite(data, mask=mask)
     values = np.ravel(data) if mask is None else np.ravel(data[~mask])
-
-    # Exclude invalid values (NaN, inf)
-    values = np.abs(values[np.isfinite(values)])
+    values = np.abs(values)
     n_pixels = values.size
     if n_pixels == 0:
         return np.nan

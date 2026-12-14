@@ -3638,8 +3638,11 @@ class ApertureStats:
         after filtering, the Gini coefficient is 0.0. If no unmasked
         pixels remain, the Gini coefficient is NaN.
         """
-        return self._finalize_value_stat(self._gini, gini_func,
-                                         apply_unit=False)
+        # Mask the nonfinite values (e.g., the NaN of a completely
+        # masked source) so that gini does not warn about them
+        return self._finalize_value_stat(
+            self._gini, lambda arr: gini_func(arr, mask=~np.isfinite(arr)),
+            apply_unit=False)
 
 
 # Subclasses get their names from __init_subclass__

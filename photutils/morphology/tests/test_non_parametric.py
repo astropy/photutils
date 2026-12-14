@@ -5,6 +5,7 @@ Tests for the non_parametric module.
 
 import numpy as np
 import pytest
+from astropy.utils.exceptions import AstropyUserWarning
 
 from photutils.morphology.non_parametric import gini
 
@@ -109,35 +110,47 @@ def test_gini_mask_invalid_shape():
 
 def test_gini_invalid_values_filtered():
     """
-    Test that NaN and inf are automatically excluded.
+    Test that NaN and inf are automatically masked with a warning.
     """
     # All valid: point-like
     data = np.zeros((5, 5))
     data[2, 2] = 1.0
     assert gini(data) == 1.0
 
+    match = 'Input data contains nonfinite values'
+
     # Same with NaNs in other pixels - should get same result
     data_nan = data.astype(float)
     data_nan[0, 0] = np.nan
     data_nan[1, 1] = np.nan
-    assert gini(data_nan) == 1.0
+    with pytest.warns(AstropyUserWarning, match=match):
+        assert gini(data_nan) == 1.0
 
     # Same with inf in other pixels - should get same result
     data_inf = data.astype(float)
     data_inf[0, 0] = np.inf
     data_inf[1, 1] = -np.inf
-    assert gini(data_inf) == 1.0
+    with pytest.warns(AstropyUserWarning, match=match):
+        assert gini(data_inf) == 1.0
+
+    # No warning is emitted if the nonfinite values are masked
+    assert gini(data_nan, mask=np.isnan(data_nan)) == 1.0
+    data_ma = np.ma.MaskedArray(data_inf, mask=np.isinf(data_inf))
+    assert gini(data_ma) == 1.0
 
     # All NaN returns nan
-    assert np.isnan(gini(np.full((5, 5), np.nan)))
+    with pytest.warns(AstropyUserWarning, match=match):
+        assert np.isnan(gini(np.full((5, 5), np.nan)))
 
     # All inf returns nan (no finite values)
-    assert np.isnan(gini(np.full((5, 5), np.inf)))
+    with pytest.warns(AstropyUserWarning, match=match):
+        assert np.isnan(gini(np.full((5, 5), np.inf)))
 
     # Mix: one valid pixel, rest NaN. Gini of a single value is 0
     data_one = np.full((5, 5), np.nan)
     data_one[2, 2] = 1.0
-    assert gini(data_one) == 0.0
+    with pytest.warns(AstropyUserWarning, match=match):
+        assert gini(data_one) == 0.0
 
 
 def test_gini_all_zeros():
