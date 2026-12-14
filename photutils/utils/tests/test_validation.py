@@ -248,9 +248,16 @@ class TestValidateInt:
 
     def test_maximum(self):
         assert validate_int(5, 'n', maximum=5) == 5
-        match = 'n must be an integer <= 5, got 6'
+        match = r'n must be an integer in the range \[1, 5\], got 6'
         with pytest.raises(ValueError, match=match):
             validate_int(6, 'n', maximum=5)
+
+    @pytest.mark.parametrize('value', [-1, 6])
+    def test_minimum_and_maximum(self, value):
+        assert validate_int(0, 'n', minimum=0, maximum=5) == 0
+        match = rf'n must be an integer in the range \[0, 5\], got {value}'
+        with pytest.raises(ValueError, match=match):
+            validate_int(value, 'n', minimum=0, maximum=5)
 
 
 class TestValidateNumber:

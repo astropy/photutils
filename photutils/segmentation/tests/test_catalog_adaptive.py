@@ -657,9 +657,12 @@ def test_catalog_adaptive_max_shift():
 
 
 @pytest.mark.parametrize(('name', 'value', 'match'), [
-    ('adaptive_max_iter', 0, 'must be a positive integer'),
-    ('adaptive_max_iter', -3, 'must be a positive integer'),
-    ('adaptive_max_iter', 2**31, 'must be an integer <= 2147483647'),
+    ('adaptive_max_iter', 0,
+     r'must be an integer in the range \[1, 2147483647\]'),
+    ('adaptive_max_iter', -3,
+     r'must be an integer in the range \[1, 2147483647\]'),
+    ('adaptive_max_iter', 2**31,
+     r'must be an integer in the range \[1, 2147483647\]'),
     ('adaptive_max_shift', 0.0, 'must be a positive number'),
     ('adaptive_max_shift', -15.0, 'must be a positive number'),
     ('adaptive_max_shift', np.nan, 'must be a positive number'),

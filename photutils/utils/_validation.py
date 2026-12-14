@@ -58,17 +58,20 @@ def validate_int(value, name, *, minimum=1, maximum=None):
         msg = f'{name} must be an integer, got {value!r}'
         raise TypeError(msg)
 
-    if value < minimum:
+    # A range message is used when both bounds are set, as in
+    # validate_number.
+    if maximum is not None:
+        if not minimum <= value <= maximum:
+            msg = (f'{name} must be an integer in the range '
+                   f'[{minimum}, {maximum}], got {value!r}')
+            raise ValueError(msg)
+    elif value < minimum:
         if minimum == 1:
             msg = f'{name} must be a positive integer, got {value!r}'
         elif minimum == 0:
             msg = f'{name} must be a nonnegative integer, got {value!r}'
         else:
             msg = f'{name} must be an integer >= {minimum}, got {value!r}'
-        raise ValueError(msg)
-
-    if maximum is not None and value > maximum:
-        msg = f'{name} must be an integer <= {maximum}, got {value!r}'
         raise ValueError(msg)
 
     return int(value)
