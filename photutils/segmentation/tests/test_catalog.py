@@ -1891,15 +1891,18 @@ class TestSourceCatalog:
         assert cat.local_background_aperture[0] is None
         assert_equal(cat.local_background, 0.0)
 
-    @pytest.mark.parametrize('dtype', [int, np.uint8, float])
-    def test_non_boolean_mask(self, dtype):
+    def test_boolean_mask_not_copied(self):
         """
-        Test that a nonboolean mask raises an error and that a boolean
-        mask is not copied.
+        Test that a boolean mask is used without a copy.
         """
         cat = SourceCatalog(self.data, self.segm, mask=self.mask)
         assert cat._mask is self.mask
 
+    @pytest.mark.parametrize('dtype', [int, np.uint8, float])
+    def test_non_boolean_mask(self, dtype):
+        """
+        Test that a nonboolean mask raises an error.
+        """
         match = 'mask must be a boolean array'
         with pytest.raises(TypeError, match=match):
             SourceCatalog(self.data, self.segm, mask=self.mask.astype(dtype))

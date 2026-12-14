@@ -650,7 +650,6 @@ def find_peaks(data, threshold, *, box_size=3, footprint=None, mask=None,
     # suppress nearby peaks within the local region.
     nan_mask = np.isnan(data)
     if mask is not None:
-        mask = np.asanyarray(mask, dtype=bool)
         if data.shape != mask.shape:
             msg = 'data and mask must have the same shape'
             raise ValueError(msg)

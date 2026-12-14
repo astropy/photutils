@@ -425,7 +425,6 @@ def _make_map(data, *, patch_size, mask, weights, with_count=False):
 
     valid = np.isfinite(data)
     if mask is not None:
-        mask = np.asarray(mask, dtype=bool)
         if mask.shape != data.shape:
             msg = 'mask must have the same shape as data'
             raise ValueError(msg)
