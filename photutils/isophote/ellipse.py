@@ -23,6 +23,7 @@ from photutils.isophote.sample import (EllipseSample, _copy_sigma_clip,
 from photutils.utils._deprecation import (deprecated,
                                           deprecated_positional_kwargs,
                                           deprecated_renamed_argument)
+from photutils.utils._validation import validate_positive_number
 
 __all__ = ['Ellipse']
 
@@ -540,7 +541,10 @@ class Ellipse:
             positive, if ``min_sma`` or ``max_sma`` is NaN, if
             ``min_sma`` is larger than ``max_sma``, if the starting
             semimajor axis length is not between ``min_sma`` and
-            ``max_sma``, if ``max_center_shift`` is negative or NaN, if
+            ``max_sma``, if ``max_center_shift`` is negative or NaN,
+            if ``convergence`` is not a positive finite number, if
+            ``min_valid_fraction`` is not in the range [0, 1], if
+            ``max_gradient_rel_err`` is not a positive number, if
             the ellipticity of the starting geometry is 1 or larger, if
             ``integration_mode`` is not a valid integration mode, or if
             ``sigma_clip`` is input with a deprecated sigma-clipping
@@ -548,7 +552,8 @@ class Ellipse:
 
         TypeError
             If ``sigma_clip`` is not a `~astropy.stats.SigmaClip`
-            instance.
+            instance, or if ``convergence``, ``min_valid_fraction``, or
+            ``max_gradient_rel_err`` is not a real number.
 
         Warns
         -----
@@ -562,6 +567,11 @@ class Ellipse:
         """
         sigma_clip = _legacy_sigma_clip(sigma_clip, sclip=sclip,
                                         n_clip=n_clip, nclip=nclip)
+        validate_positive_number(convergence, 'convergence')
+        validate_positive_number(min_valid_fraction, 'min_valid_fraction',
+                                 allow_zero=True, maximum=1)
+        validate_positive_number(max_gradient_rel_err, 'max_gradient_rel_err',
+                                 finite=False)
 
         # Multiple fitted isophotes will be stored here.
         isophote_list = []
@@ -978,7 +988,9 @@ class Ellipse:
         ------
         ValueError
             If ``sma`` is negative or not finite, if the step is not
-            positive, if ``max_center_shift`` is negative or NaN, if the
+            positive, if ``max_center_shift`` is negative or NaN, if
+            ``convergence`` is not a positive finite number, if
+            ``min_valid_fraction`` is not in the range [0, 1], if the
             ellipticity of the starting geometry is 1 or larger, if
             ``integration_mode`` is not a valid integration mode, or if
             ``sigma_clip`` is input with a deprecated sigma-clipping
@@ -986,7 +998,8 @@ class Ellipse:
 
         TypeError
             If ``sigma_clip`` is not a `~astropy.stats.SigmaClip`
-            instance.
+            instance, or if ``convergence`` or ``min_valid_fraction`` is
+            not a real number.
 
         Warns
         -----
@@ -998,6 +1011,9 @@ class Ellipse:
         _validate_sma(sma)
         sigma_clip = _legacy_sigma_clip(sigma_clip, sclip=sclip,
                                         n_clip=n_clip, nclip=nclip)
+        validate_positive_number(convergence, 'convergence')
+        validate_positive_number(min_valid_fraction, 'min_valid_fraction',
+                                 allow_zero=True, maximum=1)
 
         # If available, geometry from last fitted isophote will be
         # used as initial guess for next isophote.

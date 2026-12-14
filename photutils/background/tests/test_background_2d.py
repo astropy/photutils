@@ -745,6 +745,28 @@ class TestBackground2D:
         with pytest.raises(ValueError, match=match):
             Background2D(test_data, (5, 5), filter_size=(3, 3, 3))
 
+    def test_invalid_filter_threshold(self, test_data):
+        """
+        Test that an error is raised if filter_threshold is NaN or not a
+        real number.
+        """
+        match = 'filter_threshold must not be NaN'
+        with pytest.raises(ValueError, match=match):
+            Background2D(test_data, (25, 25), filter_threshold=np.nan)
+
+        match = 'filter_threshold must be a real number or None'
+        for value in ('a', [1.0, 2.0], 1.0 * u.Jy):
+            with pytest.raises(TypeError, match=match):
+                Background2D(test_data, (25, 25), filter_threshold=value)
+
+        bkg = Background2D(test_data, (25, 25), filter_threshold=-np.inf)
+        assert bkg.filter_threshold == -np.inf
+
+        for value in (1, np.float32(1.5), np.array(2.0)):
+            bkg = Background2D(test_data, (25, 25), filter_threshold=value)
+            assert bkg.filter_threshold == value
+            assert type(bkg.filter_threshold) is float
+
     def test_invalid_exclude_percentile(self, test_data):
         """
         Test that an error is raised if exclude_percentile is outside the

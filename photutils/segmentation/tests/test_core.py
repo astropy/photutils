@@ -1403,6 +1403,22 @@ class TestSegmentationImage:
         assert isinstance(patches, list)
         assert isinstance(patches[0], PathPatch)
 
+    @pytest.mark.parametrize('scale', [0.0, -1.0, np.nan, np.inf])
+    def test_patches_invalid_scale(self, scale):
+        match = 'scale must be a finite positive number'
+        with pytest.raises(ValueError, match=match):
+            self.segm.to_patches(scale=scale)
+        with pytest.raises(ValueError, match=match):
+            self.segm.get_patches(1, scale=scale)
+
+    @pytest.mark.parametrize('scale', [np.array([2.0, 1.0]), '2', True])
+    def test_patches_scale_type(self, scale):
+        match = 'scale must be a real number'
+        with pytest.raises(TypeError, match=match):
+            self.segm.to_patches(scale=scale)
+        with pytest.raises(TypeError, match=match):
+            self.segm.get_patches(1, scale=scale)
+
     @pytest.mark.skipif(not HAS_RASTERIO, reason='rasterio is required')
     @pytest.mark.skipif(not HAS_SHAPELY, reason='shapely is required')
     @pytest.mark.skipif(not HAS_MATPLOTLIB, reason='matplotlib is required')

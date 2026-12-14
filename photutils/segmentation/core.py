@@ -21,7 +21,8 @@ from photutils.utils._deprecation import (deprecated_getattr,
 from photutils.utils._misc import deepcopy_instance, get_cached_property_names
 from photutils.utils._optional_deps import HAS_RASTERIO, HAS_SHAPELY
 from photutils.utils._validation import (as_pair, validate_array,
-                                         validate_mask, validate_positive_int)
+                                         validate_mask, validate_positive_int,
+                                         validate_positive_number)
 from photutils.utils.colormaps import make_random_cmap
 
 __all__ = ['Segment', 'SegmentationImage']
@@ -2234,7 +2235,8 @@ class SegmentationImage:
             image. It is subtracted from the scaled polygon vertices.
 
         scale : float, optional
-            The scale factor applied to the polygon vertices.
+            The scale factor applied to the polygon vertices. It must be
+            a positive finite number.
 
         **kwargs : dict, optional
             Any keyword arguments accepted by
@@ -2298,7 +2300,8 @@ class SegmentationImage:
             polygons.
 
         scale : float, optional
-            The scale factor applied to the polygon vertices.
+            The scale factor applied to the polygon vertices. It must be
+            a positive finite number.
 
         **kwargs : dict, optional
             Any keyword arguments accepted by
@@ -2308,7 +2311,16 @@ class SegmentationImage:
         -------
         patches : list of `~matplotlib.patches.PathPatch`
             A list of matplotlib patches for the source segments.
+
+        Raises
+        ------
+        ValueError
+            If ``scale`` is not a positive finite number.
+
+        TypeError
+            If ``scale`` is not a real number.
         """
+        scale = validate_positive_number(scale, 'scale')
         origin = np.array(origin)
         patch_kwargs = {'edgecolor': 'white', 'facecolor': 'none'}
         patch_kwargs.update(kwargs)
@@ -2335,7 +2347,8 @@ class SegmentationImage:
             polygon.
 
         scale : float, optional
-            The scale factor applied to the polygon vertices.
+            The scale factor applied to the polygon vertices. It must be
+            a positive finite number.
 
         **kwargs : dict, optional
             Any keyword arguments accepted by
@@ -2351,10 +2364,12 @@ class SegmentationImage:
         Raises
         ------
         TypeError
-            If ``label`` is not a scalar.
+            If ``label`` is not a scalar, or if ``scale`` is not a real
+            number.
 
         ValueError
-            If ``label`` is invalid.
+            If ``label`` is invalid, or if ``scale`` is not a positive
+            finite number.
         """
         if np.ndim(label) != 0:
             msg = 'label must be a scalar value'
@@ -2380,7 +2395,8 @@ class SegmentationImage:
             polygons.
 
         scale : float, optional
-            The scale factor applied to the polygon vertices.
+            The scale factor applied to the polygon vertices. It must be
+            a positive finite number.
 
         **kwargs : dict, optional
             Any keyword arguments accepted by
@@ -2396,8 +2412,13 @@ class SegmentationImage:
         Raises
         ------
         ValueError
-            If any input ``labels`` are invalid.
+            If any input ``labels`` are invalid, or if ``scale`` is not a
+            positive finite number.
+
+        TypeError
+            If ``scale`` is not a real number.
         """
+        scale = validate_positive_number(scale, 'scale')
         labels = np.atleast_1d(labels)
         self.check_labels(labels)
         origin = np.array(origin)
@@ -2433,7 +2454,8 @@ class SegmentationImage:
             image.
 
         scale : float, optional
-            The scale factor applied to the polygon vertices.
+            The scale factor applied to the polygon vertices. It must be
+            a positive finite number.
 
         labels : int, array_like (1D, int), optional
             The label number(s) whose polygons are to be plotted. If
@@ -2449,6 +2471,15 @@ class SegmentationImage:
             A list of the matplotlib patches that were added to the
             axes. The patches can be used, for example, when adding a
             plot legend.
+
+        Raises
+        ------
+        ValueError
+            If any input ``labels`` are invalid, or if ``scale`` is not a
+            positive finite number.
+
+        TypeError
+            If ``scale`` is not a real number.
 
         Examples
         --------

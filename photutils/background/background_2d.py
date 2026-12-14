@@ -168,8 +168,8 @@ class Background2D:
         The threshold value used for selective median filtering of the
         low-resolution 2D background and background RMS maps. The
         median filter will be applied to only the boxes with background
-        values larger than ``filter_threshold``. Set to `None` to filter
-        all boxes (default).
+        values larger than ``filter_threshold``. It must not be NaN.
+        Set to `None` to filter all boxes (default).
 
     sigma_clip : `~astropy.stats.SigmaClip` or `None`, optional
         A `~astropy.stats.SigmaClip` object that defines the sigma
@@ -336,7 +336,8 @@ class Background2D:
         self.exclude_percentile = exclude_percentile
         self.filter_size = as_pair('filter_size', filter_size,
                                    minimum=1, check_odd=True)
-        self.filter_threshold = filter_threshold
+        self.filter_threshold = self._validate_filter_threshold(
+            filter_threshold)
 
         self.n_threads = validate_positive_int(n_threads, 'n_threads')
 
@@ -439,6 +440,31 @@ class Background2D:
     def __str__(self):
         params, overrides = self._repr_str_params()
         return make_repr(self, params, overrides=overrides, long=True)
+
+    @staticmethod
+    def _validate_filter_threshold(filter_threshold):
+        """
+        Validate that ``filter_threshold`` is a real number or `None`.
+
+        Unlike most number parameters, ``filter_threshold`` can be
+        negative or infinite. A NaN value is rejected because no
+        background value is larger than NaN, so nothing would be
+        filtered. A valid number is returned as a Python `float`, as in
+        ``validate_number``.
+        """
+        if filter_threshold is None:
+            return None
+
+        threshold = np.asarray(filter_threshold)
+        if (isinstance(filter_threshold, u.Quantity) or threshold.ndim != 0
+                or threshold.dtype.kind not in 'fiu'):
+            msg = ('filter_threshold must be a real number or None, got '
+                   f'{filter_threshold!r}')
+            raise TypeError(msg)
+        if np.isnan(threshold):
+            msg = 'filter_threshold must not be NaN'
+            raise ValueError(msg)
+        return float(threshold)
 
     def _apply_units(self, data):
         """

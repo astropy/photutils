@@ -155,6 +155,13 @@ class TestMakeModelImage:
         with pytest.raises(ValueError, match=match):
             (isolist + isolist[-1:]).make_model_image(galaxy_image.shape)
 
+    @pytest.mark.parametrize('sma_interval', [0, -0.1, np.nan, np.inf])
+    def test_invalid_sma_interval(self, galaxy_image, isolist, sma_interval):
+        match = 'sma_interval must be a finite positive number'
+        with pytest.raises(ValueError, match=match):
+            isolist.make_model_image(galaxy_image.shape,
+                                     sma_interval=sma_interval)
+
     def test_keyword_only(self, galaxy_image, isolist):
         with pytest.raises(TypeError):
             isolist.make_model_image(galaxy_image.shape, 1.0)
