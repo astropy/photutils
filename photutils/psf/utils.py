@@ -23,7 +23,7 @@ from photutils.psf.flags import PSF_FLAGS
 from photutils.psf.functional_models import CircularGaussianPRF
 from photutils.utils import CutoutImage
 from photutils.utils._flags import define_flag_docstring
-from photutils.utils._parameters import as_pair
+from photutils.utils._validation import as_pair, validate_mask
 
 __all__ = ['fit_2dgaussian', 'fit_fwhm']
 
@@ -335,7 +335,7 @@ def _fit_2dgaussian(data, *, xypos=None, fwhm=None, fix_fwhm=True,
     from photutils.psf.photometry import PSFPhotometry
 
     # Mask nonfinite values
-    mask = _make_mask(data, mask)
+    mask = _make_mask(data, validate_mask(mask))
 
     if xypos is None:
         xypos = centroid_com(data, mask=mask)

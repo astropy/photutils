@@ -390,7 +390,7 @@ class PSFDataProcessor:
         name : str
             Name of the array, used in error messages (e.g., 'data',
             'error', 'mask'). If 'mask', `numpy.ma.nomask` is converted
-            to None and the array is converted to bool.
+            to None.
 
         data_shape : tuple of int, optional
             Expected shape of the array. If provided, validates that
@@ -417,10 +417,6 @@ class PSFDataProcessor:
             if data_shape is not None and array.shape != data_shape:
                 msg = f'data and {name} must have the same shape'
                 raise ValueError(msg)
-            if name == 'mask':
-                # Coerce to bool so integer masks (e.g., 0/1 DQ
-                # arrays) cannot be misused as fancy indices
-                array = array.astype(bool)
         return array
 
     def normalize_init_units(self, init_params, colname):

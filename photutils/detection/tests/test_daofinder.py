@@ -129,19 +129,16 @@ class TestDAOStarFinder:
         tbl1 = finder(data, mask=mask)
         assert len(tbl0) > len(tbl1)
 
-    def test_mask_int(self, data):
+    @pytest.mark.parametrize('dtype', [int, float])
+    def test_mask_non_bool(self, data, dtype):
         """
-        Test that an integer mask gives the same result as a boolean
-        mask.
+        Test that a nonboolean mask raises an error.
         """
         finder = DAOStarFinder(threshold=1.0, fwhm=1.5)
-        bool_mask = np.zeros(data.shape, dtype=bool)
-        bool_mask[0:50, :] = True
-        int_mask = bool_mask.astype(int)
-
-        tbl_bool = finder(data, mask=bool_mask)
-        tbl_int = finder(data, mask=int_mask)
-        assert_array_equal(tbl_bool, tbl_int)
+        mask = np.zeros(data.shape, dtype=dtype)
+        match = 'mask must be a boolean array'
+        with pytest.raises(TypeError, match=match):
+            finder(data, mask=mask)
 
     def test_flux_kernel_footprint(self, data):
         """

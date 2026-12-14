@@ -64,6 +64,17 @@ def test_data_properties_invalid_data_shape():
         data_properties(np.ones((3, 3, 3)))  # 3D
 
 
+@pytest.mark.parametrize('dtype', [int, float])
+def test_data_properties_non_bool_mask(dtype):
+    """
+    Test that a nonboolean mask raises an error.
+    """
+    data = np.ones((10, 10))
+    match = 'mask must be a boolean array'
+    with pytest.raises(TypeError, match=match):
+        data_properties(data, mask=np.zeros(data.shape, dtype=dtype))
+
+
 def test_data_properties_mask_invalid_shape():
     """
     Test that mask must have the same shape as data.

@@ -29,9 +29,10 @@ from photutils.background.interpolators import (BkgIDWInterpolator,
 from photutils.utils import ShepardIDWInterpolator
 from photutils.utils._deprecation import (deprecated,
                                           deprecated_renamed_argument)
-from photutils.utils._parameters import as_pair, create_default_sigmaclip
+from photutils.utils._parameters import create_default_sigmaclip
 from photutils.utils._repr import make_repr
 from photutils.utils._stats import nanmedian, nanmin
+from photutils.utils._validation import as_pair, validate_mask
 
 __all__ = ['Background2D']
 
@@ -277,8 +278,8 @@ class Background2D:
             self._unit = data.unit
             # An NDData mask is combined with the input mask below, in
             # the same way as the mask of a masked array
-            if data.mask is not None:
-                data = np.ma.MaskedArray(data.data, mask=data.mask)
+            if (nddata_mask := validate_mask(data.mask)) is not None:
+                data = np.ma.MaskedArray(data.data, mask=nddata_mask)
             else:
                 data = data.data
         else:
@@ -440,14 +441,10 @@ class Background2D:
         """
         Validate the input data, mask, and coverage_mask arrays.
         """
-        if name in ('mask', 'coverage_mask') and array is np.ma.nomask:
-            array = None
+        if name in ('mask', 'coverage_mask'):
+            array = validate_mask(array, name=name)
         if array is not None:
             array = np.asanyarray(array)
-            if (name in ('mask', 'coverage_mask')
-                    and array.dtype != bool):
-                msg = f'{name} must be a boolean array'
-                raise TypeError(msg)
             if array.ndim != 2:
                 msg = f'{name} must be a 2D array'
                 raise ValueError(msg)

@@ -77,6 +77,20 @@ def test_fit_2dgaussian_single(fix_fwhm):
     assert len(fit_tbl) == 1
 
 
+@pytest.mark.parametrize('dtype', [int, float])
+@pytest.mark.parametrize('func', [fit_2dgaussian, fit_fwhm])
+def test_fit_non_bool_mask(func, dtype):
+    """
+    Test that a nonboolean mask raises an error.
+    """
+    yy, xx = np.mgrid[0:31, 0:31]
+    data = Gaussian2D(100, 15, 15, 3, 3)(xx, yy)
+    mask = np.zeros(data.shape, dtype=dtype)
+    match = 'mask must be a boolean array'
+    with pytest.raises(TypeError, match=match):
+        func(data, xypos=(15, 15), fit_shape=7, mask=mask)
+
+
 def test_fit_2dgaussian_user_mask_with_nan():
     """
     Regression test that unmasked nonfinite values are merged into

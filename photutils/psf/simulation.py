@@ -8,7 +8,7 @@ import numpy as np
 from photutils.datasets import make_model_image, make_model_params
 from photutils.datasets.images import _model_shape_from_bbox
 from photutils.psf.utils import _get_psf_model_main_params
-from photutils.utils._parameters import as_pair
+from photutils.utils._validation import as_pair
 
 __all__ = ['make_psf_model_image']
 

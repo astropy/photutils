@@ -62,18 +62,15 @@ class TestFindPeaks:
         tbl1 = find_peaks(data, 0.1, box_size=3, mask=mask)
         assert len(tbl1) < len(tbl0)
 
-    def test_mask_int(self, data):
+    @pytest.mark.parametrize('dtype', [int, float])
+    def test_mask_non_bool(self, data, dtype):
         """
-        Test that an integer mask gives the same result as a boolean
-        mask.
+        Test that a nonboolean mask raises an error.
         """
-        bool_mask = np.zeros(data.shape, dtype=bool)
-        bool_mask[0:50, :] = True
-        int_mask = bool_mask.astype(int)
-
-        tbl_bool = find_peaks(data, 0.1, box_size=3, mask=bool_mask)
-        tbl_int = find_peaks(data, 0.1, box_size=3, mask=int_mask)
-        assert_array_equal(tbl_bool, tbl_int)
+        mask = np.zeros(data.shape, dtype=dtype)
+        match = 'mask must be a boolean array'
+        with pytest.raises(TypeError, match=match):
+            find_peaks(data, 0.1, box_size=3, mask=mask)
 
     def test_masked_pixels_do_not_suppress_peaks(self):
         """
@@ -132,7 +129,7 @@ class TestFindPeaks:
         """
         match = 'data and mask must have the same shape'
         with pytest.raises(ValueError, match=match):
-            find_peaks(data, 0.1, mask=np.ones((5, 5)))
+            find_peaks(data, 0.1, mask=np.ones((5, 5), dtype=bool))
 
     def test_masked_array(self, data):
         """
@@ -169,7 +166,7 @@ class TestFindPeaks:
         match = 'data and mask must have the same shape'
         with pytest.raises(ValueError, match=match):
             find_peaks(np.ma.MaskedArray(data, mask=mask), 0.1,
-                       mask=np.ones((5, 5)))
+                       mask=np.ones((5, 5), dtype=bool))
 
     def test_thresholdshape(self, data):
         """

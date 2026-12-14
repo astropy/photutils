@@ -33,10 +33,10 @@ from photutils.psf.utils import (_FLUX_COLNAMES, _X_COLNAMES, _Y_COLNAMES,
 from photutils.utils._deprecation import (deprecated_positional_kwargs,
                                           deprecated_renamed_argument)
 from photutils.utils._misc import split_masked_array
-from photutils.utils._parameters import as_pair
 from photutils.utils._progress_bars import add_progress_bar
 from photutils.utils._quantity_helpers import process_quantities
 from photutils.utils._repr import make_repr
+from photutils.utils._validation import as_pair
 from photutils.utils._wcs_helpers import validate_wcs, warn_invalid_wcs
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 

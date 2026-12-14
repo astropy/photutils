@@ -62,8 +62,8 @@ from photutils.utils._moments import (centroid_from_moments,
                                       pixel_to_sky_covariance,
                                       regularize_covariance,
                                       sky_orientation_from_covariance)
-from photutils.utils._parameters import validate_table_columns
 from photutils.utils._quantity_helpers import process_quantities
+from photutils.utils._validation import validate_mask, validate_table_columns
 from photutils.utils._wcs_helpers import warn_invalid_wcs
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
@@ -514,10 +514,8 @@ class ApertureStats:
 
         data_shape = self._data.shape
         self._error = validate_array(error, 'error', shape=data_shape)
-        self._mask = validate_array(mask, 'mask', shape=data_shape)
-        if self._mask is not None and self._mask.dtype != bool:
-            msg = 'mask must be a boolean array'
-            raise TypeError(msg)
+        self._mask = validate_mask(validate_array(mask, 'mask',
+                                                  shape=data_shape))
         self._wcs = wcs
 
         if sigma_clip is not None and not isinstance(sigma_clip, SigmaClip):

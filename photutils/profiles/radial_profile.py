@@ -75,7 +75,8 @@ class RadialProfile(ProfileBase):
     Raises
     ------
     TypeError
-        If ``radii`` is a `~astropy.units.Quantity`.
+        If ``radii`` is a `~astropy.units.Quantity` or if ``mask`` is not
+        a boolean array.
 
     ValueError
         If ``data`` is not a 2D array, if ``radii`` is not a 1D array

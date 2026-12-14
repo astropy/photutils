@@ -23,10 +23,10 @@ from photutils.utils._deprecation import (create_empty_deprecated_qtable,
                                           deprecated_renamed_argument)
 from photutils.utils._misc import (_get_meta, deepcopy_instance,
                                    get_cached_property_names)
-from photutils.utils._parameters import validate_table_columns
 from photutils.utils._quantity_helpers import check_units
 from photutils.utils._repr import make_repr
 from photutils.utils._round import round_half_away
+from photutils.utils._validation import validate_table_columns
 from photutils.utils.cutouts import _make_cutouts
 from photutils.utils.exceptions import (NoDetectionsWarning,
                                         PhotutilsDeprecationWarning)

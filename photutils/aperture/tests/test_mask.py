@@ -270,7 +270,12 @@ class TestGetValues:
         mask = aper.to_mask()
         match = 'mask and data must have the same shape'
         with pytest.raises(ValueError, match=match):
-            mask.get_values(data, mask=np.ones(3))
+            mask.get_values(data, mask=np.ones(3, dtype=bool))
+
+        match = 'mask must be a boolean array'
+        for dtype in (int, float):
+            with pytest.raises(TypeError, match=match):
+                mask.get_values(data, mask=np.zeros(data.shape, dtype=dtype))
 
         arr = mask.get_values(data, mask=None)
         assert_allclose(np.sum(arr), 100.0 * np.pi)

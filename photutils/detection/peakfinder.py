@@ -13,9 +13,9 @@ from scipy.spatial import cKDTree
 
 from photutils.utils._deprecation import deprecated_renamed_argument
 from photutils.utils._misc import _get_meta, split_masked_array
-from photutils.utils._parameters import as_pair
 from photutils.utils._quantity_helpers import process_quantities
 from photutils.utils._stats import nanmin
+from photutils.utils._validation import as_pair
 from photutils.utils._wcs_helpers import validate_wcs
 from photutils.utils.exceptions import NoDetectionsWarning
 
@@ -650,7 +650,6 @@ def find_peaks(data, threshold, *, box_size=3, footprint=None, mask=None,
     # suppress nearby peaks within the local region.
     nan_mask = np.isnan(data)
     if mask is not None:
-        mask = np.asanyarray(mask, dtype=bool)
         if data.shape != mask.shape:
             msg = 'data and mask must have the same shape'
             raise ValueError(msg)

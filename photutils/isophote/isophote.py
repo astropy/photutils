@@ -21,7 +21,7 @@ from photutils.utils._deprecation import (create_empty_deprecated_qtable,
                                           deprecated_positional_kwargs,
                                           warn_deprecated_attribute)
 from photutils.utils._misc import _get_meta
-from photutils.utils._parameters import validate_table_columns
+from photutils.utils._validation import validate_table_columns
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 __all__ = ['Isophote', 'IsophoteList']

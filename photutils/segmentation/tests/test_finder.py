@@ -50,6 +50,17 @@ class TestSourceFinder:
         assert segm1.n_labels < 94
         assert_equal(segm1.data, segm2.data)
 
+    @pytest.mark.parametrize('dtype', [int, float])
+    def test_non_bool_mask(self, dtype):
+        """
+        Test that a nonboolean mask raises an error.
+        """
+        finder = SourceFinder(n_pixels=self.n_pixels)
+        mask = np.zeros(self.data.shape, dtype=dtype)
+        match = 'mask must be a boolean array'
+        with pytest.raises(TypeError, match=match):
+            finder(self.convolved_data, self.threshold, mask=mask)
+
     def test_invalid_units(self):
         """
         Test invalid units.

@@ -1476,6 +1476,18 @@ class TestExtractStars:
         assert np.count_nonzero(stars[0].weights == 0) == 1
         assert_array_equal(stars[1].weights, np.ones((11, 11)))
 
+    @pytest.mark.parametrize('dtype', [int, float])
+    def test_non_bool_nddata_mask(self, stars_data, stars_table, dtype):
+        """
+        Test that a nonboolean NDData mask raises an error.
+        """
+        mask = np.zeros(stars_data.shape, dtype=dtype)
+        mask[15, 15] = 1
+        match = 'mask must be a boolean array'
+        with pytest.raises(TypeError, match=match):
+            extract_stars(NDData(stars_data, mask=mask), stars_table,
+                          size=11)
+
     def test_unmasked_masked_array_input(self, stars_data, stars_table):
         """
         Test a masked array that has no masked values.

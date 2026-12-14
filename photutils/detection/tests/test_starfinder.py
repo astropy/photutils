@@ -140,19 +140,16 @@ class TestStarFinder:
         assert len(tbl2) == 14
         assert min(tbl2['y_centroid']) > 49.5
 
-    def test_mask_int(self, data, kernel):
+    @pytest.mark.parametrize('dtype', [int, float])
+    def test_mask_non_bool(self, data, kernel, dtype):
         """
-        Test that an integer mask gives the same result as a boolean
-        mask.
+        Test that a nonboolean mask raises an error.
         """
         starfinder = StarFinder(1, kernel)
-        bool_mask = np.zeros(data.shape, dtype=bool)
-        bool_mask[0:50] = True
-        int_mask = bool_mask.astype(int)
-
-        tbl_bool = starfinder(data, mask=bool_mask)
-        tbl_int = starfinder(data, mask=int_mask)
-        assert_array_equal(tbl_bool, tbl_int)
+        mask = np.zeros(data.shape, dtype=dtype)
+        match = 'mask must be a boolean array'
+        with pytest.raises(TypeError, match=match):
+            starfinder(data, mask=mask)
 
     def test_min_separation_equal_values(self):
         """

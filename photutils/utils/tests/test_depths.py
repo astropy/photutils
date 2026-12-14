@@ -94,6 +94,16 @@ class TestImageDepth:
         limits = depth(self.data, mask=None)
         assert_allclose(limits, (79.348118, 19.151158))
 
+    @pytest.mark.parametrize('dtype', [int, float])
+    def test_non_bool_mask(self, dtype):
+        """
+        Test that a nonboolean mask raises an error.
+        """
+        depth = ImageDepth(4, n_apertures=100, seed=123, progress_bar=False)
+        match = 'mask must be a boolean array'
+        with pytest.raises(TypeError, match=match):
+            depth(self.data, self.mask.astype(dtype))
+
     def test_many_apertures(self):
         """
         Test ImageDepth with too many apertures.
@@ -102,7 +112,7 @@ class TestImageDepth:
         depth = ImageDepth(radius, n_sigma=5.0, n_apertures=5000, n_iters=2,
                            mask_pad=5, overlap=True, seed=123, zeropoint=23.9,
                            progress_bar=False)
-        mask = np.zeros(self.data.shape)
+        mask = np.zeros(self.data.shape, dtype=bool)
         mask[:, 20:] = True
         match = 'Too many apertures for given unmasked area'
         with pytest.raises(ValueError, match=match):
@@ -111,7 +121,7 @@ class TestImageDepth:
         depth = ImageDepth(radius, n_sigma=5.0, n_apertures=250, n_iters=2,
                            mask_pad=5, overlap=False, seed=123, zeropoint=23.9,
                            progress_bar=False)
-        mask = np.zeros(self.data.shape)
+        mask = np.zeros(self.data.shape, dtype=bool)
         mask[:, 100:] = True
         match = r'Unable to generate .* nonoverlapping apertures'
         with pytest.warns(AstropyUserWarning, match=match):
@@ -122,7 +132,7 @@ class TestImageDepth:
         depth = ImageDepth(radius, n_sigma=5.0, n_apertures=100, n_iters=2,
                            overlap=False, seed=123, zeropoint=23.9,
                            progress_bar=False)
-        mask = np.zeros(self.data.shape)
+        mask = np.zeros(self.data.shape, dtype=bool)
         mask[:, 40:] = True
         match = r'Unable to generate .* nonoverlapping apertures'
         with pytest.warns(AstropyUserWarning, match=match):

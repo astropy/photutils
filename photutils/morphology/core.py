@@ -6,6 +6,7 @@ Tools for measuring morphological properties of sources.
 import numpy as np
 
 from photutils.utils._deprecation import deprecated_positional_kwargs
+from photutils.utils._validation import validate_mask
 
 __all__ = ['data_properties']
 
@@ -61,6 +62,9 @@ def data_properties(data, mask=None, background=None, wcs=None):
     ValueError
         If ``data`` is empty.
 
+    TypeError
+        If ``mask`` is provided and is not a boolean array.
+
     ValueError
         If ``mask`` is provided and does not have the same shape as
         ``data``.
@@ -88,8 +92,7 @@ def data_properties(data, mask=None, background=None, wcs=None):
         raise ValueError(msg)
 
     seg_arr = np.ones(data.shape, dtype=int)
-    if mask is not None:
-        mask = np.asarray(mask, dtype=bool)
+    if (mask := validate_mask(mask)) is not None:
         if mask.shape != data.shape:
             msg = 'mask must have the same shape as data'
             raise ValueError(msg)
