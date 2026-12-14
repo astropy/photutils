@@ -431,6 +431,25 @@ class TestEPSFStar:
         assert star.weights[3, 3] == 0.0
         assert star.weights[4, 4] == 0.0
 
+    def test_invalid_data_zero_weight_no_warning(self):
+        """
+        Test that nonfinite data values with zero weight are masked
+        without a warning.
+        """
+        data = np.ones((5, 5))
+        data[1, 1] = np.nan
+        data[2, 2] = np.inf
+        weights = np.ones((5, 5))
+        weights[1, 1] = 0.0
+        weights[2, 2] = 0.0
+
+        star = EPSFStar(data, weights=weights)
+        assert star.mask[1, 1]
+        assert star.mask[2, 2]
+        assert star.weights[1, 1] == 0.0
+        assert star.weights[2, 2] == 0.0
+        assert np.count_nonzero(star.mask) == 2
+
     def test_cutout_center_validation(self):
         """
         Test cutout_center validation.

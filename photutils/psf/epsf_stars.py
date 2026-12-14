@@ -44,8 +44,8 @@ class EPSFStar:
         A 2D array of the weights associated with the input ``data``.
         Pixels where ``weights`` is not positive are treated as
         masked. Nonfinite weights are set to zero, and a warning is
-        issued. Pixels where ``data`` is not finite are also masked, and
-        a warning is issued.
+        issued. Pixels where ``data`` is not finite are also masked,
+        and a warning is issued if any of them has a positive weight.
 
     cutout_center : tuple of two floats or `None`, optional
         The ``(x, y)`` position of the star's center with respect to the
@@ -126,12 +126,11 @@ class EPSFStar:
         # Create initial mask from weights
         self.mask = (self.weights <= 0.0)
 
-        # Mask the nonfinite data values. The weight mask is not passed
-        # so that the warning is emitted even where the weight is zero.
-        invalid_data = mask_nonfinite(self._data)
-        if invalid_data is not None:
-            self.weights[invalid_data] = 0.0
-            self.mask[invalid_data] = True
+        # Mask the nonfinite data values. A warning is emitted only for
+        # those whose weight is positive.
+        invalid_data = ~np.isfinite(self._data)
+        self.mask = mask_nonfinite(self._data, mask=self.mask)
+        self.weights[invalid_data] = 0.0
 
         # Validate origin
         origin = np.asarray(origin)

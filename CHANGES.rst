@@ -1252,6 +1252,9 @@ API Changes
     "Input data contains nonfinite values (NaN or inf) that were
     automatically masked.", the same wording as the other tools. [#2619]
 
+  - ``EPSFStar`` and ``extract_stars`` no longer warn about nonfinite
+    ``data`` values whose weight is already zero. [#2619]
+
 - ``photutils.psf_matching``
 
   - A non-integer ``order`` input of ``resize_psf`` now raises a
