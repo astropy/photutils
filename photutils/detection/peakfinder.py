@@ -15,7 +15,8 @@ from photutils.utils._deprecation import deprecated_renamed_argument
 from photutils.utils._misc import _get_meta, split_masked_array
 from photutils.utils._quantity_helpers import process_quantities
 from photutils.utils._stats import nanmin
-from photutils.utils._validation import as_pair
+from photutils.utils._validation import (as_pair, validate_positive_int,
+                                         validate_positive_number)
 from photutils.utils._wcs_helpers import validate_wcs
 from photutils.utils.exceptions import NoDetectionsWarning
 
@@ -611,22 +612,15 @@ def find_peaks(data, threshold, *, box_size=3, footprint=None, mask=None,
         msg = 'centroid_func must be a callable object'
         raise TypeError(msg)
 
-    if min_separation is not None and min_separation < 0:
-        msg = 'min_separation must be >= 0'
-        raise ValueError(msg)
+    if min_separation is not None:
+        validate_positive_number(min_separation, 'min_separation',
+                                 allow_zero=True)
 
     if n_peaks != np.inf:
-        if isinstance(n_peaks, bool):
-            msg = 'n_peaks must be an integer'
-            raise TypeError(msg)
-        if n_peaks <= 0:
-            msg = 'n_peaks must be > 0'
-            raise ValueError(msg)
-        n_peaks_int = int(n_peaks)
-        if n_peaks_int != n_peaks:
-            msg = 'n_peaks must be an integer'
-            raise ValueError(msg)
-        n_peaks = n_peaks_int
+        n_peaks = validate_positive_int(n_peaks, 'n_peaks')
+
+    if footprint is None:
+        box_size = as_pair('box_size', box_size, minimum=1)
 
     if np.all(data == data.flat[0]):
         msg = 'Input data is constant. No local peaks can be found.'
@@ -642,7 +636,7 @@ def find_peaks(data, threshold, *, box_size=3, footprint=None, mask=None,
 
     if border_width is not None:
         border_width = as_pair('border_width', border_width,
-                               lower_bound=(0, 1), upper_bound=data.shape)
+                               minimum=0, upper_bound=data.shape)
 
     # Combine the input mask with a mask of NaN pixels. Masked and
     # NaN pixels are replaced by the minimum finite data value before

@@ -3,7 +3,6 @@
 Tools for detecting sources in an image.
 """
 
-import numpy as np
 
 from photutils.segmentation.deblend import (_validate_deblend_kwargs,
                                             deblend_sources)
@@ -13,7 +12,7 @@ from photutils.utils._deprecation import (deprecated_getattr,
                                           deprecated_renamed_argument)
 from photutils.utils._misc import split_masked_array
 from photutils.utils._repr import make_repr
-from photutils.utils._validation import as_pair
+from photutils.utils._validation import as_pair, validate_bool
 
 __all__ = ['SourceFinder']
 
@@ -198,11 +197,9 @@ class SourceFinder:
                  n_threads=1,
                  nproc=1,  # noqa: ARG002
                  n_processes=1, progress_bar=True):
-        self.n_pixels = as_pair('n_pixels', n_pixels, check_odd=False)
-        for name, value in (('deblend', deblend), ('relabel', relabel)):
-            if not isinstance(value, (bool, np.bool_)):
-                msg = f'{name} must be a boolean, got {value!r}'
-                raise TypeError(msg)
+        self.n_pixels = as_pair('n_pixels', n_pixels, minimum=1)
+        deblend = validate_bool(deblend, 'deblend')
+        relabel = validate_bool(relabel, 'relabel')
         _validate_deblend_kwargs(n_levels=n_levels, contrast=contrast,
                                  contrast_method=contrast_method,
                                  mode=mode, connectivity=connectivity,

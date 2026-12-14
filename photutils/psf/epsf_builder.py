@@ -30,7 +30,9 @@ from photutils.utils._parameters import (SigmaClipSentinelDefault,
 from photutils.utils._progress_bars import add_progress_bar
 from photutils.utils._round import round_half_away
 from photutils.utils._stats import nanmedian
-from photutils.utils._validation import as_pair
+from photutils.utils._validation import (as_pair, validate_bool,
+                                         validate_positive_int,
+                                         validate_positive_number)
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 __all__ = ['EPSFBuildResults', 'EPSFBuilder', 'EPSFFitter']
@@ -550,7 +552,7 @@ class _EPSFValidator:
 
         try:
             oversampling = as_pair('oversampling', oversampling,
-                                   lower_bound=(0, 0))
+                                   minimum=1)
         except (TypeError, ValueError) as e:
             msg = f'Invalid oversampling parameter - {e}'
             if context:
@@ -733,15 +735,7 @@ class _EPSFValidator:
         ValueError
             If center accuracy is not positive.
         """
-        if not isinstance(center_accuracy, numbers.Real):
-            msg = (f'center_accuracy must be a number, got '
-                   f'{type(center_accuracy)}')
-            raise TypeError(msg)
-
-        if center_accuracy <= 0.0:
-            msg = ('center_accuracy must be positive, got '
-                   f'{center_accuracy}. Typical values are 1e-3 to 1e-4.')
-            raise ValueError(msg)
+        validate_positive_number(center_accuracy, 'center_accuracy')
 
         if center_accuracy > 1.0:
             msg = (f'center_accuracy {center_accuracy} seems unusually large. '
@@ -768,13 +762,8 @@ class _EPSFValidator:
         ValueError
             If converged_fraction is not in the range (0, 1].
         """
-        if (isinstance(converged_fraction, bool)
-                or not isinstance(converged_fraction, numbers.Real)):
-            msg = (f'converged_fraction must be a number, got '
-                   f'{type(converged_fraction)}')
-            raise TypeError(msg)
-
-        if not 0.0 < converged_fraction <= 1.0:
+        validate_positive_number(converged_fraction, 'converged_fraction')
+        if converged_fraction > 1.0:
             msg = (f'converged_fraction must be in the range (0, 1], got '
                    f'{converged_fraction}')
             raise ValueError(msg)
@@ -797,14 +786,7 @@ class _EPSFValidator:
         ValueError
             If maxiters is not positive.
         """
-        if isinstance(maxiters, bool) or not isinstance(maxiters,
-                                                        numbers.Integral):
-            msg = f'maxiters must be an integer, got {type(maxiters)}'
-            raise TypeError(msg)
-
-        if maxiters <= 0:
-            msg = 'maxiters must be a positive number'
-            raise ValueError(msg)
+        validate_positive_int(maxiters, 'maxiters')
 
         maxiters_warn_threshold = 100
         if maxiters > maxiters_warn_threshold:
@@ -1485,7 +1467,7 @@ class EPSFFitter:
         self._fitter_accepts_weights = _fitter_accepts_weights(self.fitter)
         if fit_boxsize is not None:
             self.fit_boxsize = as_pair('fit_boxsize', fit_boxsize,
-                                       lower_bound=(3, 1), check_odd=True)
+                                       minimum=3, check_odd=True)
         else:
             self.fit_boxsize = None
 
@@ -2151,7 +2133,7 @@ class EPSFBuilder:
         self._coord_transformer = _CoordinateTransformer(self.oversampling)
 
         if shape is not None:
-            shape = as_pair('shape', shape, lower_bound=(0, 0))
+            shape = as_pair('shape', shape, minimum=1)
             even = shape % 2 == 0
             if np.any(even):
                 new_shape = shape + even.astype(int)
@@ -2163,16 +2145,11 @@ class EPSFBuilder:
         self.shape = shape
 
         self.recentering_func = recentering_func
-        msg = 'recentering_maxiters must be a strictly-positive integer'
-        if (isinstance(recentering_maxiters, bool)
-                or not isinstance(recentering_maxiters, numbers.Integral)):
-            raise TypeError(msg)
-        if recentering_maxiters <= 0:
-            raise ValueError(msg)
-        self.recentering_maxiters = int(recentering_maxiters)
+        self.recentering_maxiters = validate_positive_int(
+            recentering_maxiters, 'recentering_maxiters')
         self.recentering_boxsize = as_pair('recentering_boxsize',
                                            recentering_boxsize,
-                                           lower_bound=(3, 1), check_odd=True)
+                                           minimum=3, check_odd=True)
         if (recentering_func is centroid_symmetry
                 and np.any(self.recentering_boxsize * self.oversampling < 4)):
             msg = ('The recentering box (recentering_boxsize times '
@@ -2239,7 +2216,7 @@ class EPSFBuilder:
                 self.fit_shape = fit_shape
             else:
                 self.fit_shape = as_pair('fit_shape', fit_shape,
-                                         lower_bound=(3, 1), check_odd=True)
+                                         minimum=3, check_odd=True)
 
             # Validate fitter_maxiters
             self.fitter_maxiters = self._validate_fitter_maxiters(
@@ -2253,10 +2230,8 @@ class EPSFBuilder:
         self._fitter_has_fit_info = hasattr(self.fitter, 'fit_info')
         self._fitter_accepts_weights = _fitter_accepts_weights(self.fitter)
 
-        if not isinstance(constrain_fluxes, (bool, np.bool_)):
-            msg = 'constrain_fluxes must be a bool'
-            raise TypeError(msg)
-        self.constrain_fluxes = bool(constrain_fluxes)
+        self.constrain_fluxes = validate_bool(constrain_fluxes,
+                                              'constrain_fluxes')
 
         # Validate center accuracy using the validator
         _EPSFValidator.validate_center_accuracy(center_accuracy)
@@ -2270,18 +2245,10 @@ class EPSFBuilder:
         _EPSFValidator.validate_maxiters(maxiters)
         self.maxiters = maxiters
 
-        msg = 'refinement_iters must be a nonnegative integer'
-        if (isinstance(refinement_iters, bool)
-                or not isinstance(refinement_iters, numbers.Integral)):
-            raise TypeError(msg)
-        if refinement_iters < 0:
-            raise ValueError(msg)
-        self.refinement_iters = int(refinement_iters)
+        self.refinement_iters = validate_positive_int(
+            refinement_iters, 'refinement_iters', minimum=0)
 
-        if not isinstance(wing_smoothing, (bool, np.bool_)):
-            msg = 'wing_smoothing must be a bool'
-            raise TypeError(msg)
-        self.wing_smoothing = bool(wing_smoothing)
+        self.wing_smoothing = validate_bool(wing_smoothing, 'wing_smoothing')
 
         self.progress_bar = progress_bar
 
@@ -2431,14 +2398,8 @@ class EPSFBuilder:
             The validated value, or `None` if the fitter does not
             support the ``maxiter`` parameter.
         """
-        if isinstance(fitter_maxiters, bool) or not isinstance(
-                fitter_maxiters, numbers.Integral):
-            msg = ('fitter_maxiters must be an integer, got '
-                   f'{type(fitter_maxiters)}')
-            raise TypeError(msg)
-        if fitter_maxiters <= 0:
-            msg = 'fitter_maxiters must be a positive integer'
-            raise ValueError(msg)
+        fitter_maxiters = validate_positive_int(fitter_maxiters,
+                                                'fitter_maxiters')
 
         spec = inspect.signature(self.fitter.__call__)
         has_maxiter = ('maxiter' in spec.parameters
@@ -2476,7 +2437,7 @@ class EPSFBuilder:
 
         # Define the ePSF shape using coordinate transformer
         if shape is not None:
-            shape = as_pair('shape', shape, lower_bound=(0, 0), check_odd=True)
+            shape = as_pair('shape', shape, minimum=1, check_odd=True)
         else:
             # Use coordinate transformer to compute shape from star
             # dimensions (use the flat star list so that stars within

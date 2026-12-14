@@ -4,7 +4,6 @@ Tools for centroiding sources.
 """
 
 import inspect
-import numbers
 import warnings
 
 import numpy as np
@@ -20,7 +19,8 @@ from photutils.utils._overlap import overlap_slices
 from photutils.utils._quantity_helpers import process_quantities
 from photutils.utils._repr import make_repr
 from photutils.utils._round import round_half_away
-from photutils.utils._validation import as_pair, validate_mask
+from photutils.utils._validation import (as_pair, validate_mask,
+                                         validate_positive_number)
 
 __all__ = ['CentroidQuadratic', 'centroid_com', 'centroid_quadratic',
            'centroid_sources', 'centroid_symmetry']
@@ -299,9 +299,7 @@ def centroid_symmetry(data, *, mask=None, radius=None):
 
     if radius is None:
         radius = 0.3 * min(ny, nx)
-    if not isinstance(radius, numbers.Real):
-        msg = 'radius must be a real number or None'
-        raise TypeError(msg)
+    validate_positive_number(radius, 'radius')
     if not 1 <= radius < half_size:
         msg = ('radius must be at least 1 and less than half of the '
                'smaller dimension of data minus one half')
@@ -753,7 +751,7 @@ def centroid_quadratic(data, mask=None, fit_boxsize=5, xpeak=None,
         msg = 'All data values are masked or nonfinite'
         raise ValueError(msg)
 
-    fit_boxsize = as_pair('fit_boxsize', fit_boxsize, lower_bound=(0, 0),
+    fit_boxsize = as_pair('fit_boxsize', fit_boxsize, minimum=1,
                           upper_bound=data.shape, check_odd=True)
 
     if np.prod(fit_boxsize) < 6:
@@ -776,7 +774,7 @@ def centroid_quadratic(data, mask=None, fit_boxsize=5, xpeak=None,
 
         if search_boxsize is not None:
             search_boxsize = as_pair('search_boxsize', search_boxsize,
-                                     lower_bound=(0, 0),
+                                     minimum=1,
                                      upper_bound=data.shape, check_odd=True)
 
             slc_data, _ = overlap_slices(data.shape, search_boxsize,
@@ -1141,7 +1139,7 @@ def centroid_sources(data, xpos, ypos, box_size=11, footprint=None,
         if box_size is None:
             msg = 'box_size or footprint must be defined'
             raise ValueError(msg)
-        box_size = as_pair('box_size', box_size, lower_bound=(0, 0),
+        box_size = as_pair('box_size', box_size, minimum=1,
                            check_odd=True)
         footprint = np.ones(box_size, dtype=bool)
     else:

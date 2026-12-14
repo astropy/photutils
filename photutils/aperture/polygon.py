@@ -16,6 +16,8 @@ from photutils.aperture.core import (PixelAperture, SkyAperture,
                                      _enable_batch_photometry,
                                      _update_method_subpixels_docstring)
 from photutils.geometry._polygon_overlap import polygon_overlap_grid
+from photutils.utils._validation import (validate_positive_int,
+                                         validate_positive_number)
 from photutils.utils._wcs_helpers import validate_wcs
 
 __all__ = [
@@ -582,15 +584,10 @@ class PolygonAperture(PixelAperture):
         --------
         from_vertices
         """
-        n_vertices = int(n_vertices)
-        if n_vertices < 3:
-            msg = f'n_vertices must be at least 3, got {n_vertices}'
-            raise ValueError(msg)
+        n_vertices = validate_positive_int(n_vertices, 'n_vertices',
+                                           minimum=3)
 
-        radius = float(radius)
-        if not np.isfinite(radius) or radius <= 0.0:
-            msg = f'radius must be a finite positive number, got {radius}'
-            raise ValueError(msg)
+        radius = validate_positive_number(radius, 'radius')
 
         if isinstance(theta, u.Quantity):
             theta_rad = float(theta.to_value(u.rad))
@@ -684,16 +681,9 @@ class PolygonAperture(PixelAperture):
         aperture : `PolygonAperture`
             The star-shaped polygon aperture.
         """
-        n_spikes = int(n_spikes)
-        if n_spikes < 2:
-            msg = f'n_spikes must be at least 2, got {n_spikes}'
-            raise ValueError(msg)
+        n_spikes = validate_positive_int(n_spikes, 'n_spikes', minimum=2)
 
-        outer_radius = float(outer_radius)
-        if not np.isfinite(outer_radius) or outer_radius <= 0.0:
-            msg = ('outer_radius must be a finite positive number, '
-                   f'got {outer_radius}')
-            raise ValueError(msg)
+        outer_radius = validate_positive_number(outer_radius, 'outer_radius')
 
         # Determine which automatic mode to use, if any
         n_auto_modes = sum([optimal_shape, collinear_edges])
@@ -726,11 +716,8 @@ class PolygonAperture(PixelAperture):
                        'and collinear_edges are False')
                 raise ValueError(msg)
 
-            inner_radius = float(inner_radius)
-            if not np.isfinite(inner_radius) or inner_radius <= 0.0:
-                msg = ('inner_radius must be a finite positive number, '
-                       f'got {inner_radius}')
-                raise ValueError(msg)
+            inner_radius = validate_positive_number(inner_radius,
+                                                    'inner_radius')
 
             if inner_radius >= outer_radius:
                 msg = ('inner_radius must be less than outer_radius '
@@ -1260,10 +1247,8 @@ class SkyPolygonAperture(SkyAperture):
         --------
         from_vertices
         """
-        n_vertices = int(n_vertices)
-        if n_vertices < 3:
-            msg = f'n_vertices must be at least 3, got {n_vertices}'
-            raise ValueError(msg)
+        n_vertices = validate_positive_int(n_vertices, 'n_vertices',
+                                           minimum=3)
 
         if (not isinstance(radius, u.Quantity)
                 or not radius.unit.is_equivalent(u.deg)):

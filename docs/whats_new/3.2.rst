@@ -1359,3 +1359,33 @@ to a boolean array, while others raised an unrelated NumPy error.
 `~astropy.nddata.NDData` mask as an index array, which masked the wrong
 cutout pixels. To use an integer data-quality array as a mask, convert
 it explicitly (e.g., ``mask=(dq != 0)``).
+
+Validation of Scalar Parameters
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Integer, number, and bool parameters are now validated the same way
+across Photutils. An integer parameter (e.g., ``n_pixels``,
+``n_threads``, ``subpixels``, ``n_brightest``, or ``maxiters``) must
+be a Python or NumPy integer. A bool or a float raises a
+``TypeError``, even when the float has an integral value (e.g.,
+``2.0``), and an integer out of range raises a ``ValueError``.
+Previously, some tools accepted ``True`` as 1 or truncated a float
+(e.g., ``n_vertices=4.5`` gave four vertices), while others raised a
+``ValueError`` for a wrong type. To use a computed count, convert it
+explicitly (e.g., ``n_pixels=int(n_pixels)``). The same rule applies
+to parameters that accept one or two integers, such as the
+``box_size`` of `~photutils.background.Background2D` and the
+``fit_shape`` of `~photutils.psf.PSFPhotometry`, which previously
+raised a ``ValueError`` for a float.
+
+A number parameter (e.g., a radius, ``fwhm``, ``n_sigma``, or
+``min_separation``) must be a real number. A bool, a string, or a
+`~astropy.units.Quantity` raises a ``TypeError``, and NaN, infinity,
+or a value out of range raises a ``ValueError``. Previously, many of
+these parameters accepted NaN or infinity, which gave NaN results or
+no detections.
+
+The ``relabel`` keyword of
+:func:`~photutils.segmentation.deblend_sources` must now be a bool, as
+for `~photutils.segmentation.SourceFinder`. Previously, any value was
+used for its truth value, so ``relabel='no'`` relabeled the sources.

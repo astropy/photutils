@@ -26,7 +26,9 @@ from photutils.utils._misc import (_get_meta, deepcopy_instance,
 from photutils.utils._quantity_helpers import check_units
 from photutils.utils._repr import make_repr
 from photutils.utils._round import round_half_away
-from photutils.utils._validation import validate_table_columns
+from photutils.utils._validation import (validate_positive_int,
+                                         validate_positive_number,
+                                         validate_table_columns)
 from photutils.utils.cutouts import _make_cutouts
 from photutils.utils.exceptions import (NoDetectionsWarning,
                                         PhotutilsDeprecationWarning)
@@ -891,17 +893,11 @@ class _StarFinderKernel:
             msg = 'fwhm must be a scalar value'
             raise TypeError(msg)
 
-        if fwhm <= 0:
-            msg = 'fwhm must be positive'
-            raise ValueError(msg)
-
-        if ratio <= 0 or ratio > 1:
+        validate_positive_number(fwhm, 'fwhm')
+        if validate_positive_number(ratio, 'ratio') > 1:
             msg = 'ratio must be > 0 and <= 1.0'
             raise ValueError(msg)
-
-        if sigma_radius <= 0:
-            msg = 'sigma_radius must be positive'
-            raise ValueError(msg)
+        validate_positive_number(sigma_radius, 'sigma_radius')
 
         self.fwhm = fwhm
         self.ratio = ratio
@@ -981,27 +977,19 @@ def _validate_n_brightest(n_brightest):
     """
     Validate the ``n_brightest`` parameter.
 
-    It must be >0 and an integer.
-
     Parameters
     ----------
     n_brightest : int or `None`
         The number of brightest sources to select. If `None`, all
-        sources are selected. If a boolean is passed, a `TypeError` is
-        raised.
+        sources are selected.
+
+    Returns
+    -------
+    n_brightest : int or `None`
+        The validated value.
     """
     if n_brightest is not None:
-        if isinstance(n_brightest, bool):
-            msg = 'n_brightest must be an integer'
-            raise TypeError(msg)
-        if n_brightest <= 0:
-            msg = 'n_brightest must be > 0'
-            raise ValueError(msg)
-        bright_int = int(n_brightest)
-        if bright_int != n_brightest:
-            msg = 'n_brightest must be an integer'
-            raise ValueError(msg)
-        n_brightest = bright_int
+        n_brightest = validate_positive_int(n_brightest, 'n_brightest')
     return n_brightest
 
 

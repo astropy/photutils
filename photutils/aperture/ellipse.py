@@ -26,6 +26,7 @@ from photutils.aperture.polygon import PolygonAperture, SkyPolygonAperture
 from photutils.geometry import elliptical_overlap_grid
 from photutils.utils._deprecation import (deprecated,
                                           deprecated_positional_kwargs)
+from photutils.utils._validation import validate_positive_int
 from photutils.utils._wcs_helpers import (pixel_shape_to_sky_svd,
                                           sky_shape_to_pixel_svd, validate_wcs)
 
@@ -79,10 +80,7 @@ def _elliptical_polygon_offsets(a, b, theta, n_vertices, *, swap_axes=False):
         (n_vertices, 2) where the columns correspond to the x and y
         coordinate offsets, respectively.
     """
-    n_vertices = int(n_vertices)
-    if n_vertices < 3:
-        msg = f'n_vertices must be at least 3, got {n_vertices}'
-        raise ValueError(msg)
+    n_vertices = validate_positive_int(n_vertices, 'n_vertices', minimum=3)
 
     angles = np.linspace(0.0, 2.0 * np.pi, n_vertices, endpoint=False)
     x = a * np.cos(angles)

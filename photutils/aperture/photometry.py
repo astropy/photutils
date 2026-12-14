@@ -23,7 +23,8 @@ from photutils.utils._deprecation import (create_empty_deprecated_qtable,
 from photutils.utils._misc import _get_meta, deepcopy_instance
 from photutils.utils._quantity_helpers import process_quantities
 from photutils.utils._repr import make_repr
-from photutils.utils._validation import validate_table_columns
+from photutils.utils._validation import (validate_positive_int,
+                                         validate_table_columns)
 from photutils.utils._wcs_helpers import validate_wcs, warn_invalid_wcs
 
 __all__ = ['AperturePhotometry', 'aperture_photometry']
@@ -235,12 +236,7 @@ class AperturePhotometry:
         self.subpixels = subpixels
         self.mask_method = mask_method
 
-        if (isinstance(n_threads, bool)
-                or not isinstance(n_threads, (int, np.integer))
-                or n_threads < 1):
-            msg = 'n_threads must be a positive integer'
-            raise ValueError(msg)
-        self.n_threads = int(n_threads)
+        self.n_threads = validate_positive_int(n_threads, 'n_threads')
 
         single_aperture = False
         if not isinstance(apertures, (list, tuple, np.ndarray)):

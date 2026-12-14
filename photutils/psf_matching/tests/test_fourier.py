@@ -313,7 +313,7 @@ class TestMakeKernelWiener:
         """
         Test that negative regularization raises ValueError.
         """
-        match = 'regularization must be a positive number'
+        match = 'regularization must be a finite positive number'
         with pytest.raises(ValueError, match=match):
             make_wiener_kernel(psf1, psf2, regularization=-1.0)
 
@@ -321,7 +321,7 @@ class TestMakeKernelWiener:
         """
         Test that zero regularization raises ValueError.
         """
-        match = 'regularization must be a positive number'
+        match = 'regularization must be a finite positive number'
         with pytest.raises(ValueError, match=match):
             make_wiener_kernel(psf1, psf2, regularization=0.0)
 
@@ -329,7 +329,7 @@ class TestMakeKernelWiener:
         """
         Test that NaN regularization raises ValueError.
         """
-        match = 'regularization must be a positive number'
+        match = 'regularization must be a finite positive number'
         with pytest.raises(ValueError, match=match):
             make_wiener_kernel(psf1, psf2, regularization=np.nan)
 

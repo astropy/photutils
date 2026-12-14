@@ -8,6 +8,8 @@ import numpy as np
 from scipy.fft import fft2, fftshift, ifftshift
 from scipy.ndimage import map_coordinates
 
+from photutils.utils._validation import validate_positive_int
+
 __all__ = ['resize_psf']
 
 
@@ -369,9 +371,7 @@ def resize_psf(psf, input_pixel_scale, output_pixel_scale, *, order=3):
 
     _validate_psf(psf, 'psf')
 
-    if not isinstance(order, (int, np.integer)) or not 0 <= order <= 5:
-        msg = 'order must be an integer from 0 to 5'
-        raise ValueError(msg)
+    order = validate_positive_int(order, 'order', minimum=0, maximum=5)
 
     # The conversion to a float handles pixel scales that are quantities
     # with different units.

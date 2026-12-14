@@ -23,7 +23,7 @@ def test_local_background_invalid_radii():
     Test that LocalBackground raises errors for invalid radius values.
     """
     # Test negative inner radius
-    match = 'inner_radius must be positive'
+    match = 'inner_radius must be a finite positive number'
     with pytest.raises(ValueError, match=match):
         LocalBackground(-5, 10)
 
@@ -32,13 +32,20 @@ def test_local_background_invalid_radii():
         LocalBackground(0, 10)
 
     # Test negative outer radius
-    match = 'outer_radius must be positive'
+    match = 'outer_radius must be a finite positive number'
     with pytest.raises(ValueError, match=match):
         LocalBackground(5, -10)
 
     # Test zero outer radius
     with pytest.raises(ValueError, match=match):
         LocalBackground(5, 0)
+
+    # Test nonfinite and non-numeric radii
+    with pytest.raises(ValueError, match=match):
+        LocalBackground(5, np.inf)
+    match = 'inner_radius must be a real number'
+    with pytest.raises(TypeError, match=match):
+        LocalBackground(inner_radius=True, outer_radius=10)
 
     # Test outer_radius <= inner_radius
     match = 'outer_radius must be greater than inner_radius'
@@ -308,8 +315,12 @@ class TestFastLocalBackground:
         integer.
         """
         match = 'n_threads must be a positive integer'
-        for n_threads in (0, -1, 2.5, True):
+        for n_threads in (0, -1):
             with pytest.raises(ValueError, match=match):
+                LocalBackground(5, 10, n_threads=n_threads)
+        match = 'n_threads must be an integer'
+        for n_threads in (2.0, 2.5, True, np.True_):
+            with pytest.raises(TypeError, match=match):
                 LocalBackground(5, 10, n_threads=n_threads)
 
 

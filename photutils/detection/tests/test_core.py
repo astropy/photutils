@@ -27,7 +27,7 @@ class TestStarFinderKernel:
         """
         Test that fwhm=0 raises a ValueError.
         """
-        match = 'fwhm must be positive'
+        match = 'fwhm must be a finite positive number'
         with pytest.raises(ValueError, match=match):
             _StarFinderKernel(fwhm=0)
 
@@ -35,9 +35,26 @@ class TestStarFinderKernel:
         """
         Test that a negative fwhm raises a ValueError.
         """
-        match = 'fwhm must be positive'
+        match = 'fwhm must be a finite positive number'
         with pytest.raises(ValueError, match=match):
             _StarFinderKernel(fwhm=-1)
+
+    @pytest.mark.parametrize('fwhm', [np.nan, np.inf])
+    def test_fwhm_nonfinite(self, fwhm):
+        """
+        Test that a nonfinite fwhm raises a ValueError.
+        """
+        match = 'fwhm must be a finite positive number'
+        with pytest.raises(ValueError, match=match):
+            _StarFinderKernel(fwhm=fwhm)
+
+    def test_fwhm_bool(self):
+        """
+        Test that a bool fwhm raises a TypeError.
+        """
+        match = 'fwhm must be a real number'
+        with pytest.raises(TypeError, match=match):
+            _StarFinderKernel(fwhm=True)
 
     def test_fwhm_nonscalar(self):
         """
@@ -117,7 +134,7 @@ class TestStarFinderKernel:
         """
         Test that invalid ratio values raise ValueError.
         """
-        match = 'ratio must be > 0 and <= 1.0'
+        match = r'ratio must be (> 0 and <= 1.0|a finite positive number)'
         with pytest.raises(ValueError, match=match):
             _StarFinderKernel(fwhm=3.0, ratio=ratio)
 
@@ -126,7 +143,7 @@ class TestStarFinderKernel:
         """
         Test that nonpositive sigma_radius raises ValueError.
         """
-        match = 'sigma_radius must be positive'
+        match = 'sigma_radius must be a finite positive number'
         with pytest.raises(ValueError, match=match):
             _StarFinderKernel(fwhm=3.0, sigma_radius=sigma_radius)
 
@@ -136,30 +153,22 @@ class TestValidateNBrightest:
     Parametrized tests for the _validate_n_brightest function.
     """
 
-    @pytest.mark.parametrize('n_brightest', [-1, -0.5, -100])
-    def test_n_brightest_negative(self, n_brightest):
+    @pytest.mark.parametrize('n_brightest', [-1, -100, 0])
+    def test_n_brightest_not_positive(self, n_brightest):
         """
-        Test that negative n_brightest values raise ValueError.
+        Test that nonpositive n_brightest values raise ValueError.
         """
-        match = 'n_brightest must be > 0'
+        match = 'n_brightest must be a positive integer'
         with pytest.raises(ValueError, match=match):
             _validate_n_brightest(n_brightest)
 
-    def test_n_brightest_zero(self):
-        """
-        Test that n_brightest=0 raises ValueError.
-        """
-        match = 'n_brightest must be > 0'
-        with pytest.raises(ValueError, match=match):
-            _validate_n_brightest(0)
-
-    @pytest.mark.parametrize('n_brightest', [3.1, 2.5, 1.9])
+    @pytest.mark.parametrize('n_brightest', [3.1, 2.5, 1.9, 2.0, -0.5])
     def test_n_brightest_not_integer(self, n_brightest):
         """
-        Test that noninteger n_brightest values raise ValueError.
+        Test that noninteger n_brightest values raise TypeError.
         """
         match = 'n_brightest must be an integer'
-        with pytest.raises(ValueError, match=match):
+        with pytest.raises(TypeError, match=match):
             _validate_n_brightest(n_brightest)
 
     @pytest.mark.parametrize('n_brightest', [1, 5, 100])
@@ -175,7 +184,7 @@ class TestValidateNBrightest:
         """
         assert _validate_n_brightest(None) is None
 
-    @pytest.mark.parametrize('n_brightest', [True, False])
+    @pytest.mark.parametrize('n_brightest', [True, False, np.True_])
     def test_n_brightest_bool(self, n_brightest):
         """
         Test that boolean n_brightest values raise TypeError.

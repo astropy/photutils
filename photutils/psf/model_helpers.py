@@ -737,7 +737,7 @@ def make_epsf_from_psf(data, *, oversampling, midpoints=False):
     if not np.all(np.isfinite(data)):
         msg = 'All elements of data must be finite'
         raise ValueError(msg)
-    oversampling = as_pair('oversampling', oversampling, lower_bound=(0, 0))
+    oversampling = as_pair('oversampling', oversampling, minimum=1)
 
     # Integrate a stack one image at a time. The spline coefficients
     # of the whole stack would use several times the memory of data.

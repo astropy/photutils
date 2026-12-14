@@ -639,6 +639,21 @@ API Changes
     for ``MaskedArray`` data. Previously, it was converted to a boolean
     array. [#2616]
 
+  - A non-integer ``subpixels``, ``n_threads``, or ``ddof`` input
+    (e.g., a bool or a float) of ``aperture_photometry``,
+    ``AperturePhotometry``, ``ApertureStats``, and the aperture
+    ``to_mask``, ``do_photometry``, and ``area_overlap`` methods now
+    raises a ``TypeError``. Previously, it raised a ``ValueError``.
+    [#2617]
+
+  - A non-integer ``n_vertices`` input of the aperture ``to_polygon``
+    methods and of ``PolygonAperture.from_regular_polygon`` and
+    ``SkyPolygonAperture.from_regular_polygon`` now raises a
+    ``TypeError``. Previously, a float was truncated to an integer
+    (e.g., ``n_vertices=4.5`` gave four vertices). A ``radius`` of
+    ``PolygonAperture.from_regular_polygon`` that is not a real number
+    (e.g., a bool) now raises a ``TypeError``. [#2617]
+
 - ``photutils.asdf``
 
   - The ASDF converters, extension, schemas, and manifests moved to the
@@ -656,6 +671,24 @@ API Changes
     ``NDData`` input is not a boolean array. Previously, a nonboolean
     mask was converted to a boolean array. [#2616]
 
+  - A non-integer ``n_threads`` input of ``Background2D`` and
+    ``LocalBackground``, and a non-integer ``patch_size`` or
+    ``opening_iterations`` input of ``make_morans_i_map`` and
+    ``make_morans_i_mask``, now raises a ``TypeError``. An ``n_sigma``
+    or ``percent`` input of ``make_morans_i_mask`` that is not a real
+    number also raises a ``TypeError``. Previously, these inputs raised
+    a ``ValueError``. [#2617]
+
+  - The ``inner_radius`` and ``outer_radius`` inputs of
+    ``LocalBackground`` and the ``exclude_percentile`` input of
+    ``Background2D`` now raise a ``ValueError`` if they are NaN or
+    infinite and a ``TypeError`` if they are not real numbers.
+    Previously, these inputs were accepted. [#2617]
+
+  - A non-integer ``box_size`` or ``filter_size`` input of
+    ``Background2D`` (e.g., a float or a bool) now raises a
+    ``TypeError``. Previously, it raised a ``ValueError``. [#2617]
+
 - ``photutils.centroids``
 
   - ``centroid_com``, ``centroid_symmetry``, ``centroid_quadratic``,
@@ -664,6 +697,15 @@ API Changes
     boolean array. Previously, a nonboolean mask raised an unrelated
     NumPy error or, in ``centroid_sources``, was converted to a boolean
     array. [#2616]
+
+  - A ``radius`` input of ``centroid_symmetry`` that is a bool now
+    raises a ``TypeError``. Previously, ``True`` was used as a radius
+    of 1. [#2617]
+
+  - A non-integer ``fit_boxsize`` or ``search_boxsize`` input of
+    ``centroid_quadratic`` and ``CentroidQuadratic``, or ``box_size``
+    input of ``centroid_sources``, now raises a ``TypeError``.
+    Previously, it raised a ``ValueError``. [#2617]
 
 - ``photutils.datasets``
 
@@ -675,6 +717,13 @@ API Changes
   - ``make_model_image`` now renders a source that has a nonfinite
     ``local_bkg`` value without a local background. Previously, the
     source was skipped. [#2601]
+
+  - A non-integer ``n_sources`` input of ``make_model_params`` and
+    ``make_random_models_table`` now raises a ``TypeError``. [#2617]
+
+  - A non-integer ``shape``, ``border_size``, or ``model_shape`` input
+    of ``make_model_params`` and ``make_model_image`` now raises a
+    ``TypeError``. Previously, it raised a ``ValueError``. [#2617]
 
 - ``photutils.detection``
 
@@ -689,6 +738,29 @@ API Changes
     ``StarFinder`` now raise a ``TypeError`` if ``mask`` is not a
     boolean array. Previously, a nonboolean mask was converted to a
     boolean array. [#2616]
+
+  - A non-integer ``n_peaks`` input of ``find_peaks``, ``n_brightest``
+    input of ``DAOStarFinder``, ``IRAFStarFinder``, and ``StarFinder``,
+    and ``min_n_pixels`` input of ``IRAFStarFinder`` now raises a
+    ``TypeError``. This includes a float with an integral value (e.g.,
+    ``2.0``) and ``numpy.True_``, which were previously accepted.
+    Previously, other non-integer values raised a ``ValueError``.
+    [#2617]
+
+  - The ``box_size`` input of ``find_peaks`` must now be one or two
+    positive integers. Previously, a nonpositive or bool ``box_size``
+    disabled the local maximum filter, so every pixel above the
+    threshold was returned as a peak, and a float was truncated. A
+    non-integer ``box_size`` or ``border_width`` now raises a
+    ``TypeError``. Previously, a non-integer ``border_width`` raised a
+    ``ValueError``. [#2617]
+
+  - The ``fwhm``, ``ratio``, ``sigma_radius``, and ``min_separation``
+    inputs of ``DAOStarFinder`` and ``IRAFStarFinder``, and the
+    ``min_separation`` input of ``StarFinder`` and ``find_peaks``, now
+    raise a ``ValueError`` if they are NaN or infinite and a
+    ``TypeError`` if they are not real numbers. Previously, a NaN
+    ``fwhm`` was accepted and no sources were found. [#2617]
 
 - ``photutils.isophote``
 
@@ -985,6 +1057,13 @@ API Changes
     ``max_sma``, ``Ellipse.fit_image`` stops growing outward at such
     an isophote. [#2577]
 
+  - The ``maxiters`` and ``miniters`` inputs of ``Ellipse.fit_image``,
+    ``Ellipse.fit_isophote``, and ``EllipseFitter.fit`` are now
+    validated. A non-integer value raises a ``TypeError``, and a
+    nonpositive ``maxiters`` or negative ``miniters`` raises a
+    ``ValueError``. Previously, ``maxiters=0`` raised an unrelated
+    ``AttributeError`` and a bool was used as an integer. [#2617]
+
 - ``photutils.morphology``
 
   - A ``wcs`` input of ``data_properties`` that is not a
@@ -1003,6 +1082,11 @@ API Changes
     ``mask`` is not a boolean array. Previously, a nonboolean mask
     raised an unrelated NumPy error or, for ``MaskedArray`` data, was
     converted to a boolean array. [#2616]
+
+  - A non-integer ``subpixels`` input of ``RadialProfile``,
+    ``CurveOfGrowth``, ``EnsquaredCurveOfGrowth``, and
+    ``EllipticalCurveOfGrowth`` now raises a ``TypeError``. Previously,
+    it raised a ``ValueError``. [#2617]
 
 - ``photutils.psf``
 
@@ -1067,6 +1151,48 @@ API Changes
     ``TypeError`` if ``mask`` is not a boolean array. Previously, they
     raised an unrelated NumPy error. [#2616]
 
+  - A non-integer ``n_threads``, ``fitter_maxiters``, or
+    ``group_warning_threshold`` input of ``PSFPhotometry`` and
+    ``IterativePSFPhotometry``, and a non-integer ``n_nodes`` input of
+    ``MoffatPRF`` and ``AiryDiskPRF``, now raises a ``TypeError``.
+    Previously, it raised a ``ValueError``. The ``maxiters`` input of
+    ``IterativePSFPhotometry`` now also raises a ``TypeError`` for a
+    float with an integral value (e.g., ``3.0``), which was previously
+    accepted. [#2617]
+
+  - An ``aperture_radius`` input of ``PSFPhotometry`` and
+    ``IterativePSFPhotometry`` that is not a real number (e.g., a bool)
+    now raises a ``TypeError``. Previously, it raised a ``ValueError``,
+    and ``numpy.True_`` was accepted as a radius of 1. [#2617]
+
+  - The ``bbox_factor`` input of the analytic PSF and PRF models (e.g.,
+    ``GaussianPSF`` and ``MoffatPRF``), the ``min_separation`` input of
+    ``SourceGrouper``, and the ``center_accuracy`` and
+    ``converged_fraction`` inputs of ``EPSFBuilder`` now raise a
+    ``ValueError`` if they are nonpositive, NaN, or infinite and a
+    ``TypeError`` if they are not real numbers. Previously, a
+    nonpositive ``bbox_factor`` gave an invalid bounding box and a NaN
+    ``center_accuracy`` was accepted. [#2617]
+
+  - A non-integer size or shape input of the PSF tools now raises a
+    ``TypeError``. Previously, it raised a ``ValueError``. This
+    applies to ``fit_shape`` (``PSFPhotometry``,
+    ``IterativePSFPhotometry``, ``EPSFBuilder``, ``fit_2dgaussian``,
+    and ``fit_fwhm``), ``sub_shape`` (``IterativePSFPhotometry``),
+    ``oversampling`` (``EPSFBuilder``, ``ImagePSF``,
+    ``GriddedPSFModel``, and ``make_epsf_from_psf``),
+    ``recentering_boxsize`` and ``shape`` (``EPSFBuilder``),
+    ``fit_boxsize`` (``EPSFFitter``), ``size`` (``extract_stars``),
+    and ``model_shape`` (``make_psf_model_image``). [#2617]
+
+- ``photutils.psf_matching``
+
+  - A non-integer ``order`` input of ``resize_psf`` now raises a
+    ``TypeError``. Previously, it raised a ``ValueError``. An infinite
+    ``regularization`` input of ``make_wiener_kernel`` now raises a
+    ``ValueError``, and one that is not a real number raises a
+    ``TypeError``. [#2617]
+
 - ``photutils.segmentation``
 
   - The ``SourceCatalog`` ``eccentricity``, ``elongation``, and
@@ -1128,6 +1254,53 @@ API Changes
     Previously, a nonboolean mask was converted to a boolean array.
     [#2616]
 
+  - A non-integer ``n_pixels`` or ``n_levels`` input of
+    ``detect_sources``, ``deblend_sources``, and ``SourceFinder``
+    now raises a ``TypeError``. This includes a float with an
+    integral value (e.g., ``5.0``) and a bool, which were previously
+    accepted. A non-integer ``n_threads`` input of ``deblend_sources``,
+    ``SourceFinder``, and ``SourceCatalog``, and a non-integer
+    ``local_bkg_width`` or ``adaptive_max_iter`` input of
+    ``SourceCatalog``, also raises a ``TypeError``. Previously, these
+    inputs raised a ``ValueError`` or were accepted. A nonpositive
+    ``n_pixels`` input of ``SourceFinder`` now raises a ``ValueError``
+    when the class is created. Previously, it raised an error only
+    when the class was called. [#2617]
+
+  - The ``relabel`` input of ``deblend_sources`` must now be a bool,
+    as for ``SourceFinder``. Previously, any value was used for its
+    truth value. [#2617]
+
+  - The ``start_label`` input of
+    ``SegmentationImage.relabel_consecutive``, the ``new_label`` input
+    of ``SegmentationImage.reassign_label`` and
+    ``SegmentationImage.reassign_labels``, and the ``border_width``
+    input of ``SegmentationImage.remove_border_labels`` now raise a
+    ``TypeError`` if they are not integers. Previously, a NaN
+    ``start_label`` set every label to zero, a float ``start_label`` or
+    ``new_label`` was truncated or accepted, and a float
+    ``border_width`` raised an unrelated error. [#2617]
+
+  - The ``kron_params`` and ``adaptive_max_shift`` and
+    ``adaptive_max_moment`` inputs of ``SourceCatalog``, the
+    ``radius`` input of ``SourceCatalog.circular_photometry``, the
+    ``fraction`` input of ``SourceCatalog.flux_radius``, the ``scale``
+    input of ``SourceCatalog.make_adaptive_apertures``, the ``fwhm``
+    input of ``make_2dgaussian_kernel``, the ``n_sigma`` input of
+    ``detect_threshold``, and the ``contrast`` input of
+    ``deblend_sources`` and ``SourceFinder`` now raise a ``ValueError``
+    if they are NaN, infinite (except ``adaptive_max_shift``), or out
+    of range and a ``TypeError`` if they are not real numbers.
+    Previously, NaN values were accepted and gave NaN results, and
+    the ``adaptive_max_shift``, ``adaptive_max_moment``, and ``scale``
+    inputs raised a ``ValueError`` for a wrong type. [#2617]
+
+  - A non-integer ``size`` input of ``make_2dgaussian_kernel`` and
+    ``SegmentationImage.make_source_mask`` now raises a ``TypeError``.
+    Previously, it raised a ``ValueError``. A nonpositive ``size`` of
+    ``SegmentationImage.make_source_mask`` now raises a ``ValueError``.
+    Previously, it raised an unrelated NumPy error. [#2617]
+
 - ``photutils.utils``
 
   - ``NoDetectionsWarning`` is now a subclass of
@@ -1144,6 +1317,19 @@ API Changes
   - ``ImageDepth`` now raises a ``TypeError`` if ``mask`` is not a
     boolean array. Previously, a nonboolean mask was converted to a
     boolean array. [#2616]
+
+  - A non-integer ``n_apertures`` or ``n_iters`` input of
+    ``ImageDepth``, ``n_neighbors`` or ``leafsize`` input of
+    ``ShepardIDWInterpolator``, ``n_colors`` input of
+    ``make_random_cmap``, ``radius`` input of ``circular_footprint``,
+    or ``step`` input of ``compute_pixel_area_map`` now raises a
+    ``TypeError``. This includes a float with an integral value
+    (e.g., ``circular_footprint(2.0)``), which was previously accepted
+    by ``circular_footprint`` and ``ShepardIDWInterpolator``. The
+    ``aper_radius``, ``n_sigma``, and ``mask_pad`` inputs of
+    ``ImageDepth`` now raise a ``ValueError`` if they are NaN,
+    infinite, or out of range and a ``TypeError`` if they are not real
+    numbers. Previously, a NaN ``n_sigma`` gave NaN depths. [#2617]
 
 
 3.1.1 (2026-10-16)

@@ -49,14 +49,14 @@ class TestStarFinder:
         """
         Test that invalid inputs raise appropriate errors.
         """
-        match = 'min_separation must be >= 0'
+        match = 'min_separation must be a finite nonnegative number'
         with pytest.raises(ValueError, match=match):
             StarFinder(1, kernel, min_separation=-1)
-        match = 'n_brightest must be > 0'
+        match = 'n_brightest must be a positive integer'
         with pytest.raises(ValueError, match=match):
             StarFinder(1, kernel, n_brightest=-1)
         match = 'n_brightest must be an integer'
-        with pytest.raises(ValueError, match=match):
+        with pytest.raises(TypeError, match=match):
             StarFinder(1, kernel, n_brightest=3.1)
 
     @pytest.mark.parametrize('ndim', [1, 3])

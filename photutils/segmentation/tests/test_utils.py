@@ -4,6 +4,7 @@ Tests for the _utils module.
 """
 
 import numpy as np
+import pytest
 from numpy.testing import assert_allclose, assert_equal
 
 from photutils.segmentation.utils import (_make_binary_structure,
@@ -21,6 +22,20 @@ def test_make_2dgaussian_kernel():
                          [0.01411809, 0.0905834, 0.01411809]])
     assert_allclose(kernel.array, expected, atol=1.0e-6)
     assert_allclose(kernel.array.sum(), 1.0)
+
+
+@pytest.mark.parametrize(('fwhm', 'error', 'match'), [
+    (0.0, ValueError, 'fwhm must be a finite positive number'),
+    (-1.0, ValueError, 'fwhm must be a finite positive number'),
+    (np.nan, ValueError, 'fwhm must be a finite positive number'),
+    (True, TypeError, 'fwhm must be a real number'),
+])
+def test_make_2dgaussian_kernel_invalid_fwhm(fwhm, error, match):
+    """
+    Test that an invalid fwhm raises an error.
+    """
+    with pytest.raises(error, match=match):
+        make_2dgaussian_kernel(fwhm, size=3)
 
 
 def test_make_2dgaussian_kernel_modes():

@@ -269,7 +269,7 @@ class TestImagePSF:
             else:
                 assert_equal(model.oversampling, oversampling)
 
-        match = 'oversampling must be > 0'
+        match = 'oversampling must be >= 1'
         for oversampling in [-1, [-2, 4]]:
             with pytest.raises(ValueError, match=match):
                 ImagePSF(data, oversampling=oversampling)
@@ -284,13 +284,12 @@ class TestImagePSF:
             with pytest.raises(ValueError, match=match):
                 ImagePSF(data, oversampling=oversampling)
 
-        match = 'oversampling must have integer values'
-        with pytest.raises(ValueError, match=match):
+        match = 'oversampling must be an integer or a pair of integers'
+        with pytest.raises(TypeError, match=match):
             ImagePSF(data, oversampling=2.1)
 
-        match = 'oversampling must be a finite value'
         for oversampling in [np.nan, (1, np.inf)]:
-            with pytest.raises(ValueError, match=match):
+            with pytest.raises(TypeError, match=match):
                 ImagePSF(data, oversampling=oversampling)
 
     def test_shape(self, image_psf):
@@ -648,7 +647,7 @@ class TestImagePSF:
         model.oversampling = 4
         assert_equal(model.oversampling, (4, 4))
 
-        match = 'oversampling must be > 0'
+        match = 'oversampling must be >= 1'
         with pytest.raises(ValueError, match=match):
             model.oversampling = -3
         assert_equal(model.oversampling, (4, 4))

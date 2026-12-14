@@ -421,15 +421,22 @@ class TestResizePSF:
         with pytest.raises(ValueError, match=match):
             resize_psf(psf, 1.0, 3.0, order=1)
 
-    @pytest.mark.parametrize('order', [-1, 6, 1.5, 3.0, '3', None])
-    def test_invalid_order(self, order):
+    @pytest.mark.parametrize(('order', 'error', 'match'), [
+        (-1, ValueError, 'order must be a nonnegative integer'),
+        (6, ValueError, 'order must be an integer <= 5'),
+        (1.5, TypeError, 'order must be an integer'),
+        (3.0, TypeError, 'order must be an integer'),
+        (True, TypeError, 'order must be an integer'),
+        ('3', TypeError, 'order must be an integer'),
+        (None, TypeError, 'order must be an integer'),
+    ])
+    def test_invalid_order(self, order, error, match):
         """
-        Test that an order that is not an integer from 0 to 5 raises
-        ValueError.
+        Test that an order that is not an integer from 0 to 5 raises an
+        error.
         """
         psf = _make_gaussian_psf(11, 2.0)
-        match = 'order must be an integer from 0 to 5'
-        with pytest.raises(ValueError, match=match):
+        with pytest.raises(error, match=match):
             resize_psf(psf, 0.1, 0.05, order=order)
 
     def test_rectangular(self):

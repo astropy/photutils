@@ -15,6 +15,8 @@ from photutils.background.core import (BiweightLocationBackground,
                                        SExtractorBackground, StdBackgroundRMS)
 from photutils.utils._deprecation import deprecated_positional_kwargs
 from photutils.utils._repr import make_repr
+from photutils.utils._validation import (validate_positive_int,
+                                         validate_positive_number)
 
 __all__ = ['LocalBackground']
 
@@ -77,12 +79,8 @@ class LocalBackground:
     @deprecated_positional_kwargs(since='3.0', until='4.0')
     def __init__(self, inner_radius, outer_radius, bkg_estimator=None, *,
                  n_threads=1):
-        if inner_radius <= 0:
-            msg = 'inner_radius must be positive.'
-            raise ValueError(msg)
-        if outer_radius <= 0:
-            msg = 'outer_radius must be positive.'
-            raise ValueError(msg)
+        validate_positive_number(inner_radius, 'inner_radius')
+        validate_positive_number(outer_radius, 'outer_radius')
         if outer_radius <= inner_radius:
             msg = 'outer_radius must be greater than inner_radius.'
             raise ValueError(msg)
@@ -93,12 +91,7 @@ class LocalBackground:
             bkg_estimator = MedianBackground()
         self.bkg_estimator = bkg_estimator
 
-        if (isinstance(n_threads, bool)
-                or not isinstance(n_threads, (int, np.integer))
-                or n_threads < 1):
-            msg = 'n_threads must be a positive integer'
-            raise ValueError(msg)
-        self.n_threads = int(n_threads)
+        self.n_threads = validate_positive_int(n_threads, 'n_threads')
 
     def __repr__(self):
         params = ('inner_radius', 'outer_radius', 'bkg_estimator',

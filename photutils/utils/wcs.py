@@ -14,6 +14,7 @@ from astropy.utils.masked import Masked
 from photutils.utils._moments import PSD_RTOL, is_invalid_xy_covariance
 from photutils.utils._moments import (
     pixel_to_sky_covariance as transport_covariance)
+from photutils.utils._validation import validate_bool, validate_positive_int
 from photutils.utils._wcs_helpers import (compute_pixel_to_sky_jacobians,
                                           validate_wcs)
 
@@ -227,10 +228,7 @@ def compute_pixel_area_map(wcs, shape, *, interpolate=True, step=None):
     if not (_is_positive_int(ny) and _is_positive_int(nx)):
         raise ValueError(msg)
 
-    if not isinstance(interpolate, (bool, np.bool_)):
-        msg = f'interpolate must be a boolean, got {interpolate!r}'
-        raise TypeError(msg)
-    if not interpolate:
+    if not validate_bool(interpolate, 'interpolate'):
         if step is not None:
             msg = 'step must be None when interpolate=False'
             raise ValueError(msg)
@@ -242,19 +240,18 @@ def compute_pixel_area_map(wcs, shape, *, interpolate=True, step=None):
     max_step = max(1, min(ny, nx) // 8)
     if step is None:
         step = min(64, max_step)
-    elif not _is_positive_int(step):
-        msg = 'step must be a positive integer or None'
-        raise ValueError(msg)
-    elif step > max_step:
-        if max_step == 1:
-            msg = (f'step={step} was reduced to 1, so the area is '
-                   'evaluated directly at every pixel')
-        else:
-            msg = (f'step={step} was reduced to {max_step} so that the '
-                   'coarse grid has at least eight intervals across the '
-                   'image')
-        warnings.warn(msg, AstropyUserWarning)
-        step = max_step
+    else:
+        step = validate_positive_int(step, 'step')
+        if step > max_step:
+            if max_step == 1:
+                msg = (f'step={step} was reduced to 1, so the area is '
+                       'evaluated directly at every pixel')
+            else:
+                msg = (f'step={step} was reduced to {max_step} so that '
+                       'the coarse grid has at least eight intervals '
+                       'across the image')
+            warnings.warn(msg, AstropyUserWarning)
+            step = max_step
 
     # A step of 1 samples every pixel, so evaluate the areas directly
     # instead of interpolating them from themselves. This check comes

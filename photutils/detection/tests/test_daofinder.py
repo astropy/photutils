@@ -48,25 +48,25 @@ class TestDAOStarFinder:
         with pytest.raises(TypeError, match=match):
             DAOStarFinder(threshold=3.0, fwhm=np.ones((2, 2)))
 
-        match = 'fwhm must be positive'
+        match = 'fwhm must be a finite positive number'
         for fwhm in (-10, 0):
             with pytest.raises(ValueError, match=match):
                 DAOStarFinder(threshold=3.0, fwhm=fwhm)
 
-        match = 'ratio must be > 0 and <= 1.0'
+        match = r'ratio must be (> 0 and <= 1.0|a finite positive number)'
         with pytest.raises(ValueError, match=match):
             DAOStarFinder(threshold=3.0, fwhm=2, ratio=-10)
 
-        match = 'sigma_radius must be positive'
+        match = 'sigma_radius must be a finite positive number'
         with pytest.raises(ValueError, match=match):
             DAOStarFinder(threshold=3.0, fwhm=2, sigma_radius=-10)
 
-        match = 'n_brightest must be > 0'
+        match = 'n_brightest must be a positive integer'
         with pytest.raises(ValueError, match=match):
             DAOStarFinder(threshold=10, fwhm=1.5, n_brightest=-1)
 
         match = 'n_brightest must be an integer'
-        with pytest.raises(ValueError, match=match):
+        with pytest.raises(TypeError, match=match):
             DAOStarFinder(threshold=10, fwhm=1.5, n_brightest=3.1)
 
         xycoords = np.array([[1, 2, 3, 4], [5, 6, 7, 8]])
@@ -220,7 +220,7 @@ class TestDAOStarFinder:
         tbl2 = finder2(data)
         assert len(tbl1) > len(tbl2)
 
-        match = 'min_separation must be >= 0'
+        match = 'min_separation must be a finite nonnegative number'
         with pytest.raises(ValueError, match=match):
             DAOStarFinder(threshold=10, fwhm=1.5, min_separation=-1.0)
 

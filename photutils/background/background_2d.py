@@ -32,7 +32,9 @@ from photutils.utils._deprecation import (deprecated,
 from photutils.utils._parameters import create_default_sigmaclip
 from photutils.utils._repr import make_repr
 from photutils.utils._stats import nanmedian, nanmin
-from photutils.utils._validation import as_pair, validate_mask
+from photutils.utils._validation import (as_pair, validate_mask,
+                                         validate_positive_int,
+                                         validate_positive_number)
 
 __all__ = ['Background2D']
 
@@ -318,24 +320,21 @@ class Background2D:
                                                   'coverage_mask')
 
         # box_size cannot be larger than the data array size
-        self.box_size = as_pair('box_size', box_size, lower_bound=(0, 0),
+        self.box_size = as_pair('box_size', box_size, minimum=1,
                                 upper_bound=self._data_shape)
 
         self.fill_value = fill_value
-        if exclude_percentile < 0 or exclude_percentile > 100:
+        validate_positive_number(exclude_percentile, 'exclude_percentile',
+                                 allow_zero=True)
+        if exclude_percentile > 100:
             msg = 'exclude_percentile must be between 0 and 100 (inclusive)'
             raise ValueError(msg)
         self.exclude_percentile = exclude_percentile
         self.filter_size = as_pair('filter_size', filter_size,
-                                   lower_bound=(0, 0), check_odd=True)
+                                   minimum=1, check_odd=True)
         self.filter_threshold = filter_threshold
 
-        if (isinstance(n_threads, bool)
-                or not isinstance(n_threads, (int, np.integer))
-                or n_threads < 1):
-            msg = 'n_threads must be a positive integer'
-            raise ValueError(msg)
-        self.n_threads = int(n_threads)
+        self.n_threads = validate_positive_int(n_threads, 'n_threads')
 
         if sigma_clip is SIGMA_CLIP:
             sigma_clip = create_default_sigmaclip(sigma=SIGMA_CLIP.sigma,

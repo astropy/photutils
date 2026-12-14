@@ -251,7 +251,7 @@ class TestToPolygon:
 
     def test_pixel_invalid_n_vertices(self):
         aper = EllipticalAperture((0.0, 0.0), a=1.0, b=1.0)
-        match = 'n_vertices must be at least 3'
+        match = 'n_vertices must be an integer >= 3'
         with pytest.raises(ValueError, match=match):
             aper.to_polygon(n_vertices=2)
 
@@ -279,7 +279,7 @@ class TestToPolygon:
     def test_sky_invalid_n_vertices(self):
         pos = SkyCoord(ra=0.0, dec=0.0, unit='deg')
         aper = SkyEllipticalAperture(pos, a=1.0 * u.arcsec, b=1.0 * u.arcsec)
-        match = 'n_vertices must be at least 3'
+        match = 'n_vertices must be an integer >= 3'
         with pytest.raises(ValueError, match=match):
             aper.to_polygon(n_vertices=2)
 

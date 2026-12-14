@@ -283,12 +283,12 @@ class TestEPSFValidator:
         """
         Test oversampling validation with zero values.
         """
-        match = 'oversampling must be > 0'
+        match = 'oversampling must be >= 1'
         with pytest.raises(ValueError, match=match):
             _EPSFValidator.validate_oversampling((0, 2))
 
         match = ('test_context: Invalid oversampling parameter - '
-                 'oversampling must be > 0')
+                 'oversampling must be >= 1')
         with pytest.raises(ValueError, match=match):
             _EPSFValidator.validate_oversampling((0, 2),
                                                  context='test_context')
@@ -549,20 +549,19 @@ class TestEPSFValidator:
         """
         Test validate_center_accuracy with invalid type.
         """
-        match = 'center_accuracy must be a number'
-        with pytest.raises(TypeError, match=match):
-            _EPSFValidator.validate_center_accuracy('0.001')
+        match = 'center_accuracy must be a real number'
+        for value in ('0.001', True):
+            with pytest.raises(TypeError, match=match):
+                _EPSFValidator.validate_center_accuracy(value)
 
     def test_validate_center_accuracy_non_positive(self):
         """
         Test validate_center_accuracy with nonpositive values.
         """
-        match = 'center_accuracy must be positive'
-        with pytest.raises(ValueError, match=match):
-            _EPSFValidator.validate_center_accuracy(0.0)
-
-        with pytest.raises(ValueError, match=match):
-            _EPSFValidator.validate_center_accuracy(-0.001)
+        match = 'center_accuracy must be a finite positive number'
+        for value in (0.0, -0.001, np.nan, np.inf):
+            with pytest.raises(ValueError, match=match):
+                _EPSFValidator.validate_center_accuracy(value)
 
     def test_validate_center_accuracy_too_large(self):
         """
@@ -596,7 +595,7 @@ class TestEPSFValidator:
         """
         Test validate_maxiters with nonpositive values.
         """
-        match = 'maxiters must be a positive number'
+        match = 'maxiters must be a positive integer'
         with pytest.raises(ValueError, match=match):
             _EPSFValidator.validate_maxiters(0)
 
@@ -1305,15 +1304,15 @@ class TestEPSFBuilder:
         with pytest.raises(ValueError, match=match):
             EPSFBuilder(oversampling=None)
 
-        match = 'oversampling must be > 0'
+        match = 'oversampling must be >= 1'
         with pytest.raises(ValueError, match=match):
             EPSFBuilder(oversampling=-1)
 
-        match = 'maxiters must be a positive number'
+        match = 'maxiters must be a positive integer'
         with pytest.raises(ValueError, match=match):
             EPSFBuilder(maxiters=-1)
 
-        match = 'oversampling must be > 0'
+        match = 'oversampling must be >= 1'
         with pytest.raises(ValueError, match=match):
             EPSFBuilder(oversampling=[-1, 4])
 
@@ -3097,7 +3096,7 @@ def test_invalid_fit_shape_string(value):
                           (2.5, TypeError), (True, TypeError),
                           ('5', TypeError), (None, TypeError)])
 def test_invalid_recentering_maxiters(value, error):
-    match = 'recentering_maxiters must be a strictly-positive integer'
+    match = 'recentering_maxiters must be (a positive|an) integer'
     with pytest.raises(error, match=match):
         EPSFBuilder(recentering_maxiters=value)
 
@@ -3374,7 +3373,7 @@ def test_alias_passband_changes_epsf():
                           (True, TypeError), ('auto', TypeError),
                           (None, TypeError)])
 def test_invalid_refinement_iters(value, error):
-    match = 'refinement_iters must be a nonnegative integer'
+    match = 'refinement_iters must be (a nonnegative|an) integer'
     with pytest.raises(error, match=match):
         EPSFBuilder(refinement_iters=value)
 
@@ -4522,13 +4521,17 @@ class TestConvergedFraction:
 
     @pytest.mark.parametrize('value', ['auto', True, None])
     def test_invalid_type(self, value):
-        match = 'converged_fraction must be a number'
+        match = 'converged_fraction must be a real number'
         with pytest.raises(TypeError, match=match):
             EPSFBuilder(converged_fraction=value, progress_bar=False)
 
-    @pytest.mark.parametrize('value', [0.0, 1.5, -0.1, np.nan])
-    def test_invalid_value(self, value):
-        match = r'converged_fraction must be in the range \(0, 1\]'
+    @pytest.mark.parametrize(('value', 'match'), [
+        (0.0, 'converged_fraction must be a finite positive number'),
+        (-0.1, 'converged_fraction must be a finite positive number'),
+        (np.nan, 'converged_fraction must be a finite positive number'),
+        (1.5, r'converged_fraction must be in the range \(0, 1\]'),
+    ])
+    def test_invalid_value(self, value, match):
         with pytest.raises(ValueError, match=match):
             EPSFBuilder(converged_fraction=value, progress_bar=False)
 

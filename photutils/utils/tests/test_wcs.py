@@ -372,10 +372,15 @@ class TestPixelAreaMap:
             compute_pixel_area_map(simple_wcs, (20, 20), step=step,
                                    interpolate=False)
 
-    @pytest.mark.parametrize('step', [0, -4, 2.5, True])
-    def test_invalid_step(self, simple_wcs, step):
-        match = 'step must be a positive integer or None'
-        with pytest.raises(ValueError, match=match):
+    @pytest.mark.parametrize(('step', 'error', 'match'), [
+        (0, ValueError, 'step must be a positive integer'),
+        (-4, ValueError, 'step must be a positive integer'),
+        (2.0, TypeError, 'step must be an integer'),
+        (2.5, TypeError, 'step must be an integer'),
+        (True, TypeError, 'step must be an integer'),
+    ])
+    def test_invalid_step(self, simple_wcs, step, error, match):
+        with pytest.raises(error, match=match):
             compute_pixel_area_map(simple_wcs, (20, 20), step=step)
 
     @pytest.mark.parametrize('shape', [(20,), (20, 20, 20), (0, 20),

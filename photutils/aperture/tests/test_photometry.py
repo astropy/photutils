@@ -1014,9 +1014,14 @@ class TestInputValidation:
 
         data = np.ones((11, 11))
         aper = CircularAperture((5, 5), r=3)
-        match = 'subpixels must be a strictly positive integer'
-        for subpixels in (0, -1, 2.5, True):
+        match = 'subpixels must be a positive integer'
+        for subpixels in (0, -1):
             with pytest.raises(ValueError, match=match):
+                aperture_photometry(data, aper, method='subpixel',
+                                    subpixels=subpixels)
+        match = 'subpixels must be an integer'
+        for subpixels in (2.0, 2.5, True):
+            with pytest.raises(TypeError, match=match):
                 aperture_photometry(data, aper, method='subpixel',
                                     subpixels=subpixels)
 

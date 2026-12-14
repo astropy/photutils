@@ -12,6 +12,9 @@ from astropy.modeling.utils import ellipse_extent
 from astropy.units import UnitsError
 from scipy.special import erf, j0, j1, jn_zeros, ndtr, owens_t
 
+from photutils.utils._validation import (validate_positive_int,
+                                         validate_positive_number)
+
 __all__ = [
     'AiryDiskPRF',
     'AiryDiskPSF',
@@ -560,11 +563,7 @@ def _validate_n_nodes(n_nodes):
     """
     Validate the number of quadrature nodes along each axis of a pixel.
     """
-    if (isinstance(n_nodes, bool)
-            or not isinstance(n_nodes, (int, np.integer)) or n_nodes < 1):
-        msg = 'n_nodes must be a positive integer'
-        raise ValueError(msg)
-    return int(n_nodes)
+    return validate_positive_int(n_nodes, 'n_nodes')
 
 
 class _PixelQuadratureMixin:
@@ -769,6 +768,7 @@ class GaussianPSF(Fittable2DModel):
                  theta=theta.default, bbox_factor=5.5, **kwargs):
         super().__init__(flux=flux, x_0=x_0, y_0=y_0, x_fwhm=x_fwhm,
                          y_fwhm=y_fwhm, theta=theta, **kwargs)
+        validate_positive_number(bbox_factor, 'bbox_factor')
         self.bbox_factor = bbox_factor
 
     @property
@@ -1161,6 +1161,7 @@ class CircularGaussianPSF(Fittable2DModel):
     def __init__(self, *, flux=flux.default, x_0=x_0.default, y_0=y_0.default,
                  fwhm=fwhm.default, bbox_factor=5.5, **kwargs):
         super().__init__(flux=flux, x_0=x_0, y_0=y_0, fwhm=fwhm, **kwargs)
+        validate_positive_number(bbox_factor, 'bbox_factor')
         self.bbox_factor = bbox_factor
 
     @property
@@ -1527,6 +1528,7 @@ class GaussianPRF(Fittable2DModel):
                  theta=theta.default, bbox_factor=5.5, **kwargs):
         super().__init__(flux=flux, x_0=x_0, y_0=y_0, x_fwhm=x_fwhm,
                          y_fwhm=y_fwhm, theta=theta, **kwargs)
+        validate_positive_number(bbox_factor, 'bbox_factor')
         self.bbox_factor = bbox_factor
 
     @property
@@ -1902,6 +1904,7 @@ class CircularGaussianPRF(Fittable2DModel):
     def __init__(self, *, flux=flux.default, x_0=x_0.default, y_0=y_0.default,
                  fwhm=fwhm.default, bbox_factor=5.5, **kwargs):
         super().__init__(flux=flux, x_0=x_0, y_0=y_0, fwhm=fwhm, **kwargs)
+        validate_positive_number(bbox_factor, 'bbox_factor')
         self.bbox_factor = bbox_factor
 
     @property
@@ -2207,6 +2210,7 @@ class CircularGaussianSigmaPRF(Fittable2DModel):
     def __init__(self, *, flux=flux.default, x_0=x_0.default, y_0=y_0.default,
                  sigma=sigma.default, bbox_factor=5.5, **kwargs):
         super().__init__(sigma=sigma, x_0=x_0, y_0=y_0, flux=flux, **kwargs)
+        validate_positive_number(bbox_factor, 'bbox_factor')
         self.bbox_factor = bbox_factor
 
     @property
@@ -2520,6 +2524,7 @@ class MoffatPSF(Fittable2DModel):
                  **kwargs):
         super().__init__(flux=flux, x_0=x_0, y_0=y_0, alpha=alpha, beta=beta,
                          **kwargs)
+        validate_positive_number(bbox_factor, 'bbox_factor')
         self.bbox_factor = bbox_factor
 
     @property
@@ -3059,6 +3064,7 @@ class AiryDiskPSF(Fittable2DModel):
     def __init__(self, *, flux=flux.default, x_0=x_0.default, y_0=y_0.default,
                  radius=radius.default, bbox_factor=10.0, **kwargs):
         super().__init__(flux=flux, x_0=x_0, y_0=y_0, radius=radius, **kwargs)
+        validate_positive_number(bbox_factor, 'bbox_factor')
         self.bbox_factor = bbox_factor
 
     @property

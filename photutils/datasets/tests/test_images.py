@@ -80,15 +80,15 @@ def test_make_model_image_variable_shape_invalid():
     model = Moffat2D(amplitude=1)
     shape = (300, 500)
 
-    match = 'model_shape must be > 0'
+    match = 'model_shape must be >= 1'
     for model_shapes in ([0, 11], [-5, 11]):
         params['model_shape'] = model_shapes
         with pytest.raises(ValueError, match=match):
             make_model_image(shape, model, params)
 
-    match = 'model_shape must be a finite value'
+    match = 'model_shape must be an integer or a pair of integers'
     params['model_shape'] = [np.nan, 11.0]
-    with pytest.raises(ValueError, match=match):
+    with pytest.raises(TypeError, match=match):
         make_model_image(shape, model, params)
 
 
@@ -325,7 +325,7 @@ def test_make_model_image_inputs():
     with pytest.raises(ValueError, match=match):
         make_model_image((100, 100, 3), Moffat2D(), QTable())
 
-    match = 'shape must be > 0'
+    match = 'shape must be >= 1'
     with pytest.raises(ValueError, match=match):
         make_model_image((-100, 100), Moffat2D(), QTable())
 

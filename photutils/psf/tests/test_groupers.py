@@ -31,7 +31,7 @@ class TestSourceGrouper:
         Test that a nonpositive or nonfinite min_separation raises
         ValueError.
         """
-        match = 'min_separation must be a positive finite value'
+        match = 'min_separation must be a finite positive number'
         with pytest.raises(ValueError, match=match):
             SourceGrouper(min_separation=min_separation)
 

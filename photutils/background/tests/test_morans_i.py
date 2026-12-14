@@ -546,10 +546,20 @@ class TestMakeMoransIMap:
         mask = np.ones(noise.shape, dtype=bool)
         assert np.all(np.isnan(make_morans_i_map(noise, mask=mask)))
 
-    @pytest.mark.parametrize('patch_size', [20, 1, 3, -5, 21.0, True, '21'])
+    @pytest.mark.parametrize('patch_size', [20, 1, 3])
     def test_invalid_patch_size(self, noise, patch_size):
         match = 'patch_size must be an odd integer'
         with pytest.raises(ValueError, match=match):
+            make_morans_i_map(noise, patch_size=patch_size)
+
+        match = 'patch_size must be a positive integer'
+        with pytest.raises(ValueError, match=match):
+            make_morans_i_map(noise, patch_size=-5)
+
+    @pytest.mark.parametrize('patch_size', [21.0, True, np.True_, '21'])
+    def test_invalid_patch_size_type(self, noise, patch_size):
+        match = 'patch_size must be an integer'
+        with pytest.raises(TypeError, match=match):
             make_morans_i_map(noise, patch_size=patch_size)
 
     def test_invalid_shapes(self, noise):
@@ -1062,24 +1072,45 @@ class TestMakeMoransIMask:
         expected = make_morans_i_mask(data, mask=bad)
         assert_equal(make_morans_i_mask(NDData(data, mask=bad)), expected)
 
-    @pytest.mark.parametrize('n_sigma', [0.0, -1.0, np.nan, np.inf, '3',
-                                         True, np.array([3.0])])
+    @pytest.mark.parametrize('n_sigma', [0.0, -1.0, np.nan, np.inf])
     def test_invalid_n_sigma(self, noise, n_sigma):
-        match = 'n_sigma must be a positive finite number'
+        match = 'n_sigma must be a finite positive number'
         with pytest.raises(ValueError, match=match):
             make_morans_i_mask(noise, n_sigma=n_sigma)
 
-    @pytest.mark.parametrize('percent', [-1.0, 0.0, 100.0, 150.0, np.nan,
-                                         '30', True, np.array([30.0])])
-    def test_invalid_percent(self, noise, percent):
-        match = 'percent must be a number between 0 and 100'
+    @pytest.mark.parametrize('n_sigma', ['3', True, np.array([3.0])])
+    def test_invalid_n_sigma_type(self, noise, n_sigma):
+        match = 'n_sigma must be a real number'
+        with pytest.raises(TypeError, match=match):
+            make_morans_i_mask(noise, n_sigma=n_sigma)
+
+    @pytest.mark.parametrize(('percent', 'match'), [
+        (-1.0, 'percent must be a finite positive number'),
+        (0.0, 'percent must be a finite positive number'),
+        (np.nan, 'percent must be a finite positive number'),
+        (100.0, 'percent must be a number between 0 and 100'),
+        (150.0, 'percent must be a number between 0 and 100'),
+    ])
+    def test_invalid_percent(self, noise, percent, match):
         with pytest.raises(ValueError, match=match):
             make_morans_i_mask(noise, percent=percent)
 
-    @pytest.mark.parametrize('opening_iterations', [-1, 1.5, True, '2'])
-    def test_invalid_opening_iterations(self, noise, opening_iterations):
+    @pytest.mark.parametrize('percent', ['30', True, np.array([30.0])])
+    def test_invalid_percent_type(self, noise, percent):
+        match = 'percent must be a real number'
+        with pytest.raises(TypeError, match=match):
+            make_morans_i_mask(noise, percent=percent)
+
+    def test_invalid_opening_iterations(self, noise):
         match = 'opening_iterations must be a nonnegative integer'
         with pytest.raises(ValueError, match=match):
+            make_morans_i_mask(noise, opening_iterations=-1)
+
+    @pytest.mark.parametrize('opening_iterations', [2.0, 1.5, True, '2'])
+    def test_invalid_opening_iterations_type(self, noise,
+                                             opening_iterations):
+        match = 'opening_iterations must be an integer'
+        with pytest.raises(TypeError, match=match):
             make_morans_i_mask(noise, opening_iterations=opening_iterations)
 
     def test_invalid_patch_size(self, noise):

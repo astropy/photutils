@@ -205,33 +205,46 @@ class TestImageDepth:
         """
         Test ImageDepth with invalid input parameters.
         """
-        match = 'aper_radius must be > 0'
+        match = 'aper_radius must be a finite positive number'
         with pytest.raises(ValueError, match=match):
             ImageDepth(0.0, n_sigma=5.0, n_apertures=500, n_iters=2,
                        overlap=True, seed=123, zeropoint=23.9,
                        progress_bar=False)
 
-        match = 'aper_radius must be > 0'
+        match = 'aper_radius must be a finite positive number'
         with pytest.raises(ValueError, match=match):
             ImageDepth(-12.4, n_sigma=5.0, n_apertures=500, n_iters=2,
                        overlap=True, seed=123, zeropoint=23.9,
                        progress_bar=False)
 
-        match = 'mask_pad must be >= 0'
+        match = 'mask_pad must be a finite nonnegative number'
         with pytest.raises(ValueError, match=match):
             ImageDepth(12.4, n_sigma=5.0, n_apertures=500, n_iters=2,
                        mask_pad=-7.1, overlap=True, seed=123, zeropoint=23.9,
                        progress_bar=False)
 
-        match = 'n_apertures must be >= 1'
+        match = 'n_apertures must be a positive integer'
         with pytest.raises(ValueError, match=match):
             ImageDepth(4.0, n_sigma=5.0, n_apertures=0, n_iters=2,
                        progress_bar=False)
 
-        match = 'n_iters must be >= 1'
+        match = 'n_iters must be a positive integer'
         with pytest.raises(ValueError, match=match):
             ImageDepth(4.0, n_sigma=5.0, n_apertures=500, n_iters=0,
                        progress_bar=False)
+
+        match = 'n_sigma must be a finite positive number'
+        for n_sigma in (0.0, np.nan):
+            with pytest.raises(ValueError, match=match):
+                ImageDepth(4.0, n_sigma=n_sigma, progress_bar=False)
+
+        match = 'n_apertures must be an integer'
+        with pytest.raises(TypeError, match=match):
+            ImageDepth(4.0, n_apertures=500.0, progress_bar=False)
+
+        match = 'n_iters must be an integer'
+        with pytest.raises(TypeError, match=match):
+            ImageDepth(4.0, n_iters=True, progress_bar=False)
 
         match = 'sigma_clip must be a callable'
         with pytest.raises(TypeError, match=match):

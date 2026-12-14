@@ -21,6 +21,19 @@ REF1 = np.array([[0, 0, 0], [0, 1, 0], [0, 0, 0]])
 
 
 class TestDetectThreshold:
+    @pytest.mark.parametrize(('n_sigma', 'error', 'match'), [
+        (-1.0, ValueError, 'n_sigma must be a finite nonnegative number'),
+        (np.nan, ValueError, 'n_sigma must be a finite nonnegative number'),
+        (np.inf, ValueError, 'n_sigma must be a finite nonnegative number'),
+        (True, TypeError, 'n_sigma must be a real number'),
+    ])
+    def test_invalid_nsigma(self, n_sigma, error, match):
+        """
+        Test that an invalid n_sigma raises an error.
+        """
+        with pytest.raises(error, match=match):
+            detect_threshold(DATA, n_sigma=n_sigma)
+
     def test_nsigma(self):
         """
         Test basic n_sigma.
@@ -463,9 +476,10 @@ class TestDetectSources:
         """
         Test if an error is raised when npixel is noninteger.
         """
-        match = 'n_pixels must be a positive integer'
-        with pytest.raises(ValueError, match=match):
-            detect_sources(self.data, threshold=1, n_pixels=0.1)
+        match = 'n_pixels must be an integer'
+        for n_pixels in (0.1, 2.0, True):
+            with pytest.raises(TypeError, match=match):
+                detect_sources(self.data, threshold=1, n_pixels=n_pixels)
 
     def test_n_pixels_negative(self):
         """
@@ -493,15 +507,15 @@ class TestDetectSources:
         data[3:8, 3:8] = 5.0
         mask = np.zeros(data.shape, dtype=bool)
         mask[4:6, 4:6] = True
-        segm1 = detect_sources(data, 1.0, 1.0)
-        segm2 = detect_sources(data, 1.0, 1.0, mask=mask)
+        segm1 = detect_sources(data, 1.0, 1)
+        segm2 = detect_sources(data, 1.0, 1, mask=mask)
         assert segm2.areas[0] == segm1.areas[0] - mask.sum()
 
         # Mask with all True
         mask = np.ones(data.shape, dtype=bool)
         match = 'mask must not be True for every pixel'
         with pytest.raises(ValueError, match=match):
-            detect_sources(data, 1.0, 1.0, mask=mask)
+            detect_sources(data, 1.0, 1, mask=mask)
 
     def test_mask_shape(self):
         """
@@ -509,7 +523,7 @@ class TestDetectSources:
         """
         match = 'mask must have the same shape as the input image'
         with pytest.raises(ValueError, match=match):
-            detect_sources(self.data, 1.0, 1.0,
+            detect_sources(self.data, 1.0, 1,
                            mask=np.ones((5, 5), dtype=bool))
 
     @pytest.mark.parametrize('dtype', [int, float])
@@ -526,7 +540,7 @@ class TestDetectSources:
         mask = np.zeros(data.shape, dtype=dtype)
         match = 'mask must be a boolean array'
         with pytest.raises(TypeError, match=match):
-            detect_sources(data, 1.0, 1.0, mask=mask)
+            detect_sources(data, 1.0, 1, mask=mask)
 
     def test_masked_array(self):
         """

@@ -383,7 +383,7 @@ class ImagePSF(Fittable2DModel):
             be in ``(y, x)`` order.
         """
         self._oversampling = as_pair('oversampling', value,
-                                     lower_bound=(0, 0))
+                                     minimum=1)
 
     @property
     def origin(self):

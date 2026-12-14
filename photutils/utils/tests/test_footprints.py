@@ -28,18 +28,12 @@ def test_footprints():
                        [0, 0, 1, 0, 0]])
     assert_equal(footprint, result)
 
-    match = 'radius must be a positive, finite integer greater than 0'
-    with pytest.raises(ValueError, match=match):
-        circular_footprint(5.1)
+    match = 'radius must be a positive integer'
+    for radius in (0, -1):
+        with pytest.raises(ValueError, match=match):
+            circular_footprint(radius)
 
-    with pytest.raises(ValueError, match=match):
-        circular_footprint(0)
-
-    with pytest.raises(ValueError, match=match):
-        circular_footprint(-1)
-
-    with pytest.raises(ValueError, match=match):
-        circular_footprint(np.inf)
-
-    with pytest.raises(ValueError, match=match):
-        circular_footprint(np.nan)
+    match = 'radius must be an integer'
+    for radius in (2.0, 5.1, np.inf, np.nan, True):
+        with pytest.raises(TypeError, match=match):
+            circular_footprint(radius)

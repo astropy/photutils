@@ -68,7 +68,9 @@ from photutils.utils._moments import (PIXEL_VARIANCE, adaptive_moments_errors,
                                       regularize_covariance,
                                       sky_orientation_from_covariance)
 from photutils.utils._quantity_helpers import process_quantities
-from photutils.utils._validation import validate_table_columns
+from photutils.utils._validation import (validate_positive_int,
+                                         validate_positive_number,
+                                         validate_table_columns)
 from photutils.utils._wcs_helpers import warn_invalid_wcs
 from photutils.utils.cutouts import CutoutImage
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
@@ -904,25 +906,23 @@ class SourceCatalog:
         self._mask = self._validate_array(mask, 'mask')
         self._background = self._validate_array(background, 'background')
         self.wcs = wcs
-        self.local_bkg_width = self._validate_local_bkg_width(
-            local_bkg_width)
+        self.local_bkg_width = validate_positive_int(
+            local_bkg_width, 'local_bkg_width', minimum=0)
         self.aperture_mask_method = self._validate_aperture_mask_method(
             aperture_mask_method)
         self.kron_params = self._validate_kron_params(kron_params)
-        self.adaptive_max_iter = self._validate_adaptive_max_iter(
-            adaptive_max_iter)
-        self.adaptive_max_shift = self._validate_positive_number(
+        # The upper limit is the largest value of the C int that the
+        # adaptive moments kernel takes
+        self.adaptive_max_iter = validate_positive_int(
+            adaptive_max_iter, 'adaptive_max_iter',
+            maximum=_ADAPTIVE_MAX_ITER_LIMIT)
+        self.adaptive_max_shift = validate_positive_number(
             adaptive_max_shift, 'adaptive_max_shift', finite=False)
-        self.adaptive_max_moment = self._validate_positive_number(
-            adaptive_max_moment, 'adaptive_max_moment', finite=True)
+        self.adaptive_max_moment = validate_positive_number(
+            adaptive_max_moment, 'adaptive_max_moment')
         self.progress_bar = progress_bar
 
-        if (isinstance(n_threads, bool)
-                or not isinstance(n_threads, (int, np.integer))
-                or n_threads < 1):
-            msg = 'n_threads must be a positive integer'
-            raise ValueError(msg)
-        self.n_threads = int(n_threads)
+        self.n_threads = validate_positive_int(n_threads, 'n_threads')
 
         # Needed for ordering and isscalar
         # NOTE: calculate slices before labels for performance.
@@ -993,17 +993,6 @@ class SourceCatalog:
         return array
 
     @staticmethod
-    def _validate_local_bkg_width(local_bkg_width):
-        if local_bkg_width < 0:
-            msg = 'local_bkg_width must be >= 0'
-            raise ValueError(msg)
-        local_bkg_width_int = int(local_bkg_width)
-        if local_bkg_width_int != local_bkg_width:
-            msg = 'local_bkg_width must be an integer'
-            raise ValueError(msg)
-        return local_bkg_width_int
-
-    @staticmethod
     def _validate_aperture_mask_method(aperture_mask_method):
         if aperture_mask_method not in ('none', 'mask', 'correct'):
             msg = 'Invalid aperture_mask_method value'
@@ -1019,63 +1008,12 @@ class SourceCatalog:
         if n_params not in (2, 3):
             msg = 'kron_params must have 2 or 3 elements'
             raise ValueError(msg)
-        if kron_params[0] <= 0:
-            msg = 'kron_params[0] must be > 0'
-            raise ValueError(msg)
-        if kron_params[1] <= 0:
-            msg = 'kron_params[1] must be > 0'
-            raise ValueError(msg)
-        if n_params == 3 and kron_params[2] < 0:
-            msg = 'kron_params[2] must be >= 0'
-            raise ValueError(msg)
+        validate_positive_number(kron_params[0], 'kron_params[0]')
+        validate_positive_number(kron_params[1], 'kron_params[1]')
+        if n_params == 3:
+            validate_positive_number(kron_params[2], 'kron_params[2]',
+                                     allow_zero=True)
         return tuple(kron_params)
-
-    @staticmethod
-    def _validate_adaptive_max_iter(adaptive_max_iter):
-        # The upper limit is the largest value of the C int that the
-        # adaptive moments kernel takes
-        if (isinstance(adaptive_max_iter, bool)
-                or not isinstance(adaptive_max_iter, (int, np.integer))
-                or not 1 <= adaptive_max_iter <= _ADAPTIVE_MAX_ITER_LIMIT):
-            msg = ('adaptive_max_iter must be a positive integer no larger '
-                   f'than {_ADAPTIVE_MAX_ITER_LIMIT}')
-            raise ValueError(msg)
-        return int(adaptive_max_iter)
-
-    @staticmethod
-    def _validate_positive_number(value, name, *, finite):
-        """
-        Validate a positive real number and return it as a float.
-
-        Only a real number is valid, so a string, `None`, a bool, a
-        complex number, and a `~astropy.units.Quantity` are rejected.
-
-        Parameters
-        ----------
-        value : float
-            The value to validate.
-
-        name : str
-            The name of the value, for the error message.
-
-        finite : bool
-            Whether the value must be finite. If `False`, positive
-            infinity is valid.
-
-        Returns
-        -------
-        result : float
-            The validated value.
-        """
-        array = np.asarray(value)
-        valid = (not isinstance(value, u.Quantity) and array.ndim == 0
-                 and array.dtype.kind in 'fiu' and array > 0
-                 and (np.isfinite(array) or not finite))
-        if not valid:
-            kind = 'finite positive' if finite else 'positive'
-            msg = f'{name} must be a {kind} number'
-            raise ValueError(msg)
-        return float(array)
 
     def _validate_detection_catalog(self, detection_catalog):
         if detection_catalog is None:
@@ -4145,7 +4083,7 @@ class SourceCatalog:
         Make the adaptive moments elliptical apertures for each source,
         always returned as a list.
         """
-        scale = self._validate_positive_number(scale, 'scale', finite=True)
+        scale = validate_positive_number(scale, 'scale')
 
         # A failed fit has NaN parameters, so no sources are skipped
         xycen = self._array('centroid_adaptive')
@@ -6496,9 +6434,7 @@ class SourceCatalog:
             completely masked in this catalog. If ``error`` was not
             input, then the flux errors are NaN.
         """
-        if radius <= 0:
-            msg = 'radius must be > 0'
-            raise ValueError(msg)
+        validate_positive_number(radius, 'radius')
 
         if aperture_mask_method is not None:
             self._validate_aperture_mask_method(aperture_mask_method)
@@ -7617,7 +7553,7 @@ class SourceCatalog:
             single-source catalog. NaN is returned where no solution
             was found or where the Kron flux is zero or nonfinite.
         """
-        if fraction <= 0 or fraction > 1:
+        if validate_positive_number(fraction, 'fraction') > 1:
             msg = 'fraction must be > 0 and <= 1'
             raise ValueError(msg)
 

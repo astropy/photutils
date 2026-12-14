@@ -317,8 +317,12 @@ class TestBackground2D:
         integer.
         """
         match = 'n_threads must be a positive integer'
-        for n_threads in (0, -1, 2.5, True):
+        for n_threads in (0, -1):
             with pytest.raises(ValueError, match=match):
+                Background2D(test_data, (25, 25), n_threads=n_threads)
+        match = 'n_threads must be an integer'
+        for n_threads in (2.0, 2.5, True, np.True_):
+            with pytest.raises(TypeError, match=match):
                 Background2D(test_data, (25, 25), n_threads=n_threads)
 
     def test_no_sigma_clipping(self, test_data):
@@ -746,11 +750,17 @@ class TestBackground2D:
         Test that an error is raised if exclude_percentile is outside the
         range [0, 100].
         """
+        match = 'exclude_percentile must be a finite nonnegative number'
+        for exclude_percentile in (-1, np.nan):
+            with pytest.raises(ValueError, match=match):
+                Background2D(test_data, (5, 5),
+                             exclude_percentile=exclude_percentile)
         match = 'exclude_percentile must be between 0 and 100'
         with pytest.raises(ValueError, match=match):
-            Background2D(test_data, (5, 5), exclude_percentile=-1)
-        with pytest.raises(ValueError, match=match):
             Background2D(test_data, (5, 5), exclude_percentile=101)
+        match = 'exclude_percentile must be a real number'
+        with pytest.raises(TypeError, match=match):
+            Background2D(test_data, (5, 5), exclude_percentile=True)
 
     def test_mask_nomask(self, test_data):
         """

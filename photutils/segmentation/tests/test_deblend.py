@@ -308,30 +308,50 @@ class TestDeblendSources:
         with pytest.raises(ValueError, match=match):
             deblend_sources(self.data, segm, self.n_pixels)
 
-    @pytest.mark.parametrize('n_pixels', [0, -5, 2.5])
-    def test_invalid_n_pixels(self, n_pixels):
+    @pytest.mark.parametrize(('n_pixels', 'error', 'match'), [
+        (0, ValueError, 'n_pixels must be a positive integer'),
+        (-5, ValueError, 'n_pixels must be a positive integer'),
+        (2.0, TypeError, 'n_pixels must be an integer'),
+        (2.5, TypeError, 'n_pixels must be an integer'),
+        (True, TypeError, 'n_pixels must be an integer'),
+    ])
+    def test_invalid_n_pixels(self, n_pixels, error, match):
         """
-        Test that invalid n_pixels values raise a ValueError.
+        Test that invalid n_pixels values raise an error.
         """
-        match = 'n_pixels must be a positive integer'
-        with pytest.raises(ValueError, match=match):
+        with pytest.raises(error, match=match):
             deblend_sources(self.data, self.segm, n_pixels)
 
-    @pytest.mark.parametrize('n_levels', [0, -3, 2.7])
-    def test_invalid_n_levels(self, n_levels):
+    @pytest.mark.parametrize(('n_levels', 'error', 'match'), [
+        (0, ValueError, 'n_levels must be a positive integer'),
+        (-3, ValueError, 'n_levels must be a positive integer'),
+        (2.0, TypeError, 'n_levels must be an integer'),
+        (2.7, TypeError, 'n_levels must be an integer'),
+        (True, TypeError, 'n_levels must be an integer'),
+    ])
+    def test_invalid_n_levels(self, n_levels, error, match):
         """
-        Test that invalid n_levels values raise a ValueError.
+        Test that invalid n_levels values raise an error.
         """
-        match = 'n_levels must be a positive integer'
-        with pytest.raises(ValueError, match=match):
+        with pytest.raises(error, match=match):
             deblend_sources(self.data, self.segm, self.n_pixels,
                             n_levels=n_levels)
+
+    @pytest.mark.parametrize('relabel', ['no', 0, None])
+    def test_invalid_relabel(self, relabel):
+        """
+        Test that a non-bool relabel value raises a TypeError.
+        """
+        match = 'relabel must be a boolean'
+        with pytest.raises(TypeError, match=match):
+            deblend_sources(self.data, self.segm, self.n_pixels,
+                            relabel=relabel)
 
     def test_invalid_contrast(self):
         """
         Test invalid contrast.
         """
-        match = 'contrast must be >= 0 and <= 1'
+        match = r'contrast must be (>= 0 and <= 1|a finite nonnegative number)'
         with pytest.raises(ValueError, match=match):
             deblend_sources(self.data, self.segm, self.n_pixels, contrast=-1)
 
@@ -1056,14 +1076,18 @@ def test_n_threads_worker_error():
                         n_threads=2)
 
 
-@pytest.mark.parametrize('n_threads', [0, -1, 1.5, True])
-def test_n_threads_invalid(n_threads):
+@pytest.mark.parametrize(('n_threads', 'error', 'match'), [
+    (0, ValueError, 'n_threads must be a positive integer'),
+    (-1, ValueError, 'n_threads must be a positive integer'),
+    (1.5, TypeError, 'n_threads must be an integer'),
+    (True, TypeError, 'n_threads must be an integer'),
+])
+def test_n_threads_invalid(n_threads, error, match):
     """
-    Test that invalid n_threads values raise a ValueError.
+    Test that invalid n_threads values raise an error.
     """
     data, segm = make_multipeak_source()
-    match = 'n_threads must be a positive integer'
-    with pytest.raises(ValueError, match=match):
+    with pytest.raises(error, match=match):
         deblend_sources(data, segm, 5, n_threads=n_threads)
 
 

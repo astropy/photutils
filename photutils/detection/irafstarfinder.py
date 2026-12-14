@@ -19,6 +19,8 @@ from photutils.utils._deprecation import (deprecated_positional_kwargs,
 from photutils.utils._misc import split_masked_array
 from photutils.utils._quantity_helpers import check_units, isscalar
 from photutils.utils._repr import make_repr
+from photutils.utils._validation import (validate_positive_int,
+                                         validate_positive_number)
 from photutils.utils.exceptions import (NoDetectionsWarning,
                                         PhotutilsDeprecationWarning)
 
@@ -288,10 +290,8 @@ class IRAFStarFinder(StarFinderBase):
         self.n_brightest = _validate_n_brightest(n_brightest)
         self.peak_max = peak_max
 
-        if min_n_pixels < 1:
-            msg = 'min_n_pixels must be >= 1'
-            raise ValueError(msg)
-        self.min_n_pixels = min_n_pixels
+        self.min_n_pixels = validate_positive_int(min_n_pixels,
+                                                  'min_n_pixels')
 
         if xycoords is not None:
             xycoords = np.asarray(xycoords)
@@ -304,9 +304,8 @@ class IRAFStarFinder(StarFinderBase):
                                         sigma_radius=self.sigma_radius)
 
         if min_separation is not None:
-            if min_separation < 0:
-                msg = 'min_separation must be >= 0'
-                raise ValueError(msg)
+            validate_positive_number(min_separation, 'min_separation',
+                                     allow_zero=True)
             self.min_separation = min_separation
         else:
             self.min_separation = 2.5 * self.fwhm
