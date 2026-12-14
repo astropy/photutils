@@ -206,6 +206,12 @@ New Features
     apertures on the isophotal (default), windowed, quadratic, or
     adaptive moments centroid. [#2610]
 
+  - Added an ``aperture_mask_method`` keyword to the ``SourceCatalog``
+    ``circular_photometry`` and ``kron_photometry`` methods to use
+    another treatment of neighboring sources for a single call. The
+    apertures, including the Kron radius, are those of the catalog.
+    [#2615]
+
 - ``photutils.utils``
 
   - Added a ``pixel_to_sky_covariance`` function to convert the
