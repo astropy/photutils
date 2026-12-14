@@ -510,6 +510,11 @@ Bug Fixes
     pixels than fitted parameters is now flagged as having too few
     pixels. [#2600]
 
+  - Fixed ``extract_stars`` using a nonboolean ``NDData`` mask as an
+    index array, which masked the wrong cutout pixels (e.g., the first
+    two rows of each cutout for an integer mask of zeros and ones). A
+    nonboolean ``NDData`` mask now raises a ``TypeError``. [#2614]
+
 - ``photutils.segmentation``
 
   - Fixed a race condition on free-threaded Python builds where
@@ -626,6 +631,14 @@ API Changes
     or set the ``wcs`` attribute of the ``NDData`` object to ``None``.
     [#2614]
 
+  - ``ApertureMask.get_values`` now raises a ``TypeError`` if ``mask``
+    is not a boolean array. Previously, it raised an unrelated NumPy
+    error. A nonboolean ``mask`` input to ``aperture_photometry``,
+    ``AperturePhotometry``, and the ``do_photometry`` and
+    ``area_overlap`` aperture methods now also raises a ``TypeError``
+    for ``MaskedArray`` data. Previously, it was converted to a boolean
+    array. [#2614]
+
 - ``photutils.asdf``
 
   - The ASDF converters, extension, schemas, and manifests moved to the
@@ -634,6 +647,24 @@ API Changes
     removed in version 4.0. Use ``photutils.asdf.converters`` and
     ``photutils.asdf.extension`` instead. The ASDF tags and schema URIs
     are unchanged, so existing ASDF files remain readable. [#2540]
+
+- ``photutils.background``
+
+  - ``make_morans_i_map`` and ``make_morans_i_mask`` now raise a
+    ``TypeError`` if ``mask`` is not a boolean array. They and
+    ``Background2D`` also raise a ``TypeError`` if the mask of an
+    ``NDData`` input is not a boolean array. Previously, a nonboolean
+    mask was converted to a boolean array. [#2614]
+
+- ``photutils.centroids``
+
+  - ``centroid_com``, ``centroid_symmetry``, ``centroid_quadratic``,
+    ``CentroidQuadratic``, ``centroid_1dg``, ``centroid_2dg``, and
+    ``centroid_sources`` now raise a ``TypeError`` if ``mask`` is not a
+    boolean array. Previously, a nonboolean mask raised an unrelated
+    NumPy error or, in ``centroid_sources``, was converted to a boolean
+    array. ``centroid_sources`` now also accepts a ``mask`` given as a
+    nested list of bools. [#2614]
 
 - ``photutils.datasets``
 
@@ -654,6 +685,11 @@ API Changes
     of a spectral cube) raises a ``ValueError``. Previously, such an
     input failed after the peaks were found or with an unrelated error.
     [#2603]
+
+  - ``find_peaks``, ``DAOStarFinder``, ``IRAFStarFinder``, and
+    ``StarFinder`` now raise a ``TypeError`` if ``mask`` is not a
+    boolean array. Previously, a nonboolean mask was converted to a
+    boolean array. [#2614]
 
 - ``photutils.isophote``
 
@@ -957,6 +993,18 @@ API Changes
     deprecated. It now emits a ``PhotutilsDeprecationWarning`` and will
     raise an error in version 4.0. [#2614]
 
+  - ``data_properties`` and ``gini`` now raise a ``TypeError`` if
+    ``mask`` is not a boolean array. Previously, a nonboolean mask was
+    converted to a boolean array. [#2614]
+
+- ``photutils.profiles``
+
+  - ``RadialProfile``, ``CurveOfGrowth``, ``EnsquaredCurveOfGrowth``,
+    and ``EllipticalCurveOfGrowth`` now raise a ``TypeError`` if
+    ``mask`` is not a boolean array. Previously, a nonboolean mask
+    raised an unrelated NumPy error or, for ``MaskedArray`` data, was
+    converted to a boolean array. [#2614]
+
 - ``photutils.psf``
 
   - ``PSFPhotometry`` and ``IterativePSFPhotometry`` now require the
@@ -1013,6 +1061,13 @@ API Changes
     ignored, as before, so the results table has no sky columns. It
     will raise an error in version 4.0. [#2614]
 
+  - ``PSFPhotometry`` and ``IterativePSFPhotometry`` now raise a
+    ``TypeError`` if ``mask`` or the mask of an ``NDData`` input is not
+    a boolean array. Previously, a nonboolean mask was converted to a
+    boolean array. ``fit_2dgaussian`` and ``fit_fwhm`` now raise a
+    ``TypeError`` if ``mask`` is not a boolean array. Previously, they
+    raised an unrelated NumPy error. [#2614]
+
 - ``photutils.segmentation``
 
   - The ``SourceCatalog`` ``eccentricity``, ``elongation``, and
@@ -1068,6 +1123,12 @@ API Changes
     peak pixel with NaN errors. The ``centroid_quad_fallback`` property
     is ``True`` for such a source, as before. [#2609]
 
+  - ``detect_threshold``, ``detect_sources``, ``SourceFinder``,
+    ``SourceCatalog``, and ``SegmentationImage.remove_masked_labels``
+    now raise a ``TypeError`` if ``mask`` is not a boolean array.
+    Previously, a nonboolean mask was converted to a boolean array.
+    [#2614]
+
 - ``photutils.utils``
 
   - ``NoDetectionsWarning`` is now a subclass of
@@ -1080,6 +1141,10 @@ API Changes
     ``ValueError`` for a WCS that does not have exactly two pixel
     dimensions. Previously, such inputs raised an ``AttributeError`` or
     an unrelated error. [#2603]
+
+  - ``ImageDepth`` now raises a ``TypeError`` if ``mask`` is not a
+    boolean array. Previously, a nonboolean mask was converted to a
+    boolean array. [#2614]
 
 
 3.1.1 (2026-10-16)
