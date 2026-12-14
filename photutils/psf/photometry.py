@@ -27,7 +27,7 @@ from photutils.psf._components import (PSFDataProcessor, PSFFitter,
 from photutils.psf.flags import decode_psf_flags
 from photutils.psf.utils import (_FLUX_COLNAMES, _X_COLNAMES, _Y_COLNAMES,
                                  _create_call_docstring,
-                                 _get_psf_model_main_params, _make_mask,
+                                 _get_psf_model_main_params,
                                  _update_colname_docstring,
                                  _validate_psf_model)
 from photutils.utils._deprecation import (deprecated_positional_kwargs,
@@ -36,9 +36,9 @@ from photutils.utils._misc import split_masked_array
 from photutils.utils._progress_bars import add_progress_bar
 from photutils.utils._quantity_helpers import process_quantities
 from photutils.utils._repr import make_repr
-from photutils.utils._validation import (as_pair, validate_array,
-                                         validate_callable, validate_int,
-                                         validate_number)
+from photutils.utils._validation import (as_pair, mask_nonfinite,
+                                         validate_array, validate_callable,
+                                         validate_int, validate_number)
 from photutils.utils._wcs_helpers import validate_wcs, warn_invalid_wcs
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
@@ -1476,7 +1476,9 @@ class PSFPhotometry(_ModelImageMixin):
         data = validate_array(data, 'data')
         error = validate_array(error, 'error', shape=data.shape)
         mask = validate_array(mask, 'mask', shape=data.shape)
-        mask = _make_mask(data, mask)
+        # If NaNs are in the data, no actual fitting takes place
+        # https://github.com/astropy/astropy/pull/12811
+        mask = mask_nonfinite(data, mask=mask)
 
         init_params = self._data_processor.validate_init_params(init_params)
         if init_params is not None and len(init_params) == 0:

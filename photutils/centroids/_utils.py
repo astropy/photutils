@@ -3,12 +3,10 @@
 Private utility functions for centroiding.
 """
 
-import warnings
-
 import numpy as np
-from astropy.utils.exceptions import AstropyUserWarning
 
-from photutils.utils._validation import validate_array, validate_mask
+from photutils.utils._validation import (mask_nonfinite, validate_array,
+                                         validate_mask)
 
 
 def _validate_data(data, *, ndim=2):
@@ -69,7 +67,6 @@ def _process_data_mask(data, mask, *, ndim=2, fill_value=np.nan):
         a plain `~numpy.ndarray`.
     """
     data = _validate_data(data, ndim=ndim)
-    is_copied = False
     mask = validate_array(validate_mask(mask), 'mask', ndim=data.ndim,
                           shape=data.shape)
 
@@ -82,22 +79,10 @@ def _process_data_mask(data, mask, *, ndim=2, fill_value=np.nan):
             mask = mask2 if mask is None else mask | mask2
         data = data.data
 
-    badmask = ~np.isfinite(data)
-
-    if mask is not None:
-        if np.any(mask):
-            data = data.copy()
-            is_copied = True
-            data[mask] = fill_value
-        badmask &= ~mask
-
-    if np.any(badmask):
-        msg = ('Input data contains nonfinite values (e.g., NaN or inf) '
-               'that were automatically masked.')
-        warnings.warn(msg, AstropyUserWarning)
-        if not is_copied:
-            data = data.copy()
-        data[badmask] = fill_value
+    mask = mask_nonfinite(data, mask=mask)
+    if mask is not None and np.any(mask):
+        data = data.copy()
+        data[mask] = fill_value
 
     return data
 

@@ -417,7 +417,7 @@ class TestEPSFStar:
         data[3, 3] = np.nan
         data[4, 4] = np.inf
 
-        match = 'contains invalid data'
+        match = 'Input data contains nonfinite values'
         with pytest.warns(AstropyUserWarning, match=match):
             star = EPSFStar(data)
 

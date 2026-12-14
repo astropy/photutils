@@ -20,7 +20,8 @@ from photutils.psf.utils import (_XY_COLNAME_SUFFIXES,
                                  _update_colname_docstring)
 from photutils.utils._misc import deepcopy_instance
 from photutils.utils._overlap import overlap_slices
-from photutils.utils._validation import as_pair, validate_array, validate_mask
+from photutils.utils._validation import (as_pair, mask_nonfinite,
+                                         validate_array, validate_mask)
 from photutils.utils._wcs_helpers import (get_celestial_axis_indices,
                                           get_low_level_wcs,
                                           pixel_to_world_radians, validate_wcs,
@@ -125,14 +126,12 @@ class EPSFStar:
         # Create initial mask from weights
         self.mask = (self.weights <= 0.0)
 
-        # Mask out invalid image data and provide informative warning
-        invalid_data = ~np.isfinite(self._data)
-        if np.any(invalid_data):
+        # Mask the nonfinite data values. The weight mask is not passed
+        # so that the warning is emitted even where the weight is zero.
+        invalid_data = mask_nonfinite(self._data)
+        if invalid_data is not None:
             self.weights[invalid_data] = 0.0
             self.mask[invalid_data] = True
-            msg = ('Input data array contains invalid data that will be '
-                   'masked.')
-            warnings.warn(msg, AstropyUserWarning)
 
         # Validate origin
         origin = np.asarray(origin)

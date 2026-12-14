@@ -23,7 +23,8 @@ from photutils.psf.flags import PSF_FLAGS
 from photutils.psf.functional_models import CircularGaussianPRF
 from photutils.utils import CutoutImage
 from photutils.utils._flags import define_flag_docstring
-from photutils.utils._validation import as_pair, validate_array, validate_mask
+from photutils.utils._validation import (as_pair, mask_nonfinite,
+                                         validate_array, validate_mask)
 
 __all__ = ['fit_2dgaussian', 'fit_fwhm']
 
@@ -97,54 +98,6 @@ def _copy_model_sharing_data(model):
         else:
             new_model.__dict__[key] = val
     return new_model
-
-
-def _make_mask(image, mask):
-    """
-    Create a mask for the input image.
-
-    Nonfinite values (e.g., NaN or inf) in the ``image`` array are
-    automatically masked. If a mask is provided, then the nonfinite
-    values are combined with the provided mask.
-
-    Parameters
-    ----------
-    image : 2D `~numpy.ndarray`
-        The input image.
-
-    mask : 2D bool `~numpy.ndarray` or None
-        A boolean mask with the same shape as ``image``, where a `True`
-        value indicates the corresponding element of ``image`` is
-        masked.
-
-    Returns
-    -------
-    mask : 2D bool `~numpy.ndarray` or `None`
-        The mask for the input image. A `True` value indicates the
-        corresponding element of ``image`` is masked.
-    """
-    def warn_nonfinite():
-        msg = ('Input data contains unmasked nonfinite values '
-               '(NaN or inf), which were automatically ignored.')
-        warnings.warn(msg, AstropyUserWarning)
-
-    # If NaNs are in the data, no actual fitting takes place
-    # https://github.com/astropy/astropy/pull/12811
-    finite_mask = ~np.isfinite(image)
-
-    if mask is not None:
-        combined_mask = finite_mask | mask
-        if np.any(combined_mask & ~mask):
-            warn_nonfinite()
-        mask = combined_mask
-    else:
-        mask = finite_mask
-        if np.any(finite_mask):
-            warn_nonfinite()
-        else:
-            mask = None
-
-    return mask
 
 
 def _out_of_grid_mask(xi, yi, shape):
@@ -334,8 +287,9 @@ def _fit_2dgaussian(data, *, xypos=None, fwhm=None, fix_fwhm=True,
     # Avoid a circular import with photutils.psf.photometry
     from photutils.psf.photometry import PSFPhotometry
 
-    # Mask nonfinite values
-    mask = _make_mask(data, validate_mask(mask))
+    # If NaNs are in the data, no actual fitting takes place
+    # https://github.com/astropy/astropy/pull/12811
+    mask = mask_nonfinite(data, mask=validate_mask(mask))
 
     if xypos is None:
         xypos = centroid_com(data, mask=mask)

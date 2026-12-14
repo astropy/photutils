@@ -482,7 +482,7 @@ class TestBackground2D:
         """
         data = test_data.copy()
         data[0, 0:50] = np.nan
-        match = r'Input data contains nonfinite \(NaN or infinity\) values'
+        match = 'Input data contains nonfinite values'
         with pytest.warns(AstropyUserWarning, match=match):
             bkg = Background2D(data, (25, 25), filter_size=(1, 1))
         assert_allclose(bkg.background, test_data, rtol=1e-5)
@@ -586,7 +586,7 @@ class TestBackground2D:
         """
         data = np.copy(test_data)
         data[0:50, 0:50] = np.nan
-        match = r'Input data contains nonfinite \(NaN or infinity\) values'
+        match = 'Input data contains nonfinite values'
         with pytest.warns(AstropyUserWarning, match=match):
             bkg = Background2D(data, (25, 25), filter_size=(1, 1),
                                exclude_percentile=100.0)
@@ -599,7 +599,7 @@ class TestBackground2D:
 
         data[:] = np.nan
         data[0, 0] = 1.0
-        match1 = r'Input data contains nonfinite \(NaN or infinity\) values'
+        match1 = 'Input data contains nonfinite values'
         match2 = r'All boxes contain .* unmasked or finite pixels'
         ctx1 = pytest.warns(AstropyUserWarning, match=match1)
         ctx2 = pytest.raises(ValueError, match=match2)
@@ -963,7 +963,7 @@ class TestBackground2D:
         arr2 = arr.copy()
         arr2[mask] = np.nan
         arr3 = arr2.copy()
-        match = r'Input data contains nonfinite \(NaN or infinity\) values'
+        match = 'Input data contains nonfinite values'
         with pytest.warns(AstropyUserWarning, match=match):
             bkg2 = Background2D(arr2, box_size, mask=None,
                                 exclude_percentile=exclude_percentile,

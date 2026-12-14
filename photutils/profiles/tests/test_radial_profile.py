@@ -384,6 +384,7 @@ class TestRadialProfile:
 
         error2 = error.copy()
         error2[40, 40] = np.inf
+        match = 'Input error contains nonfinite values'
         with pytest.warns(AstropyUserWarning, match=match):
             rp4 = RadialProfile(data, xycen, edge_radii, error=error2,
                                 mask=None)

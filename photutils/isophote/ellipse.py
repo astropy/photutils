@@ -23,7 +23,7 @@ from photutils.isophote.sample import (EllipseSample, _copy_sigma_clip,
 from photutils.utils._deprecation import (deprecated,
                                           deprecated_positional_kwargs,
                                           deprecated_renamed_argument)
-from photutils.utils._validation import validate_number
+from photutils.utils._validation import mask_nonfinite, validate_number
 
 __all__ = ['Ellipse']
 
@@ -243,11 +243,10 @@ class Ellipse:
         image = _validate_image(image)
         self.image = image
 
-        data = np.ma.getdata(image)
-        if np.any(~np.isfinite(data) & ~np.ma.getmaskarray(image)):
-            msg = ('Input image contains nonfinite (NaN or infinity) '
-                   'values, which are excluded from the fits.')
-            warnings.warn(msg, AstropyUserWarning)
+        # Only warn here. The nonfinite values are excluded when the
+        # image is sampled.
+        mask_nonfinite(np.ma.getdata(image), mask=np.ma.getmaskarray(image),
+                       name='image')
 
         if geometry is not None:
             self._geometry = geometry
