@@ -8,12 +8,17 @@ import warnings
 
 import astropy.units as u
 import numpy as np
+from astropy.stats import SigmaClip
 from astropy.utils.exceptions import AstropyUserWarning
 
+from photutils.utils._parameters import (SigmaClipSentinelDefault,
+                                         create_default_sigmaclip)
+from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
-def validate_positive_int(value, name, *, minimum=1, maximum=None):
+
+def validate_int(value, name, *, minimum=1, maximum=None):
     """
-    Validate that a value is a positive integer.
+    Validate that a value is an integer within the given bounds.
 
     Only Python and NumPy integers are valid. Bools are rejected even
     though `bool` is a subclass of `int`, and floats are rejected even
@@ -53,7 +58,14 @@ def validate_positive_int(value, name, *, minimum=1, maximum=None):
         msg = f'{name} must be an integer, got {value!r}'
         raise TypeError(msg)
 
-    if value < minimum:
+    # A range message is used when both bounds are set, as in
+    # validate_number.
+    if maximum is not None:
+        if not minimum <= value <= maximum:
+            msg = (f'{name} must be an integer in the range '
+                   f'[{minimum}, {maximum}], got {value!r}')
+            raise ValueError(msg)
+    elif value < minimum:
         if minimum == 1:
             msg = f'{name} must be a positive integer, got {value!r}'
         elif minimum == 0:
@@ -62,21 +74,19 @@ def validate_positive_int(value, name, *, minimum=1, maximum=None):
             msg = f'{name} must be an integer >= {minimum}, got {value!r}'
         raise ValueError(msg)
 
-    if maximum is not None and value > maximum:
-        msg = f'{name} must be an integer <= {maximum}, got {value!r}'
-        raise ValueError(msg)
-
     return int(value)
 
 
-def validate_positive_number(value, name, *, finite=True, allow_zero=False):
+def validate_number(value, name, *, finite=True, allow_zero=False,
+                    maximum=None, allow_maximum=True):
     """
-    Validate that a value is a positive real number.
+    Validate that a value is a real number within the given bounds.
 
-    Python and NumPy integer and floating-point scalars (including 0-d
-    arrays) are valid. Bools, strings, complex numbers, non-scalars,
-    and `~astropy.units.Quantity` objects are rejected. NaN is always
-    rejected.
+    The value must be positive, or nonnegative if ``allow_zero`` is
+    `True`. Python and NumPy integer and floating-point scalars
+    (including 0-d arrays) are valid. Bools, strings, complex numbers,
+    non-scalars, and `~astropy.units.Quantity` objects are rejected.
+    NaN is always rejected.
 
     Parameters
     ----------
@@ -93,6 +103,14 @@ def validate_positive_number(value, name, *, finite=True, allow_zero=False):
     allow_zero : bool, optional
         Whether zero is a valid value.
 
+    maximum : float or `None`, optional
+        The largest valid value. If `None`, the value is not bounded
+        above. A finite ``maximum`` makes ``finite`` irrelevant.
+
+    allow_maximum : bool, optional
+        Whether ``maximum`` itself is a valid value. This keyword is
+        ignored if ``maximum`` is `None`.
+
     Returns
     -------
     result : float
@@ -105,7 +123,9 @@ def validate_positive_number(value, name, *, finite=True, allow_zero=False):
 
     ValueError
         If ``value`` is NaN, negative, infinite when ``finite`` is
-        `True`, or zero when ``allow_zero`` is `False`.
+        `True`, zero when ``allow_zero`` is `False`, larger than
+        ``maximum``, or equal to ``maximum`` when ``allow_maximum`` is
+        `False`.
     """
     array = np.asarray(value)
     if (isinstance(value, u.Quantity) or array.ndim != 0
@@ -113,8 +133,19 @@ def validate_positive_number(value, name, *, finite=True, allow_zero=False):
         msg = f'{name} must be a real number, got {value!r}'
         raise TypeError(msg)
 
-    if (np.isnan(array) or array < 0 or (array == 0 and not allow_zero)
-            or (finite and np.isinf(array))):
+    too_small = (np.isnan(array) or array < 0
+                 or (array == 0 and not allow_zero))
+    if maximum is not None:
+        if (too_small or array > maximum
+                or (array == maximum and not allow_maximum)):
+            lower = '[0' if allow_zero else '(0'
+            upper = ']' if allow_maximum else ')'
+            msg = (f'{name} must be a number in the range '
+                   f'{lower}, {maximum}{upper}, got {value!r}')
+            raise ValueError(msg)
+        return float(array)
+
+    if too_small or (finite and np.isinf(array)):
         kind = 'nonnegative' if allow_zero else 'positive'
         if finite:
             kind = f'finite {kind}'
@@ -150,6 +181,147 @@ def validate_bool(value, name):
         msg = f'{name} must be a boolean, got {value!r}'
         raise TypeError(msg)
     return bool(value)
+
+
+def validate_choice(value, name, choices):
+    """
+    Validate that a value is one of a set of allowed values.
+
+    Bools and arrays are always rejected, so that, e.g., `True` does
+    not match a choice of 1.
+
+    Parameters
+    ----------
+    value : object
+        The value to validate.
+
+    name : str
+        The name of the value used in the error message.
+
+    choices : tuple
+        The allowed values.
+
+    Returns
+    -------
+    value : object
+        The input ``value``.
+
+    Raises
+    ------
+    ValueError
+        If ``value`` is not one of ``choices``.
+    """
+    if (not isinstance(value, (bool, np.bool_, np.ndarray))
+            and value in choices):
+        return value
+
+    options = [repr(choice) for choice in choices]
+    if len(options) > 2:
+        options = ', '.join(options[:-1]) + f', or {options[-1]}'
+    else:
+        options = ' or '.join(options)
+    msg = f'{name} must be {options}, got {value!r}'
+    raise ValueError(msg)
+
+
+def validate_callable(value, name, *, allow_none=False):
+    """
+    Validate that a value is callable.
+
+    Parameters
+    ----------
+    value : callable or `None`
+        The value to validate.
+
+    name : str
+        The name of the value used in the error message.
+
+    allow_none : bool, optional
+        Whether `None` is a valid value.
+
+    Returns
+    -------
+    value : callable or `None`
+        The input ``value``.
+
+    Raises
+    ------
+    TypeError
+        If ``value`` is not callable (or `None` when ``allow_none`` is
+        `True`).
+    """
+    if callable(value) or (allow_none and value is None):
+        return value
+
+    kind = 'a callable or None' if allow_none else 'a callable'
+    msg = f'{name} must be {kind}, got {value!r}'
+    raise TypeError(msg)
+
+
+def validate_sigma_clip(sigma_clip, *, warn_callable=False, stacklevel=3):
+    """
+    Validate a ``sigma_clip`` input.
+
+    A `~photutils.utils._parameters.SigmaClipSentinelDefault` sentinel
+    is replaced by a new `~astropy.stats.SigmaClip` instance with the
+    sentinel's ``sigma`` and ``maxiters`` values. `None` means no sigma
+    clipping.
+
+    Parameters
+    ----------
+    sigma_clip : `~astropy.stats.SigmaClip`, \
+            `~photutils.utils._parameters.SigmaClipSentinelDefault`, \
+            callable, or `None`
+        The input ``sigma_clip`` value.
+
+    warn_callable : bool, optional
+        Whether a callable that is not a `~astropy.stats.SigmaClip`
+        instance is accepted with a deprecation warning. If `False`, it
+        raises a `TypeError`. This is used for the inputs that accepted
+        any callable before version 3.2.
+
+    stacklevel : int, optional
+        The stack level of the deprecation warning. The default
+        attributes the warning to the caller of the function that calls
+        this one.
+
+    Returns
+    -------
+    sigma_clip : `~astropy.stats.SigmaClip`, callable, or `None`
+        The validated ``sigma_clip`` value.
+
+    Raises
+    ------
+    TypeError
+        If ``sigma_clip`` is not `None`, a sentinel, a
+        `~astropy.stats.SigmaClip` instance, or (when ``warn_callable``
+        is `True`) a callable.
+
+    Warns
+    -----
+    PhotutilsDeprecationWarning
+        If ``warn_callable`` is `True` and ``sigma_clip`` is a callable
+        that is not a `~astropy.stats.SigmaClip` instance.
+    """
+    if isinstance(sigma_clip, SigmaClipSentinelDefault):
+        return create_default_sigmaclip(sigma=sigma_clip.sigma,
+                                        maxiters=sigma_clip.maxiters)
+
+    if sigma_clip is None or isinstance(sigma_clip, SigmaClip):
+        return sigma_clip
+
+    msg = ('sigma_clip must be an astropy SigmaClip instance or None, '
+           f'got {sigma_clip!r}')
+
+    # Remove in 4.0, along with the warn_callable and stacklevel
+    # keywords
+    if warn_callable and callable(sigma_clip):
+        msg = (f'{msg}. A callable that is not a SigmaClip instance is '
+               'deprecated and will raise a TypeError in version 4.0.')
+        warnings.warn(msg, PhotutilsDeprecationWarning, stacklevel=stacklevel)
+        return sigma_clip
+
+    raise TypeError(msg)
 
 
 def as_pair(name, value, *, minimum=None, upper_bound=None,
@@ -307,6 +479,54 @@ def check_pair(name, value, *, minimum, check_odd):
         msg = (f'{name} must be >= {minimum}, '
                f'got {tuple(int(val) for val in value)}')
         raise ValueError(msg)
+
+
+def validate_array(array, name, *, ndim=2, shape=None, ref_name='data'):
+    """
+    Validate the dimensionality and shape of an array.
+
+    Parameters
+    ----------
+    array : array_like or `None`
+        The array to validate. `None` is returned unchanged.
+
+    name : str
+        The name of the array used in the error messages.
+
+    ndim : int or `None`, optional
+        The required number of dimensions. If `None`, the number of
+        dimensions is not checked.
+
+    shape : tuple of int or `None`, optional
+        The required shape. If `None`, the shape is not checked.
+
+    ref_name : str, optional
+        The name of the array that defines ``shape``, used in the error
+        message.
+
+    Returns
+    -------
+    array : `~numpy.ndarray` or `None`
+        The input array as an `~numpy.ndarray` (subclasses are
+        preserved), or `None` if ``array`` is `None`.
+
+    Raises
+    ------
+    ValueError
+        If ``array`` does not have ``ndim`` dimensions (when ``ndim``
+        is not `None`) or does not have the required ``shape``.
+    """
+    if array is None:
+        return None
+
+    array = np.asanyarray(array)
+    if ndim is not None and array.ndim != ndim:
+        msg = f'{name} must be a {ndim}D array'
+        raise ValueError(msg)
+    if shape is not None and array.shape != tuple(shape):
+        msg = f'{name} must have the same shape as {ref_name}'
+        raise ValueError(msg)
+    return array
 
 
 def validate_mask(mask, *, name='mask'):

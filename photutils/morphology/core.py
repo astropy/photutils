@@ -6,7 +6,7 @@ Tools for measuring morphological properties of sources.
 import numpy as np
 
 from photutils.utils._deprecation import deprecated_positional_kwargs
-from photutils.utils._validation import validate_mask
+from photutils.utils._validation import validate_array, validate_mask
 
 __all__ = ['data_properties']
 
@@ -83,19 +83,14 @@ def data_properties(data, mask=None, background=None, wcs=None):
     if isinstance(data, np.ma.MaskedArray):
         data_mask = np.ma.getmaskarray(data)
         data = data.data
-    data = np.asanyarray(data)
-    if data.ndim != 2:
-        msg = 'data must be a 2D array'
-        raise ValueError(msg)
+    data = validate_array(data, 'data')
     if data.size == 0:
         msg = 'data must not be empty'
         raise ValueError(msg)
 
     seg_arr = np.ones(data.shape, dtype=int)
-    if (mask := validate_mask(mask)) is not None:
-        if mask.shape != data.shape:
-            msg = 'mask must have the same shape as data'
-            raise ValueError(msg)
+    mask = validate_array(validate_mask(mask), 'mask', shape=data.shape)
+    if mask is not None:
         if data_mask is not None:
             mask = mask | data_mask
     else:
@@ -116,8 +111,8 @@ def data_properties(data, mask=None, background=None, wcs=None):
         if background.ndim == 0:
             background = np.full(data.shape, 1.0) * background
         elif background.shape != data.shape:
-            msg = ('background must be a scalar or a 2D array '
-                   'with the same shape as data')
+            msg = ('background must be a scalar or a 2D array with the '
+                   'same shape as data')
             raise ValueError(msg)
 
     # mask is encoded in seg_arr (masked pixels set to 0), so

@@ -13,6 +13,7 @@ or symmetric-correction behavior to per-aperture cutouts.
 import numpy as np
 
 from photutils.utils._round import round_half_away
+from photutils.utils._validation import validate_array, validate_choice
 
 __all__ = []
 
@@ -68,10 +69,7 @@ def _validate_labels_shape(labels, n_positions):
     labels : 1D `~numpy.ndarray`
         The labels as a 1D array.
     """
-    labels = np.atleast_1d(labels)
-    if labels.ndim != 1:
-        msg = 'labels must be a 1D array'
-        raise ValueError(msg)
+    labels = validate_array(np.atleast_1d(labels), 'labels', ndim=1)
     if labels.shape[0] != n_positions:
         msg = ('labels must have the same length as the number of '
                'aperture positions')
@@ -128,9 +126,7 @@ def process_segmentation_inputs(segmentation_image, labels,
         ``mask_method`` is ``'none'``. For ``'background_only'``,
         which does not use the labels, an array of zeros.
     """
-    if mask_method not in MASK_METHODS:
-        msg = f'mask_method must be one of {MASK_METHODS}'
-        raise ValueError(msg)
+    validate_choice(mask_method, 'mask_method', MASK_METHODS)
 
     positions = np.atleast_2d(positions)
     n_positions = positions.shape[0]
@@ -154,10 +150,8 @@ def process_segmentation_inputs(segmentation_image, labels,
         msg = 'segmentation_image must be a SegmentationImage'
         raise TypeError(msg)
 
-    segm = segmentation_image.data
-    if segm.shape != tuple(data_shape):
-        msg = 'segmentation_image must have the same shape as the data'
-        raise ValueError(msg)
+    segm = validate_array(segmentation_image.data, 'segmentation_image',
+                          shape=data_shape)
 
     segm = batch_segmentation_image(segm)
 

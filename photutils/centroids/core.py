@@ -19,8 +19,8 @@ from photutils.utils._overlap import overlap_slices
 from photutils.utils._quantity_helpers import process_quantities
 from photutils.utils._repr import make_repr
 from photutils.utils._round import round_half_away
-from photutils.utils._validation import (as_pair, validate_mask,
-                                         validate_positive_number)
+from photutils.utils._validation import (as_pair, validate_array,
+                                         validate_mask, validate_number)
 
 __all__ = ['CentroidQuadratic', 'centroid_com', 'centroid_quadratic',
            'centroid_sources', 'centroid_symmetry']
@@ -299,7 +299,7 @@ def centroid_symmetry(data, *, mask=None, radius=None):
 
     if radius is None:
         radius = 0.3 * min(ny, nx)
-    validate_positive_number(radius, 'radius')
+    validate_number(radius, 'radius')
     if not 1 <= radius < half_size:
         msg = ('radius must be at least 1 and less than half of the '
                'smaller dimension of data minus one half')
@@ -1109,18 +1109,9 @@ def centroid_sources(data, xpos, ypos, box_size=11, footprint=None,
         ax.legend()
         fig.tight_layout()
     """
-    if np.ndim(data) != 2:
-        msg = 'data must be a 2D array'
-        raise ValueError(msg)
-
-    xpos = np.atleast_1d(xpos)
-    ypos = np.atleast_1d(ypos)
-    if xpos.ndim != 1:
-        msg = 'xpos must be a 1D array'
-        raise ValueError(msg)
-    if ypos.ndim != 1:
-        msg = 'ypos must be a 1D array'
-        raise ValueError(msg)
+    validate_array(data, 'data')
+    xpos = validate_array(np.atleast_1d(xpos), 'xpos', ndim=1)
+    ypos = validate_array(np.atleast_1d(ypos), 'ypos', ndim=1)
     if len(xpos) != len(ypos):
         msg = 'xpos and ypos must have the same length'
         raise ValueError(msg)
@@ -1143,18 +1134,13 @@ def centroid_sources(data, xpos, ypos, box_size=11, footprint=None,
                            check_odd=True)
         footprint = np.ones(box_size, dtype=bool)
     else:
-        footprint = np.asanyarray(footprint, dtype=bool)
-        if footprint.ndim != 2:
-            msg = 'footprint must be a 2D array'
-            raise ValueError(msg)
+        footprint = validate_array(np.asanyarray(footprint, dtype=bool),
+                                   'footprint')
         if not np.any(footprint):
             msg = 'footprint must contain at least one True value'
             raise ValueError(msg)
 
-    mask = validate_mask(mask)
-    if mask is not None and mask.shape != data.shape:
-        msg = 'mask and data must have the same shape'
-        raise ValueError(msg)
+    mask = validate_array(validate_mask(mask), 'mask', shape=data.shape)
 
     # Setting error to None is equivalent to no error array, so allow it
     # even for centroid functions that do not accept an error keyword
@@ -1180,9 +1166,7 @@ def centroid_sources(data, xpos, ypos, box_size=11, footprint=None,
     # Save the original error array so that each source independently
     # slices the full-image array
     error_array = centroid_kwargs.pop('error', None)
-    if error_array is not None and np.shape(error_array) != data.shape:
-        msg = 'error and data must have the same shape'
-        raise ValueError(msg)
+    validate_array(error_array, 'error', shape=data.shape)
 
     # Extract xpeak/ypeak so the original absolute coordinates are
     # available for every source. The per-source function below adds

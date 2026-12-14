@@ -11,6 +11,7 @@ from astropy.table import Table
 from astropy.utils.data import download_file, get_pkg_data_filename
 
 from photutils.utils._deprecation import deprecated
+from photutils.utils._validation import validate_choice
 
 __all__ = [
     'get_path',
@@ -56,6 +57,8 @@ def _get_path(filename, *, location='local', cache=True, show_progress=False):
     datasets_url = ('https://github.com/astropy/photutils-datasets/raw/'
                     f'main/data/{filename}')
 
+    validate_choice(location, 'location',
+                    ('local', 'remote', 'photutils-datasets'))
     if location == 'local':
         path = get_pkg_data_filename('data/' + filename)
     elif location == 'remote':
@@ -77,12 +80,9 @@ def _get_path(filename, *, location='local', cache=True, show_progress=False):
                 exc.close()
             path = download_file(url, cache=cache, sources=[datasets_url],
                                  show_progress=show_progress)
-    elif location == 'photutils-datasets':
+    else:
         path = download_file(datasets_url, cache=cache,
                              show_progress=show_progress)
-    else:
-        msg = f'Invalid location: {location}'
-        raise ValueError(msg)
 
     return path
 

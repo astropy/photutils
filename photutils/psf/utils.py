@@ -23,7 +23,7 @@ from photutils.psf.flags import PSF_FLAGS
 from photutils.psf.functional_models import CircularGaussianPRF
 from photutils.utils import CutoutImage
 from photutils.utils._flags import define_flag_docstring
-from photutils.utils._validation import as_pair, validate_mask
+from photutils.utils._validation import as_pair, validate_array, validate_mask
 
 __all__ = ['fit_2dgaussian', 'fit_fwhm']
 
@@ -583,13 +583,8 @@ def _interpolate_missing_data(data, mask, *, method='cubic'):
     """
     data_interp = np.array(data, dtype=float)
 
-    if len(data_interp.shape) != 2:
-        msg = 'data must be a 2D array'
-        raise ValueError(msg)
-
-    if mask.shape != data.shape:
-        msg = 'mask and data must have the same shape'
-        raise ValueError(msg)
+    validate_array(data_interp, 'data')
+    validate_array(mask, 'mask', shape=data_interp.shape)
 
     if not np.any(mask):
         return data_interp

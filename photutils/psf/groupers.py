@@ -14,7 +14,7 @@ from photutils.utils import make_random_cmap
 from photutils.utils._deprecation import deprecated_positional_kwargs
 from photutils.utils._misc import deepcopy_instance
 from photutils.utils._repr import make_repr
-from photutils.utils._validation import validate_positive_number
+from photutils.utils._validation import validate_array, validate_number
 
 __all__ = ['SourceGrouper', 'SourceGroups']
 
@@ -89,9 +89,10 @@ class SourceGroups:
         self.y = np.asarray(y)
         self.groups = np.asarray(groups)
 
-        if self.x.shape != self.y.shape or self.x.shape != self.groups.shape:
-            msg = 'x, y, and groups must have the same shape'
-            raise ValueError(msg)
+        validate_array(self.y, 'y', ndim=None, shape=self.x.shape,
+                       ref_name='x')
+        validate_array(self.groups, 'groups', ndim=None, shape=self.x.shape,
+                       ref_name='x')
 
         if not np.isfinite(self.x).all():
             msg = 'x coordinates must be finite (no NaN or inf values)'
@@ -348,7 +349,7 @@ class SourceGrouper:
     """
 
     def __init__(self, min_separation):
-        validate_positive_number(min_separation, 'min_separation')
+        validate_number(min_separation, 'min_separation')
         self.min_separation = min_separation
 
     def __repr__(self):
@@ -376,10 +377,7 @@ class SourceGrouper:
         if x.ndim != 1 or y.ndim != 1:
             msg = 'x and y must be 1D arrays'
             raise ValueError(msg)
-        if x.shape != y.shape:
-            msg = (f'x and y must have the same shape, got x.shape={x.shape} '
-                   f'and y.shape={y.shape}')
-            raise ValueError(msg)
+        validate_array(y, 'y', ndim=None, shape=x.shape, ref_name='x')
         if x.shape == (0,):
             msg = 'x and y must not be empty'
             raise ValueError(msg)

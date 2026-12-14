@@ -422,8 +422,8 @@ class TestResizePSF:
             resize_psf(psf, 1.0, 3.0, order=1)
 
     @pytest.mark.parametrize(('order', 'error', 'match'), [
-        (-1, ValueError, 'order must be a nonnegative integer'),
-        (6, ValueError, 'order must be an integer <= 5'),
+        (-1, ValueError, r'order must be an integer in the range \[0, 5\]'),
+        (6, ValueError, r'order must be an integer in the range \[0, 5\]'),
         (1.5, TypeError, 'order must be an integer'),
         (3.0, TypeError, 'order must be an integer'),
         (True, TypeError, 'order must be an integer'),

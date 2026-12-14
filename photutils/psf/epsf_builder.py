@@ -14,7 +14,6 @@ from typing import NamedTuple
 import numpy as np
 from astropy.modeling.fitting import TRFLSQFitter
 from astropy.nddata import NoOverlapError, PartialOverlapError
-from astropy.stats import SigmaClip
 from astropy.table import Table
 from astropy.utils.decorators import deprecated, deprecated_attribute
 from astropy.utils.exceptions import AstropyUserWarning
@@ -25,14 +24,14 @@ from photutils.psf.epsf_stars import EPSFStar, EPSFStars, LinkedEPSFStar
 from photutils.psf.image_models import ImagePSF
 from photutils.psf.utils import _interpolate_missing_data
 from photutils.utils._overlap import overlap_slices
-from photutils.utils._parameters import (SigmaClipSentinelDefault,
-                                         create_default_sigmaclip)
+from photutils.utils._parameters import SigmaClipSentinelDefault
 from photutils.utils._progress_bars import add_progress_bar
 from photutils.utils._round import round_half_away
 from photutils.utils._stats import nanmedian
-from photutils.utils._validation import (as_pair, validate_bool,
-                                         validate_positive_int,
-                                         validate_positive_number)
+from photutils.utils._validation import (as_pair, validate_array,
+                                         validate_bool, validate_callable,
+                                         validate_int, validate_number,
+                                         validate_sigma_clip)
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 __all__ = ['EPSFBuildResults', 'EPSFBuilder', 'EPSFFitter']
@@ -479,10 +478,7 @@ class _SmoothingKernel:
         ``'quadratic'`` kernel is the degree 2 counterpart.
         """
         if isinstance(kernel_type, np.ndarray):
-            if kernel_type.ndim != 2:
-                msg = 'smoothing_kernel must be a 2D array'
-                raise ValueError(msg)
-            return kernel_type
+            return validate_array(kernel_type, 'smoothing_kernel')
         if kernel_type == 'quartic':
             return cls.QUARTIC_KERNEL
         if kernel_type == 'quadratic':
@@ -735,7 +731,7 @@ class _EPSFValidator:
         ValueError
             If center accuracy is not positive.
         """
-        validate_positive_number(center_accuracy, 'center_accuracy')
+        validate_number(center_accuracy, 'center_accuracy')
 
         if center_accuracy > 1.0:
             msg = (f'center_accuracy {center_accuracy} seems unusually large. '
@@ -762,11 +758,8 @@ class _EPSFValidator:
         ValueError
             If converged_fraction is not in the range (0, 1].
         """
-        validate_positive_number(converged_fraction, 'converged_fraction')
-        if converged_fraction > 1.0:
-            msg = (f'converged_fraction must be in the range (0, 1], got '
-                   f'{converged_fraction}')
-            raise ValueError(msg)
+        validate_number(converged_fraction, 'converged_fraction',
+                        maximum=1)
 
     @staticmethod
     def validate_maxiters(maxiters):
@@ -786,7 +779,7 @@ class _EPSFValidator:
         ValueError
             If maxiters is not positive.
         """
-        validate_positive_int(maxiters, 'maxiters')
+        validate_int(maxiters, 'maxiters')
 
         maxiters_warn_threshold = 100
         if maxiters > maxiters_warn_threshold:
@@ -2145,7 +2138,7 @@ class EPSFBuilder:
         self.shape = shape
 
         self.recentering_func = recentering_func
-        self.recentering_maxiters = validate_positive_int(
+        self.recentering_maxiters = validate_int(
             recentering_maxiters, 'recentering_maxiters')
         self.recentering_boxsize = as_pair('recentering_boxsize',
                                            recentering_boxsize,
@@ -2202,10 +2195,7 @@ class EPSFBuilder:
         else:
             if fitter is None:
                 fitter = TRFLSQFitter()
-            if not callable(fitter):
-                msg = 'fitter must be a callable astropy Fitter instance'
-                raise TypeError(msg)
-            self.fitter = fitter
+            self.fitter = validate_callable(fitter, 'fitter')
 
             # Validate fit_shape
             if isinstance(fit_shape, str) and not self._is_auto(fit_shape):
@@ -2245,21 +2235,14 @@ class EPSFBuilder:
         _EPSFValidator.validate_maxiters(maxiters)
         self.maxiters = maxiters
 
-        self.refinement_iters = validate_positive_int(
+        self.refinement_iters = validate_int(
             refinement_iters, 'refinement_iters', minimum=0)
 
         self.wing_smoothing = validate_bool(wing_smoothing, 'wing_smoothing')
 
         self.progress_bar = progress_bar
 
-        if sigma_clip is SIGMA_CLIP:
-            sigma_clip = create_default_sigmaclip(sigma=SIGMA_CLIP.sigma,
-                                                  maxiters=SIGMA_CLIP.maxiters)
-        if sigma_clip is not None and not isinstance(sigma_clip, SigmaClip):
-            msg = ('sigma_clip must be an astropy.stats.SigmaClip '
-                   'instance or None')
-            raise TypeError(msg)
-        self._sigma_clip = sigma_clip
+        self._sigma_clip = validate_sigma_clip(sigma_clip)
 
     def __call__(self, stars):
         """
@@ -2398,8 +2381,8 @@ class EPSFBuilder:
             The validated value, or `None` if the fitter does not
             support the ``maxiter`` parameter.
         """
-        fitter_maxiters = validate_positive_int(fitter_maxiters,
-                                                'fitter_maxiters')
+        fitter_maxiters = validate_int(fitter_maxiters,
+                                       'fitter_maxiters')
 
         spec = inspect.signature(self.fitter.__call__)
         has_maxiter = ('maxiter' in spec.parameters

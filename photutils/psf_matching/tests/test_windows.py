@@ -85,19 +85,27 @@ def test_split_cosine_bell():
 
 def test_split_cosine_bell_invalid_inputs():
     """
-    Test that invalid alpha and beta values raise ValueError.
+    Test that invalid alpha and beta values raise an error.
     """
-    match = 'alpha must be between 0.0 and 1.0'
+    match = r'alpha must be a number in the range \[0, 1\]'
     with pytest.raises(ValueError, match=match):
         SplitCosineBellWindow(alpha=-0.1, beta=0.2)
     with pytest.raises(ValueError, match=match):
         SplitCosineBellWindow(alpha=1.1, beta=0.2)
 
-    match = 'beta must be between 0.0 and 1.0'
+    match = r'beta must be a number in the range \[0, 1\]'
     with pytest.raises(ValueError, match=match):
         SplitCosineBellWindow(alpha=0.8, beta=-0.1)
     with pytest.raises(ValueError, match=match):
         SplitCosineBellWindow(alpha=0.8, beta=1.1)
+
+    match = 'alpha must be a real number'
+    with pytest.raises(TypeError, match=match):
+        SplitCosineBellWindow(alpha=True, beta=0.2)
+
+    match = 'beta must be a real number'
+    with pytest.raises(TypeError, match=match):
+        SplitCosineBellWindow(alpha=0.2, beta=True)
 
 
 def test_split_cosine_bell_alpha_plus_beta_gt_one():

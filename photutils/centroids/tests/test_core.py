@@ -130,7 +130,7 @@ def test_centroid_com_invalid_inputs():
     """
     data = np.zeros((4, 4))
     mask = np.zeros((2, 2), dtype=bool)
-    match = 'data and mask must have the same shape'
+    match = 'mask must have the same shape as data'
     with pytest.raises(ValueError, match=match):
         centroid_com(data, mask=mask)
 
@@ -621,7 +621,7 @@ def test_centroid_symmetry_invalid_inputs():
     with pytest.raises(ValueError, match=match):
         centroid_symmetry(np.ones(11))
 
-    match = 'data and mask must have the same shape'
+    match = 'mask must have the same shape as data'
     with pytest.raises(ValueError, match=match):
         centroid_symmetry(data, mask=np.zeros((3, 3), dtype=bool))
 
@@ -889,7 +889,7 @@ def test_centroid_quadratic_invalid_inputs():
     with pytest.raises(ValueError, match=match):
         centroid_quadratic(data, fit_boxsize=(2, 2))
 
-    match = 'data and mask must have the same shape'
+    match = 'mask must have the same shape as data'
     with pytest.raises(ValueError, match=match):
         centroid_quadratic(data, mask=mask)
 
@@ -1255,7 +1255,7 @@ class TestCentroidSources:
         shape does not match the data shape.
         """
         data = np.ones((50, 50))
-        match = 'error and data must have the same shape'
+        match = 'error must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             centroid_sources(data, 25, 25, box_size=11,
                              centroid_func=centroid_1dg, error=np.ones((5, 5)))
@@ -1297,7 +1297,7 @@ class TestCentroidSources:
         """
         data = np.ones((50, 50))
         mask = np.zeros((30, 30), dtype=bool)
-        match = 'mask and data must have the same shape'
+        match = 'mask must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             centroid_sources(data, 25, 25, box_size=11, mask=mask)
 

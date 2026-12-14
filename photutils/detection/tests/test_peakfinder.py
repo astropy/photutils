@@ -127,7 +127,7 @@ class TestFindPeaks:
         """
         Test if mask shape doesn't match data shape.
         """
-        match = 'data and mask must have the same shape'
+        match = 'mask must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             find_peaks(data, 0.1, mask=np.ones((5, 5), dtype=bool))
 
@@ -163,7 +163,7 @@ class TestFindPeaks:
         """
         mask = np.zeros(data.shape, dtype=bool)
         mask[0:50, :] = True
-        match = 'data and mask must have the same shape'
+        match = 'mask must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             find_peaks(np.ma.MaskedArray(data, mask=mask), 0.1,
                        mask=np.ones((5, 5), dtype=bool))
@@ -172,7 +172,7 @@ class TestFindPeaks:
         """
         Test if threshold shape doesn't match data shape.
         """
-        match = 'threshold array must have the same shape as the input data'
+        match = 'threshold must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             find_peaks(data, np.ones((2, 2)))
 
@@ -208,6 +208,21 @@ class TestFindPeaks:
         match = 'data must not be empty'
         with pytest.raises(ValueError, match=match):
             find_peaks(np.empty((0, 0)), 0.0)
+
+    @pytest.mark.parametrize('shape', [(30,), (3, 30, 30)])
+    def test_data_not_2d(self, shape):
+        """
+        Test that data that is not 2D raises a ValueError, with or
+        without a mask or threshold array.
+        """
+        data = np.zeros(shape)
+        match = 'data must be a 2D array'
+        with pytest.raises(ValueError, match=match):
+            find_peaks(data, 1.0)
+        with pytest.raises(ValueError, match=match):
+            find_peaks(data, 1.0, mask=np.zeros(shape, dtype=bool))
+        with pytest.raises(ValueError, match=match):
+            find_peaks(data, np.zeros(shape))
 
     def test_border_width(self, data):
         """
@@ -276,7 +291,7 @@ class TestFindPeaks:
         """
         Test that centroid_func is callable.
         """
-        match = 'centroid_func must be a callable object'
+        match = 'centroid_func must be a callable or None'
         with pytest.raises(TypeError, match=match):
             find_peaks(data, 0.1, box_size=2, centroid_func=True)
 

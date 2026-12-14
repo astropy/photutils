@@ -20,8 +20,8 @@ from photutils.utils._deprecation import (deprecated_getattr,
                                           deprecated_positional_kwargs)
 from photutils.utils._misc import deepcopy_instance, get_cached_property_names
 from photutils.utils._optional_deps import HAS_RASTERIO, HAS_SHAPELY
-from photutils.utils._validation import (as_pair, validate_mask,
-                                         validate_positive_int)
+from photutils.utils._validation import (as_pair, validate_array, validate_int,
+                                         validate_mask, validate_number)
 from photutils.utils.colormaps import make_random_cmap
 
 __all__ = ['Segment', 'SegmentationImage']
@@ -1418,8 +1418,8 @@ class SegmentationImage:
 
         # The new label is zero or a label value that the dtype of the
         # segmentation array can hold
-        new_label = validate_positive_int(new_label, 'new_label',
-                                          minimum=0)
+        new_label = validate_int(new_label, 'new_label',
+                                 minimum=0)
         if new_label > np.iinfo(self.data.dtype).max:
             msg = (f'new_label {new_label} cannot be represented in the '
                    f'dtype of the segmentation array ({self.data.dtype})')
@@ -1498,7 +1498,7 @@ class SegmentationImage:
             warnings.warn(msg, AstropyUserWarning)
             return
 
-        start_label = validate_positive_int(start_label, 'start_label')
+        start_label = validate_int(start_label, 'start_label')
 
         if ((self.labels[0] == start_label)
                 and (self.labels[-1] - self.labels[0] + 1) == self.n_labels):
@@ -1818,7 +1818,7 @@ class SegmentationImage:
                [7, 7, 0, 5, 5, 5],
                [7, 7, 0, 0, 5, 5]])
         """
-        border_width = validate_positive_int(border_width, 'border_width')
+        border_width = validate_int(border_width, 'border_width')
         if border_width >= min(self.shape) / 2:
             msg = ('border_width must be smaller than half the array size '
                    'in any dimension')
@@ -1896,9 +1896,11 @@ class SegmentationImage:
                [7, 7, 0, 5, 5, 5],
                [7, 7, 0, 0, 5, 5]])
         """
-        mask = validate_mask(mask)
-        if mask is None or mask.shape != self.shape:
-            msg = 'mask must have the same shape as the segmentation array'
+        mask = validate_array(validate_mask(mask), 'mask', ndim=None,
+                              shape=self.shape,
+                              ref_name='the segmentation array')
+        if mask is None:
+            msg = 'mask must not be None'
             raise ValueError(msg)
         remove_labels = _get_labels(self.data[mask])
         if not partial_overlap:
@@ -2234,7 +2236,8 @@ class SegmentationImage:
             image. It is subtracted from the scaled polygon vertices.
 
         scale : float, optional
-            The scale factor applied to the polygon vertices.
+            The scale factor applied to the polygon vertices. It must be
+            a positive finite number.
 
         **kwargs : dict, optional
             Any keyword arguments accepted by
@@ -2298,7 +2301,8 @@ class SegmentationImage:
             polygons.
 
         scale : float, optional
-            The scale factor applied to the polygon vertices.
+            The scale factor applied to the polygon vertices. It must be
+            a positive finite number.
 
         **kwargs : dict, optional
             Any keyword arguments accepted by
@@ -2308,7 +2312,16 @@ class SegmentationImage:
         -------
         patches : list of `~matplotlib.patches.PathPatch`
             A list of matplotlib patches for the source segments.
+
+        Raises
+        ------
+        ValueError
+            If ``scale`` is not a positive finite number.
+
+        TypeError
+            If ``scale`` is not a real number.
         """
+        scale = validate_number(scale, 'scale')
         origin = np.array(origin)
         patch_kwargs = {'edgecolor': 'white', 'facecolor': 'none'}
         patch_kwargs.update(kwargs)
@@ -2335,7 +2348,8 @@ class SegmentationImage:
             polygon.
 
         scale : float, optional
-            The scale factor applied to the polygon vertices.
+            The scale factor applied to the polygon vertices. It must be
+            a positive finite number.
 
         **kwargs : dict, optional
             Any keyword arguments accepted by
@@ -2351,10 +2365,12 @@ class SegmentationImage:
         Raises
         ------
         TypeError
-            If ``label`` is not a scalar.
+            If ``label`` is not a scalar, or if ``scale`` is not a real
+            number.
 
         ValueError
-            If ``label`` is invalid.
+            If ``label`` is invalid, or if ``scale`` is not a positive
+            finite number.
         """
         if np.ndim(label) != 0:
             msg = 'label must be a scalar value'
@@ -2380,7 +2396,8 @@ class SegmentationImage:
             polygons.
 
         scale : float, optional
-            The scale factor applied to the polygon vertices.
+            The scale factor applied to the polygon vertices. It must be
+            a positive finite number.
 
         **kwargs : dict, optional
             Any keyword arguments accepted by
@@ -2396,8 +2413,13 @@ class SegmentationImage:
         Raises
         ------
         ValueError
-            If any input ``labels`` are invalid.
+            If any input ``labels`` are invalid, or if ``scale`` is not a
+            positive finite number.
+
+        TypeError
+            If ``scale`` is not a real number.
         """
+        scale = validate_number(scale, 'scale')
         labels = np.atleast_1d(labels)
         self.check_labels(labels)
         origin = np.array(origin)
@@ -2433,7 +2455,8 @@ class SegmentationImage:
             image.
 
         scale : float, optional
-            The scale factor applied to the polygon vertices.
+            The scale factor applied to the polygon vertices. It must be
+            a positive finite number.
 
         labels : int, array_like (1D, int), optional
             The label number(s) whose polygons are to be plotted. If
@@ -2449,6 +2472,15 @@ class SegmentationImage:
             A list of the matplotlib patches that were added to the
             axes. The patches can be used, for example, when adding a
             plot legend.
+
+        Raises
+        ------
+        ValueError
+            If any input ``labels`` are invalid, or if ``scale`` is not a
+            positive finite number.
+
+        TypeError
+            If ``scale`` is not a real number.
 
         Examples
         --------
@@ -2726,14 +2758,11 @@ class SegmentationImage:
         {1: array([1, 3])}
         """
         if not isinstance(other, SegmentationImage):
-            msg = ('The other segmentation image must be a '
-                   'SegmentationImage instance')
+            msg = 'other must be a SegmentationImage instance'
             raise TypeError(msg)
 
-        if other.shape != self.shape:
-            msg = ('The other segmentation image must have the same '
-                   'shape as this one')
-            raise ValueError(msg)
+        validate_array(other.data, 'other', ndim=None, shape=self.shape,
+                       ref_name='this segmentation image')
 
         mask = self._data > 0
         parents = self._data[mask]
@@ -3136,9 +3165,8 @@ class Segment:
         result : 2D `~numpy.ndarray` or `~numpy.ma.MaskedArray`
             The cutout array.
         """
-        if data.shape != self._segment_data_shape:
-            msg = 'data must have the same shape as the segmentation array'
-            raise ValueError(msg)
+        validate_array(data, 'data', shape=self._segment_data_shape,
+                       ref_name='the segmentation array')
 
         if masked_array:
             mask = (self._segment_data_cutout != self.label)

@@ -15,8 +15,8 @@ from photutils.background.core import (BiweightLocationBackground,
                                        SExtractorBackground, StdBackgroundRMS)
 from photutils.utils._deprecation import deprecated_positional_kwargs
 from photutils.utils._repr import make_repr
-from photutils.utils._validation import (validate_positive_int,
-                                         validate_positive_number)
+from photutils.utils._validation import (validate_array, validate_int,
+                                         validate_number)
 
 __all__ = ['LocalBackground']
 
@@ -79,8 +79,8 @@ class LocalBackground:
     @deprecated_positional_kwargs(since='3.0', until='4.0')
     def __init__(self, inner_radius, outer_radius, bkg_estimator=None, *,
                  n_threads=1):
-        validate_positive_number(inner_radius, 'inner_radius')
-        validate_positive_number(outer_radius, 'outer_radius')
+        validate_number(inner_radius, 'inner_radius')
+        validate_number(outer_radius, 'outer_radius')
         if outer_radius <= inner_radius:
             msg = 'outer_radius must be greater than inner_radius.'
             raise ValueError(msg)
@@ -91,7 +91,7 @@ class LocalBackground:
             bkg_estimator = MedianBackground()
         self.bkg_estimator = bkg_estimator
 
-        self.n_threads = validate_positive_int(n_threads, 'n_threads')
+        self.n_threads = validate_int(n_threads, 'n_threads')
 
     def __repr__(self):
         params = ('inner_radius', 'outer_radius', 'bkg_estimator',
@@ -247,9 +247,7 @@ class LocalBackground:
         """
         x = np.atleast_1d(x)
         y = np.atleast_1d(y)
-        if x.shape != y.shape:
-            msg = 'x and y must have the same shape'
-            raise ValueError(msg)
+        validate_array(y, 'y', ndim=None, shape=x.shape, ref_name='x')
 
         positions = np.column_stack((x, y))
         return CircularAnnulus(positions, self.inner_radius,

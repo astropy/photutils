@@ -141,7 +141,7 @@ def frame_rotation(wcs, skycoord):
     return center.position_angle(north.transform_to(frame)).to_value(u.rad)
 
 
-def get_celestial_axis_indices(wcs):
+def get_celestial_axis_indices(wcs, *, name='wcs'):
     """
     Get the indices of the celestial longitude and latitude world axes
     of a WCS.
@@ -159,6 +159,9 @@ def get_celestial_axis_indices(wcs):
         <https://docs.astropy.org/en/stable/wcs/wcsapi.html>`_ (e.g.,
         `astropy.wcs.WCS`, `gwcs.wcs.WCS`).
 
+    name : str, optional
+        The name of the WCS input used in the error message.
+
     Returns
     -------
     lon_idx, lat_idx : int
@@ -172,7 +175,7 @@ def get_celestial_axis_indices(wcs):
         without an output coordinate frame.
     """
     low_level_wcs = get_low_level_wcs(wcs)
-    msg = ('wcs must have exactly one celestial longitude axis and '
+    msg = (f'{name} must have exactly one celestial longitude axis and '
            'one celestial latitude axis')
 
     # A gwcs object whose output coordinate frame is missing or is
@@ -190,7 +193,7 @@ def get_celestial_axis_indices(wcs):
     return component_indices.index(0), component_indices.index(1)
 
 
-def validate_wcs(wcs, *, high_level=True):
+def validate_wcs(wcs, *, high_level=True, name='wcs'):
     """
     Validate that an input is a two-dimensional celestial WCS.
 
@@ -209,6 +212,9 @@ def validate_wcs(wcs, *, high_level=True):
         the low-level interface (e.g.,
         `~astropy.wcs.wcsapi.SlicedLowLevelWCS`) is also valid.
 
+    name : str, optional
+        The name of the WCS input used in the error messages.
+
     Raises
     ------
     TypeError
@@ -223,29 +229,29 @@ def validate_wcs(wcs, *, high_level=True):
     """
     low_level_wcs = get_low_level_wcs(wcs)
     if not hasattr(low_level_wcs, 'pixel_n_dim'):
-        msg = ('wcs must be a WCS object that supports the astropy shared '
-               'interface for WCS')
+        msg = (f'{name} must be a WCS object that supports the astropy '
+               'shared interface for WCS')
         raise TypeError(msg)
     if high_level and not hasattr(wcs, 'pixel_to_world'):
-        msg = ('wcs must support the high-level WCS interface (e.g., '
+        msg = (f'{name} must support the high-level WCS interface (e.g., '
                'pixel_to_world). A WCS object that supports only the '
                'low-level interface can be wrapped with '
                'astropy.wcs.wcsapi.HighLevelWCSWrapper.')
         raise TypeError(msg)
 
     if low_level_wcs.pixel_n_dim != 2:
-        msg = ('wcs must have exactly two pixel dimensions, but it has '
-               f'{low_level_wcs.pixel_n_dim}')
+        msg = (f'{name} must have exactly two pixel dimensions, but it '
+               f'has {low_level_wcs.pixel_n_dim}')
         raise ValueError(msg)
     if low_level_wcs.world_n_dim != 2:
-        msg = ('wcs must have exactly two world axes, but it has '
+        msg = (f'{name} must have exactly two world axes, but it has '
                f'{low_level_wcs.world_n_dim}')
         raise ValueError(msg)
-    get_celestial_axis_indices(low_level_wcs)
+    get_celestial_axis_indices(low_level_wcs, name=name)
 
 
 # Remove in 4.0
-def warn_invalid_wcs(wcs, *, high_level=True, stacklevel=3):
+def warn_invalid_wcs(wcs, *, high_level=True, name='wcs', stacklevel=3):
     """
     Warn that an input is not a two-dimensional celestial WCS.
 
@@ -263,6 +269,9 @@ def warn_invalid_wcs(wcs, *, high_level=True, stacklevel=3):
         Whether ``wcs`` must support the high-level interface (e.g.,
         ``pixel_to_world``).
 
+    name : str, optional
+        The name of the WCS input used in the warning message.
+
     stacklevel : int, optional
         The stack level of the warning. The default attributes the
         warning to the caller of the function that calls this one.
@@ -278,11 +287,12 @@ def warn_invalid_wcs(wcs, *, high_level=True, stacklevel=3):
         If ``wcs`` is not a two-dimensional celestial WCS.
     """
     try:
-        validate_wcs(wcs, high_level=high_level)
+        validate_wcs(wcs, high_level=high_level, name=name)
     except (TypeError, ValueError) as exc:
-        msg = (f'{str(exc).rstrip(".")}. An invalid wcs input is deprecated '
-               f'and will raise a {type(exc).__name__} in version 4.0. Use '
-               'a two-dimensional celestial WCS or None instead.')
+        msg = (f'{str(exc).rstrip(".")}. An invalid {name} input is '
+               f'deprecated and will raise a {type(exc).__name__} in '
+               'version 4.0. Use a two-dimensional celestial WCS or None '
+               'instead.')
         warnings.warn(msg, PhotutilsDeprecationWarning, stacklevel=stacklevel)
         return False
     return True

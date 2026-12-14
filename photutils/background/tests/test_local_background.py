@@ -132,7 +132,7 @@ def test_to_aperture_mismatched_shapes():
     Test that an error is raised if x and y have different shapes.
     """
     local_bkg = LocalBackground(5, 10)
-    match = 'x and y must have the same shape'
+    match = 'y must have the same shape as x'
     with pytest.raises(ValueError, match=match):
         local_bkg.to_aperture([1, 2], [1, 2, 3])
 

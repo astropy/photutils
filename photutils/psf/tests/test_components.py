@@ -110,48 +110,6 @@ class TestPSFDataProcessor:
         assert processor.finder_results is None
         assert processor._cached_offsets is None
 
-    def test_validate_array_valid_input(self, param_mapper):
-        """
-        Test validate_array with valid inputs.
-        """
-        processor = PSFDataProcessor(param_mapper, (7, 7))
-
-        # Test valid 2D array
-        data = np.ones((10, 10))
-        result = processor.validate_array(data, 'data')
-        assert_equal(result, data)
-
-        # Test None input
-        result = processor.validate_array(None, 'mask')
-        assert result is None
-
-        # Test np.ma.nomask
-        result = processor.validate_array(np.ma.nomask, 'mask')
-        assert result is None
-
-    def test_validate_array_invalid_input(self, param_mapper):
-        """
-        Test validate_array with invalid inputs.
-        """
-        processor = PSFDataProcessor(param_mapper, (7, 7))
-
-        # Test 1D array
-        match = 'data must be a 2D array'
-        with pytest.raises(ValueError, match=match):
-            processor.validate_array(np.ones(10), 'data')
-
-        # Test 3D array
-        match = 'error must be a 2D array'
-        with pytest.raises(ValueError, match=match):
-            processor.validate_array(np.ones((5, 5, 5)), 'error')
-
-        # Test shape mismatch
-        data = np.ones((10, 10))
-        error = np.ones((5, 5))
-        match_str = 'data and error must have the same shape'
-        with pytest.raises(ValueError, match=match_str):
-            processor.validate_array(error, 'error', data_shape=data.shape)
-
     def test_normalize_init_units_no_units(self, param_mapper):
         """
         Test normalize_init_units when neither have units.

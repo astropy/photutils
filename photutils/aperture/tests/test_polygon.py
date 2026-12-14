@@ -686,7 +686,7 @@ class TestPolygonMasks:
 
     def test_invalid_mask_method(self):
         aper = PolygonAperture((0.0, 0.0), SQUARE_OFFSETS)
-        match = "Invalid mask method: 'nonsense'"
+        match = "mask method must be .*, got 'nonsense'"
         with pytest.raises(ValueError, match=match):
             aper.to_mask(method='nonsense')
 

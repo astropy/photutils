@@ -154,7 +154,7 @@ def test_finder_n_threads():
 
 
 @pytest.mark.parametrize(('kwargs', 'error', 'match'), [
-    ({'connectivity': 3}, ValueError, 'Invalid connectivity'),
+    ({'connectivity': 3}, ValueError, 'connectivity must be 4 or 8'),
     ({'n_levels': 0}, ValueError, 'n_levels must be a positive integer'),
     ({'n_levels': 2.5}, TypeError, 'n_levels must be an integer'),
     ({'contrast': 1.5}, ValueError, 'contrast must be'),

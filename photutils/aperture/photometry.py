@@ -12,7 +12,7 @@ from astropy.table import QTable
 
 from photutils.aperture._common import (SCALAR_COLLAPSE_TYPES,
                                         collapse_scalar_value, unpack_nddata,
-                                        validate_array, validate_mask_method)
+                                        validate_mask_method)
 from photutils.aperture._segmentation import process_segmentation_inputs
 from photutils.aperture.core import (Aperture, SkyAperture, _aperture_metadata,
                                      _update_method_subpixels_docstring)
@@ -23,8 +23,8 @@ from photutils.utils._deprecation import (create_empty_deprecated_qtable,
 from photutils.utils._misc import _get_meta, deepcopy_instance
 from photutils.utils._quantity_helpers import process_quantities
 from photutils.utils._repr import make_repr
-from photutils.utils._validation import (validate_positive_int,
-                                         validate_table_columns)
+from photutils.utils._validation import (validate_array, validate_int,
+                                         validate_mask, validate_table_columns)
 from photutils.utils._wcs_helpers import validate_wcs, warn_invalid_wcs
 
 __all__ = ['AperturePhotometry', 'aperture_photometry']
@@ -225,7 +225,8 @@ class AperturePhotometry:
         self._data_unit = unit
         data_shape = self._data.shape
         self._error = validate_array(error, 'error', shape=data_shape)
-        self._mask = validate_array(mask, 'mask', shape=data_shape)
+        self._mask = validate_array(validate_mask(mask), 'mask',
+                                    shape=data_shape)
         self._wcs = wcs
 
         # Validate the mask-method keywords here so that an invalid
@@ -236,7 +237,7 @@ class AperturePhotometry:
         self.subpixels = subpixels
         self.mask_method = mask_method
 
-        self.n_threads = validate_positive_int(n_threads, 'n_threads')
+        self.n_threads = validate_int(n_threads, 'n_threads')
 
         single_aperture = False
         if not isinstance(apertures, (list, tuple, np.ndarray)):

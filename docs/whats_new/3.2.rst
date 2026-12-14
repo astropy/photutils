@@ -1051,6 +1051,30 @@ removed in version 4.0:
 The old names are also accepted as ``to_table`` column names until
 version 4.0, and the table columns have the new names.
 
+Sigma-Clipping Callables
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+The ``sigma_clip`` keyword of `~photutils.background.Background2D`
+and `~photutils.utils.ImageDepth` is documented to take an
+`~astropy.stats.SigmaClip` object, but both classes also accepted any
+callable. Passing a callable that is not an `~astropy.stats.SigmaClip`
+instance is now deprecated and will raise a ``TypeError`` in version
+4.0, as it already does for the other Photutils tools that take a
+``sigma_clip`` keyword. A subclass of `~astropy.stats.SigmaClip` is
+still accepted, and the ``cenfunc`` and ``stdfunc`` keywords of
+`~astropy.stats.SigmaClip` take callables, so custom clipping can be
+done with an `~astropy.stats.SigmaClip` object::
+
+    >>> import numpy as np
+    >>> from astropy.stats import SigmaClip
+    >>> sigma_clip = SigmaClip(sigma=3.0, cenfunc=np.nanmedian,
+    ...                        stdfunc=np.nanstd)
+
+A ``sigma_clip`` input of `~photutils.background.Background2D` that
+is not callable now raises a ``TypeError`` that names ``sigma_clip``.
+Previously, it raised an unrelated ``TypeError`` (e.g., ``'float'
+object is not callable``).
+
 
 .. _whatsnew-3.2-breaking-changes:
 

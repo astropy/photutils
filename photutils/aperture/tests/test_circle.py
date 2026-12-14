@@ -222,7 +222,7 @@ class TestAreaOverlap:
         assert_allclose(areas, areas_exp)
 
         mask = np.zeros((3, 3), dtype=bool)
-        match = 'mask and data must have the same shape'
+        match = 'mask must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             aper.area_overlap(data, mask=mask)
 

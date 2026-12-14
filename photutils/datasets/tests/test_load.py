@@ -27,7 +27,7 @@ def test_get_path():
     path = _get_path(fn, location='local')
     assert fn in path
 
-    match = 'Invalid location:'
+    match = "location must be 'local', 'remote', or"
     with pytest.raises(ValueError, match=match):
         _get_path('filename', location='invalid')
 

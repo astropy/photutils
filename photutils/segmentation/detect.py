@@ -6,7 +6,6 @@ Tools for detecting sources in an image.
 import warnings
 
 import numpy as np
-from astropy.stats import SigmaClip
 from astropy.utils.exceptions import AstropyUserWarning
 from scipy.ndimage import find_objects
 from scipy.ndimage import label as ndi_label
@@ -15,12 +14,12 @@ from photutils.segmentation.core import SegmentationImage
 from photutils.segmentation.utils import _make_binary_structure
 from photutils.utils._deprecation import deprecated_renamed_argument
 from photutils.utils._misc import split_masked_array
-from photutils.utils._parameters import (SigmaClipSentinelDefault,
-                                         create_default_sigmaclip)
+from photutils.utils._parameters import SigmaClipSentinelDefault
 from photutils.utils._quantity_helpers import check_units, process_quantities
 from photutils.utils._stats import nanmean, nanstd
-from photutils.utils._validation import (validate_mask, validate_positive_int,
-                                         validate_positive_number)
+from photutils.utils._validation import (validate_array, validate_int,
+                                         validate_mask, validate_number,
+                                         validate_sigma_clip)
 from photutils.utils.exceptions import NoDetectionsWarning
 
 __all__ = ['detect_sources', 'detect_threshold']
@@ -110,19 +109,14 @@ def detect_threshold(data, n_sigma, *, background=None, error=None, mask=None,
     nonfinite values are excluded from the statistics, with or without
     sigma clipping.
     """
-    validate_positive_number(n_sigma, 'n_sigma', allow_zero=True)
+    validate_number(n_sigma, 'n_sigma', allow_zero=True)
 
     inputs = (data, background, error)
     names = ('data', 'background', 'error')
     inputs, unit = process_quantities(inputs, names)
     (data, background, error) = inputs
 
-    if sigma_clip is SIGMA_CLIP:
-        sigma_clip = create_default_sigmaclip(sigma=SIGMA_CLIP.sigma,
-                                              maxiters=SIGMA_CLIP.maxiters)
-    if sigma_clip is not None and not isinstance(sigma_clip, SigmaClip):
-        msg = 'sigma_clip must be a SigmaClip object or None'
-        raise TypeError(msg)
+    sigma_clip = validate_sigma_clip(sigma_clip)
 
     mask = validate_mask(mask)
     if background is None or error is None:
@@ -148,17 +142,14 @@ def detect_threshold(data, n_sigma, *, background=None, error=None, mask=None,
     if background is None:
         background = nanmean(clipped_data)
 
-    if np.ndim(background) != 0 and background.shape != data.shape:
-        msg = ('If input background is 2D, then it must have the same '
-               'shape as the input data.')
-        raise ValueError(msg)
+    if np.ndim(background) != 0:
+        validate_array(background, 'background', ndim=None,
+                       shape=data.shape)
 
     if error is None:
         error = nanstd(clipped_data)
-    if np.ndim(error) != 0 and error.shape != data.shape:
-        msg = ('If input error is 2D, then it must have the same shape '
-               'as the input data.')
-        raise ValueError(msg)
+    if np.ndim(error) != 0:
+        validate_array(error, 'error', ndim=None, shape=data.shape)
 
     threshold = (np.broadcast_to(background, data.shape)
                  + np.broadcast_to(error * n_sigma, data.shape))
@@ -438,12 +429,10 @@ def detect_sources(data, threshold, n_pixels, *, connectivity=8, mask=None):
     check_units((data, threshold), ('data', 'threshold'))
     _warn_negative_threshold(threshold)
 
-    n_pixels = validate_positive_int(n_pixels, 'n_pixels')
+    n_pixels = validate_int(n_pixels, 'n_pixels')
 
+    validate_array(mask, 'mask', ndim=None, shape=data.shape)
     if mask is not None:
-        if mask.shape != data.shape:
-            msg = 'mask must have the same shape as the input image'
-            raise ValueError(msg)
         if mask.all():
             msg = ('mask must not be True for every pixel. There are no '
                    'unmasked pixels in the image to detect sources.')

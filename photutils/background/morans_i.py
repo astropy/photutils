@@ -15,8 +15,8 @@ from astropy.utils.exceptions import AstropyUserWarning
 from scipy.ndimage import label, uniform_filter1d
 
 from photutils.utils._misc import split_masked_array
-from photutils.utils._validation import (validate_mask, validate_positive_int,
-                                         validate_positive_number)
+from photutils.utils._validation import (validate_array, validate_int,
+                                         validate_mask, validate_number)
 
 __all__ = ['make_morans_i_map', 'make_morans_i_mask']
 
@@ -403,40 +403,31 @@ def _make_map(data, *, patch_size, mask, weights, with_count=False):
     """
     if isinstance(data, NDData):
         if (nddata_mask := validate_mask(data.mask)) is not None:
-            if nddata_mask.shape != data.data.shape:
-                msg = ('the mask of the NDData input must have the same '
-                       'shape as its data')
-                raise ValueError(msg)
+            validate_array(nddata_mask, 'NDData mask', ndim=None,
+                           shape=data.data.shape, ref_name='NDData data')
             data = np.ma.MaskedArray(data.data, mask=nddata_mask)
         else:
             data = data.data
     data, mask = split_masked_array(data, mask)
     if isinstance(data, Quantity):
         data = data.value
-    data = _as_real_array(data, 'data')
-    if data.ndim != 2:
-        msg = 'data must be a 2D array'
-        raise ValueError(msg)
+    data = validate_array(_as_real_array(data, 'data'), 'data')
 
-    patch_size = validate_positive_int(patch_size, 'patch_size')
+    patch_size = validate_int(patch_size, 'patch_size')
     if patch_size <= 3 or patch_size % 2 == 0:
         msg = 'patch_size must be an odd integer larger than 3'
         raise ValueError(msg)
 
+    validate_array(mask, 'mask', shape=data.shape)
     valid = np.isfinite(data)
     if mask is not None:
-        if mask.shape != data.shape:
-            msg = 'mask must have the same shape as data'
-            raise ValueError(msg)
         valid &= ~mask
 
     typical_weight = 1.0
     if weights is not None:
         weights, weights_mask = split_masked_array(weights, None)
-        weights = _as_real_array(weights, 'weights')
-        if weights.shape != data.shape:
-            msg = 'weights must have the same shape as data'
-            raise ValueError(msg)
+        weights = validate_array(_as_real_array(weights, 'weights'),
+                                 'weights', shape=data.shape)
         with np.errstate(invalid='ignore'):
             valid &= np.isfinite(weights) & (weights > 0)
         if weights_mask is not None:
@@ -1010,13 +1001,12 @@ def make_morans_i_mask(data, *, patch_size=21, n_sigma=3.0, percent=None,
     >>> bkg = Background2D(data, (50, 50), mask=source_mask | bad_mask,
     ...                    filter_size=(3, 3), exclude_percentile=50.0)
     """
-    validate_positive_number(n_sigma, 'n_sigma')
-    if (percent is not None
-            and validate_positive_number(percent, 'percent') >= 100):
-        msg = 'percent must be a number between 0 and 100 (exclusive)'
-        raise ValueError(msg)
+    validate_number(n_sigma, 'n_sigma')
+    if percent is not None:
+        validate_number(percent, 'percent', maximum=100,
+                        allow_maximum=False)
     if opening_iterations is not None:
-        opening_iterations = validate_positive_int(
+        opening_iterations = validate_int(
             opening_iterations, 'opening_iterations', minimum=0)
 
     stat, count = _make_map(data, patch_size=patch_size, mask=mask,

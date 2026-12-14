@@ -575,7 +575,7 @@ class TestMakeMoransIMap:
         with pytest.raises(ValueError, match=match):
             make_morans_i_map(noise, weights=np.ones((3, 3)))
 
-        match = 'mask of the NDData input must have the same shape'
+        match = 'NDData mask must have the same shape as NDData data'
         data = NDData(noise, mask=np.zeros((3, 3), dtype=bool))
         with pytest.raises(ValueError, match=match):
             make_morans_i_map(data)
@@ -1085,11 +1085,11 @@ class TestMakeMoransIMask:
             make_morans_i_mask(noise, n_sigma=n_sigma)
 
     @pytest.mark.parametrize(('percent', 'match'), [
-        (-1.0, 'percent must be a finite positive number'),
-        (0.0, 'percent must be a finite positive number'),
-        (np.nan, 'percent must be a finite positive number'),
-        (100.0, 'percent must be a number between 0 and 100'),
-        (150.0, 'percent must be a number between 0 and 100'),
+        (-1.0, r'percent must be a number in the range \(0, 100\)'),
+        (0.0, r'percent must be a number in the range \(0, 100\)'),
+        (np.nan, r'percent must be a number in the range \(0, 100\)'),
+        (100.0, r'percent must be a number in the range \(0, 100\)'),
+        (150.0, r'percent must be a number in the range \(0, 100\)'),
     ])
     def test_invalid_percent(self, noise, percent, match):
         with pytest.raises(ValueError, match=match):

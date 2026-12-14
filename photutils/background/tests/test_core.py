@@ -374,6 +374,24 @@ class TestSpecificEstimators:
                     - mean_factor * np.mean(data))
         assert_allclose(result, expected)
 
+    @pytest.mark.parametrize('kwargs', [{'median_factor': np.nan},
+                                        {'median_factor': -1.0},
+                                        {'mean_factor': np.nan},
+                                        {'mean_factor': -1.0}])
+    def test_mode_estimator_invalid_factors(self, kwargs):
+        name = next(iter(kwargs))
+        match = f'{name} must be a finite nonnegative number'
+        with pytest.raises(ValueError, match=match):
+            ModeEstimatorBackground(**kwargs)
+
+    @pytest.mark.parametrize('cls', [BiweightLocationBackground,
+                                     BiweightScaleBackgroundRMS])
+    @pytest.mark.parametrize('c', [0.0, -6.0, np.nan, np.inf])
+    def test_biweight_invalid_c(self, cls, c):
+        match = 'c must be a finite positive number'
+        with pytest.raises(ValueError, match=match):
+            cls(c=c)
+
     def test_biweight_location_constant_data(self):
         """
         Test BiweightLocationBackground with constant data.

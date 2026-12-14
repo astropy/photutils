@@ -246,10 +246,21 @@ class TestImageDepth:
         with pytest.raises(TypeError, match=match):
             ImageDepth(4.0, n_iters=True, progress_bar=False)
 
-        match = 'sigma_clip must be a callable'
+        match = 'sigma_clip must be an astropy SigmaClip instance or None'
         with pytest.raises(TypeError, match=match):
             ImageDepth(4.0, n_sigma=5.0, n_apertures=500, n_iters=2,
                        sigma_clip='not_callable', progress_bar=False)
+
+        def no_clip(fluxes, **_kwargs):
+            return fluxes
+
+        match = ('A callable that is not a SigmaClip instance is '
+                 'deprecated')
+        with pytest.warns(PhotutilsDeprecationWarning, match=match) as record:
+            depth = ImageDepth(4.0, n_apertures=500, n_iters=2,
+                               sigma_clip=no_clip, progress_bar=False)
+        assert record[0].filename == __file__
+        assert depth.sigma_clip is no_clip
 
     def test_repeated_calls(self):
         """

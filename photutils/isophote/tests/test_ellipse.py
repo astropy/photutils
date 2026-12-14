@@ -1079,6 +1079,34 @@ class TestInvalidInputs:
         with pytest.raises(error, match=match):
             ellipse.fit_image(max_sma=30.0, **kwargs)
 
+    @pytest.mark.parametrize(('kwargs', 'error', 'match'), [
+        ({'convergence': np.nan}, ValueError,
+         'convergence must be a finite positive number'),
+        ({'convergence': 0.0}, ValueError,
+         'convergence must be a finite positive number'),
+        ({'convergence': -0.05}, ValueError,
+         'convergence must be a finite positive number'),
+        ({'convergence': 'a'}, TypeError, 'convergence must be a real number'),
+        ({'min_valid_fraction': 2.0}, ValueError,
+         r'min_valid_fraction must be a number in the range \[0, 1\]'),
+        ({'min_valid_fraction': -0.1}, ValueError,
+         r'min_valid_fraction must be a number in the range \[0, 1\]'),
+        ({'min_valid_fraction': np.nan}, ValueError,
+         r'min_valid_fraction must be a number in the range \[0, 1\]'),
+    ])
+    def test_invalid_fit_settings(self, kwargs, error, match):
+        ellipse = Ellipse(self.data)
+        with pytest.raises(error, match=match):
+            ellipse.fit_isophote(20.0, **kwargs)
+        with pytest.raises(error, match=match):
+            ellipse.fit_image(max_sma=30.0, **kwargs)
+
+    @pytest.mark.parametrize('value', [np.nan, 0.0, -0.5])
+    def test_invalid_max_gradient_rel_err(self, value):
+        match = 'max_gradient_rel_err must be a positive number'
+        with pytest.raises(ValueError, match=match):
+            Ellipse(self.data).fit_image(max_gradient_rel_err=value)
+
     @pytest.mark.parametrize('kwargs', [{'min_sma': np.nan},
                                         {'max_sma': np.nan}])
     def test_nan_sma_limits(self, kwargs):
@@ -1139,7 +1167,7 @@ class TestInvalidInputs:
         made.
         """
         ellipse = Ellipse(galaxy_image)
-        match = 'sigma_clip must be a SigmaClip instance'
+        match = 'sigma_clip must be an astropy SigmaClip instance'
         with pytest.raises(TypeError, match=match):
             ellipse.fit_image(fix_center=True, fix_orientation=True,
                               fix_ellipticity=True, sigma_clip=3.0)

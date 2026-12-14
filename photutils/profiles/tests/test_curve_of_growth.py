@@ -121,7 +121,7 @@ class TestCurveOfGrowth:
         cg1.unnormalize()
         assert_allclose(cg1.profile, cg2.profile)
 
-        match = "invalid method, must be 'max' or 'sum'"
+        match = "method must be 'max' or 'sum', got 'invalid'"
         with pytest.raises(ValueError, match=match):
             cg1.normalize(method='invalid')
 
@@ -416,7 +416,7 @@ class TestEnsquaredCurveOfGrowth:
         ecg1.unnormalize()
         assert_allclose(ecg1.profile, ecg2.profile)
 
-        match = "invalid method, must be 'max' or 'sum'"
+        match = "method must be 'max' or 'sum', got 'invalid'"
         with pytest.raises(ValueError, match=match):
             ecg1.normalize(method='invalid')
 
@@ -683,7 +683,7 @@ class TestEllipticalCurveOfGrowth:
         ecg1.unnormalize()
         assert_allclose(ecg1.profile, ecg2.profile)
 
-        match = "invalid method, must be 'max' or 'sum'"
+        match = "method must be 'max' or 'sum', got 'invalid'"
         with pytest.raises(ValueError, match=match):
             ecg1.normalize(method='invalid')
 
@@ -743,7 +743,7 @@ class TestEllipticalCurveOfGrowth:
             EllipticalCurveOfGrowth(data, xycen, radii, axis_ratio=0.5,
                                     error=None, mask=None)
 
-        match = 'axis_ratio must be in the range 0 < axis_ratio <= 1'
+        match = r'axis_ratio must be a number in the range \(0, 1\]'
         radii = np.arange(1, 36)
         with pytest.raises(ValueError, match=match):
             EllipticalCurveOfGrowth(data, xycen, radii, axis_ratio=0.0)
@@ -751,6 +751,10 @@ class TestEllipticalCurveOfGrowth:
             EllipticalCurveOfGrowth(data, xycen, radii, axis_ratio=-0.5)
         with pytest.raises(ValueError, match=match):
             EllipticalCurveOfGrowth(data, xycen, radii, axis_ratio=1.5)
+
+        match = 'axis_ratio must be a real number'
+        with pytest.raises(TypeError, match=match):
+            EllipticalCurveOfGrowth(data, xycen, radii, axis_ratio=True)
 
         unit1 = u.Jy
         unit2 = u.km

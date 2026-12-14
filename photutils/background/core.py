@@ -10,13 +10,13 @@ import textwrap
 import warnings
 
 import numpy as np
-from astropy.stats import SigmaClip, biweight_location, biweight_scale, mad_std
+from astropy.stats import biweight_location, biweight_scale, mad_std
 
 from photutils.utils._deprecation import deprecated_positional_kwargs
-from photutils.utils._parameters import (SigmaClipSentinelDefault,
-                                         create_default_sigmaclip)
+from photutils.utils._parameters import SigmaClipSentinelDefault
 from photutils.utils._repr import make_repr
 from photutils.utils._stats import nanmean, nanmedian, nanstd
+from photutils.utils._validation import validate_number, validate_sigma_clip
 
 __all__ = [
     'BackgroundBase',
@@ -65,36 +65,6 @@ def _insert_sigma_clip_doc(cls):
 
     cls.__doc__ = _SIGMA_CLIP_PLACEHOLDER_RE.sub(replace, cls.__doc__)
     return cls
-
-
-def _validate_sigma_clip(sigma_clip):
-    """
-    Validate and generate the ``sigma_clip`` parameter.
-
-    If ``sigma_clip`` is the sentinel default, a fresh
-    `~astropy.stats.SigmaClip` instance is created from its stored
-    parameters. `None` is accepted (meaning no sigma clipping). Any
-    other value must be a `~astropy.stats.SigmaClip` instance.
-
-    Parameters
-    ----------
-    sigma_clip : `~photutils.utils._parameters.SigmaClipSentinelDefault`,\
-            `~astropy.stats.SigmaClip`, or `None`
-        The value supplied to a base-class ``__init__``.
-
-    Returns
-    -------
-    sigma_clip : `~astropy.stats.SigmaClip` or `None`
-        A concrete `~astropy.stats.SigmaClip` instance, or `None`.
-    """
-    if sigma_clip is SIGMA_CLIP:
-        return create_default_sigmaclip(sigma=SIGMA_CLIP.sigma,
-                                        maxiters=SIGMA_CLIP.maxiters)
-    if not isinstance(sigma_clip, SigmaClip) and sigma_clip is not None:
-        msg = 'sigma_clip must be an astropy SigmaClip instance or None'
-        raise TypeError(msg)
-
-    return sigma_clip
 
 
 def _use_fast_flat_clip(sigma_clip):
@@ -253,7 +223,7 @@ class _BackgroundCommonBase:
 
     @deprecated_positional_kwargs(since='3.0', until='4.0')
     def __init__(self, sigma_clip=SIGMA_CLIP):
-        self.sigma_clip = _validate_sigma_clip(sigma_clip)
+        self.sigma_clip = validate_sigma_clip(sigma_clip)
 
     def __repr__(self):
         return make_repr(self, ('sigma_clip',))
@@ -478,12 +448,12 @@ class ModeEstimatorBackground(BackgroundBase):
     Parameters
     ----------
     median_factor : float, optional
-        The multiplicative factor for the median value. The default is
-        3.0.
+        The multiplicative factor for the median value. It must be
+        nonnegative. The default is 3.0.
 
     mean_factor : float, optional
-        The multiplicative factor for the mean value. The default is
-        2.0.
+        The multiplicative factor for the mean value. It must be
+        nonnegative. The default is 2.0.
 
     <sigma_clip_param>
 
@@ -516,8 +486,10 @@ class ModeEstimatorBackground(BackgroundBase):
     def __init__(self, median_factor=3.0, mean_factor=2.0,
                  sigma_clip=SIGMA_CLIP):
         super().__init__(sigma_clip=sigma_clip)
-        self.median_factor = median_factor
-        self.mean_factor = mean_factor
+        self.median_factor = validate_number(
+            median_factor, 'median_factor', allow_zero=True)
+        self.mean_factor = validate_number(
+            mean_factor, 'mean_factor', allow_zero=True)
 
     def __repr__(self):
         params = ('median_factor', 'mean_factor', 'sigma_clip')
@@ -661,8 +633,8 @@ class BiweightLocationBackground(BackgroundBase):
     Parameters
     ----------
     c : float, optional
-        Tuning constant for the biweight estimator. The default is
-        6.0.
+        Tuning constant for the biweight estimator. It must be
+        positive. The default is 6.0.
 
     M : float, `~numpy.ndarray`, or `None`, optional
         The location estimate about which the biweight is computed. An
@@ -699,7 +671,7 @@ class BiweightLocationBackground(BackgroundBase):
     @deprecated_positional_kwargs(since='3.0', until='4.0')
     def __init__(self, c=6.0, M=None, sigma_clip=SIGMA_CLIP):
         super().__init__(sigma_clip=sigma_clip)
-        self.c = c
+        self.c = validate_number(c, 'c')
         self.M = M
 
     def __repr__(self):
@@ -826,8 +798,8 @@ class BiweightScaleBackgroundRMS(BackgroundRMSBase):
     Parameters
     ----------
     c : float, optional
-        Tuning constant for the biweight estimator. The default is
-        9.0.
+        Tuning constant for the biweight estimator. It must be
+        positive. The default is 9.0.
 
     M : float, `~numpy.ndarray`, or `None`, optional
         The location estimate about which the biweight is computed. An
@@ -876,7 +848,7 @@ class BiweightScaleBackgroundRMS(BackgroundRMSBase):
     @deprecated_positional_kwargs(since='3.0', until='4.0')
     def __init__(self, c=9.0, M=None, sigma_clip=SIGMA_CLIP):
         super().__init__(sigma_clip=sigma_clip)
-        self.c = c
+        self.c = validate_number(c, 'c')
         self.M = M
 
     def __repr__(self):

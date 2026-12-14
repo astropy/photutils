@@ -8,6 +8,8 @@ import warnings
 import numpy as np
 from astropy.utils.exceptions import AstropyUserWarning
 
+from photutils.utils._validation import validate_number
+
 __all__ = [
     'CosineBellWindow',
     'HanningWindow',
@@ -119,14 +121,8 @@ class SplitCosineBellWindow:
     """
 
     def __init__(self, alpha, beta):
-        if not (0.0 <= alpha <= 1.0):
-            msg = ('alpha must be between 0.0 and 1.0, inclusive. '
-                   f'Got: {alpha}')
-            raise ValueError(msg)
-        if not (0.0 <= beta <= 1.0):
-            msg = ('beta must be between 0.0 and 1.0, inclusive. '
-                   f'Got: {beta}')
-            raise ValueError(msg)
+        validate_number(alpha, 'alpha', allow_zero=True, maximum=1)
+        validate_number(beta, 'beta', allow_zero=True, maximum=1)
 
         if alpha + beta > 1.0:
             msg = ('alpha + beta > 1.0, so the taper extends beyond the '

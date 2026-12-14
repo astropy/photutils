@@ -17,7 +17,7 @@ from photutils.isophote.harmonics import (_first_and_second_harmonic_function,
                                           _fit_first_and_second_harmonics)
 from photutils.isophote.isophote import Isophote
 from photutils.utils._deprecation import deprecated_renamed_argument
-from photutils.utils._validation import validate_positive_int
+from photutils.utils._validation import validate_int
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 __all__ = ['EllipseFitter']
@@ -176,8 +176,8 @@ class _EllipseFitter:
         if max_center_shift is not None and not max_center_shift >= 0:
             msg = 'max_center_shift must be a non-negative number'
             raise ValueError(msg)
-        miniters = validate_positive_int(miniters, 'miniters', minimum=0)
-        maxiters = validate_positive_int(maxiters, 'maxiters')
+        miniters = validate_int(miniters, 'miniters', minimum=0)
+        maxiters = validate_int(maxiters, 'maxiters')
 
         # The fit works on a copy of the input sample with its own
         # geometry, because a round starting ellipse and the fixed

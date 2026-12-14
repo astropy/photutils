@@ -110,7 +110,7 @@ def test_invalid_shapes():
 
     data = np.zeros((4, 4))
     mask = np.zeros((2, 2), dtype=bool)
-    match = 'data and mask must have the same shape'
+    match = 'mask must have the same shape as data'
     with pytest.raises(ValueError, match=match):
         centroid_1dg(data, mask=mask)
     with pytest.raises(ValueError, match=match):
@@ -127,7 +127,7 @@ def test_invalid_error_shape():
     for invalid error shapes.
     """
     error = np.zeros((2, 2), dtype=bool)
-    match = 'data and error must have the same shape'
+    match = 'error must have the same shape as data'
     with pytest.raises(ValueError, match=match):
         centroid_1dg(np.zeros((4, 4)), error=error)
     with pytest.raises(ValueError, match=match):

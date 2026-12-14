@@ -11,8 +11,7 @@ from numpy.testing import assert_allclose, assert_array_equal
 
 from photutils.centroids._utils import (_gaussian2d_moments,
                                         _process_data_mask, _validate_data,
-                                        _validate_gaussian_inputs,
-                                        _validate_mask_shape)
+                                        _validate_gaussian_inputs)
 
 
 class TestValidateData:
@@ -45,28 +44,6 @@ class TestValidateData:
         for shape in [(5,), (5, 5), (5, 5, 5)]:
             result = _validate_data(np.ones(shape), ndim=None)
             assert result.shape == shape
-
-
-class TestValidateMaskShape:
-    """
-    Tests for _validate_mask_shape.
-    """
-
-    def test_none_mask_passes(self):
-        data = np.ones((4, 4))
-        _validate_mask_shape(data, None)
-
-    def test_matching_shape_passes(self):
-        data = np.ones((4, 4))
-        mask = np.zeros((4, 4), dtype=bool)
-        _validate_mask_shape(data, mask)
-
-    def test_mismatched_shape_raises(self):
-        data = np.ones((4, 4))
-        mask = np.zeros((2, 2), dtype=bool)
-        match = 'data and mask must have the same shape'
-        with pytest.raises(ValueError, match=match):
-            _validate_mask_shape(data, mask)
 
 
 class TestProcessDataMask:
@@ -114,7 +91,7 @@ class TestProcessDataMask:
     def test_mask_shape_validation(self):
         data = np.ones((4, 4))
         mask = np.zeros((2, 2), dtype=bool)
-        match = 'data and mask must have the same shape'
+        match = 'mask must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             _process_data_mask(data, mask)
 
@@ -214,7 +191,7 @@ class TestValidateGaussianInputs:
 
     def test_error_shape_mismatch_raises(self, gauss_data):
         error = np.ones((5, 5))
-        match = 'data and error must have the same shape'
+        match = 'error must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             _validate_gaussian_inputs(gauss_data, None, error)
 

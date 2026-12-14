@@ -745,17 +745,39 @@ class TestBackground2D:
         with pytest.raises(ValueError, match=match):
             Background2D(test_data, (5, 5), filter_size=(3, 3, 3))
 
+    def test_invalid_filter_threshold(self, test_data):
+        """
+        Test that an error is raised if filter_threshold is NaN or not a
+        real number.
+        """
+        match = 'filter_threshold must not be NaN'
+        with pytest.raises(ValueError, match=match):
+            Background2D(test_data, (25, 25), filter_threshold=np.nan)
+
+        match = 'filter_threshold must be a real number or None'
+        for value in ('a', [1.0, 2.0], 1.0 * u.Jy):
+            with pytest.raises(TypeError, match=match):
+                Background2D(test_data, (25, 25), filter_threshold=value)
+
+        bkg = Background2D(test_data, (25, 25), filter_threshold=-np.inf)
+        assert bkg.filter_threshold == -np.inf
+
+        for value in (1, np.float32(1.5), np.array(2.0)):
+            bkg = Background2D(test_data, (25, 25), filter_threshold=value)
+            assert bkg.filter_threshold == value
+            assert type(bkg.filter_threshold) is float
+
     def test_invalid_exclude_percentile(self, test_data):
         """
         Test that an error is raised if exclude_percentile is outside the
         range [0, 100].
         """
-        match = 'exclude_percentile must be a finite nonnegative number'
+        match = r'exclude_percentile must be a number in the range \[0, 100\]'
         for exclude_percentile in (-1, np.nan):
             with pytest.raises(ValueError, match=match):
                 Background2D(test_data, (5, 5),
                              exclude_percentile=exclude_percentile)
-        match = 'exclude_percentile must be between 0 and 100'
+        match = r'exclude_percentile must be a number in the range \[0, 100\]'
         with pytest.raises(ValueError, match=match):
             Background2D(test_data, (5, 5), exclude_percentile=101)
         match = 'exclude_percentile must be a real number'
@@ -780,7 +802,7 @@ class TestBackground2D:
         Test that an error is raised if the mask has an invalid shape or
         number of dimensions.
         """
-        match = 'data and mask must have the same shape'
+        match = 'mask must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             Background2D(test_data, (25, 25), filter_size=(1, 1),
                          mask=np.zeros((2, 2), dtype=bool))
@@ -795,7 +817,7 @@ class TestBackground2D:
         Test that an error is raised if the coverage_mask has an invalid
         shape or number of dimensions.
         """
-        match = 'data and coverage_mask must have the same shape'
+        match = 'coverage_mask must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             Background2D(test_data, (25, 25), filter_size=(1, 1),
                          coverage_mask=np.zeros((2, 2), dtype=bool))
@@ -1413,15 +1435,41 @@ class TestFastBoxStatistics:
         assert spec.rms_kind == 'std'
         assert spec.do_clip
 
+    def test_invalid_sigma_clip(self, test_data):
+        """
+        Test that a sigma_clip that is not a SigmaClip instance raises
+        an error if it is not callable.
+        """
+        match = 'sigma_clip must be an astropy SigmaClip instance or None'
+        with pytest.raises(TypeError, match=match):
+            Background2D(test_data, (25, 25), sigma_clip=3.0)
+
+    def test_callable_sigma_clip_deprecated(self, test_data):
+        """
+        Test that a callable sigma_clip that is not a SigmaClip instance
+        is deprecated but still used.
+        """
+
+        class NoClip:
+            def __call__(self, data, **_kwargs):
+                return np.asarray(data)
+
+        match = ('A callable that is not a SigmaClip instance is '
+                 'deprecated')
+        with pytest.warns(PhotutilsDeprecationWarning, match=match) as record:
+            bkg = Background2D(test_data, (25, 25), sigma_clip=NoClip())
+        assert record[0].filename == __file__
+        assert bkg._box_stats_spec is None
+        assert np.all(np.isfinite(bkg.background_mesh))
+
+        bkg2 = Background2D(test_data, (25, 25), sigma_clip=None)
+        assert_allclose(bkg.background, bkg2.background)
+
     def test_unsupported_inputs_fall_back(self, test_data):
         """
         Test that unsupported sigma_clip and estimator inputs fall back
         to the generic path and still produce finite results.
         """
-
-        class UnknownClip:
-            def __call__(self, data, **_kwargs):
-                return np.asarray(data)
 
         class MySExtractorBackground(SExtractorBackground):
             pass
@@ -1436,7 +1484,6 @@ class TestFastBoxStatistics:
         m_array = np.ones((4, 4))
 
         unsupported = [
-            {'sigma_clip': UnknownClip()},
             {'sigma_clip': SigmaClip(cenfunc=np.nanmedian)},
             {'sigma_clip': SigmaClip(stdfunc=np.nanstd)},
             {'sigma_clip': SigmaClip(grow=1.0)},

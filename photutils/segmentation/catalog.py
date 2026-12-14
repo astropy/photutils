@@ -68,8 +68,8 @@ from photutils.utils._moments import (PIXEL_VARIANCE, adaptive_moments_errors,
                                       regularize_covariance,
                                       sky_orientation_from_covariance)
 from photutils.utils._quantity_helpers import process_quantities
-from photutils.utils._validation import (validate_positive_int,
-                                         validate_positive_number,
+from photutils.utils._validation import (validate_array, validate_choice,
+                                         validate_int, validate_number,
                                          validate_table_columns)
 from photutils.utils._wcs_helpers import warn_invalid_wcs
 from photutils.utils.cutouts import CutoutImage
@@ -897,32 +897,35 @@ class SourceCatalog:
         (data, convolved_data, error, background) = inputs
 
         self._data_unit = unit
-        self._data = self._validate_array(data, 'data', shape=False)
-        self._convolved_data = self._validate_array(convolved_data,
-                                                    'convolved_data')
+        self._data = validate_array(data, 'data')
+        data_shape = self._data.shape
+        self._convolved_data = validate_array(convolved_data,
+                                              'convolved_data',
+                                              shape=data_shape)
         self._segmentation_image = self._validate_segmentation_image(
             segmentation_image)
-        self._error = self._validate_array(error, 'error')
-        self._mask = self._validate_array(mask, 'mask')
-        self._background = self._validate_array(background, 'background')
+        self._error = validate_array(error, 'error', shape=data_shape)
+        self._mask = validate_array(mask, 'mask', shape=data_shape)
+        self._background = validate_array(background, 'background',
+                                          shape=data_shape)
         self.wcs = wcs
-        self.local_bkg_width = validate_positive_int(
+        self.local_bkg_width = validate_int(
             local_bkg_width, 'local_bkg_width', minimum=0)
         self.aperture_mask_method = self._validate_aperture_mask_method(
             aperture_mask_method)
         self.kron_params = self._validate_kron_params(kron_params)
         # The upper limit is the largest value of the C int that the
         # adaptive moments kernel takes
-        self.adaptive_max_iter = validate_positive_int(
+        self.adaptive_max_iter = validate_int(
             adaptive_max_iter, 'adaptive_max_iter',
             maximum=_ADAPTIVE_MAX_ITER_LIMIT)
-        self.adaptive_max_shift = validate_positive_number(
+        self.adaptive_max_shift = validate_number(
             adaptive_max_shift, 'adaptive_max_shift', finite=False)
-        self.adaptive_max_moment = validate_positive_number(
+        self.adaptive_max_moment = validate_number(
             adaptive_max_moment, 'adaptive_max_moment')
         self.progress_bar = progress_bar
 
-        self.n_threads = validate_positive_int(n_threads, 'n_threads')
+        self.n_threads = validate_int(n_threads, 'n_threads')
 
         # Needed for ordering and isscalar
         # NOTE: calculate slices before labels for performance.
@@ -972,32 +975,14 @@ class SourceCatalog:
         if not isinstance(segmentation_image, SegmentationImage):
             msg = 'segmentation_image must be a SegmentationImage'
             raise TypeError(msg)
-        if segmentation_image.shape != self._data.shape:
-            msg = 'segmentation_image and data must have the same shape'
-            raise ValueError(msg)
+        validate_array(segmentation_image.data, 'segmentation_image',
+                       ndim=None, shape=self._data.shape)
         return segmentation_image
-
-    def _validate_array(self, array, name, *, shape=True):
-        if name == 'mask' and array is np.ma.nomask:
-            array = None
-        if array is not None:
-            # UFuncTypeError is raised when subtracting float
-            # local_background from int data, so convert to float
-            array = np.asanyarray(array)
-            if array.ndim != 2:
-                msg = f'{name} must be a 2D array'
-                raise ValueError(msg)
-            if shape and array.shape != self._data.shape:
-                msg = f'data and {name} must have the same shape'
-                raise ValueError(msg)
-        return array
 
     @staticmethod
     def _validate_aperture_mask_method(aperture_mask_method):
-        if aperture_mask_method not in ('none', 'mask', 'correct'):
-            msg = 'Invalid aperture_mask_method value'
-            raise ValueError(msg)
-        return aperture_mask_method
+        return validate_choice(aperture_mask_method, 'aperture_mask_method',
+                               ('none', 'mask', 'correct'))
 
     @staticmethod
     def _validate_kron_params(kron_params):
@@ -1008,11 +993,11 @@ class SourceCatalog:
         if n_params not in (2, 3):
             msg = 'kron_params must have 2 or 3 elements'
             raise ValueError(msg)
-        validate_positive_number(kron_params[0], 'kron_params[0]')
-        validate_positive_number(kron_params[1], 'kron_params[1]')
+        validate_number(kron_params[0], 'kron_params[0]')
+        validate_number(kron_params[1], 'kron_params[1]')
         if n_params == 3:
-            validate_positive_number(kron_params[2], 'kron_params[2]',
-                                     allow_zero=True)
+            validate_number(kron_params[2], 'kron_params[2]',
+                            allow_zero=True)
         return tuple(kron_params)
 
     def _validate_detection_catalog(self, detection_catalog):
@@ -4083,7 +4068,7 @@ class SourceCatalog:
         Make the adaptive moments elliptical apertures for each source,
         always returned as a list.
         """
-        scale = validate_positive_number(scale, 'scale')
+        scale = validate_number(scale, 'scale')
 
         # A failed fit has NaN parameters, so no sources are skipped
         xycen = self._array('centroid_adaptive')
@@ -6137,11 +6122,7 @@ class SourceCatalog:
             finite. If a ``detection_catalog`` was input, the centroids
             are those of the detection catalog.
         """
-        if (not isinstance(centroid, str)
-                or centroid not in _APERTURE_CENTROIDS):
-            msg = ("centroid must be 'isophotal', 'windowed', 'quadratic', "
-                   "or 'adaptive'")
-            raise ValueError(msg)
+        validate_choice(centroid, 'centroid', tuple(_APERTURE_CENTROIDS))
 
         centers = np.column_stack(
             (np.atleast_1d(self.x_centroid),
@@ -6434,7 +6415,7 @@ class SourceCatalog:
             completely masked in this catalog. If ``error`` was not
             input, then the flux errors are NaN.
         """
-        validate_positive_number(radius, 'radius')
+        validate_number(radius, 'radius')
 
         if aperture_mask_method is not None:
             self._validate_aperture_mask_method(aperture_mask_method)
@@ -7553,9 +7534,7 @@ class SourceCatalog:
             single-source catalog. NaN is returned where no solution
             was found or where the Kron flux is zero or nonfinite.
         """
-        if validate_positive_number(fraction, 'fraction') > 1:
-            msg = 'fraction must be > 0 and <= 1'
-            raise ValueError(msg)
+        validate_number(fraction, 'fraction', maximum=1)
 
         # Return cached result if available
         if fraction in self._flux_radius_cache:
@@ -7631,13 +7610,10 @@ class SourceCatalog:
         """
         if array is None:
             array = self._data
-        elif array.shape != self._data.shape:
-            msg = 'array must have the same shape as data'
-            raise ValueError(msg)
+        else:
+            array = validate_array(array, 'array', shape=self._data.shape)
 
-        if mode not in ('partial', 'trim'):
-            msg = "mode must be 'partial' or 'trim'"
-            raise ValueError(msg)
+        validate_choice(mode, 'mode', ('partial', 'trim'))
 
         # The centroids are those of the detection catalog, if input, so
         # its mask defines the completely masked sources

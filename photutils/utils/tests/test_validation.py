@@ -6,13 +6,17 @@ Tests for the validation module.
 import astropy.units as u
 import numpy as np
 import pytest
+from astropy.stats import SigmaClip
 from astropy.utils.exceptions import AstropyUserWarning
 from numpy.testing import assert_equal
 
-from photutils.utils._validation import (as_pair, validate_bool,
-                                         validate_positive_int,
-                                         validate_positive_number,
+from photutils.utils._parameters import SigmaClipSentinelDefault
+from photutils.utils._validation import (as_pair, validate_array,
+                                         validate_bool, validate_callable,
+                                         validate_choice, validate_int,
+                                         validate_number, validate_sigma_clip,
                                          validate_table_columns)
+from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 
 class TestAsPairBasic:
@@ -202,19 +206,19 @@ class TestValidateTableColumns:
             validate_table_columns(['invalid'], ['c', 'a', 'b'])
 
 
-class TestValidatePositiveInt:
+class TestValidateInt:
     """
-    Tests for the ``validate_positive_int`` helper function.
+    Tests for the ``validate_int`` helper function.
     """
 
     @pytest.mark.parametrize('value', [1, 5, np.int64(2), np.uint8(3)])
     def test_valid(self, value):
-        result = validate_positive_int(value, 'n')
+        result = validate_int(value, 'n')
         assert result == value
         assert type(result) is int
 
     def test_zero_allowed(self):
-        assert validate_positive_int(0, 'n', minimum=0) == 0
+        assert validate_int(0, 'n', minimum=0) == 0
 
     @pytest.mark.parametrize('value', [True, False, np.True_, 2.0, 2.5,
                                        np.float64(2.0), np.nan, np.inf,
@@ -223,49 +227,56 @@ class TestValidatePositiveInt:
     def test_wrong_type(self, value):
         match = 'n must be an integer, got'
         with pytest.raises(TypeError, match=match):
-            validate_positive_int(value, 'n')
+            validate_int(value, 'n')
 
     @pytest.mark.parametrize('value', [0, -1, np.int64(-5)])
     def test_not_positive(self, value):
         match = 'n must be a positive integer, got'
         with pytest.raises(ValueError, match=match):
-            validate_positive_int(value, 'n')
+            validate_int(value, 'n')
 
     def test_negative_minimum_zero(self):
         match = 'n must be a nonnegative integer, got -1'
         with pytest.raises(ValueError, match=match):
-            validate_positive_int(-1, 'n', minimum=0)
+            validate_int(-1, 'n', minimum=0)
 
     def test_minimum(self):
-        assert validate_positive_int(3, 'n', minimum=3) == 3
+        assert validate_int(3, 'n', minimum=3) == 3
         match = 'n must be an integer >= 3, got 2'
         with pytest.raises(ValueError, match=match):
-            validate_positive_int(2, 'n', minimum=3)
+            validate_int(2, 'n', minimum=3)
 
     def test_maximum(self):
-        assert validate_positive_int(5, 'n', maximum=5) == 5
-        match = 'n must be an integer <= 5, got 6'
+        assert validate_int(5, 'n', maximum=5) == 5
+        match = r'n must be an integer in the range \[1, 5\], got 6'
         with pytest.raises(ValueError, match=match):
-            validate_positive_int(6, 'n', maximum=5)
+            validate_int(6, 'n', maximum=5)
+
+    @pytest.mark.parametrize('value', [-1, 6])
+    def test_minimum_and_maximum(self, value):
+        assert validate_int(0, 'n', minimum=0, maximum=5) == 0
+        match = rf'n must be an integer in the range \[0, 5\], got {value}'
+        with pytest.raises(ValueError, match=match):
+            validate_int(value, 'n', minimum=0, maximum=5)
 
 
-class TestValidatePositiveNumber:
+class TestValidateNumber:
     """
-    Tests for the ``validate_positive_number`` helper function.
+    Tests for the ``validate_number`` helper function.
     """
 
     @pytest.mark.parametrize('value', [2, 2.5, np.float32(0.5),
                                        np.int64(3), np.array(1.5), 1e-300])
     def test_valid(self, value):
-        result = validate_positive_number(value, 'x')
+        result = validate_number(value, 'x')
         assert result == float(value)
         assert type(result) is float
 
     def test_zero_allowed(self):
-        assert validate_positive_number(0, 'x', allow_zero=True) == 0.0
+        assert validate_number(0, 'x', allow_zero=True) == 0.0
 
     def test_inf_allowed(self):
-        assert validate_positive_number(np.inf, 'x', finite=False) == np.inf
+        assert validate_number(np.inf, 'x', finite=False) == np.inf
 
     @pytest.mark.parametrize('value', [True, np.True_, '2', None, 1 + 2j,
                                        [2.0], np.array([2.0]), 2.0 * u.pix,
@@ -273,25 +284,59 @@ class TestValidatePositiveNumber:
     def test_wrong_type(self, value):
         match = 'x must be a real number, got'
         with pytest.raises(TypeError, match=match):
-            validate_positive_number(value, 'x')
+            validate_number(value, 'x')
 
     @pytest.mark.parametrize('value', [0, 0.0, -1, -np.inf, np.nan, np.inf])
     def test_not_positive_finite(self, value):
         match = 'x must be a finite positive number, got'
         with pytest.raises(ValueError, match=match):
-            validate_positive_number(value, 'x')
+            validate_number(value, 'x')
 
     @pytest.mark.parametrize('value', [0, -1.0, np.nan])
     def test_not_positive_infinite_allowed(self, value):
         match = 'x must be a positive number, got'
         with pytest.raises(ValueError, match=match):
-            validate_positive_number(value, 'x', finite=False)
+            validate_number(value, 'x', finite=False)
 
     @pytest.mark.parametrize('value', [-1.0, np.nan])
     def test_negative_allow_zero(self, value):
         match = 'x must be a finite nonnegative number, got'
         with pytest.raises(ValueError, match=match):
-            validate_positive_number(value, 'x', allow_zero=True)
+            validate_number(value, 'x', allow_zero=True)
+
+    @pytest.mark.parametrize('value', [0.5, 1, np.float32(1.0)])
+    def test_maximum(self, value):
+        assert validate_number(value, 'x', maximum=1) == value
+
+    @pytest.mark.parametrize('value', [0, 1.5, np.inf, np.nan, -1])
+    def test_maximum_invalid(self, value):
+        match = r'x must be a number in the range \(0, 1\], got'
+        with pytest.raises(ValueError, match=match):
+            validate_number(value, 'x', maximum=1)
+
+    def test_maximum_allow_zero(self):
+        assert validate_number(0, 'x', allow_zero=True,
+                               maximum=1) == 0
+
+        match = r'x must be a number in the range \[0, 1\], got'
+        with pytest.raises(ValueError, match=match):
+            validate_number(2, 'x', allow_zero=True, maximum=1)
+
+    @pytest.mark.parametrize('value', [100, 150])
+    def test_maximum_exclusive(self, value):
+        assert validate_number(99.9, 'x', maximum=100,
+                               allow_maximum=False) == 99.9
+
+        match = r'x must be a number in the range \(0, 100\), got'
+        with pytest.raises(ValueError, match=match):
+            validate_number(value, 'x', maximum=100,
+                            allow_maximum=False)
+
+    @pytest.mark.parametrize('value', [True, '0.5'])
+    def test_maximum_type(self, value):
+        match = 'x must be a real number, got'
+        with pytest.raises(TypeError, match=match):
+            validate_number(value, 'x', maximum=1)
 
 
 class TestValidateBool:
@@ -311,3 +356,169 @@ class TestValidateBool:
         match = 'flag must be a boolean, got'
         with pytest.raises(TypeError, match=match):
             validate_bool(value, 'flag')
+
+
+class TestValidateArray:
+    """
+    Tests for the ``validate_array`` helper function.
+    """
+
+    def test_none(self):
+        assert validate_array(None, 'error', shape=(3, 3)) is None
+
+    def test_valid(self):
+        result = validate_array([[1, 2], [3, 4]], 'data')
+        assert isinstance(result, np.ndarray)
+        assert result.shape == (2, 2)
+
+    def test_subclass_preserved(self):
+        data = np.ma.MaskedArray(np.ones((3, 3)))
+        result = validate_array(data, 'data', shape=(3, 3))
+        assert isinstance(result, np.ma.MaskedArray)
+
+    def test_ndim(self):
+        result = validate_array(np.arange(3), 'xpos', ndim=1)
+        assert result.ndim == 1
+
+        match = 'xpos must be a 1D array'
+        with pytest.raises(ValueError, match=match):
+            validate_array(np.ones((2, 2)), 'xpos', ndim=1)
+
+    @pytest.mark.parametrize('value', [np.ones(3), np.ones((2, 2, 2)), 1.0])
+    def test_not_2d(self, value):
+        match = 'error must be a 2D array'
+        with pytest.raises(ValueError, match=match):
+            validate_array(value, 'error')
+
+    def test_shape(self):
+        match = 'error must have the same shape as data'
+        with pytest.raises(ValueError, match=match):
+            validate_array(np.ones((2, 3)), 'error', shape=(3, 2))
+
+    def test_shape_list(self):
+        result = validate_array(np.ones((2, 3)), 'error', shape=[2, 3])
+        assert result.shape == (2, 3)
+
+    def test_ref_name(self):
+        match = 'mask must have the same shape as segmentation_image'
+        with pytest.raises(ValueError, match=match):
+            validate_array(np.ones((2, 3)), 'mask', shape=(3, 2),
+                           ref_name='segmentation_image')
+
+    @pytest.mark.parametrize('value', [np.ones(3), np.ones((2, 2, 2))])
+    def test_ndim_none(self, value):
+        result = validate_array(value, 'y', ndim=None, shape=value.shape)
+        assert result.shape == value.shape
+
+        match = 'y must have the same shape as x'
+        with pytest.raises(ValueError, match=match):
+            validate_array(value, 'y', ndim=None, shape=(4,), ref_name='x')
+
+
+class TestValidateSigmaClip:
+    """
+    Tests for the ``validate_sigma_clip`` helper function.
+    """
+
+    def test_sentinel(self):
+        sentinel = SigmaClipSentinelDefault(sigma=2.5, maxiters=4)
+        result = validate_sigma_clip(sentinel)
+        assert isinstance(result, SigmaClip)
+        assert result.sigma == 2.5
+        assert result.maxiters == 4
+
+    def test_sentinel_new_instance(self):
+        sentinel = SigmaClipSentinelDefault()
+        assert validate_sigma_clip(sentinel) is not validate_sigma_clip(
+            sentinel)
+
+    def test_none(self):
+        assert validate_sigma_clip(None) is None
+
+    def test_sigmaclip(self):
+        sigma_clip = SigmaClip(sigma=2.0)
+        assert validate_sigma_clip(sigma_clip) is sigma_clip
+
+    @pytest.mark.parametrize('value', [3.0, 'sigma', np.mean])
+    def test_invalid(self, value):
+        match = 'sigma_clip must be an astropy SigmaClip instance or None'
+        with pytest.raises(TypeError, match=match):
+            validate_sigma_clip(value)
+
+    def test_warn_callable(self):
+        match = ('sigma_clip must be an astropy SigmaClip instance or '
+                 'None, got .* A callable that is not a SigmaClip instance '
+                 'is deprecated and will raise a TypeError in version 4.0')
+        with pytest.warns(PhotutilsDeprecationWarning, match=match) as record:
+            result = validate_sigma_clip(np.mean, warn_callable=True,
+                                         stacklevel=1)
+        assert result is np.mean
+        assert record[0].filename.endswith('_validation.py')
+
+    @pytest.mark.parametrize('value', [3.0, 'sigma'])
+    def test_warn_callable_not_callable(self, value):
+        match = 'sigma_clip must be an astropy SigmaClip instance or None'
+        with pytest.raises(TypeError, match=match):
+            validate_sigma_clip(value, warn_callable=True)
+
+    def test_warn_callable_sigmaclip(self, recwarn):
+        sigma_clip = SigmaClip(sigma=2.0)
+        result = validate_sigma_clip(sigma_clip, warn_callable=True)
+        assert result is sigma_clip
+        assert len(recwarn) == 0
+
+
+class TestValidateChoice:
+    """
+    Tests for the ``validate_choice`` helper function.
+    """
+
+    @pytest.mark.parametrize('value', ['a', 'b', None])
+    def test_valid(self, value):
+        assert validate_choice(value, 'x', ('a', 'b', None)) is value
+
+    def test_numpy_int(self):
+        assert validate_choice(np.int64(4), 'x', (4, 8)) == 4
+
+    def test_invalid_three(self):
+        match = "x must be 'a', 'b', or None, got 'c'"
+        with pytest.raises(ValueError, match=match):
+            validate_choice('c', 'x', ('a', 'b', None))
+
+    def test_invalid_two(self):
+        match = 'x must be 4 or 8, got 6'
+        with pytest.raises(ValueError, match=match):
+            validate_choice(6, 'x', (4, 8))
+
+    def test_invalid_one(self):
+        match = "x must be 'a', got 'c'"
+        with pytest.raises(ValueError, match=match):
+            validate_choice('c', 'x', ('a',))
+
+    @pytest.mark.parametrize('value', [True, np.True_, np.array([1]),
+                                       np.array(1)])
+    def test_bool_array(self, value):
+        match = 'x must be 1 or 2, got'
+        with pytest.raises(ValueError, match=match):
+            validate_choice(value, 'x', (1, 2))
+
+
+class TestValidateCallable:
+    """
+    Tests for the ``validate_callable`` helper function.
+    """
+
+    def test_valid(self):
+        assert validate_callable(np.mean, 'func') is np.mean
+
+    def test_none(self):
+        assert validate_callable(None, 'func', allow_none=True) is None
+
+        match = 'func must be a callable, got None'
+        with pytest.raises(TypeError, match=match):
+            validate_callable(None, 'func')
+
+    def test_invalid(self):
+        match = 'func must be a callable or None, got 3'
+        with pytest.raises(TypeError, match=match):
+            validate_callable(3, 'func', allow_none=True)

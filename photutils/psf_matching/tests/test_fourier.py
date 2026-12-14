@@ -383,7 +383,7 @@ class TestMakeKernelWiener:
         """
         Test that a non-2D penalty array raises ValueError.
         """
-        match = 'penalty array must be 2D'
+        match = 'penalty must be a 2D array'
         with pytest.raises(ValueError, match=match):
             make_wiener_kernel(psf1, psf2, penalty=penalty)
 

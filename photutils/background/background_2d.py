@@ -29,12 +29,11 @@ from photutils.background.interpolators import (BkgIDWInterpolator,
 from photutils.utils import ShepardIDWInterpolator
 from photutils.utils._deprecation import (deprecated,
                                           deprecated_renamed_argument)
-from photutils.utils._parameters import create_default_sigmaclip
 from photutils.utils._repr import make_repr
 from photutils.utils._stats import nanmedian, nanmin
-from photutils.utils._validation import (as_pair, validate_mask,
-                                         validate_positive_int,
-                                         validate_positive_number)
+from photutils.utils._validation import (as_pair, validate_array, validate_int,
+                                         validate_mask, validate_number,
+                                         validate_sigma_clip)
 
 __all__ = ['Background2D']
 
@@ -168,14 +167,19 @@ class Background2D:
         The threshold value used for selective median filtering of the
         low-resolution 2D background and background RMS maps. The
         median filter will be applied to only the boxes with background
-        values larger than ``filter_threshold``. Set to `None` to filter
-        all boxes (default).
+        values larger than ``filter_threshold``. It must not be NaN.
+        Set to `None` to filter all boxes (default).
 
     sigma_clip : `~astropy.stats.SigmaClip` or `None`, optional
         A `~astropy.stats.SigmaClip` object that defines the sigma
         clipping parameters. If `None` then no sigma clipping will
         be performed. The default is a `~astropy.stats.SigmaClip`
         instance with ``sigma=3.0`` and ``maxiters=10``.
+
+        .. deprecated:: 3.2
+           A callable that is not a `~astropy.stats.SigmaClip`
+           instance is deprecated and will raise a ``TypeError`` in
+           version 4.0.
 
     bkg_estimator : callable, optional
         A callable object (a function or, e.g., an instance of
@@ -297,7 +301,7 @@ class Background2D:
 
         # self._data is a temporary instance variable to store the input
         # data (the variable is deleted in self._calculate_stats)
-        self._data = self._validate_array(data, 'data', shape=False)
+        self._data = validate_array(data, 'data')
         self._data_dtype = self._data.dtype
         self._data_shape = self._data.shape
         nonfinite_mask = ~np.isfinite(self._data)
@@ -309,37 +313,37 @@ class Background2D:
         # self._mask is a temporary instance variable to store the input
         # mask array (deleted in self._calculate_stats). self._has_mask
         # records whether a mask was provided for use after deletion.
-        self._mask = self._validate_array(mask, 'mask')
+        self._mask = validate_array(validate_mask(mask), 'mask',
+                                    shape=self._data_shape)
         if data_mask is not None:
             if self._mask is None:
                 self._mask = data_mask
             else:
                 self._mask = np.logical_or(self._mask, data_mask)
         self._has_mask = self._mask is not None
-        self.coverage_mask = self._validate_array(coverage_mask,
-                                                  'coverage_mask')
+        self.coverage_mask = validate_array(
+            validate_mask(coverage_mask, name='coverage_mask'),
+            'coverage_mask', shape=self._data_shape)
 
         # box_size cannot be larger than the data array size
         self.box_size = as_pair('box_size', box_size, minimum=1,
                                 upper_bound=self._data_shape)
 
         self.fill_value = fill_value
-        validate_positive_number(exclude_percentile, 'exclude_percentile',
-                                 allow_zero=True)
-        if exclude_percentile > 100:
-            msg = 'exclude_percentile must be between 0 and 100 (inclusive)'
-            raise ValueError(msg)
+        validate_number(exclude_percentile, 'exclude_percentile',
+                        allow_zero=True, maximum=100)
         self.exclude_percentile = exclude_percentile
         self.filter_size = as_pair('filter_size', filter_size,
                                    minimum=1, check_odd=True)
-        self.filter_threshold = filter_threshold
+        self.filter_threshold = self._validate_filter_threshold(
+            filter_threshold)
 
-        self.n_threads = validate_positive_int(n_threads, 'n_threads')
+        self.n_threads = validate_int(n_threads, 'n_threads')
 
-        if sigma_clip is SIGMA_CLIP:
-            sigma_clip = create_default_sigmaclip(sigma=SIGMA_CLIP.sigma,
-                                                  maxiters=SIGMA_CLIP.maxiters)
-        self.sigma_clip = sigma_clip
+        # The stack level skips the frames of the two
+        # deprecated_renamed_argument decorators.
+        self.sigma_clip = validate_sigma_clip(sigma_clip, warn_callable=True,
+                                              stacklevel=5)
 
         if interpolator is None:
             interpolator = _BkgZoomInterpolator()
@@ -436,21 +440,30 @@ class Background2D:
         params, overrides = self._repr_str_params()
         return make_repr(self, params, overrides=overrides, long=True)
 
-    def _validate_array(self, array, name, *, shape=True):
+    @staticmethod
+    def _validate_filter_threshold(filter_threshold):
         """
-        Validate the input data, mask, and coverage_mask arrays.
+        Validate that ``filter_threshold`` is a real number or `None`.
+
+        Unlike most number parameters, ``filter_threshold`` can be
+        negative or infinite. A NaN value is rejected because no
+        background value is larger than NaN, so nothing would be
+        filtered. A valid number is returned as a Python `float`, as in
+        ``validate_number``.
         """
-        if name in ('mask', 'coverage_mask'):
-            array = validate_mask(array, name=name)
-        if array is not None:
-            array = np.asanyarray(array)
-            if array.ndim != 2:
-                msg = f'{name} must be a 2D array'
-                raise ValueError(msg)
-            if shape and array.shape != self._data.shape:
-                msg = f'data and {name} must have the same shape'
-                raise ValueError(msg)
-        return array
+        if filter_threshold is None:
+            return None
+
+        threshold = np.asarray(filter_threshold)
+        if (isinstance(filter_threshold, u.Quantity) or threshold.ndim != 0
+                or threshold.dtype.kind not in 'fiu'):
+            msg = ('filter_threshold must be a real number or None, got '
+                   f'{filter_threshold!r}')
+            raise TypeError(msg)
+        if np.isnan(threshold):
+            msg = 'filter_threshold must not be NaN'
+            raise ValueError(msg)
+        return float(threshold)
 
     def _apply_units(self, data):
         """

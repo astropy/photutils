@@ -26,8 +26,7 @@ from photutils.utils._misc import (_get_meta, deepcopy_instance,
 from photutils.utils._quantity_helpers import check_units
 from photutils.utils._repr import make_repr
 from photutils.utils._round import round_half_away
-from photutils.utils._validation import (validate_positive_int,
-                                         validate_positive_number,
+from photutils.utils._validation import (validate_int, validate_number,
                                          validate_table_columns)
 from photutils.utils.cutouts import _make_cutouts
 from photutils.utils.exceptions import (NoDetectionsWarning,
@@ -893,11 +892,9 @@ class _StarFinderKernel:
             msg = 'fwhm must be a scalar value'
             raise TypeError(msg)
 
-        validate_positive_number(fwhm, 'fwhm')
-        if validate_positive_number(ratio, 'ratio') > 1:
-            msg = 'ratio must be > 0 and <= 1.0'
-            raise ValueError(msg)
-        validate_positive_number(sigma_radius, 'sigma_radius')
+        validate_number(fwhm, 'fwhm')
+        validate_number(ratio, 'ratio', maximum=1)
+        validate_number(sigma_radius, 'sigma_radius')
 
         self.fwhm = fwhm
         self.ratio = ratio
@@ -989,7 +986,7 @@ def _validate_n_brightest(n_brightest):
         The validated value.
     """
     if n_brightest is not None:
-        n_brightest = validate_positive_int(n_brightest, 'n_brightest')
+        n_brightest = validate_int(n_brightest, 'n_brightest')
     return n_brightest
 
 

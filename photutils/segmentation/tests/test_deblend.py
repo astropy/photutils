@@ -351,7 +351,7 @@ class TestDeblendSources:
         """
         Test invalid contrast.
         """
-        match = r'contrast must be (>= 0 and <= 1|a finite nonnegative number)'
+        match = r'contrast must be a number in the range \[0, 1\]'
         with pytest.raises(ValueError, match=match):
             deblend_sources(self.data, self.segm, self.n_pixels, contrast=-1)
 
@@ -368,7 +368,7 @@ class TestDeblendSources:
         """
         Test invalid connectivity.
         """
-        match = 'Invalid connectivity'
+        match = 'connectivity must be 4 or 8'
         with pytest.raises(ValueError, match=match):
             deblend_sources(self.data, self.segm, self.n_pixels,
                             connectivity='invalid')

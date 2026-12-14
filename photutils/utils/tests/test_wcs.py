@@ -108,7 +108,7 @@ class TestComputePixelAreas:
         assert_allclose(areas.ravel(), expected, rtol=1e-12)
 
     def test_shape_mismatch(self, simple_wcs):
-        match = 'x and y must have the same shape'
+        match = 'y must have the same shape as x'
         with pytest.raises(ValueError, match=match):
             compute_pixel_areas(simple_wcs, [1.0, 2.0], [1.0, 2.0, 3.0])
 
@@ -585,7 +585,7 @@ class TestPixelToSkyCovariance:
         assert_equal(sky_cov, expected)
 
     def test_shape_mismatch(self, simple_wcs):
-        match = 'x and y must have the same shape'
+        match = 'y must have the same shape as x'
         with pytest.raises(ValueError, match=match):
             pixel_to_sky_covariance(simple_wcs, [1.0, 2.0], [1.0, 2.0, 3.0],
                                     _make_covariance(0.1, 0.1))

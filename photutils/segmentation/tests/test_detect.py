@@ -81,7 +81,7 @@ class TestDetectThreshold:
         Test background badshape.
         """
         wrong_shape = np.zeros((2, 2))
-        match = 'input background is 2D, then it must have the same shape'
+        match = 'background must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             detect_threshold(DATA, n_sigma=2.0, background=wrong_shape)
 
@@ -112,7 +112,7 @@ class TestDetectThreshold:
         Test error badshape.
         """
         wrong_shape = np.zeros((2, 2))
-        match = 'If input error is 2D, then it must have the same shape'
+        match = 'error must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             detect_threshold(DATA, n_sigma=2.0, error=wrong_shape)
 
@@ -234,7 +234,7 @@ class TestDetectThreshold:
         """
         Test invalid sigma clip.
         """
-        match = 'sigma_clip must be a SigmaClip object'
+        match = 'sigma_clip must be an astropy SigmaClip instance'
         with pytest.raises(TypeError, match=match):
             detect_threshold(DATA, 1.0, sigma_clip=10)
 
@@ -494,7 +494,7 @@ class TestDetectSources:
         """
         Test if an error is raised when connectivity is invalid.
         """
-        match = f'Invalid connectivity={connectivity}'
+        match = f'connectivity must be 4 or 8, got {connectivity}'
         with pytest.raises(ValueError, match=match):
             detect_sources(self.data, threshold=1, n_pixels=1,
                            connectivity=connectivity)
@@ -521,10 +521,23 @@ class TestDetectSources:
         """
         Test mask shape.
         """
-        match = 'mask must have the same shape as the input image'
+        match = 'mask must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             detect_sources(self.data, 1.0, 1,
                            mask=np.ones((5, 5), dtype=bool))
+
+    @pytest.mark.parametrize('shape', [(11,), (3, 11, 11)])
+    def test_mask_not_2d(self, shape):
+        """
+        Test that a mask with the same shape as non-2D data is used.
+        """
+        data = np.zeros(shape)
+        data[..., 3:8] = 5.0
+        mask = np.zeros(shape, dtype=bool)
+        mask[..., 3] = True
+        segm1 = detect_sources(data, 1.0, 1)
+        segm2 = detect_sources(data, 1.0, 1, mask=mask)
+        assert segm2.areas[0] == segm1.areas[0] - mask.sum()
 
     @pytest.mark.parametrize('dtype', [int, float])
     @pytest.mark.parametrize('masked_data', [False, True])

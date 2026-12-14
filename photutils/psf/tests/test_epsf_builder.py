@@ -1317,7 +1317,7 @@ class TestEPSFBuilder:
             EPSFBuilder(oversampling=[-1, 4])
 
         for sigma_clip in [[], 'a']:
-            match = 'sigma_clip must be an astropy.stats.SigmaClip instance'
+            match = 'sigma_clip must be an astropy SigmaClip instance'
             with pytest.raises(TypeError, match=match):
                 EPSFBuilder(sigma_clip=sigma_clip)
 
@@ -4526,10 +4526,10 @@ class TestConvergedFraction:
             EPSFBuilder(converged_fraction=value, progress_bar=False)
 
     @pytest.mark.parametrize(('value', 'match'), [
-        (0.0, 'converged_fraction must be a finite positive number'),
-        (-0.1, 'converged_fraction must be a finite positive number'),
-        (np.nan, 'converged_fraction must be a finite positive number'),
-        (1.5, r'converged_fraction must be in the range \(0, 1\]'),
+        (0.0, r'converged_fraction must be a number in the range \(0, 1\]'),
+        (-0.1, r'converged_fraction must be a number in the range \(0, 1\]'),
+        (np.nan, r'converged_fraction must be a number in the range \(0, 1\]'),
+        (1.5, r'converged_fraction must be a number in the range \(0, 1\]'),
     ])
     def test_invalid_value(self, value, match):
         with pytest.raises(ValueError, match=match):

@@ -339,6 +339,8 @@ class TestEPSFStar:
             star = EPSFStar(np.ones((11, 11)), wcs_large=bad_wcs)
         assert record[0].filename == __file__
         message = str(record[0].message)
+        assert message.startswith('wcs_large ')
+        assert 'An invalid wcs_large input is deprecated' in message
         assert f'will raise a {error.__name__} in version 4.0' in message
         assert star.wcs_large is bad_wcs
 
@@ -367,7 +369,7 @@ class TestEPSFStar:
         Test EPSFStar initialization with invalid data.
         """
         # Test 1D data
-        match = 'Input data must be 2-dimensional'
+        match = 'data must be a 2D array'
         with pytest.raises(ValueError, match=match):
             EPSFStar(np.ones(10))
 
@@ -388,7 +390,7 @@ class TestEPSFStar:
 
         # Test mismatched weights shape
         wrong_weights = np.ones((3, 3))
-        match = 'Weights shape .* must match data shape'
+        match = 'weights must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             EPSFStar(data, weights=wrong_weights)
 

@@ -6,6 +6,8 @@ Tools for calculating total error arrays.
 import astropy.units as u
 import numpy as np
 
+from photutils.utils._validation import validate_array
+
 __all__ = ['calc_total_error']
 
 
@@ -165,9 +167,7 @@ def calc_total_error(data, bkg_error, effective_gain):
                'then they all must have units.')
         raise ValueError(msg)
 
-    if bkg_error.shape != data.shape:
-        msg = ('bkg_error must have the same shape as the input data.')
-        raise ValueError(msg)
+    validate_array(bkg_error, 'bkg_error', ndim=None, shape=data.shape)
 
     unit = None
     if use_units:
@@ -190,11 +190,8 @@ def calc_total_error(data, bkg_error, effective_gain):
 
     scalar_gain = np.ndim(effective_gain) == 0
     if not scalar_gain:
-        effective_gain = np.asanyarray(effective_gain)
-        if effective_gain.shape != data.shape:
-            msg = ('If input effective_gain is 2D, then it must have '
-                   'the same shape as the input data.')
-            raise ValueError(msg)
+        effective_gain = validate_array(effective_gain, 'effective_gain',
+                                        ndim=None, shape=data.shape)
 
     if np.any(effective_gain < 0):
         msg = 'effective_gain must be nonnegative everywhere'

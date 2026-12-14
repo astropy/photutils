@@ -197,7 +197,7 @@ class TestPixelAperture:
         _translate_mask_method).
         """
         aper = CircularAperture(SCALAR_POS, r=3)
-        match = 'Invalid mask method'
+        match = "mask method must be 'center', 'subpixel', or 'exact'"
         with pytest.raises(ValueError, match=match):
             aper.to_mask(method='invalid')
 
@@ -266,7 +266,7 @@ class TestPixelAperturePhotometry:
         Test that photometry raises ValueError when the error array
         does not match the data shape.
         """
-        match = 'error and data must have the same shape'
+        match = 'error must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             self.aper._photometry(self.data, error=np.ones((5, 5)))
 

@@ -15,12 +15,11 @@ from photutils.utils._coords import apply_separation
 from photutils.utils._deprecation import (deprecated_getattr,
                                           deprecated_renamed_argument)
 from photutils.utils._misc import split_masked_array
-from photutils.utils._parameters import (SigmaClipSentinelDefault,
-                                         create_default_sigmaclip)
+from photutils.utils._parameters import SigmaClipSentinelDefault
 from photutils.utils._progress_bars import add_progress_bar
 from photutils.utils._repr import make_repr
-from photutils.utils._validation import (validate_positive_int,
-                                         validate_positive_number)
+from photutils.utils._validation import (validate_int, validate_number,
+                                         validate_sigma_clip)
 from photutils.utils.footprints import circular_footprint
 
 __all__ = ['ImageDepth']
@@ -110,6 +109,11 @@ class ImageDepth:
         The default is a `~astropy.stats.SigmaClip` instance with
         ``sigma=3.0`` and ``maxiters=10``. If `None` then no sigma
         clipping will be performed.
+
+        .. deprecated:: 3.2
+           A callable that is not a `~astropy.stats.SigmaClip`
+           instance is deprecated and will raise a ``TypeError`` in
+           version 4.0.
 
     progress_bar : bool, optional
         Whether to display a progress bar. The progress bar requires
@@ -255,26 +259,23 @@ class ImageDepth:
                  overlap_maxiters=100, seed=None, zeropoint=0.0,
                  sigma_clip=SIGMA_CLIP, progress_bar=True):
 
-        validate_positive_number(aper_radius, 'aper_radius')
-        validate_positive_number(n_sigma, 'n_sigma')
-        validate_positive_number(mask_pad, 'mask_pad', allow_zero=True)
+        validate_number(aper_radius, 'aper_radius')
+        validate_number(n_sigma, 'n_sigma')
+        validate_number(mask_pad, 'mask_pad', allow_zero=True)
 
         self.aper_radius = aper_radius
         self.n_sigma = n_sigma
         self.mask_pad = mask_pad
-        self.n_apertures = validate_positive_int(n_apertures, 'n_apertures')
-        self.n_iters = validate_positive_int(n_iters, 'n_iters')
+        self.n_apertures = validate_int(n_apertures, 'n_apertures')
+        self.n_iters = validate_int(n_iters, 'n_iters')
         self.overlap = overlap
         self.overlap_maxiters = overlap_maxiters  # remove in 4.0
         self.seed = seed
         self.zeropoint = zeropoint
-        if sigma_clip is SIGMA_CLIP:
-            sigma_clip = create_default_sigmaclip(sigma=SIGMA_CLIP.sigma,
-                                                  maxiters=SIGMA_CLIP.maxiters)
-        if sigma_clip is not None and not callable(sigma_clip):
-            msg = 'sigma_clip must be a callable (e.g., SigmaClip) or None'
-            raise TypeError(msg)
-        self.sigma_clip = sigma_clip
+        # The stack level skips the frames of the four
+        # deprecated_renamed_argument decorators.
+        self.sigma_clip = validate_sigma_clip(sigma_clip, warn_callable=True,
+                                              stacklevel=7)
         self.progress_bar = progress_bar
 
         self.dilate_radius = int(np.ceil(self.aper_radius + self.mask_pad))

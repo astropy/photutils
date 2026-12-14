@@ -635,7 +635,7 @@ class TestSegmentationImage:
         """
         match = 'data must have the same shape as the segmentation array'
         with pytest.raises(ValueError, match=match):
-            self.segm.segments[0].make_cutout(np.arange(10))
+            self.segm.segments[0].make_cutout(np.ones((3, 3)))
 
     @pytest.mark.thread_unsafe(reason='rasterio is not thread-safe')
     def test_segment_no_full_array_reference(self):
@@ -1078,6 +1078,10 @@ class TestSegmentationImage:
         with pytest.raises(ValueError, match=match):
             segm.remove_masked_labels(mask)
 
+        match = 'mask must not be None'
+        with pytest.raises(ValueError, match=match):
+            segm.remove_masked_labels(None)
+
     @pytest.mark.parametrize('partial_overlap', [True, False])
     def test_remove_masked_labels_list_mask(self, partial_overlap):
         """
@@ -1402,6 +1406,22 @@ class TestSegmentationImage:
         assert len(patches) == 2
         assert isinstance(patches, list)
         assert isinstance(patches[0], PathPatch)
+
+    @pytest.mark.parametrize('scale', [0.0, -1.0, np.nan, np.inf])
+    def test_patches_invalid_scale(self, scale):
+        match = 'scale must be a finite positive number'
+        with pytest.raises(ValueError, match=match):
+            self.segm.to_patches(scale=scale)
+        with pytest.raises(ValueError, match=match):
+            self.segm.get_patches(1, scale=scale)
+
+    @pytest.mark.parametrize('scale', [np.array([2.0, 1.0]), '2', True])
+    def test_patches_scale_type(self, scale):
+        match = 'scale must be a real number'
+        with pytest.raises(TypeError, match=match):
+            self.segm.to_patches(scale=scale)
+        with pytest.raises(TypeError, match=match):
+            self.segm.get_patches(1, scale=scale)
 
     @pytest.mark.skipif(not HAS_RASTERIO, reason='rasterio is required')
     @pytest.mark.skipif(not HAS_SHAPELY, reason='shapely is required')
@@ -2093,7 +2113,7 @@ class TestGetLabelMapping:
         """
         Test that a non-SegmentationImage other raises a TypeError.
         """
-        match = 'must be a SegmentationImage instance'
+        match = 'other must be a SegmentationImage instance'
         with pytest.raises(TypeError, match=match):
             self.parent.get_label_mapping(self.child.data)
 
@@ -2102,7 +2122,7 @@ class TestGetLabelMapping:
         Test that a shape mismatch raises a ValueError.
         """
         segm = SegmentationImage(np.array([[1, 1], [0, 2]]))
-        match = 'must have the same shape'
+        match = 'other must have the same shape as this segmentation image'
         with pytest.raises(ValueError, match=match):
             self.parent.get_label_mapping(segm)
 

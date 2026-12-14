@@ -36,8 +36,9 @@ from photutils.utils._misc import split_masked_array
 from photutils.utils._progress_bars import add_progress_bar
 from photutils.utils._quantity_helpers import process_quantities
 from photutils.utils._repr import make_repr
-from photutils.utils._validation import (as_pair, validate_positive_int,
-                                         validate_positive_number)
+from photutils.utils._validation import (as_pair, validate_array,
+                                         validate_callable, validate_int,
+                                         validate_number)
 from photutils.utils._wcs_helpers import validate_wcs, warn_invalid_wcs
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
@@ -932,11 +933,11 @@ class PSFPhotometry(_ModelImageMixin):
 
         self.fit_shape = as_pair('fit_shape', fit_shape, minimum=1,
                                  check_odd=True)
-        self.finder = self._validate_callable(finder, 'finder')
-        self.grouper = self._validate_callable(grouper, 'grouper')
+        self.finder = validate_callable(finder, 'finder', allow_none=True)
+        self.grouper = validate_callable(grouper, 'grouper', allow_none=True)
         if fitter is None:
             fitter = TRFLSQFitter()
-        self.fitter = self._validate_callable(fitter, 'fitter')
+        self.fitter = validate_callable(fitter, 'fitter')
         self.fitter_maxiters = self._validate_maxiters(fitter_maxiters)
         self.xy_bounds = self._validate_bounds(xy_bounds)
         self.aperture_radius = self._validate_radius(aperture_radius)
@@ -944,7 +945,7 @@ class PSFPhotometry(_ModelImageMixin):
             local_bkg_estimator, 'local_bkg_estimator')
         self.group_warning_threshold = self._validate_group_threshold(
             group_warning_threshold)
-        self.n_threads = validate_positive_int(n_threads, 'n_threads')
+        self.n_threads = validate_int(n_threads, 'n_threads')
         self.progress_bar = progress_bar
 
         self._data_processor = PSFDataProcessor(
@@ -1116,34 +1117,6 @@ class PSFPhotometry(_ModelImageMixin):
             raise TypeError(msg)
         return obj
 
-    @staticmethod
-    def _validate_callable(obj, name):
-        """
-        Validate that the input object is callable.
-
-        Parameters
-        ----------
-        obj : object or None
-            Object to validate.
-
-        name : str
-            Name of the parameter for error messages.
-
-        Returns
-        -------
-        obj : object or None
-            The validated callable object.
-
-        Raises
-        ------
-        TypeError
-            If obj is not None and not callable.
-        """
-        if obj is not None and not callable(obj):
-            msg = f'{name!r} must be a callable object'
-            raise TypeError(msg)
-        return obj
-
     def _validate_bounds(self, xy_bounds):
         """
         Validate the input ``xy_bounds`` value.
@@ -1218,7 +1191,7 @@ class PSFPhotometry(_ModelImageMixin):
             If radius is not None and is not a positive finite number.
         """
         if radius is not None:
-            radius = validate_positive_number(radius, 'aperture_radius')
+            radius = validate_number(radius, 'aperture_radius')
         return radius
 
     @staticmethod
@@ -1244,7 +1217,7 @@ class PSFPhotometry(_ModelImageMixin):
         ValueError
             If value is not positive.
         """
-        return validate_positive_int(value, 'group_warning_threshold')
+        return validate_int(value, 'group_warning_threshold')
 
     def _validate_localbkg(self, value, name):
         """
@@ -1270,7 +1243,7 @@ class PSFPhotometry(_ModelImageMixin):
         """
         value = self._validate_type(value, 'local_bkg_estimator',
                                     LocalBackground)
-        return self._validate_callable(value, name)
+        return validate_callable(value, name, allow_none=True)
 
     def _validate_maxiters(self, maxiters):
         """
@@ -1295,7 +1268,7 @@ class PSFPhotometry(_ModelImageMixin):
         ValueError
             If maxiters is not positive.
         """
-        maxiters = validate_positive_int(maxiters, 'fitter_maxiters')
+        maxiters = validate_int(maxiters, 'fitter_maxiters')
 
         spec = inspect.signature(self.fitter.__call__)
         if 'maxiter' not in spec.parameters:
@@ -1500,11 +1473,9 @@ class PSFPhotometry(_ModelImageMixin):
         self.data_unit = unit
         self._sync_data_unit()  # sync with components
 
-        data = self._data_processor.validate_array(data, 'data')
-        error = self._data_processor.validate_array(error, 'error',
-                                                    data_shape=data.shape)
-        mask = self._data_processor.validate_array(mask, 'mask',
-                                                   data_shape=data.shape)
+        data = validate_array(data, 'data')
+        error = validate_array(error, 'error', shape=data.shape)
+        mask = validate_array(mask, 'mask', shape=data.shape)
         mask = _make_mask(data, mask)
 
         init_params = self._data_processor.validate_init_params(init_params)

@@ -534,7 +534,7 @@ class TestSigmaClip:
         assert np.max(values) < 5000.0
 
     def test_invalid(self, noise_image):
-        match = 'sigma_clip must be a SigmaClip instance'
+        match = 'sigma_clip must be an astropy SigmaClip instance'
         with pytest.raises(TypeError, match=match):
             EllipseSample(noise_image, 40.0, sigma_clip=3.0)
 
@@ -665,7 +665,7 @@ class TestInvalidInputs:
             EllipseSample(noise_image, sma, geometry=geometry)
 
     def test_invalid_integration_mode(self, noise_image):
-        match = 'integration_mode must be one of'
+        match = "integration_mode must be 'bilinear', 'mean'"
         with pytest.raises(ValueError, match=match):
             EllipseSample(noise_image, 10.0, integration_mode='foo')
         with pytest.raises(ValueError, match=match):

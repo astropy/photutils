@@ -602,15 +602,15 @@ class TestSourceCatalog:
             SourceCatalog(img1d, segm)
 
         wrong_shape = np.ones((3, 3), dtype=int)
-        match = 'segmentation_image and data must have the same shape'
+        match = 'segmentation_image must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             SourceCatalog(wrong_shape, self.segm)
 
-        match = 'data and error must have the same shape'
+        match = 'error must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             SourceCatalog(self.data, self.segm, error=wrong_shape)
 
-        match = 'data and background must have the same shape'
+        match = 'background must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             SourceCatalog(self.data, self.segm, background=wrong_shape)
 
@@ -618,13 +618,13 @@ class TestSourceCatalog:
         with pytest.raises(ValueError, match=match):
             SourceCatalog(self.data, self.segm, background=5.1)
 
-        match = 'data and mask must have the same shape'
+        match = 'mask must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             SourceCatalog(self.data, self.segm,
                           mask=wrong_shape.astype(bool))
 
         segm = SegmentationImage(wrong_shape)
-        match = 'segmentation_image and data must have the same shape'
+        match = 'segmentation_image must have the same shape as data'
         with pytest.raises(ValueError, match=match):
             SourceCatalog(self.data, segm)
 
@@ -647,7 +647,7 @@ class TestSourceCatalog:
                               local_bkg_width=local_bkg_width)
 
         aperture_mask_method = 'invalid'
-        match = 'Invalid aperture_mask_method value'
+        match = "aperture_mask_method must be 'none', 'mask', or 'correct'"
         with pytest.raises(ValueError, match=match):
             SourceCatalog(self.data, self.segm,
                           aperture_mask_method=aperture_mask_method)
@@ -1357,7 +1357,7 @@ class TestSourceCatalog:
         assert radius.isscalar  # Quantity radius - can't use np.isscalar
         assert_allclose(radius.value, 7.899648)
 
-        match = r'fraction must be (> 0 and <= 1|a finite positive number)'
+        match = r'fraction must be a number in the range \(0, 1\]'
         with pytest.raises(ValueError, match=match):
             radius = cat.flux_radius(0)
         with pytest.raises(ValueError, match=match):
@@ -6611,7 +6611,7 @@ def test_photometry_aperture_mask_method_invalid(blended_pair_inputs,
     """
     data, error, segm = blended_pair_inputs
     cat = SourceCatalog(data, segm, error=error)
-    match = 'Invalid aperture_mask_method value'
+    match = "aperture_mask_method must be 'none', 'mask', or 'correct'"
     with pytest.raises(ValueError, match=match):
         run_photometry(cat, method, aperture_mask_method='blank')
 

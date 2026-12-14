@@ -30,7 +30,7 @@ class TestProfileInputs:
         xycen, data, _, _ = profile_data
         radii = np.arange(1, 10)
 
-        match = "Invalid method: 'invalid'"
+        match = "method must be 'center', 'subpixel', or 'exact', got"
         with pytest.raises(ValueError, match=match):
             cls(data, xycen, radii, method='invalid', **kwargs)
 

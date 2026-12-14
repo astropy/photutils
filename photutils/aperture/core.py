@@ -38,6 +38,7 @@ from photutils.utils._flags import define_flag_docstring
 from photutils.utils._misc import (deepcopy_instance,
                                    get_cached_property_names,
                                    split_masked_array)
+from photutils.utils._validation import validate_array
 
 __all__ = ['Aperture', 'PixelAperture', 'SkyAperture']
 
@@ -235,24 +236,6 @@ def _update_method_subpixels_docstring(obj):
 
     obj.__doc__ = _DOC_PLACEHOLDER_RE.sub(replace, docstring)
     return obj
-
-
-def _validate_mask_shape(mask, shape):
-    """
-    Validate that ``mask`` has the given shape.
-
-    Parameters
-    ----------
-    mask : `~numpy.ndarray` (bool) or `None`
-        The input mask, already validated by
-        `~photutils.utils._misc.split_masked_array`.
-
-    shape : tuple of int
-        The required mask shape (i.e., the data shape).
-    """
-    if mask is not None and mask.shape != shape:
-        msg = 'mask and data must have the same shape'
-        raise ValueError(msg)
 
 
 def _enable_batch_photometry(cls):
@@ -715,7 +698,7 @@ class PixelAperture(Aperture):
             apermasks = (apermasks,)
 
         data, mask = split_masked_array(data, mask)
-        _validate_mask_shape(mask, data.shape)
+        validate_array(mask, 'mask', shape=data.shape)
 
         areas = []
         for apermask in apermasks:
@@ -1161,17 +1144,9 @@ class PixelAperture(Aperture):
         """
         data = np.asanyarray(data)
         data, mask = split_masked_array(data, mask)
-        if data.ndim != 2:
-            msg = 'data must be a 2D array'
-            raise ValueError(msg)
-
-        if error is not None:
-            error = np.asanyarray(error)
-            if error.shape != data.shape:
-                msg = 'error and data must have the same shape'
-                raise ValueError(msg)
-
-        _validate_mask_shape(mask, data.shape)
+        validate_array(data, 'data')
+        error = validate_array(error, 'error', shape=data.shape)
+        validate_array(mask, 'mask', shape=data.shape)
 
         # Check Quantity inputs
         unit = {getattr(arr, 'unit', None) for arr in (data, error)

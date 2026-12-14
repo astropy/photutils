@@ -376,7 +376,7 @@ def test_make_model_image_inputs():
     with pytest.raises(ValueError, match=match):
         make_model_image(shape, model, params)
 
-    match = 'Invalid discretize_method'
+    match = "discretize_method must be 'center', 'interp'"
     with pytest.raises(ValueError, match=match):
         make_model_image(shape, model, params, model_shape=(11, 11),
                          discretize_method='invalid')

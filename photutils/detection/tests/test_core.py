@@ -134,7 +134,7 @@ class TestStarFinderKernel:
         """
         Test that invalid ratio values raise ValueError.
         """
-        match = r'ratio must be (> 0 and <= 1.0|a finite positive number)'
+        match = r'ratio must be a number in the range \(0, 1\]'
         with pytest.raises(ValueError, match=match):
             _StarFinderKernel(fwhm=3.0, ratio=ratio)
 

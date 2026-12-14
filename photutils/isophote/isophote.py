@@ -1394,7 +1394,11 @@ class IsophoteList:
             intensity, if its isophotes are not sorted by strictly
             increasing semimajor axis length, or if ``high_harmonics``
             is `True` and the ``gradient`` of an isophote with a finite
-            intensity is not finite.
+            intensity is not finite, or if ``sma_interval`` is not a
+            positive finite number.
+
+        TypeError
+            If ``sma_interval`` is not a real number.
         """
         return _make_model_image(self, shape, fill_value=fill_value,
                                  high_harmonics=high_harmonics,

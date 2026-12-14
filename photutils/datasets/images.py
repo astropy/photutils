@@ -12,7 +12,7 @@ from astropy.table import Table
 
 from photutils.utils._overlap import overlap_slices
 from photutils.utils._progress_bars import add_progress_bar
-from photutils.utils._validation import as_pair
+from photutils.utils._validation import as_pair, validate_choice
 
 __all__ = ['make_model_image']
 
@@ -276,11 +276,8 @@ def make_model_image(shape, model, params_table, *, model_shape=None,
         msg = 'params_table must be an astropy Table'
         raise TypeError(msg)
 
-    valid_methods = ('center', 'interp', 'oversample', 'integrate')
-    if discretize_method not in valid_methods:
-        msg = (f'Invalid discretize_method: {discretize_method!r}. '
-               f'discretize_method must be one of {valid_methods}')
-        raise ValueError(msg)
+    validate_choice(discretize_method, 'discretize_method',
+                    ('center', 'interp', 'oversample', 'integrate'))
     if discretize_method == 'interp':
         discretize_method = 'linear_interp'
 
