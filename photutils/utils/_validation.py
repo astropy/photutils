@@ -3,10 +3,141 @@
 Tools for validating input parameters, masks, and table column names.
 """
 
+import numbers
 import warnings
 
+import astropy.units as u
 import numpy as np
 from astropy.utils.exceptions import AstropyUserWarning
+
+
+def validate_positive_int(value, name, *, allow_zero=False):
+    """
+    Validate that a value is a positive integer.
+
+    Only Python and NumPy integers are valid. Bools are rejected even
+    though `bool` is a subclass of `int`, and floats are rejected even
+    when they have an integral value (e.g., ``2.0``).
+
+    Parameters
+    ----------
+    value : int
+        The value to validate.
+
+    name : str
+        The name of the value used in the error messages.
+
+    allow_zero : bool, optional
+        Whether zero is a valid value.
+
+    Returns
+    -------
+    result : int
+        The validated value as a Python `int`.
+
+    Raises
+    ------
+    TypeError
+        If ``value`` is not an integer.
+
+    ValueError
+        If ``value`` is negative, or if it is zero and ``allow_zero``
+        is `False`.
+    """
+    if (isinstance(value, (bool, np.bool_))
+            or not isinstance(value, numbers.Integral)):
+        msg = f'{name} must be an integer, got {value!r}'
+        raise TypeError(msg)
+
+    if value < 0 or (value == 0 and not allow_zero):
+        kind = 'nonnegative' if allow_zero else 'positive'
+        msg = f'{name} must be a {kind} integer, got {value!r}'
+        raise ValueError(msg)
+
+    return int(value)
+
+
+def validate_positive_number(value, name, *, finite=True, allow_zero=False):
+    """
+    Validate that a value is a positive real number.
+
+    Python and NumPy integer and floating-point scalars (including 0-d
+    arrays) are valid. Bools, strings, complex numbers, non-scalars,
+    and `~astropy.units.Quantity` objects are rejected. NaN is always
+    rejected.
+
+    Parameters
+    ----------
+    value : float
+        The value to validate.
+
+    name : str
+        The name of the value used in the error messages.
+
+    finite : bool, optional
+        Whether the value must be finite. If `False`, positive infinity
+        is valid.
+
+    allow_zero : bool, optional
+        Whether zero is a valid value.
+
+    Returns
+    -------
+    result : float
+        The validated value as a Python `float`.
+
+    Raises
+    ------
+    TypeError
+        If ``value`` is not a real number.
+
+    ValueError
+        If ``value`` is NaN, negative, infinite when ``finite`` is
+        `True`, or zero when ``allow_zero`` is `False`.
+    """
+    array = np.asarray(value)
+    if (isinstance(value, u.Quantity) or array.ndim != 0
+            or array.dtype.kind not in 'fiu'):
+        msg = f'{name} must be a real number, got {value!r}'
+        raise TypeError(msg)
+
+    if (np.isnan(array) or array < 0 or (array == 0 and not allow_zero)
+            or (finite and np.isinf(array))):
+        kind = 'nonnegative' if allow_zero else 'positive'
+        if finite:
+            kind = f'finite {kind}'
+        msg = f'{name} must be a {kind} number, got {value!r}'
+        raise ValueError(msg)
+
+    return float(array)
+
+
+def validate_bool(value, name):
+    """
+    Validate that a value is a bool.
+
+    Parameters
+    ----------
+    value : bool
+        The value to validate. Both `bool` and `numpy.bool_` are valid.
+
+    name : str
+        The name of the value used in the error message.
+
+    Returns
+    -------
+    result : bool
+        The validated value as a Python `bool`.
+
+    Raises
+    ------
+    TypeError
+        If ``value`` is not a bool.
+    """
+    if not isinstance(value, (bool, np.bool_)):
+        msg = f'{name} must be a boolean, got {value!r}'
+        raise TypeError(msg)
+    return bool(value)
 
 
 def as_pair(name, value, *, lower_bound=None, upper_bound=None,

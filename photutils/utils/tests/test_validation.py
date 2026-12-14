@@ -3,12 +3,16 @@
 Tests for the validation module.
 """
 
+import astropy.units as u
 import numpy as np
 import pytest
 from astropy.utils.exceptions import AstropyUserWarning
 from numpy.testing import assert_equal
 
-from photutils.utils._validation import as_pair, validate_table_columns
+from photutils.utils._validation import (as_pair, validate_bool,
+                                         validate_positive_int,
+                                         validate_positive_number,
+                                         validate_table_columns)
 
 
 class TestAsPairBasic:
@@ -186,3 +190,102 @@ class TestValidateTableColumns:
         match = "The allowed column names are: \\['a', 'b', 'c'\\]"
         with pytest.raises(ValueError, match=match):
             validate_table_columns(['invalid'], ['c', 'a', 'b'])
+
+
+class TestValidatePositiveInt:
+    """
+    Tests for the ``validate_positive_int`` helper function.
+    """
+
+    @pytest.mark.parametrize('value', [1, 5, np.int64(2), np.uint8(3)])
+    def test_valid(self, value):
+        result = validate_positive_int(value, 'n')
+        assert result == value
+        assert type(result) is int
+
+    def test_zero_allowed(self):
+        assert validate_positive_int(0, 'n', allow_zero=True) == 0
+
+    @pytest.mark.parametrize('value', [True, False, np.True_, 2.0, 2.5,
+                                       np.float64(2.0), np.nan, np.inf,
+                                       '2', None, np.array(2), [2],
+                                       2 * u.pix], ids=repr)
+    def test_wrong_type(self, value):
+        match = 'n must be an integer, got'
+        with pytest.raises(TypeError, match=match):
+            validate_positive_int(value, 'n')
+
+    @pytest.mark.parametrize('value', [0, -1, np.int64(-5)])
+    def test_not_positive(self, value):
+        match = 'n must be a positive integer, got'
+        with pytest.raises(ValueError, match=match):
+            validate_positive_int(value, 'n')
+
+    def test_negative_allow_zero(self):
+        match = 'n must be a nonnegative integer, got -1'
+        with pytest.raises(ValueError, match=match):
+            validate_positive_int(-1, 'n', allow_zero=True)
+
+
+class TestValidatePositiveNumber:
+    """
+    Tests for the ``validate_positive_number`` helper function.
+    """
+
+    @pytest.mark.parametrize('value', [2, 2.5, np.float32(0.5),
+                                       np.int64(3), np.array(1.5), 1e-300])
+    def test_valid(self, value):
+        result = validate_positive_number(value, 'x')
+        assert result == float(value)
+        assert type(result) is float
+
+    def test_zero_allowed(self):
+        assert validate_positive_number(0, 'x', allow_zero=True) == 0.0
+
+    def test_inf_allowed(self):
+        assert validate_positive_number(np.inf, 'x', finite=False) == np.inf
+
+    @pytest.mark.parametrize('value', [True, np.True_, '2', None, 1 + 2j,
+                                       [2.0], np.array([2.0]), 2.0 * u.pix,
+                                       2.0 * u.dimensionless_unscaled])
+    def test_wrong_type(self, value):
+        match = 'x must be a real number, got'
+        with pytest.raises(TypeError, match=match):
+            validate_positive_number(value, 'x')
+
+    @pytest.mark.parametrize('value', [0, 0.0, -1, -np.inf, np.nan, np.inf])
+    def test_not_positive_finite(self, value):
+        match = 'x must be a finite positive number, got'
+        with pytest.raises(ValueError, match=match):
+            validate_positive_number(value, 'x')
+
+    @pytest.mark.parametrize('value', [0, -1.0, np.nan])
+    def test_not_positive_infinite_allowed(self, value):
+        match = 'x must be a positive number, got'
+        with pytest.raises(ValueError, match=match):
+            validate_positive_number(value, 'x', finite=False)
+
+    @pytest.mark.parametrize('value', [-1.0, np.nan])
+    def test_negative_allow_zero(self, value):
+        match = 'x must be a finite nonnegative number, got'
+        with pytest.raises(ValueError, match=match):
+            validate_positive_number(value, 'x', allow_zero=True)
+
+
+class TestValidateBool:
+    """
+    Tests for the ``validate_bool`` helper function.
+    """
+
+    @pytest.mark.parametrize('value', [True, False, np.True_, np.False_])
+    def test_valid(self, value):
+        result = validate_bool(value, 'flag')
+        assert result == value
+        assert type(result) is bool
+
+    @pytest.mark.parametrize('value', [0, 1, 'True', None, np.ones((), bool),
+                                       [True]])
+    def test_invalid(self, value):
+        match = 'flag must be a boolean, got'
+        with pytest.raises(TypeError, match=match):
+            validate_bool(value, 'flag')
