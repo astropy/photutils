@@ -129,8 +129,6 @@ def _make_mask(image, mask):
                '(NaN or inf), which were automatically ignored.')
         warnings.warn(msg, AstropyUserWarning)
 
-    mask = validate_mask(mask)
-
     # If NaNs are in the data, no actual fitting takes place
     # https://github.com/astropy/astropy/pull/12811
     finite_mask = ~np.isfinite(image)
@@ -338,7 +336,7 @@ def _fit_2dgaussian(data, *, xypos=None, fwhm=None, fix_fwhm=True,
     from photutils.psf.photometry import PSFPhotometry
 
     # Mask nonfinite values
-    mask = _make_mask(data, mask)
+    mask = _make_mask(data, validate_mask(mask))
 
     if xypos is None:
         xypos = centroid_com(data, mask=mask)

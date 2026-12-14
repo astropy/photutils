@@ -24,7 +24,7 @@ from photutils.datasets import make_model_image as _make_model_image
 from photutils.utils._deprecation import (DeprecatedColumnQTable,
                                           deprecated_renamed_argument)
 from photutils.utils._flags import update_flag_docstring
-from photutils.utils._misc import _get_meta, validate_mask
+from photutils.utils._misc import _get_meta
 from photutils.utils._moments import is_invalid_xy_covariance
 from photutils.utils._overlap import overlap_slices
 from photutils.utils.wcs import pixel_to_sky_covariance
@@ -390,7 +390,7 @@ class PSFDataProcessor:
         name : str
             Name of the array, used in error messages (e.g., 'data',
             'error', 'mask'). If 'mask', `numpy.ma.nomask` is converted
-            to None and the array must be a boolean array.
+            to None.
 
         data_shape : tuple of int, optional
             Expected shape of the array. If provided, validates that
@@ -403,15 +403,12 @@ class PSFDataProcessor:
 
         Raises
         ------
-        TypeError
-            If ``name`` is 'mask' and the array is not a boolean array.
-
         ValueError
             If the array is not 2D or if the shape doesn't match
             ``data_shape`` when provided.
         """
-        if name == 'mask':
-            array = validate_mask(array)
+        if name == 'mask' and array is np.ma.nomask:
+            array = None
         if array is not None:
             array = np.asanyarray(array)
             if array.ndim != 2:

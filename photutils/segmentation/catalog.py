@@ -53,7 +53,7 @@ from photutils.utils._deprecation import (DeprecatedDimensionlessArray,
 from photutils.utils._flags import update_flag_docstring
 from photutils.utils._misc import (_get_meta, deepcopy_instance,
                                    get_cached_property_names,
-                                   split_masked_array, validate_mask)
+                                   split_masked_array)
 from photutils.utils._moments import (PIXEL_VARIANCE, adaptive_moments_errors,
                                       centroid_from_moments,
                                       covariance_determinant,
@@ -978,8 +978,8 @@ class SourceCatalog:
         return segmentation_image
 
     def _validate_array(self, array, name, *, shape=True):
-        if name == 'mask':
-            array = validate_mask(array)
+        if name == 'mask' and array is np.ma.nomask:
+            array = None
         if array is not None:
             # UFuncTypeError is raised when subtracting float
             # local_background from int data, so convert to float

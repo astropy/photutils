@@ -37,7 +37,7 @@ from photutils.utils._deprecation import (deprecated,
 from photutils.utils._flags import define_flag_docstring
 from photutils.utils._misc import (deepcopy_instance,
                                    get_cached_property_names,
-                                   split_masked_array, validate_mask)
+                                   split_masked_array)
 
 __all__ = ['Aperture', 'PixelAperture', 'SkyAperture']
 
@@ -237,29 +237,22 @@ def _update_method_subpixels_docstring(obj):
     return obj
 
 
-def _validate_mask(mask, shape):
+def _validate_mask_shape(mask, shape):
     """
-    Validate that ``mask`` is a boolean array with the given shape.
+    Validate that ``mask`` has the given shape.
 
     Parameters
     ----------
-    mask : array_like (bool) or `None`
-        The input mask.
+    mask : `~numpy.ndarray` (bool) or `None`
+        The input mask, already validated by
+        `~photutils.utils._misc.split_masked_array`.
 
     shape : tuple of int
         The required mask shape (i.e., the data shape).
-
-    Returns
-    -------
-    mask : `~numpy.ndarray` (bool) or `None`
-        The validated mask as a boolean array, or `None` if ``mask`` is
-        `None`.
     """
-    mask = validate_mask(mask)
     if mask is not None and mask.shape != shape:
         msg = 'mask and data must have the same shape'
         raise ValueError(msg)
-    return mask
 
 
 def _enable_batch_photometry(cls):
@@ -722,7 +715,7 @@ class PixelAperture(Aperture):
             apermasks = (apermasks,)
 
         data, mask = split_masked_array(data, mask)
-        mask = _validate_mask(mask, data.shape)
+        _validate_mask_shape(mask, data.shape)
 
         areas = []
         for apermask in apermasks:
@@ -1178,7 +1171,7 @@ class PixelAperture(Aperture):
                 msg = 'error and data must have the same shape'
                 raise ValueError(msg)
 
-        mask = _validate_mask(mask, data.shape)
+        _validate_mask_shape(mask, data.shape)
 
         # Check Quantity inputs
         unit = {getattr(arr, 'unit', None) for arr in (data, error)
