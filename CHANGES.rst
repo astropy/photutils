@@ -35,6 +35,10 @@ New Features
     background noise to be known, so it can be used as the ``mask``
     input to ``Background2D``. [#2545]
 
+  - The ``filter_threshold`` input of ``Background2D`` can now be a
+    ``Quantity``, which is converted to the units of the input data.
+    [#XXXX]
+
 - ``photutils.isophote``
 
   - Improved the performance of the isophote fits. The

@@ -163,11 +163,14 @@ class Background2D:
         must be odd along both axes. A filter size of ``1`` (or
         ``(1, 1)``) means no filtering. The default is ``(3, 3)``.
 
-    filter_threshold : float or `None`, optional
+    filter_threshold : float, `~astropy.units.Quantity`, or `None`, optional
         The threshold value used for selective median filtering of the
         low-resolution 2D background and background RMS maps. The
         median filter will be applied to only the boxes with background
         values larger than ``filter_threshold``. It must not be NaN.
+        A `~astropy.units.Quantity` must have units that can be
+        converted to the units of ``data`` (or be dimensionless if
+        ``data`` has no units). A float is in the units of ``data``.
         Set to `None` to filter all boxes (default).
 
     sigma_clip : `~astropy.stats.SigmaClip` or `None`, optional
@@ -335,8 +338,14 @@ class Background2D:
         self.exclude_percentile = exclude_percentile
         self.filter_size = as_pair('filter_size', filter_size,
                                    minimum=1, check_odd=True)
-        self.filter_threshold = self._validate_filter_threshold(
+        # The threshold value in the units of the input data. The public
+        # attribute keeps a Quantity as given and stores a plain number
+        # as a Python float.
+        self._filter_threshold = self._validate_filter_threshold(
             filter_threshold)
+        self.filter_threshold = (
+            filter_threshold if isinstance(filter_threshold, u.Quantity)
+            else self._filter_threshold)
 
         self.n_threads = validate_int(n_threads, 'n_threads')
 
@@ -440,25 +449,45 @@ class Background2D:
         params, overrides = self._repr_str_params()
         return make_repr(self, params, overrides=overrides, long=True)
 
-    @staticmethod
-    def _validate_filter_threshold(filter_threshold):
+    def _validate_filter_threshold(self, filter_threshold):
         """
-        Validate that ``filter_threshold`` is a real number or `None`.
+        Validate ``filter_threshold`` and return it in the data units.
 
         Unlike most number parameters, ``filter_threshold`` can be
         negative or infinite. A NaN value is rejected because no
         background value is larger than NaN, so nothing would be
-        filtered. A valid number is returned as a Python `float`, as in
-        ``validate_number``.
+        filtered.
+
+        Parameters
+        ----------
+        filter_threshold : float, `~astropy.units.Quantity`, or `None`
+            The input ``filter_threshold`` value.
+
+        Returns
+        -------
+        result : float or `None`
+            The threshold as a plain float in the units of the input
+            data, or `None`.
         """
         if filter_threshold is None:
             return None
 
-        threshold = np.asarray(filter_threshold)
-        if (isinstance(filter_threshold, u.Quantity) or threshold.ndim != 0
-                or threshold.dtype.kind not in 'fiu'):
-            msg = ('filter_threshold must be a real number or None, got '
-                   f'{filter_threshold!r}')
+        value = filter_threshold
+        if isinstance(filter_threshold, u.Quantity):
+            unit = (u.dimensionless_unscaled if self._unit is None
+                    else self._unit)
+            try:
+                value = filter_threshold.to_value(unit)
+            except u.UnitConversionError as exc:
+                msg = ('filter_threshold must have units that can be '
+                       f'converted to the data units ({unit!r}), got '
+                       f'{filter_threshold!r}')
+                raise ValueError(msg) from exc
+
+        threshold = np.asarray(value)
+        if threshold.ndim != 0 or threshold.dtype.kind not in 'fiu':
+            msg = ('filter_threshold must be a real number, a scalar '
+                   f'Quantity, or None, got {filter_threshold!r}')
             raise TypeError(msg)
         if np.isnan(threshold):
             msg = 'filter_threshold must not be NaN'
@@ -1120,7 +1149,7 @@ class Background2D:
         result : 2D `~numpy.ndarray`
             The filtered 2D array of mesh values.
         """
-        above_threshold = bkg_grid > self.filter_threshold
+        above_threshold = bkg_grid > self._filter_threshold
         if not np.any(above_threshold):
             return data
 
@@ -1154,8 +1183,8 @@ class Background2D:
         if tuple(self.filter_size) == (1, 1):
             return data
 
-        if (self.filter_threshold is None
-                or self.filter_threshold < self._min_bkg_stats):
+        if (self._filter_threshold is None
+                or self._filter_threshold < self._min_bkg_stats):
             # Filter the entire array
             filtdata = generic_filter(data, nanmedian, size=self.filter_size,
                                       mode='constant', cval=np.nan)

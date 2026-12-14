@@ -579,6 +579,23 @@ initial ellipse or the fitted isophotes on an image::
 See :doc:`../user_guide/isophote` for an example.
 
 
+Background Filter Threshold with Units
+--------------------------------------
+
+The ``filter_threshold`` keyword of
+`~photutils.background.Background2D` can now be a
+`~astropy.units.Quantity`. It is converted to the units of the input
+data, so it can be given in any compatible unit::
+
+    >>> import astropy.units as u
+    >>> from photutils.background import Background2D
+    >>> bkg = Background2D(data * u.MJy / u.sr, (50, 50),
+    ...                    filter_threshold=500.0 * u.kJy / u.sr)
+
+A plain number is still interpreted in the units of the data. See
+:ref:`background` for details.
+
+
 Dependency Version Updates
 ==========================
 

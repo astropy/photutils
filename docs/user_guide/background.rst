@@ -901,7 +901,8 @@ suppress local underestimates or overestimates (e.g., due to bright
 galaxies in a particular box). Setting ``filter_size=1`` turns the
 filtering off. The median filter can also be applied only to those
 boxes where the background level is above a specified threshold
-(``filter_threshold``).
+(``filter_threshold``). If the data have units, the threshold can be a
+`~astropy.units.Quantity` in any compatible unit.
 
 The low-resolution background and background RMS images are resized to
 the original data size using cubic spline interpolation via

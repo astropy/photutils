@@ -754,10 +754,15 @@ class TestBackground2D:
         with pytest.raises(ValueError, match=match):
             Background2D(test_data, (25, 25), filter_threshold=np.nan)
 
-        match = 'filter_threshold must be a real number or None'
-        for value in ('a', [1.0, 2.0], 1.0 * u.Jy):
+        match = 'filter_threshold must be a real number, a scalar Quantity'
+        for value in ('a', [1.0, 2.0], [1.0, 2.0] * u.dimensionless_unscaled):
             with pytest.raises(TypeError, match=match):
                 Background2D(test_data, (25, 25), filter_threshold=value)
+
+        match = 'filter_threshold must not be NaN'
+        with pytest.raises(ValueError, match=match):
+            Background2D(test_data * u.Jy, (25, 25),
+                         filter_threshold=np.nan * u.Jy)
 
         bkg = Background2D(test_data, (25, 25), filter_threshold=-np.inf)
         assert bkg.filter_threshold == -np.inf
@@ -766,6 +771,57 @@ class TestBackground2D:
             bkg = Background2D(test_data, (25, 25), filter_threshold=value)
             assert bkg.filter_threshold == value
             assert type(bkg.filter_threshold) is float
+
+    def test_filter_threshold_quantity(self, test_data):
+        """
+        Test that a Quantity filter_threshold is converted to the units
+        of the data.
+        """
+        data = np.copy(test_data)
+        data[25:50, 50:75] = 10.0
+        kwargs = {'box_size': (25, 25), 'filter_size': (3, 3)}
+        expected = Background2D(data, filter_threshold=9.0, **kwargs)
+        assert expected.background_mesh[1, 2] < 10.0
+
+        bkg = Background2D(data * u.Jy, filter_threshold=9.0 * u.Jy, **kwargs)
+        assert bkg.filter_threshold == 9.0 * u.Jy
+        assert_allclose(bkg.background_mesh.to_value(u.Jy),
+                        expected.background_mesh)
+
+        bkg = Background2D(data * u.Jy, filter_threshold=9000.0 * u.mJy,
+                           **kwargs)
+        assert_allclose(bkg.background_mesh.to_value(u.Jy),
+                        expected.background_mesh)
+
+        # A plain number is in the units of the data
+        bkg = Background2D(data * u.Jy, filter_threshold=np.float32(9.0),
+                           **kwargs)
+        assert type(bkg.filter_threshold) is float
+        assert_allclose(bkg.background_mesh.to_value(u.Jy),
+                        expected.background_mesh)
+
+        # A dimensionless Quantity is valid for data without units
+        bkg = Background2D(data, filter_threshold=9.0 * u.one, **kwargs)
+        assert_allclose(bkg.background_mesh, expected.background_mesh)
+
+        # The threshold is converted, so 9 mJy is below every box
+        bkg = Background2D(data * u.Jy, filter_threshold=9.0 * u.mJy,
+                           **kwargs)
+        unfiltered = Background2D(data, **kwargs)
+        assert_allclose(bkg.background_mesh.to_value(u.Jy),
+                        unfiltered.background_mesh)
+
+    @pytest.mark.parametrize(('data_unit', 'threshold'), [
+        (u.Jy, 9.0 * u.m),
+        (None, 9.0 * u.Jy),
+    ])
+    def test_filter_threshold_incompatible_units(self, test_data, data_unit,
+                                                 threshold):
+        data = test_data if data_unit is None else test_data * data_unit
+        match = ('filter_threshold must have units that can be converted '
+                 'to the data units')
+        with pytest.raises(ValueError, match=match):
+            Background2D(data, (25, 25), filter_threshold=threshold)
 
     def test_invalid_exclude_percentile(self, test_data):
         """
