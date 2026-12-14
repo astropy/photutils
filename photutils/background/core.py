@@ -16,8 +16,7 @@ from photutils.utils._deprecation import deprecated_positional_kwargs
 from photutils.utils._parameters import SigmaClipSentinelDefault
 from photutils.utils._repr import make_repr
 from photutils.utils._stats import nanmean, nanmedian, nanstd
-from photutils.utils._validation import (validate_positive_number,
-                                         validate_sigma_clip)
+from photutils.utils._validation import validate_number, validate_sigma_clip
 
 __all__ = [
     'BackgroundBase',
@@ -487,9 +486,9 @@ class ModeEstimatorBackground(BackgroundBase):
     def __init__(self, median_factor=3.0, mean_factor=2.0,
                  sigma_clip=SIGMA_CLIP):
         super().__init__(sigma_clip=sigma_clip)
-        self.median_factor = validate_positive_number(
+        self.median_factor = validate_number(
             median_factor, 'median_factor', allow_zero=True)
-        self.mean_factor = validate_positive_number(
+        self.mean_factor = validate_number(
             mean_factor, 'mean_factor', allow_zero=True)
 
     def __repr__(self):
@@ -672,7 +671,7 @@ class BiweightLocationBackground(BackgroundBase):
     @deprecated_positional_kwargs(since='3.0', until='4.0')
     def __init__(self, c=6.0, M=None, sigma_clip=SIGMA_CLIP):
         super().__init__(sigma_clip=sigma_clip)
-        self.c = validate_positive_number(c, 'c')
+        self.c = validate_number(c, 'c')
         self.M = M
 
     def __repr__(self):
@@ -849,7 +848,7 @@ class BiweightScaleBackgroundRMS(BackgroundRMSBase):
     @deprecated_positional_kwargs(since='3.0', until='4.0')
     def __init__(self, c=9.0, M=None, sigma_clip=SIGMA_CLIP):
         super().__init__(sigma_clip=sigma_clip)
-        self.c = validate_positive_number(c, 'c')
+        self.c = validate_number(c, 'c')
         self.M = M
 
     def __repr__(self):

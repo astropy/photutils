@@ -10,7 +10,7 @@ from scipy.interpolate import LSQUnivariateSpline
 from photutils.isophote._ellipse_model import build_ellipse_model_c
 from photutils.utils._deprecation import (deprecated,
                                           deprecated_positional_kwargs)
-from photutils.utils._validation import validate_positive_number
+from photutils.utils._validation import validate_number
 
 __all__ = ['build_ellipse_model']
 
@@ -23,7 +23,7 @@ def _make_model_image(isolist, shape, *, fill_value, high_harmonics,
     See `~photutils.isophote.IsophoteList.make_model_image` for the
     parameters.
     """
-    validate_positive_number(sma_interval, 'sma_interval')
+    validate_number(sma_interval, 'sma_interval')
     if len(isolist) == 0:
         msg = 'isolist must not be empty'
         raise ValueError(msg)

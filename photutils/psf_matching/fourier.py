@@ -11,8 +11,7 @@ from photutils.psf_matching.utils import (_apply_window_to_fourier,
                                           _normalize_kernel,
                                           _validate_kernel_inputs)
 from photutils.utils._deprecation import deprecated
-from photutils.utils._validation import (validate_array,
-                                         validate_positive_number)
+from photutils.utils._validation import validate_array, validate_number
 
 __all__ = ['create_matching_kernel', 'make_kernel', 'make_wiener_kernel']
 
@@ -444,7 +443,7 @@ array_like, optional
     source_psf, target_psf = _validate_kernel_inputs(
         source_psf, target_psf, window)
 
-    validate_positive_number(regularization, 'regularization')
+    validate_number(regularization, 'regularization')
 
     penalty_array = _build_penalty_array(penalty)
 

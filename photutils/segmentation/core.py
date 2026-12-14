@@ -20,9 +20,8 @@ from photutils.utils._deprecation import (deprecated_getattr,
                                           deprecated_positional_kwargs)
 from photutils.utils._misc import deepcopy_instance, get_cached_property_names
 from photutils.utils._optional_deps import HAS_RASTERIO, HAS_SHAPELY
-from photutils.utils._validation import (as_pair, validate_array,
-                                         validate_mask, validate_positive_int,
-                                         validate_positive_number)
+from photutils.utils._validation import (as_pair, validate_array, validate_int,
+                                         validate_mask, validate_number)
 from photutils.utils.colormaps import make_random_cmap
 
 __all__ = ['Segment', 'SegmentationImage']
@@ -1419,8 +1418,8 @@ class SegmentationImage:
 
         # The new label is zero or a label value that the dtype of the
         # segmentation array can hold
-        new_label = validate_positive_int(new_label, 'new_label',
-                                          minimum=0)
+        new_label = validate_int(new_label, 'new_label',
+                                 minimum=0)
         if new_label > np.iinfo(self.data.dtype).max:
             msg = (f'new_label {new_label} cannot be represented in the '
                    f'dtype of the segmentation array ({self.data.dtype})')
@@ -1499,7 +1498,7 @@ class SegmentationImage:
             warnings.warn(msg, AstropyUserWarning)
             return
 
-        start_label = validate_positive_int(start_label, 'start_label')
+        start_label = validate_int(start_label, 'start_label')
 
         if ((self.labels[0] == start_label)
                 and (self.labels[-1] - self.labels[0] + 1) == self.n_labels):
@@ -1819,7 +1818,7 @@ class SegmentationImage:
                [7, 7, 0, 5, 5, 5],
                [7, 7, 0, 0, 5, 5]])
         """
-        border_width = validate_positive_int(border_width, 'border_width')
+        border_width = validate_int(border_width, 'border_width')
         if border_width >= min(self.shape) / 2:
             msg = ('border_width must be smaller than half the array size '
                    'in any dimension')
@@ -2320,7 +2319,7 @@ class SegmentationImage:
         TypeError
             If ``scale`` is not a real number.
         """
-        scale = validate_positive_number(scale, 'scale')
+        scale = validate_number(scale, 'scale')
         origin = np.array(origin)
         patch_kwargs = {'edgecolor': 'white', 'facecolor': 'none'}
         patch_kwargs.update(kwargs)
@@ -2418,7 +2417,7 @@ class SegmentationImage:
         TypeError
             If ``scale`` is not a real number.
         """
-        scale = validate_positive_number(scale, 'scale')
+        scale = validate_number(scale, 'scale')
         labels = np.atleast_1d(labels)
         self.check_labels(labels)
         origin = np.array(origin)

@@ -25,8 +25,7 @@ from photutils.segmentation.flags import SEGMENTATION_FLAGS
 from photutils.segmentation.utils import _make_binary_structure
 from photutils.utils._deprecation import deprecated_renamed_argument
 from photutils.utils._validation import (validate_bool, validate_choice,
-                                         validate_positive_int,
-                                         validate_positive_number)
+                                         validate_int, validate_number)
 from photutils.utils.exceptions import DeblendWarning
 
 __all__ = ['deblend_sources']
@@ -53,17 +52,17 @@ def _validate_deblend_kwargs(*, n_levels, contrast, contrast_method, mode,
     ValueError
         If any of the values is invalid.
     """
-    validate_positive_int(n_levels, 'n_levels')
+    validate_int(n_levels, 'n_levels')
 
-    validate_positive_number(contrast, 'contrast', allow_zero=True,
-                             maximum=1)
+    validate_number(contrast, 'contrast', allow_zero=True,
+                    maximum=1)
 
     validate_choice(contrast_method, 'contrast_method',
                     (None, 'basin', 'saddle'))
     validate_choice(mode, 'mode', ('exponential', 'linear', 'sinh'))
     validate_choice(connectivity, 'connectivity', (4, 8))
 
-    validate_positive_int(n_threads, 'n_threads')
+    validate_int(n_threads, 'n_threads')
 
 
 @dataclass
@@ -308,7 +307,7 @@ def deblend_sources(data, segmentation_image, n_pixels, *, labels=None,
         msg = 'segmentation_image must have at least one nonzero label'
         raise ValueError(msg)
 
-    n_pixels = validate_positive_int(n_pixels, 'n_pixels')
+    n_pixels = validate_int(n_pixels, 'n_pixels')
     relabel = validate_bool(relabel, 'relabel')
 
     _validate_deblend_kwargs(n_levels=n_levels, contrast=contrast,

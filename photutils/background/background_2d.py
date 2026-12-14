@@ -31,9 +31,8 @@ from photutils.utils._deprecation import (deprecated,
                                           deprecated_renamed_argument)
 from photutils.utils._repr import make_repr
 from photutils.utils._stats import nanmedian, nanmin
-from photutils.utils._validation import (as_pair, validate_array,
-                                         validate_mask, validate_positive_int,
-                                         validate_positive_number,
+from photutils.utils._validation import (as_pair, validate_array, validate_int,
+                                         validate_mask, validate_number,
                                          validate_sigma_clip)
 
 __all__ = ['Background2D']
@@ -331,15 +330,15 @@ class Background2D:
                                 upper_bound=self._data_shape)
 
         self.fill_value = fill_value
-        validate_positive_number(exclude_percentile, 'exclude_percentile',
-                                 allow_zero=True, maximum=100)
+        validate_number(exclude_percentile, 'exclude_percentile',
+                        allow_zero=True, maximum=100)
         self.exclude_percentile = exclude_percentile
         self.filter_size = as_pair('filter_size', filter_size,
                                    minimum=1, check_odd=True)
         self.filter_threshold = self._validate_filter_threshold(
             filter_threshold)
 
-        self.n_threads = validate_positive_int(n_threads, 'n_threads')
+        self.n_threads = validate_int(n_threads, 'n_threads')
 
         # The stack level skips the frames of the two
         # deprecated_renamed_argument decorators.

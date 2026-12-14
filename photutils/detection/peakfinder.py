@@ -16,9 +16,8 @@ from photutils.utils._misc import _get_meta, split_masked_array
 from photutils.utils._quantity_helpers import process_quantities
 from photutils.utils._stats import nanmin
 from photutils.utils._validation import (as_pair, validate_array,
-                                         validate_callable,
-                                         validate_positive_int,
-                                         validate_positive_number)
+                                         validate_callable, validate_int,
+                                         validate_number)
 from photutils.utils._wcs_helpers import validate_wcs
 from photutils.utils.exceptions import NoDetectionsWarning
 
@@ -613,11 +612,11 @@ def find_peaks(data, threshold, *, box_size=3, footprint=None, mask=None,
     validate_callable(centroid_func, 'centroid_func', allow_none=True)
 
     if min_separation is not None:
-        validate_positive_number(min_separation, 'min_separation',
-                                 allow_zero=True)
+        validate_number(min_separation, 'min_separation',
+                        allow_zero=True)
 
     if n_peaks != np.inf:
-        n_peaks = validate_positive_int(n_peaks, 'n_peaks')
+        n_peaks = validate_int(n_peaks, 'n_peaks')
 
     if footprint is None:
         box_size = as_pair('box_size', box_size, minimum=1)

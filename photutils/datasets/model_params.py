@@ -11,7 +11,7 @@ from astropy.table import QTable
 from photutils.utils._coords import make_random_xycoords
 from photutils.utils._deprecation import deprecated_positional_kwargs
 from photutils.utils._misc import _get_meta
-from photutils.utils._validation import as_pair, validate_positive_int
+from photutils.utils._validation import as_pair, validate_int
 
 __all__ = ['make_model_params', 'make_random_models_table',
            'params_table_to_models']
@@ -149,8 +149,8 @@ def make_model_params(shape, n_sources, *, x_name='x_0', y_name='y_0',
     shape = as_pair('shape', shape, minimum=1)
     border_size = as_pair('border_size', border_size, minimum=0)
 
-    n_sources = validate_positive_int(n_sources, 'n_sources',
-                                      minimum=0)
+    n_sources = validate_int(n_sources, 'n_sources',
+                             minimum=0)
 
     xrange = (border_size[1], shape[1] - border_size[1])
     yrange = (border_size[0], shape[0] - border_size[0])
@@ -261,8 +261,8 @@ def make_random_models_table(n_sources, param_ranges, seed=None):
       4 508.26382  271.8125  10.075673 2.1988476  3.588758 2.1536937
       5 906.63512 467.53621  218.89663 2.6907489 3.4615404 2.0434781
     """
-    n_sources = validate_positive_int(n_sources, 'n_sources',
-                                      minimum=0)
+    n_sources = validate_int(n_sources, 'n_sources',
+                             minimum=0)
 
     if 'id' in param_ranges:
         msg = ("param_ranges cannot contain an 'id' key because it is the "

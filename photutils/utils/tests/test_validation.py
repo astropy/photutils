@@ -13,10 +13,8 @@ from numpy.testing import assert_equal
 from photutils.utils._parameters import SigmaClipSentinelDefault
 from photutils.utils._validation import (as_pair, validate_array,
                                          validate_bool, validate_callable,
-                                         validate_choice,
-                                         validate_positive_int,
-                                         validate_positive_number,
-                                         validate_sigma_clip,
+                                         validate_choice, validate_int,
+                                         validate_number, validate_sigma_clip,
                                          validate_table_columns)
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
@@ -208,19 +206,19 @@ class TestValidateTableColumns:
             validate_table_columns(['invalid'], ['c', 'a', 'b'])
 
 
-class TestValidatePositiveInt:
+class TestValidateInt:
     """
-    Tests for the ``validate_positive_int`` helper function.
+    Tests for the ``validate_int`` helper function.
     """
 
     @pytest.mark.parametrize('value', [1, 5, np.int64(2), np.uint8(3)])
     def test_valid(self, value):
-        result = validate_positive_int(value, 'n')
+        result = validate_int(value, 'n')
         assert result == value
         assert type(result) is int
 
     def test_zero_allowed(self):
-        assert validate_positive_int(0, 'n', minimum=0) == 0
+        assert validate_int(0, 'n', minimum=0) == 0
 
     @pytest.mark.parametrize('value', [True, False, np.True_, 2.0, 2.5,
                                        np.float64(2.0), np.nan, np.inf,
@@ -229,49 +227,49 @@ class TestValidatePositiveInt:
     def test_wrong_type(self, value):
         match = 'n must be an integer, got'
         with pytest.raises(TypeError, match=match):
-            validate_positive_int(value, 'n')
+            validate_int(value, 'n')
 
     @pytest.mark.parametrize('value', [0, -1, np.int64(-5)])
     def test_not_positive(self, value):
         match = 'n must be a positive integer, got'
         with pytest.raises(ValueError, match=match):
-            validate_positive_int(value, 'n')
+            validate_int(value, 'n')
 
     def test_negative_minimum_zero(self):
         match = 'n must be a nonnegative integer, got -1'
         with pytest.raises(ValueError, match=match):
-            validate_positive_int(-1, 'n', minimum=0)
+            validate_int(-1, 'n', minimum=0)
 
     def test_minimum(self):
-        assert validate_positive_int(3, 'n', minimum=3) == 3
+        assert validate_int(3, 'n', minimum=3) == 3
         match = 'n must be an integer >= 3, got 2'
         with pytest.raises(ValueError, match=match):
-            validate_positive_int(2, 'n', minimum=3)
+            validate_int(2, 'n', minimum=3)
 
     def test_maximum(self):
-        assert validate_positive_int(5, 'n', maximum=5) == 5
+        assert validate_int(5, 'n', maximum=5) == 5
         match = 'n must be an integer <= 5, got 6'
         with pytest.raises(ValueError, match=match):
-            validate_positive_int(6, 'n', maximum=5)
+            validate_int(6, 'n', maximum=5)
 
 
-class TestValidatePositiveNumber:
+class TestValidateNumber:
     """
-    Tests for the ``validate_positive_number`` helper function.
+    Tests for the ``validate_number`` helper function.
     """
 
     @pytest.mark.parametrize('value', [2, 2.5, np.float32(0.5),
                                        np.int64(3), np.array(1.5), 1e-300])
     def test_valid(self, value):
-        result = validate_positive_number(value, 'x')
+        result = validate_number(value, 'x')
         assert result == float(value)
         assert type(result) is float
 
     def test_zero_allowed(self):
-        assert validate_positive_number(0, 'x', allow_zero=True) == 0.0
+        assert validate_number(0, 'x', allow_zero=True) == 0.0
 
     def test_inf_allowed(self):
-        assert validate_positive_number(np.inf, 'x', finite=False) == np.inf
+        assert validate_number(np.inf, 'x', finite=False) == np.inf
 
     @pytest.mark.parametrize('value', [True, np.True_, '2', None, 1 + 2j,
                                        [2.0], np.array([2.0]), 2.0 * u.pix,
@@ -279,59 +277,59 @@ class TestValidatePositiveNumber:
     def test_wrong_type(self, value):
         match = 'x must be a real number, got'
         with pytest.raises(TypeError, match=match):
-            validate_positive_number(value, 'x')
+            validate_number(value, 'x')
 
     @pytest.mark.parametrize('value', [0, 0.0, -1, -np.inf, np.nan, np.inf])
     def test_not_positive_finite(self, value):
         match = 'x must be a finite positive number, got'
         with pytest.raises(ValueError, match=match):
-            validate_positive_number(value, 'x')
+            validate_number(value, 'x')
 
     @pytest.mark.parametrize('value', [0, -1.0, np.nan])
     def test_not_positive_infinite_allowed(self, value):
         match = 'x must be a positive number, got'
         with pytest.raises(ValueError, match=match):
-            validate_positive_number(value, 'x', finite=False)
+            validate_number(value, 'x', finite=False)
 
     @pytest.mark.parametrize('value', [-1.0, np.nan])
     def test_negative_allow_zero(self, value):
         match = 'x must be a finite nonnegative number, got'
         with pytest.raises(ValueError, match=match):
-            validate_positive_number(value, 'x', allow_zero=True)
+            validate_number(value, 'x', allow_zero=True)
 
     @pytest.mark.parametrize('value', [0.5, 1, np.float32(1.0)])
     def test_maximum(self, value):
-        assert validate_positive_number(value, 'x', maximum=1) == value
+        assert validate_number(value, 'x', maximum=1) == value
 
     @pytest.mark.parametrize('value', [0, 1.5, np.inf, np.nan, -1])
     def test_maximum_invalid(self, value):
         match = r'x must be a number in the range \(0, 1\], got'
         with pytest.raises(ValueError, match=match):
-            validate_positive_number(value, 'x', maximum=1)
+            validate_number(value, 'x', maximum=1)
 
     def test_maximum_allow_zero(self):
-        assert validate_positive_number(0, 'x', allow_zero=True,
-                                        maximum=1) == 0
+        assert validate_number(0, 'x', allow_zero=True,
+                               maximum=1) == 0
 
         match = r'x must be a number in the range \[0, 1\], got'
         with pytest.raises(ValueError, match=match):
-            validate_positive_number(2, 'x', allow_zero=True, maximum=1)
+            validate_number(2, 'x', allow_zero=True, maximum=1)
 
     @pytest.mark.parametrize('value', [100, 150])
     def test_maximum_exclusive(self, value):
-        assert validate_positive_number(99.9, 'x', maximum=100,
-                                        allow_maximum=False) == 99.9
+        assert validate_number(99.9, 'x', maximum=100,
+                               allow_maximum=False) == 99.9
 
         match = r'x must be a number in the range \(0, 100\), got'
         with pytest.raises(ValueError, match=match):
-            validate_positive_number(value, 'x', maximum=100,
-                                     allow_maximum=False)
+            validate_number(value, 'x', maximum=100,
+                            allow_maximum=False)
 
     @pytest.mark.parametrize('value', [True, '0.5'])
     def test_maximum_type(self, value):
         match = 'x must be a real number, got'
         with pytest.raises(TypeError, match=match):
-            validate_positive_number(value, 'x', maximum=1)
+            validate_number(value, 'x', maximum=1)
 
 
 class TestValidateBool:

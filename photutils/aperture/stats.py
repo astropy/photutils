@@ -63,9 +63,8 @@ from photutils.utils._moments import (centroid_from_moments,
                                       regularize_covariance,
                                       sky_orientation_from_covariance)
 from photutils.utils._quantity_helpers import process_quantities
-from photutils.utils._validation import (validate_array, validate_mask,
-                                         validate_positive_int,
-                                         validate_sigma_clip,
+from photutils.utils._validation import (validate_array, validate_int,
+                                         validate_mask, validate_sigma_clip,
                                          validate_table_columns)
 from photutils.utils._wcs_helpers import warn_invalid_wcs
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
@@ -531,8 +530,8 @@ class ApertureStats:
         self.sum_method = sum_method
         self.subpixels = subpixels
 
-        self.ddof = validate_positive_int(ddof, 'ddof', minimum=0)
-        self.n_threads = validate_positive_int(n_threads, 'n_threads')
+        self.ddof = validate_int(ddof, 'ddof', minimum=0)
+        self.n_threads = validate_int(n_threads, 'n_threads')
         self._block_max_pixels = _BLOCK_MAX_PIXELS
         # The per-source results calculated by `_block_reduce`, keyed by
         # reduction name. The dict is created here, not lazily, so that

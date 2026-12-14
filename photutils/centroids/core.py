@@ -20,8 +20,7 @@ from photutils.utils._quantity_helpers import process_quantities
 from photutils.utils._repr import make_repr
 from photutils.utils._round import round_half_away
 from photutils.utils._validation import (as_pair, validate_array,
-                                         validate_mask,
-                                         validate_positive_number)
+                                         validate_mask, validate_number)
 
 __all__ = ['CentroidQuadratic', 'centroid_com', 'centroid_quadratic',
            'centroid_sources', 'centroid_symmetry']
@@ -300,7 +299,7 @@ def centroid_symmetry(data, *, mask=None, radius=None):
 
     if radius is None:
         radius = 0.3 * min(ny, nx)
-    validate_positive_number(radius, 'radius')
+    validate_number(radius, 'radius')
     if not 1 <= radius < half_size:
         msg = ('radius must be at least 1 and less than half of the '
                'smaller dimension of data minus one half')

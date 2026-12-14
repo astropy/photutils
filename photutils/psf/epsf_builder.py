@@ -30,8 +30,7 @@ from photutils.utils._round import round_half_away
 from photutils.utils._stats import nanmedian
 from photutils.utils._validation import (as_pair, validate_array,
                                          validate_bool, validate_callable,
-                                         validate_positive_int,
-                                         validate_positive_number,
+                                         validate_int, validate_number,
                                          validate_sigma_clip)
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
@@ -732,7 +731,7 @@ class _EPSFValidator:
         ValueError
             If center accuracy is not positive.
         """
-        validate_positive_number(center_accuracy, 'center_accuracy')
+        validate_number(center_accuracy, 'center_accuracy')
 
         if center_accuracy > 1.0:
             msg = (f'center_accuracy {center_accuracy} seems unusually large. '
@@ -759,8 +758,8 @@ class _EPSFValidator:
         ValueError
             If converged_fraction is not in the range (0, 1].
         """
-        validate_positive_number(converged_fraction, 'converged_fraction',
-                                 maximum=1)
+        validate_number(converged_fraction, 'converged_fraction',
+                        maximum=1)
 
     @staticmethod
     def validate_maxiters(maxiters):
@@ -780,7 +779,7 @@ class _EPSFValidator:
         ValueError
             If maxiters is not positive.
         """
-        validate_positive_int(maxiters, 'maxiters')
+        validate_int(maxiters, 'maxiters')
 
         maxiters_warn_threshold = 100
         if maxiters > maxiters_warn_threshold:
@@ -2139,7 +2138,7 @@ class EPSFBuilder:
         self.shape = shape
 
         self.recentering_func = recentering_func
-        self.recentering_maxiters = validate_positive_int(
+        self.recentering_maxiters = validate_int(
             recentering_maxiters, 'recentering_maxiters')
         self.recentering_boxsize = as_pair('recentering_boxsize',
                                            recentering_boxsize,
@@ -2236,7 +2235,7 @@ class EPSFBuilder:
         _EPSFValidator.validate_maxiters(maxiters)
         self.maxiters = maxiters
 
-        self.refinement_iters = validate_positive_int(
+        self.refinement_iters = validate_int(
             refinement_iters, 'refinement_iters', minimum=0)
 
         self.wing_smoothing = validate_bool(wing_smoothing, 'wing_smoothing')
@@ -2382,8 +2381,8 @@ class EPSFBuilder:
             The validated value, or `None` if the fitter does not
             support the ``maxiter`` parameter.
         """
-        fitter_maxiters = validate_positive_int(fitter_maxiters,
-                                                'fitter_maxiters')
+        fitter_maxiters = validate_int(fitter_maxiters,
+                                       'fitter_maxiters')
 
         spec = inspect.signature(self.fitter.__call__)
         has_maxiter = ('maxiter' in spec.parameters

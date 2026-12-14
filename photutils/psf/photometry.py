@@ -37,9 +37,8 @@ from photutils.utils._progress_bars import add_progress_bar
 from photutils.utils._quantity_helpers import process_quantities
 from photutils.utils._repr import make_repr
 from photutils.utils._validation import (as_pair, validate_array,
-                                         validate_callable,
-                                         validate_positive_int,
-                                         validate_positive_number)
+                                         validate_callable, validate_int,
+                                         validate_number)
 from photutils.utils._wcs_helpers import validate_wcs, warn_invalid_wcs
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
@@ -946,7 +945,7 @@ class PSFPhotometry(_ModelImageMixin):
             local_bkg_estimator, 'local_bkg_estimator')
         self.group_warning_threshold = self._validate_group_threshold(
             group_warning_threshold)
-        self.n_threads = validate_positive_int(n_threads, 'n_threads')
+        self.n_threads = validate_int(n_threads, 'n_threads')
         self.progress_bar = progress_bar
 
         self._data_processor = PSFDataProcessor(
@@ -1192,7 +1191,7 @@ class PSFPhotometry(_ModelImageMixin):
             If radius is not None and is not a positive finite number.
         """
         if radius is not None:
-            radius = validate_positive_number(radius, 'aperture_radius')
+            radius = validate_number(radius, 'aperture_radius')
         return radius
 
     @staticmethod
@@ -1218,7 +1217,7 @@ class PSFPhotometry(_ModelImageMixin):
         ValueError
             If value is not positive.
         """
-        return validate_positive_int(value, 'group_warning_threshold')
+        return validate_int(value, 'group_warning_threshold')
 
     def _validate_localbkg(self, value, name):
         """
@@ -1269,7 +1268,7 @@ class PSFPhotometry(_ModelImageMixin):
         ValueError
             If maxiters is not positive.
         """
-        maxiters = validate_positive_int(maxiters, 'fitter_maxiters')
+        maxiters = validate_int(maxiters, 'fitter_maxiters')
 
         spec = inspect.signature(self.fitter.__call__)
         if 'maxiter' not in spec.parameters:

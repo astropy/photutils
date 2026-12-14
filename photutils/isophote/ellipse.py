@@ -23,7 +23,7 @@ from photutils.isophote.sample import (EllipseSample, _copy_sigma_clip,
 from photutils.utils._deprecation import (deprecated,
                                           deprecated_positional_kwargs,
                                           deprecated_renamed_argument)
-from photutils.utils._validation import validate_positive_number
+from photutils.utils._validation import validate_number
 
 __all__ = ['Ellipse']
 
@@ -567,11 +567,11 @@ class Ellipse:
         """
         sigma_clip = _legacy_sigma_clip(sigma_clip, sclip=sclip,
                                         n_clip=n_clip, nclip=nclip)
-        validate_positive_number(convergence, 'convergence')
-        validate_positive_number(min_valid_fraction, 'min_valid_fraction',
-                                 allow_zero=True, maximum=1)
-        validate_positive_number(max_gradient_rel_err, 'max_gradient_rel_err',
-                                 finite=False)
+        validate_number(convergence, 'convergence')
+        validate_number(min_valid_fraction, 'min_valid_fraction',
+                        allow_zero=True, maximum=1)
+        validate_number(max_gradient_rel_err, 'max_gradient_rel_err',
+                        finite=False)
 
         # Multiple fitted isophotes will be stored here.
         isophote_list = []
@@ -1011,9 +1011,9 @@ class Ellipse:
         _validate_sma(sma)
         sigma_clip = _legacy_sigma_clip(sigma_clip, sclip=sclip,
                                         n_clip=n_clip, nclip=nclip)
-        validate_positive_number(convergence, 'convergence')
-        validate_positive_number(min_valid_fraction, 'min_valid_fraction',
-                                 allow_zero=True, maximum=1)
+        validate_number(convergence, 'convergence')
+        validate_number(min_valid_fraction, 'min_valid_fraction',
+                        allow_zero=True, maximum=1)
 
         # If available, geometry from last fitted isophote will be
         # used as initial guess for next isophote.

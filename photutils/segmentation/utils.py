@@ -10,7 +10,7 @@ from scipy.ndimage import generate_binary_structure
 
 from photutils.utils._deprecation import deprecated_positional_kwargs
 from photutils.utils._validation import (as_pair, validate_choice,
-                                         validate_positive_number)
+                                         validate_number)
 
 __all__ = ['make_2dgaussian_kernel']
 
@@ -59,7 +59,7 @@ def make_2dgaussian_kernel(fwhm, size, mode='oversample', oversampling=10):
     kernel : `astropy.convolution.Kernel2D`
         The output smoothing kernel, normalized such that it sums to 1.
     """
-    validate_positive_number(fwhm, 'fwhm')
+    validate_number(fwhm, 'fwhm')
     ysize, xsize = as_pair('size', size, minimum=1, check_odd=True)
 
     kernel = Gaussian2DKernel(fwhm * gaussian_fwhm_to_sigma,

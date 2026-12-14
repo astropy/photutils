@@ -6,7 +6,7 @@ Tools for generating footprints.
 import numpy as np
 
 from photutils.utils._deprecation import deprecated_positional_kwargs
-from photutils.utils._validation import validate_positive_int
+from photutils.utils._validation import validate_int
 
 __all__ = ['circular_footprint']
 
@@ -46,7 +46,7 @@ def circular_footprint(radius, dtype=int):
            [0, 1, 1, 1, 0],
            [0, 0, 1, 0, 0]])
     """
-    radius = validate_positive_int(radius, 'radius')
+    radius = validate_int(radius, 'radius')
 
     x = np.arange(-radius, radius + 1)
     xx, yy = np.meshgrid(x, x)

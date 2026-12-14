@@ -14,7 +14,7 @@ from astropy.utils.masked import Masked
 from photutils.utils._moments import PSD_RTOL, is_invalid_xy_covariance
 from photutils.utils._moments import (
     pixel_to_sky_covariance as transport_covariance)
-from photutils.utils._validation import validate_bool, validate_positive_int
+from photutils.utils._validation import validate_bool, validate_int
 from photutils.utils._wcs_helpers import (compute_pixel_to_sky_jacobians,
                                           validate_wcs)
 
@@ -241,7 +241,7 @@ def compute_pixel_area_map(wcs, shape, *, interpolate=True, step=None):
     if step is None:
         step = min(64, max_step)
     else:
-        step = validate_positive_int(step, 'step')
+        step = validate_int(step, 'step')
         if step > max_step:
             if max_step == 1:
                 msg = (f'step={step} was reduced to 1, so the area is '

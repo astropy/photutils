@@ -69,8 +69,7 @@ from photutils.utils._moments import (PIXEL_VARIANCE, adaptive_moments_errors,
                                       sky_orientation_from_covariance)
 from photutils.utils._quantity_helpers import process_quantities
 from photutils.utils._validation import (validate_array, validate_choice,
-                                         validate_positive_int,
-                                         validate_positive_number,
+                                         validate_int, validate_number,
                                          validate_table_columns)
 from photutils.utils._wcs_helpers import warn_invalid_wcs
 from photutils.utils.cutouts import CutoutImage
@@ -910,23 +909,23 @@ class SourceCatalog:
         self._background = validate_array(background, 'background',
                                           shape=data_shape)
         self.wcs = wcs
-        self.local_bkg_width = validate_positive_int(
+        self.local_bkg_width = validate_int(
             local_bkg_width, 'local_bkg_width', minimum=0)
         self.aperture_mask_method = self._validate_aperture_mask_method(
             aperture_mask_method)
         self.kron_params = self._validate_kron_params(kron_params)
         # The upper limit is the largest value of the C int that the
         # adaptive moments kernel takes
-        self.adaptive_max_iter = validate_positive_int(
+        self.adaptive_max_iter = validate_int(
             adaptive_max_iter, 'adaptive_max_iter',
             maximum=_ADAPTIVE_MAX_ITER_LIMIT)
-        self.adaptive_max_shift = validate_positive_number(
+        self.adaptive_max_shift = validate_number(
             adaptive_max_shift, 'adaptive_max_shift', finite=False)
-        self.adaptive_max_moment = validate_positive_number(
+        self.adaptive_max_moment = validate_number(
             adaptive_max_moment, 'adaptive_max_moment')
         self.progress_bar = progress_bar
 
-        self.n_threads = validate_positive_int(n_threads, 'n_threads')
+        self.n_threads = validate_int(n_threads, 'n_threads')
 
         # Needed for ordering and isscalar
         # NOTE: calculate slices before labels for performance.
@@ -995,11 +994,11 @@ class SourceCatalog:
         if n_params not in (2, 3):
             msg = 'kron_params must have 2 or 3 elements'
             raise ValueError(msg)
-        validate_positive_number(kron_params[0], 'kron_params[0]')
-        validate_positive_number(kron_params[1], 'kron_params[1]')
+        validate_number(kron_params[0], 'kron_params[0]')
+        validate_number(kron_params[1], 'kron_params[1]')
         if n_params == 3:
-            validate_positive_number(kron_params[2], 'kron_params[2]',
-                                     allow_zero=True)
+            validate_number(kron_params[2], 'kron_params[2]',
+                            allow_zero=True)
         return tuple(kron_params)
 
     def _validate_detection_catalog(self, detection_catalog):
@@ -4070,7 +4069,7 @@ class SourceCatalog:
         Make the adaptive moments elliptical apertures for each source,
         always returned as a list.
         """
-        scale = validate_positive_number(scale, 'scale')
+        scale = validate_number(scale, 'scale')
 
         # A failed fit has NaN parameters, so no sources are skipped
         xycen = self._array('centroid_adaptive')
@@ -6417,7 +6416,7 @@ class SourceCatalog:
             completely masked in this catalog. If ``error`` was not
             input, then the flux errors are NaN.
         """
-        validate_positive_number(radius, 'radius')
+        validate_number(radius, 'radius')
 
         if aperture_mask_method is not None:
             self._validate_aperture_mask_method(aperture_mask_method)
@@ -7536,7 +7535,7 @@ class SourceCatalog:
             single-source catalog. NaN is returned where no solution
             was found or where the Kron flux is zero or nonfinite.
         """
-        validate_positive_number(fraction, 'fraction', maximum=1)
+        validate_number(fraction, 'fraction', maximum=1)
 
         # Return cached result if available
         if fraction in self._flux_radius_cache:

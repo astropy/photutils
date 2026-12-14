@@ -16,9 +16,9 @@ from photutils.utils._parameters import (SigmaClipSentinelDefault,
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 
-def validate_positive_int(value, name, *, minimum=1, maximum=None):
+def validate_int(value, name, *, minimum=1, maximum=None):
     """
-    Validate that a value is a positive integer.
+    Validate that a value is an integer within the given bounds.
 
     Only Python and NumPy integers are valid. Bools are rejected even
     though `bool` is a subclass of `int`, and floats are rejected even
@@ -74,15 +74,16 @@ def validate_positive_int(value, name, *, minimum=1, maximum=None):
     return int(value)
 
 
-def validate_positive_number(value, name, *, finite=True, allow_zero=False,
-                             maximum=None, allow_maximum=True):
+def validate_number(value, name, *, finite=True, allow_zero=False,
+                    maximum=None, allow_maximum=True):
     """
-    Validate that a value is a positive real number.
+    Validate that a value is a real number within the given bounds.
 
-    Python and NumPy integer and floating-point scalars (including 0-d
-    arrays) are valid. Bools, strings, complex numbers, non-scalars,
-    and `~astropy.units.Quantity` objects are rejected. NaN is always
-    rejected.
+    The value must be positive, or nonnegative if ``allow_zero`` is
+    `True`. Python and NumPy integer and floating-point scalars
+    (including 0-d arrays) are valid. Bools, strings, complex numbers,
+    non-scalars, and `~astropy.units.Quantity` objects are rejected.
+    NaN is always rejected.
 
     Parameters
     ----------

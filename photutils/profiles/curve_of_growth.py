@@ -13,7 +13,7 @@ from scipy.interpolate import PchipInterpolator
 from photutils.aperture import EllipticalAperture, RectangularAperture
 from photutils.aperture.core import _update_method_subpixels_docstring
 from photutils.profiles.core import ProfileBase
-from photutils.utils._validation import validate_positive_number
+from photutils.utils._validation import validate_number
 
 __all__ = ['CurveOfGrowth', 'EllipticalCurveOfGrowth',
            'EnsquaredCurveOfGrowth']
@@ -1062,7 +1062,7 @@ class EllipticalCurveOfGrowth(_CurveOfGrowthBase):
             msg = 'radii must be > 0'
             raise ValueError(msg)
 
-        validate_positive_number(axis_ratio, 'axis_ratio', maximum=1)
+        validate_number(axis_ratio, 'axis_ratio', maximum=1)
 
         self.axis_ratio = axis_ratio
         self.theta = theta

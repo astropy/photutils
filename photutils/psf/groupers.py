@@ -14,7 +14,7 @@ from photutils.utils import make_random_cmap
 from photutils.utils._deprecation import deprecated_positional_kwargs
 from photutils.utils._misc import deepcopy_instance
 from photutils.utils._repr import make_repr
-from photutils.utils._validation import validate_positive_number
+from photutils.utils._validation import validate_number
 
 __all__ = ['SourceGrouper', 'SourceGroups']
 
@@ -348,7 +348,7 @@ class SourceGrouper:
     """
 
     def __init__(self, min_separation):
-        validate_positive_number(min_separation, 'min_separation')
+        validate_number(min_separation, 'min_separation')
         self.min_separation = min_separation
 
     def __repr__(self):
