@@ -15,7 +15,8 @@ from photutils.utils._deprecation import deprecated_renamed_argument
 from photutils.utils._misc import _get_meta, split_masked_array
 from photutils.utils._quantity_helpers import process_quantities
 from photutils.utils._stats import nanmin
-from photutils.utils._validation import as_pair, validate_positive_int
+from photutils.utils._validation import (as_pair, validate_positive_int,
+                                         validate_positive_number)
 from photutils.utils._wcs_helpers import validate_wcs
 from photutils.utils.exceptions import NoDetectionsWarning
 
@@ -611,9 +612,9 @@ def find_peaks(data, threshold, *, box_size=3, footprint=None, mask=None,
         msg = 'centroid_func must be a callable object'
         raise TypeError(msg)
 
-    if min_separation is not None and min_separation < 0:
-        msg = 'min_separation must be >= 0'
-        raise ValueError(msg)
+    if min_separation is not None:
+        validate_positive_number(min_separation, 'min_separation',
+                                 allow_zero=True)
 
     if n_peaks != np.inf:
         n_peaks = validate_positive_int(n_peaks, 'n_peaks')

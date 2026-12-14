@@ -49,7 +49,7 @@ class TestStarFinder:
         """
         Test that invalid inputs raise appropriate errors.
         """
-        match = 'min_separation must be >= 0'
+        match = 'min_separation must be a finite nonnegative number'
         with pytest.raises(ValueError, match=match):
             StarFinder(1, kernel, min_separation=-1)
         match = 'n_brightest must be a positive integer'

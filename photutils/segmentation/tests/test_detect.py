@@ -21,6 +21,19 @@ REF1 = np.array([[0, 0, 0], [0, 1, 0], [0, 0, 0]])
 
 
 class TestDetectThreshold:
+    @pytest.mark.parametrize(('n_sigma', 'error', 'match'), [
+        (-1.0, ValueError, 'n_sigma must be a finite nonnegative number'),
+        (np.nan, ValueError, 'n_sigma must be a finite nonnegative number'),
+        (np.inf, ValueError, 'n_sigma must be a finite nonnegative number'),
+        (True, TypeError, 'n_sigma must be a real number'),
+    ])
+    def test_invalid_nsigma(self, n_sigma, error, match):
+        """
+        Test that an invalid n_sigma raises an error.
+        """
+        with pytest.raises(error, match=match):
+            detect_threshold(DATA, n_sigma=n_sigma)
+
     def test_nsigma(self):
         """
         Test basic n_sigma.

@@ -30,7 +30,8 @@ from photutils.utils._parameters import (SigmaClipSentinelDefault,
 from photutils.utils._progress_bars import add_progress_bar
 from photutils.utils._round import round_half_away
 from photutils.utils._stats import nanmedian
-from photutils.utils._validation import as_pair, validate_positive_int
+from photutils.utils._validation import (as_pair, validate_positive_int,
+                                         validate_positive_number)
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 __all__ = ['EPSFBuildResults', 'EPSFBuilder', 'EPSFFitter']
@@ -733,15 +734,7 @@ class _EPSFValidator:
         ValueError
             If center accuracy is not positive.
         """
-        if not isinstance(center_accuracy, numbers.Real):
-            msg = (f'center_accuracy must be a number, got '
-                   f'{type(center_accuracy)}')
-            raise TypeError(msg)
-
-        if center_accuracy <= 0.0:
-            msg = ('center_accuracy must be positive, got '
-                   f'{center_accuracy}. Typical values are 1e-3 to 1e-4.')
-            raise ValueError(msg)
+        validate_positive_number(center_accuracy, 'center_accuracy')
 
         if center_accuracy > 1.0:
             msg = (f'center_accuracy {center_accuracy} seems unusually large. '
@@ -768,13 +761,8 @@ class _EPSFValidator:
         ValueError
             If converged_fraction is not in the range (0, 1].
         """
-        if (isinstance(converged_fraction, bool)
-                or not isinstance(converged_fraction, numbers.Real)):
-            msg = (f'converged_fraction must be a number, got '
-                   f'{type(converged_fraction)}')
-            raise TypeError(msg)
-
-        if not 0.0 < converged_fraction <= 1.0:
+        validate_positive_number(converged_fraction, 'converged_fraction')
+        if converged_fraction > 1.0:
             msg = (f'converged_fraction must be in the range (0, 1], got '
                    f'{converged_fraction}')
             raise ValueError(msg)

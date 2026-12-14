@@ -1072,18 +1072,33 @@ class TestMakeMoransIMask:
         expected = make_morans_i_mask(data, mask=bad)
         assert_equal(make_morans_i_mask(NDData(data, mask=bad)), expected)
 
-    @pytest.mark.parametrize('n_sigma', [0.0, -1.0, np.nan, np.inf, '3',
-                                         True, np.array([3.0])])
+    @pytest.mark.parametrize('n_sigma', [0.0, -1.0, np.nan, np.inf])
     def test_invalid_n_sigma(self, noise, n_sigma):
-        match = 'n_sigma must be a positive finite number'
+        match = 'n_sigma must be a finite positive number'
         with pytest.raises(ValueError, match=match):
             make_morans_i_mask(noise, n_sigma=n_sigma)
 
-    @pytest.mark.parametrize('percent', [-1.0, 0.0, 100.0, 150.0, np.nan,
-                                         '30', True, np.array([30.0])])
-    def test_invalid_percent(self, noise, percent):
-        match = 'percent must be a number between 0 and 100'
+    @pytest.mark.parametrize('n_sigma', ['3', True, np.array([3.0])])
+    def test_invalid_n_sigma_type(self, noise, n_sigma):
+        match = 'n_sigma must be a real number'
+        with pytest.raises(TypeError, match=match):
+            make_morans_i_mask(noise, n_sigma=n_sigma)
+
+    @pytest.mark.parametrize(('percent', 'match'), [
+        (-1.0, 'percent must be a finite positive number'),
+        (0.0, 'percent must be a finite positive number'),
+        (np.nan, 'percent must be a finite positive number'),
+        (100.0, 'percent must be a number between 0 and 100'),
+        (150.0, 'percent must be a number between 0 and 100'),
+    ])
+    def test_invalid_percent(self, noise, percent, match):
         with pytest.raises(ValueError, match=match):
+            make_morans_i_mask(noise, percent=percent)
+
+    @pytest.mark.parametrize('percent', ['30', True, np.array([30.0])])
+    def test_invalid_percent_type(self, noise, percent):
+        match = 'percent must be a real number'
+        with pytest.raises(TypeError, match=match):
             make_morans_i_mask(noise, percent=percent)
 
     def test_invalid_opening_iterations(self, noise):

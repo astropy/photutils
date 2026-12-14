@@ -19,7 +19,8 @@ from photutils.utils._parameters import (SigmaClipSentinelDefault,
                                          create_default_sigmaclip)
 from photutils.utils._progress_bars import add_progress_bar
 from photutils.utils._repr import make_repr
-from photutils.utils._validation import validate_positive_int
+from photutils.utils._validation import (validate_positive_int,
+                                         validate_positive_number)
 from photutils.utils.footprints import circular_footprint
 
 __all__ = ['ImageDepth']
@@ -254,12 +255,9 @@ class ImageDepth:
                  overlap_maxiters=100, seed=None, zeropoint=0.0,
                  sigma_clip=SIGMA_CLIP, progress_bar=True):
 
-        if aper_radius <= 0:
-            msg = 'aper_radius must be > 0'
-            raise ValueError(msg)
-        if mask_pad < 0:
-            msg = 'mask_pad must be >= 0'
-            raise ValueError(msg)
+        validate_positive_number(aper_radius, 'aper_radius')
+        validate_positive_number(n_sigma, 'n_sigma')
+        validate_positive_number(mask_pad, 'mask_pad', allow_zero=True)
 
         self.aper_radius = aper_radius
         self.n_sigma = n_sigma

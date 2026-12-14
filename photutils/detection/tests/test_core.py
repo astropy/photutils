@@ -27,7 +27,7 @@ class TestStarFinderKernel:
         """
         Test that fwhm=0 raises a ValueError.
         """
-        match = 'fwhm must be positive'
+        match = 'fwhm must be a finite positive number'
         with pytest.raises(ValueError, match=match):
             _StarFinderKernel(fwhm=0)
 
@@ -35,9 +35,26 @@ class TestStarFinderKernel:
         """
         Test that a negative fwhm raises a ValueError.
         """
-        match = 'fwhm must be positive'
+        match = 'fwhm must be a finite positive number'
         with pytest.raises(ValueError, match=match):
             _StarFinderKernel(fwhm=-1)
+
+    @pytest.mark.parametrize('fwhm', [np.nan, np.inf])
+    def test_fwhm_nonfinite(self, fwhm):
+        """
+        Test that a nonfinite fwhm raises a ValueError.
+        """
+        match = 'fwhm must be a finite positive number'
+        with pytest.raises(ValueError, match=match):
+            _StarFinderKernel(fwhm=fwhm)
+
+    def test_fwhm_bool(self):
+        """
+        Test that a bool fwhm raises a TypeError.
+        """
+        match = 'fwhm must be a real number'
+        with pytest.raises(TypeError, match=match):
+            _StarFinderKernel(fwhm=True)
 
     def test_fwhm_nonscalar(self):
         """
@@ -117,7 +134,7 @@ class TestStarFinderKernel:
         """
         Test that invalid ratio values raise ValueError.
         """
-        match = 'ratio must be > 0 and <= 1.0'
+        match = r'ratio must be (> 0 and <= 1.0|a finite positive number)'
         with pytest.raises(ValueError, match=match):
             _StarFinderKernel(fwhm=3.0, ratio=ratio)
 
@@ -126,7 +143,7 @@ class TestStarFinderKernel:
         """
         Test that nonpositive sigma_radius raises ValueError.
         """
-        match = 'sigma_radius must be positive'
+        match = 'sigma_radius must be a finite positive number'
         with pytest.raises(ValueError, match=match):
             _StarFinderKernel(fwhm=3.0, sigma_radius=sigma_radius)
 

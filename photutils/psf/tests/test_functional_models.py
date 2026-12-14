@@ -1141,3 +1141,21 @@ class TestPixelIntegratedProfiles:
     def test_scalar_coords(self, model):
         yy, xx = np.mgrid[0:3, 0:3]
         assert_allclose(model(1.0, 2.0), model(xx, yy)[2, 1])
+
+
+@pytest.mark.parametrize('model_class', [GaussianPSF, CircularGaussianPSF,
+                                         GaussianPRF, CircularGaussianPRF,
+                                         CircularGaussianSigmaPRF, MoffatPSF,
+                                         MoffatPRF, AiryDiskPSF, AiryDiskPRF])
+def test_invalid_bbox_factor(model_class):
+    """
+    Test that an invalid bbox_factor raises an error.
+    """
+    match = 'bbox_factor must be a finite positive number'
+    for bbox_factor in (0, -1.0, np.nan, np.inf):
+        with pytest.raises(ValueError, match=match):
+            model_class(bbox_factor=bbox_factor)
+
+    match = 'bbox_factor must be a real number'
+    with pytest.raises(TypeError, match=match):
+        model_class(bbox_factor=True)

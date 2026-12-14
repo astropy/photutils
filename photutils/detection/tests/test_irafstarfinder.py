@@ -42,7 +42,7 @@ class TestIRAFStarFinder:
         with pytest.raises(TypeError, match=match):
             IRAFStarFinder(threshold=3.0, fwhm=np.ones((2, 2)))
 
-        match = 'fwhm must be positive'
+        match = 'fwhm must be a finite positive number'
         for fwhm in (-10, 0):
             with pytest.raises(ValueError, match=match):
                 IRAFStarFinder(threshold=3.0, fwhm=fwhm)
@@ -159,7 +159,7 @@ class TestIRAFStarFinder:
         tbl2 = finder2(data)
         assert len(tbl1) > len(tbl2)
 
-        match = 'min_separation must be >= 0'
+        match = 'min_separation must be a finite nonnegative number'
         with pytest.raises(ValueError, match=match):
             IRAFStarFinder(threshold=10, fwhm=1.5, min_separation=-1.0)
 

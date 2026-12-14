@@ -663,18 +663,25 @@ def test_catalog_adaptive_max_shift():
     ('adaptive_max_shift', 0.0, 'must be a positive number'),
     ('adaptive_max_shift', -15.0, 'must be a positive number'),
     ('adaptive_max_shift', np.nan, 'must be a positive number'),
-    ('adaptive_max_shift', '15', 'must be a positive number'),
-    ('adaptive_max_shift', True, 'must be a positive number'),
-    ('adaptive_max_shift', 15.0 * u.pix, 'must be a positive number'),
-    ('adaptive_max_shift', (15.0, 15.0), 'must be a positive number'),
     ('adaptive_max_moment', 0.0, 'must be a finite positive number'),
     ('adaptive_max_moment', np.inf, 'must be a finite positive number'),
     ('adaptive_max_moment', np.nan, 'must be a finite positive number'),
-    ('adaptive_max_moment', None, 'must be a finite positive number'),
-    ('adaptive_max_moment', 8000j, 'must be a finite positive number'),
 ])
 def test_catalog_adaptive_limits_invalid(scene, name, value, match):
     with pytest.raises(ValueError, match=f'{name} {match}'):
+        SourceCatalog(scene['data'], scene['segm'], **{name: value})
+
+
+@pytest.mark.parametrize(('name', 'value'), [
+    ('adaptive_max_shift', '15'),
+    ('adaptive_max_shift', True),
+    ('adaptive_max_shift', 15.0 * u.pix),
+    ('adaptive_max_shift', (15.0, 15.0)),
+    ('adaptive_max_moment', None),
+    ('adaptive_max_moment', 8000j),
+])
+def test_catalog_adaptive_limits_type(scene, name, value):
+    with pytest.raises(TypeError, match=f'{name} must be a real number'):
         SourceCatalog(scene['data'], scene['segm'], **{name: value})
 
 
@@ -1055,16 +1062,25 @@ def test_make_adaptive_apertures_detcat(scene):
         assert aperture.b == aperture_det.b
 
 
-@pytest.mark.parametrize('scale', [0.0, -1.0, np.nan, np.inf,
-                                   np.array([1.0, 2.0]), 'a', None, True,
-                                   np.complex128(2 + 3j), 2.0 * u.pix,
-                                   2.0 * u.dimensionless_unscaled])
-def test_make_adaptive_apertures_invalid_scale(scene, scale):
+@pytest.mark.parametrize(('scale', 'error', 'match'), [
+    (0.0, ValueError, 'scale must be a finite positive number'),
+    (-1.0, ValueError, 'scale must be a finite positive number'),
+    (np.nan, ValueError, 'scale must be a finite positive number'),
+    (np.inf, ValueError, 'scale must be a finite positive number'),
+    (np.array([1.0, 2.0]), TypeError, 'scale must be a real number'),
+    ('a', TypeError, 'scale must be a real number'),
+    (None, TypeError, 'scale must be a real number'),
+    (True, TypeError, 'scale must be a real number'),
+    (np.complex128(2 + 3j), TypeError, 'scale must be a real number'),
+    (2.0 * u.pix, TypeError, 'scale must be a real number'),
+    (2.0 * u.dimensionless_unscaled, TypeError,
+     'scale must be a real number'),
+])
+def test_make_adaptive_apertures_invalid_scale(scene, scale, error, match):
     cat = make_catalog(scene)
-    match = 'scale must be a finite positive number'
-    with pytest.raises(ValueError, match=match):
+    with pytest.raises(error, match=match):
         cat.make_adaptive_apertures(scale=scale)
-    with pytest.raises(ValueError, match=match):
+    with pytest.raises(error, match=match):
         cat.plot_adaptive_apertures(scale=scale)
 
 

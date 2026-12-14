@@ -23,7 +23,7 @@ def test_local_background_invalid_radii():
     Test that LocalBackground raises errors for invalid radius values.
     """
     # Test negative inner radius
-    match = 'inner_radius must be positive'
+    match = 'inner_radius must be a finite positive number'
     with pytest.raises(ValueError, match=match):
         LocalBackground(-5, 10)
 
@@ -32,13 +32,20 @@ def test_local_background_invalid_radii():
         LocalBackground(0, 10)
 
     # Test negative outer radius
-    match = 'outer_radius must be positive'
+    match = 'outer_radius must be a finite positive number'
     with pytest.raises(ValueError, match=match):
         LocalBackground(5, -10)
 
     # Test zero outer radius
     with pytest.raises(ValueError, match=match):
         LocalBackground(5, 0)
+
+    # Test nonfinite and non-numeric radii
+    with pytest.raises(ValueError, match=match):
+        LocalBackground(5, np.inf)
+    match = 'inner_radius must be a real number'
+    with pytest.raises(TypeError, match=match):
+        LocalBackground(inner_radius=True, outer_radius=10)
 
     # Test outer_radius <= inner_radius
     match = 'outer_radius must be greater than inner_radius'

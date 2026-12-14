@@ -583,25 +583,31 @@ def test_centroid_symmetry_constant(value):
     assert np.all(np.isnan(centroid_symmetry(data, mask=mask)))
 
 
-@pytest.mark.parametrize('radius', [-1, 0.5, 5, 20, np.nan, np.inf])
-def test_centroid_symmetry_invalid_radius(radius):
+@pytest.mark.parametrize(('radius', 'match'), [
+    (-1, 'radius must be a finite positive number'),
+    (np.nan, 'radius must be a finite positive number'),
+    (np.inf, 'radius must be a finite positive number'),
+    (0.5, 'radius must be at least 1'),
+    (5, 'radius must be at least 1'),
+    (20, 'radius must be at least 1'),
+])
+def test_centroid_symmetry_invalid_radius(radius, match):
     """
     Test centroid_symmetry with an invalid radius.
     """
     data = np.ones((11, 11))
-    match = 'radius must be at least 1'
     with pytest.raises(ValueError, match=match):
         centroid_symmetry(data, radius=radius)
 
 
 @pytest.mark.parametrize('radius', ['3', np.array([3, 3]), 3 * u.pix,
-                                    3 + 0j])
+                                    3 + 0j, True])
 def test_centroid_symmetry_invalid_radius_type(radius):
     """
     Test centroid_symmetry with a radius that is not a real number.
     """
     data = np.ones((11, 11))
-    match = 'radius must be a real number or None'
+    match = 'radius must be a real number'
     with pytest.raises(TypeError, match=match):
         centroid_symmetry(data, radius=radius)
 

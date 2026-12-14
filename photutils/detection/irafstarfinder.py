@@ -19,7 +19,8 @@ from photutils.utils._deprecation import (deprecated_positional_kwargs,
 from photutils.utils._misc import split_masked_array
 from photutils.utils._quantity_helpers import check_units, isscalar
 from photutils.utils._repr import make_repr
-from photutils.utils._validation import validate_positive_int
+from photutils.utils._validation import (validate_positive_int,
+                                         validate_positive_number)
 from photutils.utils.exceptions import (NoDetectionsWarning,
                                         PhotutilsDeprecationWarning)
 
@@ -303,9 +304,8 @@ class IRAFStarFinder(StarFinderBase):
                                         sigma_radius=self.sigma_radius)
 
         if min_separation is not None:
-            if min_separation < 0:
-                msg = 'min_separation must be >= 0'
-                raise ValueError(msg)
+            validate_positive_number(min_separation, 'min_separation',
+                                     allow_zero=True)
             self.min_separation = min_separation
         else:
             self.min_separation = 2.5 * self.fwhm

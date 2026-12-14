@@ -922,6 +922,9 @@ class TestRegularPolygon:
             PolygonAperture.from_regular_polygon((0.0, 0.0), 4, -1.0)
         with pytest.raises(ValueError, match=match):
             PolygonAperture.from_regular_polygon((0.0, 0.0), 4, np.nan)
+        match = 'radius must be a real number'
+        with pytest.raises(TypeError, match=match):
+            PolygonAperture.from_regular_polygon((0.0, 0.0), 4, radius=True)
 
     def test_is_regular_false_cases(self):
         aper = PolygonAperture.from_vertices(

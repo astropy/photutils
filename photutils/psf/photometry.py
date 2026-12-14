@@ -36,7 +36,8 @@ from photutils.utils._misc import split_masked_array
 from photutils.utils._progress_bars import add_progress_bar
 from photutils.utils._quantity_helpers import process_quantities
 from photutils.utils._repr import make_repr
-from photutils.utils._validation import as_pair, validate_positive_int
+from photutils.utils._validation import (as_pair, validate_positive_int,
+                                         validate_positive_number)
 from photutils.utils._wcs_helpers import validate_wcs, warn_invalid_wcs
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
@@ -1210,16 +1211,14 @@ class PSFPhotometry(_ModelImageMixin):
 
         Raises
         ------
+        TypeError
+            If radius is not None and is not a real number.
+
         ValueError
-            If radius is not None and is not a strictly positive finite
-            scalar.
+            If radius is not None and is not a positive finite number.
         """
         if radius is not None:
-            if (isinstance(radius, bool) or np.ndim(radius) != 0
-                    or radius <= 0 or not np.isfinite(radius)):
-                msg = 'aperture_radius must be a strictly-positive scalar'
-                raise ValueError(msg)
-            radius = float(radius)
+            radius = validate_positive_number(radius, 'aperture_radius')
         return radius
 
     @staticmethod

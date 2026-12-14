@@ -19,7 +19,8 @@ from photutils.utils._parameters import (SigmaClipSentinelDefault,
                                          create_default_sigmaclip)
 from photutils.utils._quantity_helpers import check_units, process_quantities
 from photutils.utils._stats import nanmean, nanstd
-from photutils.utils._validation import validate_mask, validate_positive_int
+from photutils.utils._validation import (validate_mask, validate_positive_int,
+                                         validate_positive_number)
 from photutils.utils.exceptions import NoDetectionsWarning
 
 __all__ = ['detect_sources', 'detect_threshold']
@@ -109,6 +110,8 @@ def detect_threshold(data, n_sigma, *, background=None, error=None, mask=None,
     nonfinite values are excluded from the statistics, with or without
     sigma clipping.
     """
+    validate_positive_number(n_sigma, 'n_sigma', allow_zero=True)
+
     inputs = (data, background, error)
     names = ('data', 'background', 'error')
     inputs, unit = process_quantities(inputs, names)

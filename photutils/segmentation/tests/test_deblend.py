@@ -341,7 +341,7 @@ class TestDeblendSources:
         """
         Test invalid contrast.
         """
-        match = 'contrast must be >= 0 and <= 1'
+        match = r'contrast must be (>= 0 and <= 1|a finite nonnegative number)'
         with pytest.raises(ValueError, match=match):
             deblend_sources(self.data, self.segm, self.n_pixels, contrast=-1)
 

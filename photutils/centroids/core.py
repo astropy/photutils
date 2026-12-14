@@ -4,7 +4,6 @@ Tools for centroiding sources.
 """
 
 import inspect
-import numbers
 import warnings
 
 import numpy as np
@@ -20,7 +19,8 @@ from photutils.utils._overlap import overlap_slices
 from photutils.utils._quantity_helpers import process_quantities
 from photutils.utils._repr import make_repr
 from photutils.utils._round import round_half_away
-from photutils.utils._validation import as_pair, validate_mask
+from photutils.utils._validation import (as_pair, validate_mask,
+                                         validate_positive_number)
 
 __all__ = ['CentroidQuadratic', 'centroid_com', 'centroid_quadratic',
            'centroid_sources', 'centroid_symmetry']
@@ -299,9 +299,7 @@ def centroid_symmetry(data, *, mask=None, radius=None):
 
     if radius is None:
         radius = 0.3 * min(ny, nx)
-    if not isinstance(radius, numbers.Real):
-        msg = 'radius must be a real number or None'
-        raise TypeError(msg)
+    validate_positive_number(radius, 'radius')
     if not 1 <= radius < half_size:
         msg = ('radius must be at least 1 and less than half of the '
                'smaller dimension of data minus one half')

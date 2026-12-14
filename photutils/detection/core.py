@@ -27,6 +27,7 @@ from photutils.utils._quantity_helpers import check_units
 from photutils.utils._repr import make_repr
 from photutils.utils._round import round_half_away
 from photutils.utils._validation import (validate_positive_int,
+                                         validate_positive_number,
                                          validate_table_columns)
 from photutils.utils.cutouts import _make_cutouts
 from photutils.utils.exceptions import (NoDetectionsWarning,
@@ -892,17 +893,11 @@ class _StarFinderKernel:
             msg = 'fwhm must be a scalar value'
             raise TypeError(msg)
 
-        if fwhm <= 0:
-            msg = 'fwhm must be positive'
-            raise ValueError(msg)
-
-        if ratio <= 0 or ratio > 1:
+        validate_positive_number(fwhm, 'fwhm')
+        if validate_positive_number(ratio, 'ratio') > 1:
             msg = 'ratio must be > 0 and <= 1.0'
             raise ValueError(msg)
-
-        if sigma_radius <= 0:
-            msg = 'sigma_radius must be positive'
-            raise ValueError(msg)
+        validate_positive_number(sigma_radius, 'sigma_radius')
 
         self.fwhm = fwhm
         self.ratio = ratio

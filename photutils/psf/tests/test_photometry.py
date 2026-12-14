@@ -136,7 +136,7 @@ def test_invalid_inputs():
     with pytest.raises(TypeError, match=match):
         _ = PSFPhotometry(model, 1, local_bkg_estimator=localbkg)
 
-    match = 'aperture_radius must be a strictly-positive scalar'
+    match = 'aperture_radius must be a finite positive number'
     for radius in (0, -1, np.nan, np.inf):
         with pytest.raises(ValueError, match=match):
             _ = PSFPhotometry(model, 1, aperture_radius=radius)
@@ -3766,11 +3766,12 @@ def test_nddata_with_explicit_mask_or_error():
                 init_params=init)
 
 
-def test_aperture_radius_bool():
+@pytest.mark.parametrize('radius', [True, np.True_, '3', [3.0]])
+def test_aperture_radius_type(radius):
     model = CircularGaussianPRF(fwhm=2.7)
-    match = 'aperture_radius must be a strictly-positive scalar'
-    with pytest.raises(ValueError, match=match):
-        PSFPhotometry(model, (5, 5), aperture_radius=True)
+    match = 'aperture_radius must be a real number'
+    with pytest.raises(TypeError, match=match):
+        PSFPhotometry(model, (5, 5), aperture_radius=radius)
 
 
 def test_finder_empty_table():

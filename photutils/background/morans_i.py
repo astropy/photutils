@@ -7,7 +7,6 @@ autocorrelation statistic.
 import math
 import warnings
 from functools import partial
-from numbers import Real
 
 import numpy as np
 from astropy.nddata import NDData
@@ -16,7 +15,8 @@ from astropy.utils.exceptions import AstropyUserWarning
 from scipy.ndimage import label, uniform_filter1d
 
 from photutils.utils._misc import split_masked_array
-from photutils.utils._validation import validate_mask, validate_positive_int
+from photutils.utils._validation import (validate_mask, validate_positive_int,
+                                         validate_positive_number)
 
 __all__ = ['make_morans_i_map', 'make_morans_i_mask']
 
@@ -1010,13 +1010,9 @@ def make_morans_i_mask(data, *, patch_size=21, n_sigma=3.0, percent=None,
     >>> bkg = Background2D(data, (50, 50), mask=source_mask | bad_mask,
     ...                    filter_size=(3, 3), exclude_percentile=50.0)
     """
-    if (isinstance(n_sigma, bool) or not isinstance(n_sigma, Real)
-            or not 0 < n_sigma < math.inf):
-        msg = 'n_sigma must be a positive finite number'
-        raise ValueError(msg)
+    validate_positive_number(n_sigma, 'n_sigma')
     if (percent is not None
-            and (isinstance(percent, bool) or not isinstance(percent, Real)
-                 or not 0 < percent < 100)):
+            and validate_positive_number(percent, 'percent') >= 100):
         msg = 'percent must be a number between 0 and 100 (exclusive)'
         raise ValueError(msg)
     if opening_iterations is not None:

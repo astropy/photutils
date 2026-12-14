@@ -750,11 +750,17 @@ class TestBackground2D:
         Test that an error is raised if exclude_percentile is outside the
         range [0, 100].
         """
+        match = 'exclude_percentile must be a finite nonnegative number'
+        for exclude_percentile in (-1, np.nan):
+            with pytest.raises(ValueError, match=match):
+                Background2D(test_data, (5, 5),
+                             exclude_percentile=exclude_percentile)
         match = 'exclude_percentile must be between 0 and 100'
         with pytest.raises(ValueError, match=match):
-            Background2D(test_data, (5, 5), exclude_percentile=-1)
-        with pytest.raises(ValueError, match=match):
             Background2D(test_data, (5, 5), exclude_percentile=101)
+        match = 'exclude_percentile must be a real number'
+        with pytest.raises(TypeError, match=match):
+            Background2D(test_data, (5, 5), exclude_percentile=True)
 
     def test_mask_nomask(self, test_data):
         """

@@ -733,7 +733,7 @@ class TestFindPeaks:
         """
         Test that negative min_separation raises ValueError.
         """
-        match = 'min_separation must be >= 0'
+        match = 'min_separation must be a finite nonnegative number'
         with pytest.raises(ValueError, match=match):
             find_peaks(data, 0.1, min_separation=-1)
 

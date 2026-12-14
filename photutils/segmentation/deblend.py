@@ -24,7 +24,8 @@ from photutils.segmentation.core import (SegmentationImage, _get_labels,
 from photutils.segmentation.flags import SEGMENTATION_FLAGS
 from photutils.segmentation.utils import _make_binary_structure
 from photutils.utils._deprecation import deprecated_renamed_argument
-from photutils.utils._validation import validate_positive_int
+from photutils.utils._validation import (validate_positive_int,
+                                         validate_positive_number)
 from photutils.utils.exceptions import DeblendWarning
 
 __all__ = ['deblend_sources']
@@ -53,7 +54,7 @@ def _validate_deblend_kwargs(*, n_levels, contrast, contrast_method, mode,
     """
     validate_positive_int(n_levels, 'n_levels')
 
-    if contrast < 0 or contrast > 1:
+    if validate_positive_number(contrast, 'contrast', allow_zero=True) > 1:
         msg = 'contrast must be >= 0 and <= 1'
         raise ValueError(msg)
 
