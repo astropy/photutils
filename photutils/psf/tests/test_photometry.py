@@ -120,9 +120,9 @@ def test_invalid_inputs():
     with pytest.raises(ValueError, match=match):
         _ = PSFPhotometry(model, (-1, 1))
 
-    match = 'fit_shape must be a finite value'
+    match = 'fit_shape must be an integer or a pair of integers'
     for shape in ((np.nan, 3), (5, np.inf)):
-        with pytest.raises(ValueError, match=match):
+        with pytest.raises(TypeError, match=match):
             _ = PSFPhotometry(model, shape)
 
     kwargs = {'finder': 1, 'fitter': 1}

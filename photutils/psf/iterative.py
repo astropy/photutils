@@ -343,7 +343,7 @@ class IterativePSFPhotometry(_ModelImageMixin):
             self.sub_shape = sub_shape
         else:
             self.sub_shape = as_pair('sub_shape', sub_shape,
-                                     lower_bound=(0, 0), check_odd=True)
+                                     minimum=1, check_odd=True)
 
         self._reset_results()
 

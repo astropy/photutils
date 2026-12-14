@@ -140,10 +140,14 @@ def validate_bool(value, name):
     return bool(value)
 
 
-def as_pair(name, value, *, lower_bound=None, upper_bound=None,
+def as_pair(name, value, *, minimum=None, upper_bound=None,
             check_odd=False):
     """
     Define a pair of integer values as a 1D array.
+
+    Only Python and NumPy integers are valid. Bools are rejected, even
+    as one element of a sequence, and floats are rejected even when
+    they have an integral value (e.g., ``2.0``).
 
     Parameters
     ----------
@@ -151,20 +155,20 @@ def as_pair(name, value, *, lower_bound=None, upper_bound=None,
         The name of the parameter, which is used in error messages.
 
     value : int or int array_like
-        The input value.
+        The input value. A scalar is used for both elements of the
+        pair.
 
-    lower_bound : tuple of 2 int, optional
-        A tuple defining the allowed lower bound of the value. The first
-        element is the bound. The second is 0 for exclusive or 1 for
-        inclusive (e.g., ``(0, 1)`` means the value must be >= 0).
+    minimum : int or `None`, optional
+        The smallest allowed value for both elements. If `None`, the
+        values are not bounded below.
 
     upper_bound : tuple of 2 int, optional
         A tuple defining the allowed upper bounds of the value along
         each axis. For each axis, if ``value`` is larger than the bound,
-        it is reset to the bound. ``upper_bound`` is typically set to an
-        image shape. If ``check_odd`` is `True`, a warning is issued
-        when the value is reset. If the bound is even, the value is
-        also reduced to the next lower odd value.
+        it is reset to the bound. ``upper_bound`` is typically set to
+        an image shape. If ``check_odd`` is `True`, a warning is issued
+        when the value is reset. If the bound is even, the value is also
+        reduced to the next lower odd value.
 
     check_odd : bool, optional
         Whether to raise a `ValueError` if the values are not odd along
@@ -172,8 +176,19 @@ def as_pair(name, value, *, lower_bound=None, upper_bound=None,
 
     Returns
     -------
-    result : (2,) `~numpy.ndarray`
+    result : (2,) `~numpy.ndarray` of int64
         The pair as a 1D array of two integers.
+
+    Raises
+    ------
+    TypeError
+        If ``value`` does not contain only integers.
+
+    ValueError
+        If ``value`` does not have one or two elements, if a value is
+        smaller than ``minimum``, or if ``check_odd`` is `True` and a
+        value is even, including after the value is reset to
+        ``upper_bound``.
 
     Examples
     --------
@@ -185,64 +200,51 @@ def as_pair(name, value, *, lower_bound=None, upper_bound=None,
     >>> as_pair('myparam', (3, 4))
     array([3, 4])
 
-    >>> as_pair('myparam', 0, lower_bound=(0, 1))
+    >>> as_pair('myparam', 0, minimum=0)
     array([0, 0])
     """
-    value = np.atleast_1d(value)
+    type_msg = (f'{name} must be an integer or a pair of integers, '
+                f'got {value!r}')
 
-    if value.ndim != 1:
+    # A Quantity or MaskedArray would otherwise keep its unit or mask
+    # through the array conversion below.
+    if isinstance(value, (u.Quantity, np.ma.MaskedArray)):
+        raise TypeError(type_msg)
+
+    array = np.atleast_1d(value)
+    if array.ndim != 1:
         msg = f'{name} must be 1D'
         raise ValueError(msg)
-
-    if np.any(~np.isfinite(value)):
-        msg = f'{name} must be a finite value'
-        raise ValueError(msg)
-
-    if len(value) not in (1, 2):
+    if len(array) not in (1, 2):
         msg = f'{name} must have 1 or 2 elements'
         raise ValueError(msg)
-    if len(value) == 1:
-        value = np.array((value[0], value[0]))
 
-    if value.dtype.kind not in 'iu':
-        msg = f'{name} must have integer values'
-        raise ValueError(msg)
-    if check_odd and np.any(value % 2 != 1):
-        msg = f'{name} must have an odd value for both axes'
+    # A bool element of a sequence with an integer (e.g., (3, True)) is
+    # converted to an integer array, so it is checked before conversion.
+    items = value if isinstance(value, (list, tuple)) else (value,)
+    if (array.dtype.kind not in 'iu'
+            or any(isinstance(item, (bool, np.bool_)) for item in items)):
+        raise TypeError(type_msg)
+
+    # A uint64 value that does not fit in an int64 would wrap around.
+    if array.dtype == np.uint64 and np.any(array > np.iinfo(np.int64).max):
+        msg = f'{name} is too large, got {value!r}'
         raise ValueError(msg)
 
-    if lower_bound is not None:
-        if len(lower_bound) != 2:
-            msg = 'lower_bound must contain only 2 elements'
-            raise ValueError(msg)
-        bound, inclusive = lower_bound
-        if inclusive:
-            oper = '>='
-            mask = value < bound
-        else:
-            oper = '>'
-            mask = value <= bound
-        if np.any(mask):
-            msg = f'{name} must be {oper} {bound}'
-            raise ValueError(msg)
+    value = np.broadcast_to(array, 2).astype(np.int64)
+    check_pair(name, value, minimum=minimum, check_odd=check_odd)
 
     if upper_bound is not None:
         if len(upper_bound) != 2:
             msg = 'upper_bound must contain only 2 elements'
             raise ValueError(msg)
-        # If value is larger than upper_bound, set to upper_bound.
-        # The upper_bound is typically set to an image shape
-        is_clamped = np.any(value > np.asarray(upper_bound))
-        value = np.array((min(value[0], upper_bound[0]),
-                          min(value[1], upper_bound[1])))
-
-        # Clamping to an even bound can produce an even value. Reduce
-        # it to the next lower odd value to preserve the odd-values
-        # requirement.
-        if check_odd and is_clamped:
-            even = (value % 2 == 0) & (value > 0)
-            value = value - even.astype(int)
-            new_value = tuple(int(val) for val in value)
+        clamped = np.minimum(value, upper_bound)
+        if check_odd and np.any(clamped != value):
+            # Clamping to an even bound can produce an even value.
+            # Reduce a positive one to the next lower odd value.
+            even = (clamped % 2 == 0) & (clamped > 0)
+            clamped -= even
+            new_value = tuple(int(val) for val in clamped)
             if np.any(even):
                 msg = (f'{name!r} was clamped to the upper bound and '
                        f'reduced to {new_value} to keep odd values '
@@ -251,7 +253,48 @@ def as_pair(name, value, *, lower_bound=None, upper_bound=None,
                 msg = f'{name!r} was clamped to the upper bound {new_value}'
             warnings.warn(msg, AstropyUserWarning)
 
+        # A small upper bound can give a value that is below the
+        # minimum or even (e.g., a bound of 0).
+        value = clamped
+        check_pair(name, value, minimum=minimum, check_odd=check_odd)
+
     return value
+
+
+def check_pair(name, value, *, minimum, check_odd):
+    """
+    Check the odd-value and minimum requirements of an `as_pair` value.
+
+    Parameters
+    ----------
+    name : str
+        The name of the parameter, which is used in error messages.
+
+    value : (2,) `~numpy.ndarray` of int
+        The pair to check.
+
+    minimum : int or `None`
+        The smallest allowed value. If `None`, the values are not
+        bounded below.
+
+    check_odd : bool
+        Whether to raise a `ValueError` if the values are not odd along
+        both axes.
+
+    Raises
+    ------
+    ValueError
+        If a value is even when ``check_odd`` is `True`, or if a value
+        is smaller than ``minimum``.
+    """
+    if check_odd and np.any(value % 2 != 1):
+        msg = f'{name} must have an odd value for both axes'
+        raise ValueError(msg)
+
+    if minimum is not None and np.any(value < minimum):
+        msg = (f'{name} must be >= {minimum}, '
+               f'got {tuple(int(val) for val in value)}')
+        raise ValueError(msg)
 
 
 def validate_mask(mask, *, name='mask'):

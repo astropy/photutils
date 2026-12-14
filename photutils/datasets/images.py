@@ -264,7 +264,7 @@ def make_model_image(shape, model, params_table, *, model_shape=None,
         ax.imshow(data, origin='lower')
         fig.tight_layout()
     """
-    shape = as_pair('shape', shape, lower_bound=(0, 0))
+    shape = as_pair('shape', shape, minimum=1)
 
     if not isinstance(model, Model):
         msg = 'model must be a Model instance'
@@ -306,12 +306,12 @@ def make_model_image(shape, model, params_table, *, model_shape=None,
             raise ValueError(msg)
 
     if model_shape is not None:
-        model_shape = as_pair('model_shape', model_shape, lower_bound=(0, 0))
+        model_shape = as_pair('model_shape', model_shape, minimum=1)
 
     variable_shape = False
     if 'model_shape' in params_table.colnames:
         model_shape = np.array([as_pair('model_shape', mshape,
-                                        lower_bound=(0, 0))
+                                        minimum=1)
                                 for mshape in params_table['model_shape']])
         variable_shape = True
 

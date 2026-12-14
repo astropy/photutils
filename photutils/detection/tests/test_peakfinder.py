@@ -232,8 +232,8 @@ class TestFindPeaks:
         match = 'border_width must be >= 0'
         with pytest.raises(ValueError, match=match):
             find_peaks(data, 0.1, box_size=3, border_width=-1)
-        match = 'border_width must have integer values'
-        with pytest.raises(ValueError, match=match):
+        match = 'border_width must be an integer or a pair of integers'
+        with pytest.raises(TypeError, match=match):
             find_peaks(data, 0.1, box_size=3, border_width=3.1)
 
     def test_border_width_excludes_all(self, data):
@@ -249,10 +249,10 @@ class TestFindPeaks:
     @pytest.mark.parametrize('box_size', [5.0, 5.5, True, np.True_])
     def test_box_size_noninteger(self, data, box_size):
         """
-        Test that a non-integer box_size raises a ValueError.
+        Test that a non-integer box_size raises a TypeError.
         """
-        match = 'box_size must have integer values'
-        with pytest.raises(ValueError, match=match):
+        match = 'box_size must be an integer or a pair of integers'
+        with pytest.raises(TypeError, match=match):
             find_peaks(data, 0.1, box_size=box_size)
 
     @pytest.mark.parametrize('box_size', [0, -1, (3, 0)])
@@ -260,7 +260,7 @@ class TestFindPeaks:
         """
         Test that a nonpositive box_size raises a ValueError.
         """
-        match = 'box_size must be > 0'
+        match = 'box_size must be >= 1'
         with pytest.raises(ValueError, match=match):
             find_peaks(data, 0.1, box_size=box_size)
 

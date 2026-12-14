@@ -2000,7 +2000,7 @@ class SegmentationImage:
             if size is None:
                 return mask
 
-            size = as_pair('size', size, check_odd=False)
+            size = as_pair('size', size, minimum=1)
             footprint = np.ones(size, dtype=bool)
         footprint = footprint.astype(bool)
 

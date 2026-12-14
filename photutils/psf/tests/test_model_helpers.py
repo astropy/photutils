@@ -552,12 +552,12 @@ class TestMakeEPSFFromPSF:
         with pytest.raises(ValueError, match=match):
             make_epsf_from_psf(data, oversampling=2)
 
-        match = 'oversampling must be > 0'
+        match = 'oversampling must be >= 1'
         with pytest.raises(ValueError, match=match):
             make_epsf_from_psf(np.ones((10, 10)), oversampling=0)
 
-        match = 'oversampling must have integer values'
+        match = 'oversampling must be an integer or a pair of integers'
         for oversampling in (2.5, 4.0):
-            with pytest.raises(ValueError, match=match):
+            with pytest.raises(TypeError, match=match):
                 make_epsf_from_psf(np.ones((10, 10)),
                                    oversampling=oversampling)

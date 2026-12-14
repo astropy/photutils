@@ -59,7 +59,7 @@ def make_2dgaussian_kernel(fwhm, size, mode='oversample', oversampling=10):
         The output smoothing kernel, normalized such that it sums to 1.
     """
     validate_positive_number(fwhm, 'fwhm')
-    ysize, xsize = as_pair('size', size, lower_bound=(0, 0), check_odd=True)
+    ysize, xsize = as_pair('size', size, minimum=1, check_odd=True)
 
     kernel = Gaussian2DKernel(fwhm * gaussian_fwhm_to_sigma,
                               x_size=xsize, y_size=ysize, mode=mode,

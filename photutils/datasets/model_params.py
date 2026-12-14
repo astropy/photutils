@@ -146,8 +146,8 @@ def make_model_params(shape, n_sources, *, x_name='x_0', y_name='y_0',
       4 11.322 14.685 469.41 1.0405 0.015992
       5 75.062 36.889 206.45  1.732  0.75795
     """
-    shape = as_pair('shape', shape, lower_bound=(0, 0))
-    border_size = as_pair('border_size', border_size, lower_bound=(0, 1))
+    shape = as_pair('shape', shape, minimum=1)
+    border_size = as_pair('border_size', border_size, minimum=0)
 
     n_sources = validate_positive_int(n_sources, 'n_sources',
                                       allow_zero=True)

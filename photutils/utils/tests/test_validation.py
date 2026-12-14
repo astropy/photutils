@@ -39,26 +39,29 @@ class TestAsPairBasic:
         with pytest.raises(ValueError, match=match):
             as_pair('pair', np.array([[1, 2]]))
 
-    def test_non_integer_dtype(self):
-        match = 'must have integer values'
-        with pytest.raises(ValueError, match=match):
-            as_pair('pair', 1.5)
+    @pytest.mark.parametrize('value', [
+        1.5, 2.0, (3, 4.0), (1, np.nan), (1, np.inf), 3 + 0j, '3', None,
+        True, np.True_, (True, True), (3, True), [3, np.False_],
+        2**64, 3 * u.pix, np.ma.array([3, 4], mask=[True, False])],
+        ids=repr)
+    def test_non_integer(self, value):
+        match = 'pair must be an integer or a pair of integers'
+        with pytest.raises(TypeError, match=match):
+            as_pair('pair', value)
 
     def test_unsigned_integer_dtype(self):
         result = as_pair('p', np.array([3, 4], dtype=np.uint8))
         assert_equal(result, (3, 4))
 
-    def test_bool_dtype(self):
-        value = True
-        match = 'must have integer values'
-        with pytest.raises(ValueError, match=match):
-            as_pair('p', value)
+        # The result is int64, so it cannot overflow in later arithmetic
+        result = as_pair('p', np.uint8(200))
+        assert result.dtype == np.int64
+        assert_equal(result * 2, (400, 400))
 
-    @pytest.mark.parametrize('value', [(1, np.nan), (1, np.inf)])
-    def test_non_finite(self, value):
-        match = 'must be a finite value'
+    def test_uint64_too_large(self):
+        match = 'pair is too large'
         with pytest.raises(ValueError, match=match):
-            as_pair('pair', value)
+            as_pair('pair', np.uint64(2**63))
 
 
 class TestAsPairCheckOdd:
@@ -79,29 +82,23 @@ class TestAsPairCheckOdd:
             as_pair('pair', value, check_odd=True)
 
 
-class TestAsPairLowerBound:
+class TestAsPairMinimum:
     """
-    Tests for lower_bound validation.
+    Tests for minimum validation.
     """
 
-    def test_exclusive_lower_bound(self):
-        match = 'must be > 0'
-        with pytest.raises(ValueError, match=match):
-            as_pair('pair', 0, lower_bound=(0, 0))
-
-    def test_inclusive_lower_bound(self):
-        result = as_pair('pair', 0, lower_bound=(0, 1))
+    def test_minimum_zero(self):
+        result = as_pair('pair', 0, minimum=0)
         assert_equal(result, (0, 0))
 
-    def test_inclusive_lower_bound_violation(self):
-        match = r'must be >= 1'
+    @pytest.mark.parametrize('value', [0, -1, (3, 0)])
+    def test_minimum_violation(self, value):
+        match = r'pair must be >= 1, got'
         with pytest.raises(ValueError, match=match):
-            as_pair('pair', 0, lower_bound=(1, 1))
+            as_pair('pair', value, minimum=1)
 
-    def test_lower_bound_wrong_length(self):
-        match = 'lower_bound must contain only 2 elements'
-        with pytest.raises(ValueError, match=match):
-            as_pair('pair', 1, lower_bound=(0,))
+    def test_no_minimum(self):
+        assert_equal(as_pair('pair', -5), (-5, -5))
 
 
 class TestAsPairUpperBound:
@@ -116,6 +113,19 @@ class TestAsPairUpperBound:
     def test_upper_bound_no_clipping(self):
         result = as_pair('pair', (3, 4), upper_bound=(10, 10))
         assert_equal(result, (3, 4))
+
+    def test_upper_bound_below_minimum(self):
+        match = 'pair must be >= 3'
+        with (pytest.warns(AstropyUserWarning, match='clamped'),
+              pytest.raises(ValueError, match=match)):
+            as_pair('pair', 5, minimum=3, upper_bound=(2, 2),
+                    check_odd=True)
+
+    def test_upper_bound_zero_check_odd(self):
+        match = 'pair must have an odd value for both axes'
+        with (pytest.warns(AstropyUserWarning, match='clamped'),
+              pytest.raises(ValueError, match=match)):
+            as_pair('pair', 9, upper_bound=(0, 0), check_odd=True)
 
     def test_upper_bound_wrong_length(self):
         match = 'upper_bound must contain only 2 elements'

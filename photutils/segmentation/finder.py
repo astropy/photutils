@@ -197,7 +197,7 @@ class SourceFinder:
                  n_threads=1,
                  nproc=1,  # noqa: ARG002
                  n_processes=1, progress_bar=True):
-        self.n_pixels = as_pair('n_pixels', n_pixels, lower_bound=(0, 0))
+        self.n_pixels = as_pair('n_pixels', n_pixels, minimum=1)
         deblend = validate_bool(deblend, 'deblend')
         relabel = validate_bool(relabel, 'relabel')
         _validate_deblend_kwargs(n_levels=n_levels, contrast=contrast,

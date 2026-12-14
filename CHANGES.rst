@@ -685,6 +685,10 @@ API Changes
     infinite and a ``TypeError`` if they are not real numbers.
     Previously, these inputs were accepted. [#2617]
 
+  - A non-integer ``box_size`` or ``filter_size`` input of
+    ``Background2D`` (e.g., a float or a bool) now raises a
+    ``TypeError``. Previously, it raised a ``ValueError``. [#2617]
+
 - ``photutils.centroids``
 
   - ``centroid_com``, ``centroid_symmetry``, ``centroid_quadratic``,
@@ -697,6 +701,11 @@ API Changes
   - A ``radius`` input of ``centroid_symmetry`` that is a bool now
     raises a ``TypeError``. Previously, ``True`` was used as a radius
     of 1. [#2617]
+
+  - A non-integer ``fit_boxsize`` or ``search_boxsize`` input of
+    ``centroid_quadratic`` and ``CentroidQuadratic``, or ``box_size``
+    input of ``centroid_sources``, now raises a ``TypeError``.
+    Previously, it raised a ``ValueError``. [#2617]
 
 - ``photutils.datasets``
 
@@ -711,6 +720,10 @@ API Changes
 
   - A non-integer ``n_sources`` input of ``make_model_params`` and
     ``make_random_models_table`` now raises a ``TypeError``. [#2617]
+
+  - A non-integer ``shape``, ``border_size``, or ``model_shape`` input
+    of ``make_model_params`` and ``make_model_image`` now raises a
+    ``TypeError``. Previously, it raised a ``ValueError``. [#2617]
 
 - ``photutils.detection``
 
@@ -737,8 +750,10 @@ API Changes
   - The ``box_size`` input of ``find_peaks`` must now be one or two
     positive integers. Previously, a nonpositive or bool ``box_size``
     disabled the local maximum filter, so every pixel above the
-    threshold was returned as a peak, and a float was truncated.
-    [#2617]
+    threshold was returned as a peak, and a float was truncated. A
+    non-integer ``box_size`` or ``border_width`` now raises a
+    ``TypeError``. Previously, a non-integer ``border_width`` raised a
+    ``ValueError``. [#2617]
 
   - The ``fwhm``, ``ratio``, ``sigma_radius``, and ``min_separation``
     inputs of ``DAOStarFinder`` and ``IRAFStarFinder``, and the
@@ -1159,6 +1174,17 @@ API Changes
     nonpositive ``bbox_factor`` gave an invalid bounding box and a NaN
     ``center_accuracy`` was accepted. [#2617]
 
+  - A non-integer size or shape input of the PSF tools now raises a
+    ``TypeError``. Previously, it raised a ``ValueError``. This
+    applies to ``fit_shape`` (``PSFPhotometry``,
+    ``IterativePSFPhotometry``, ``EPSFBuilder``, ``fit_2dgaussian``,
+    and ``fit_fwhm``), ``sub_shape`` (``IterativePSFPhotometry``),
+    ``oversampling`` (``EPSFBuilder``, ``ImagePSF``,
+    ``GriddedPSFModel``, and ``make_epsf_from_psf``),
+    ``recentering_boxsize`` and ``shape`` (``EPSFBuilder``),
+    ``fit_boxsize`` (``EPSFFitter``), ``size`` (``extract_stars``),
+    and ``model_shape`` (``make_psf_model_image``). [#2617]
+
 - ``photutils.psf_matching``
 
   - A non-integer ``order`` input of ``resize_psf`` now raises a
@@ -1268,6 +1294,12 @@ API Changes
     Previously, NaN values were accepted and gave NaN results, and
     the ``adaptive_max_shift``, ``adaptive_max_moment``, and ``scale``
     inputs raised a ``ValueError`` for a wrong type. [#2617]
+
+  - A non-integer ``size`` input of ``make_2dgaussian_kernel`` and
+    ``SegmentationImage.make_source_mask`` now raises a ``TypeError``.
+    Previously, it raised a ``ValueError``. A nonpositive ``size`` of
+    ``SegmentationImage.make_source_mask`` now raises a ``ValueError``.
+    Previously, it raised an unrelated NumPy error. [#2617]
 
 - ``photutils.utils``
 

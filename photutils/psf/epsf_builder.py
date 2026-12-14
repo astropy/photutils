@@ -552,7 +552,7 @@ class _EPSFValidator:
 
         try:
             oversampling = as_pair('oversampling', oversampling,
-                                   lower_bound=(0, 0))
+                                   minimum=1)
         except (TypeError, ValueError) as e:
             msg = f'Invalid oversampling parameter - {e}'
             if context:
@@ -1467,7 +1467,7 @@ class EPSFFitter:
         self._fitter_accepts_weights = _fitter_accepts_weights(self.fitter)
         if fit_boxsize is not None:
             self.fit_boxsize = as_pair('fit_boxsize', fit_boxsize,
-                                       lower_bound=(3, 1), check_odd=True)
+                                       minimum=3, check_odd=True)
         else:
             self.fit_boxsize = None
 
@@ -2133,7 +2133,7 @@ class EPSFBuilder:
         self._coord_transformer = _CoordinateTransformer(self.oversampling)
 
         if shape is not None:
-            shape = as_pair('shape', shape, lower_bound=(0, 0))
+            shape = as_pair('shape', shape, minimum=1)
             even = shape % 2 == 0
             if np.any(even):
                 new_shape = shape + even.astype(int)
@@ -2149,7 +2149,7 @@ class EPSFBuilder:
             recentering_maxiters, 'recentering_maxiters')
         self.recentering_boxsize = as_pair('recentering_boxsize',
                                            recentering_boxsize,
-                                           lower_bound=(3, 1), check_odd=True)
+                                           minimum=3, check_odd=True)
         if (recentering_func is centroid_symmetry
                 and np.any(self.recentering_boxsize * self.oversampling < 4)):
             msg = ('The recentering box (recentering_boxsize times '
@@ -2216,7 +2216,7 @@ class EPSFBuilder:
                 self.fit_shape = fit_shape
             else:
                 self.fit_shape = as_pair('fit_shape', fit_shape,
-                                         lower_bound=(3, 1), check_odd=True)
+                                         minimum=3, check_odd=True)
 
             # Validate fitter_maxiters
             self.fitter_maxiters = self._validate_fitter_maxiters(
@@ -2437,7 +2437,7 @@ class EPSFBuilder:
 
         # Define the ePSF shape using coordinate transformer
         if shape is not None:
-            shape = as_pair('shape', shape, lower_bound=(0, 0), check_odd=True)
+            shape = as_pair('shape', shape, minimum=1, check_odd=True)
         else:
             # Use coordinate transformer to compute shape from star
             # dimensions (use the flat star list so that stars within

@@ -176,7 +176,7 @@ def test_finder_invalid_n_pixels(n_pixels):
     """
     Test that a nonpositive n_pixels is rejected at construction.
     """
-    match = 'n_pixels must be > 0'
+    match = 'n_pixels must be >= 1'
     with pytest.raises(ValueError, match=match):
         SourceFinder(n_pixels=n_pixels)
 

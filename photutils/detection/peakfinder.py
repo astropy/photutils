@@ -620,7 +620,7 @@ def find_peaks(data, threshold, *, box_size=3, footprint=None, mask=None,
         n_peaks = validate_positive_int(n_peaks, 'n_peaks')
 
     if footprint is None:
-        box_size = as_pair('box_size', box_size, lower_bound=(0, 0))
+        box_size = as_pair('box_size', box_size, minimum=1)
 
     if np.all(data == data.flat[0]):
         msg = 'Input data is constant. No local peaks can be found.'
@@ -636,7 +636,7 @@ def find_peaks(data, threshold, *, box_size=3, footprint=None, mask=None,
 
     if border_width is not None:
         border_width = as_pair('border_width', border_width,
-                               lower_bound=(0, 1), upper_bound=data.shape)
+                               minimum=0, upper_bound=data.shape)
 
     # Combine the input mask with a mask of NaN pixels. Masked and
     # NaN pixels are replaced by the minimum finite data value before

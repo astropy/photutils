@@ -720,7 +720,7 @@ class GriddedPSFModel(Fittable2DModel):
             axes. If ``oversampling`` has two elements, they must be in
             ``(y, x)`` order.
         """
-        self._oversampling = as_pair('oversampling', value, lower_bound=(0, 0))
+        self._oversampling = as_pair('oversampling', value, minimum=1)
         # Keep meta in sync with the normalized (y, x) pair
         self.meta['oversampling'] = tuple(int(val)
                                           for val in self._oversampling)
@@ -1420,7 +1420,7 @@ class STDPSFGrid:
         self._ygrid = xypos[:, 0, 1]
 
         self._oversampling = as_pair('oversampling', oversampling,
-                                     lower_bound=(0, 0))
+                                     minimum=1)
 
     @property
     def data(self):

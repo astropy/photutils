@@ -1372,11 +1372,11 @@ be a Python or NumPy integer. A bool or a float raises a
 Previously, some tools accepted ``True`` as 1 or truncated a float
 (e.g., ``n_vertices=4.5`` gave four vertices), while others raised a
 ``ValueError`` for a wrong type. To use a computed count, convert it
-explicitly (e.g., ``n_pixels=int(n_pixels)``). Parameters that accept
-one or two integers, such as the ``box_size`` of
-`~photutils.background.Background2D` and
-:func:`~photutils.detection.find_peaks`, raise a ``ValueError`` for a
-bool or a float.
+explicitly (e.g., ``n_pixels=int(n_pixels)``). The same rule applies
+to parameters that accept one or two integers, such as the
+``box_size`` of `~photutils.background.Background2D` and the
+``fit_shape`` of `~photutils.psf.PSFPhotometry`, which previously
+raised a ``ValueError`` for a float.
 
 A number parameter (e.g., a radius, ``fwhm``, ``n_sigma``, or
 ``min_separation``) must be a real number. A bool, a string, or a

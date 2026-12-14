@@ -283,12 +283,12 @@ class TestEPSFValidator:
         """
         Test oversampling validation with zero values.
         """
-        match = 'oversampling must be > 0'
+        match = 'oversampling must be >= 1'
         with pytest.raises(ValueError, match=match):
             _EPSFValidator.validate_oversampling((0, 2))
 
         match = ('test_context: Invalid oversampling parameter - '
-                 'oversampling must be > 0')
+                 'oversampling must be >= 1')
         with pytest.raises(ValueError, match=match):
             _EPSFValidator.validate_oversampling((0, 2),
                                                  context='test_context')
@@ -1304,7 +1304,7 @@ class TestEPSFBuilder:
         with pytest.raises(ValueError, match=match):
             EPSFBuilder(oversampling=None)
 
-        match = 'oversampling must be > 0'
+        match = 'oversampling must be >= 1'
         with pytest.raises(ValueError, match=match):
             EPSFBuilder(oversampling=-1)
 
@@ -1312,7 +1312,7 @@ class TestEPSFBuilder:
         with pytest.raises(ValueError, match=match):
             EPSFBuilder(maxiters=-1)
 
-        match = 'oversampling must be > 0'
+        match = 'oversampling must be >= 1'
         with pytest.raises(ValueError, match=match):
             EPSFBuilder(oversampling=[-1, 4])
 
