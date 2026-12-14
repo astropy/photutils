@@ -18,7 +18,7 @@ from photutils.aperture import BoundingBox
 from photutils.psf.utils import (_XY_COLNAME_SUFFIXES,
                                  _interpolate_missing_data,
                                  _update_colname_docstring)
-from photutils.utils._misc import deepcopy_instance
+from photutils.utils._misc import deepcopy_instance, validate_mask
 from photutils.utils._overlap import overlap_slices
 from photutils.utils._parameters import as_pair
 from photutils.utils._wcs_helpers import (get_celestial_axis_indices,
@@ -1487,9 +1487,7 @@ def _extract_stars(data, catalog, *, size=(11, 11), use_xy=True):
     # Prepare uncertainty handling - defer weight array creation
     # until we know which cutouts we need
     uncertainty_info = _prepare_uncertainty_info(data)
-    data_mask = data.mask  # Cache mask reference
-    if data_mask is np.ma.nomask:
-        data_mask = None
+    data_mask = validate_mask(data.mask)
 
     stars = []
     n_nonfinite_weights = 0
