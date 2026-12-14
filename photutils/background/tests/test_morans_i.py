@@ -1085,11 +1085,11 @@ class TestMakeMoransIMask:
             make_morans_i_mask(noise, n_sigma=n_sigma)
 
     @pytest.mark.parametrize(('percent', 'match'), [
-        (-1.0, 'percent must be a finite positive number'),
-        (0.0, 'percent must be a finite positive number'),
-        (np.nan, 'percent must be a finite positive number'),
-        (100.0, 'percent must be a number between 0 and 100'),
-        (150.0, 'percent must be a number between 0 and 100'),
+        (-1.0, r'percent must be a number in the range \(0, 100\)'),
+        (0.0, r'percent must be a number in the range \(0, 100\)'),
+        (np.nan, r'percent must be a number in the range \(0, 100\)'),
+        (100.0, r'percent must be a number in the range \(0, 100\)'),
+        (150.0, r'percent must be a number in the range \(0, 100\)'),
     ])
     def test_invalid_percent(self, noise, percent, match):
         with pytest.raises(ValueError, match=match):

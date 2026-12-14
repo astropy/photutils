@@ -7541,9 +7541,7 @@ class SourceCatalog:
             single-source catalog. NaN is returned where no solution
             was found or where the Kron flux is zero or nonfinite.
         """
-        if validate_positive_number(fraction, 'fraction') > 1:
-            msg = 'fraction must be > 0 and <= 1'
-            raise ValueError(msg)
+        validate_positive_number(fraction, 'fraction', maximum=1)
 
         # Return cached result if available
         if fraction in self._flux_radius_cache:

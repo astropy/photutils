@@ -74,7 +74,8 @@ def validate_positive_int(value, name, *, minimum=1, maximum=None):
     return int(value)
 
 
-def validate_positive_number(value, name, *, finite=True, allow_zero=False):
+def validate_positive_number(value, name, *, finite=True, allow_zero=False,
+                             maximum=None, allow_maximum=True):
     """
     Validate that a value is a positive real number.
 
@@ -98,6 +99,14 @@ def validate_positive_number(value, name, *, finite=True, allow_zero=False):
     allow_zero : bool, optional
         Whether zero is a valid value.
 
+    maximum : float or `None`, optional
+        The largest valid value. If `None`, the value is not bounded
+        above. A finite ``maximum`` makes ``finite`` irrelevant.
+
+    allow_maximum : bool, optional
+        Whether ``maximum`` itself is a valid value. This keyword is
+        ignored if ``maximum`` is `None`.
+
     Returns
     -------
     result : float
@@ -110,7 +119,9 @@ def validate_positive_number(value, name, *, finite=True, allow_zero=False):
 
     ValueError
         If ``value`` is NaN, negative, infinite when ``finite`` is
-        `True`, or zero when ``allow_zero`` is `False`.
+        `True`, zero when ``allow_zero`` is `False`, larger than
+        ``maximum``, or equal to ``maximum`` when ``allow_maximum`` is
+        `False`.
     """
     array = np.asarray(value)
     if (isinstance(value, u.Quantity) or array.ndim != 0
@@ -118,8 +129,19 @@ def validate_positive_number(value, name, *, finite=True, allow_zero=False):
         msg = f'{name} must be a real number, got {value!r}'
         raise TypeError(msg)
 
-    if (np.isnan(array) or array < 0 or (array == 0 and not allow_zero)
-            or (finite and np.isinf(array))):
+    too_small = (np.isnan(array) or array < 0
+                 or (array == 0 and not allow_zero))
+    if maximum is not None:
+        if (too_small or array > maximum
+                or (array == maximum and not allow_maximum)):
+            lower = '[0' if allow_zero else '(0'
+            upper = ']' if allow_maximum else ')'
+            msg = (f'{name} must be a number in the range '
+                   f'{lower}, {maximum}{upper}, got {value!r}')
+            raise ValueError(msg)
+        return float(array)
+
+    if too_small or (finite and np.isinf(array)):
         kind = 'nonnegative' if allow_zero else 'positive'
         if finite:
             kind = f'finite {kind}'

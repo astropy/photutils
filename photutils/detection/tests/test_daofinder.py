@@ -53,7 +53,7 @@ class TestDAOStarFinder:
             with pytest.raises(ValueError, match=match):
                 DAOStarFinder(threshold=3.0, fwhm=fwhm)
 
-        match = r'ratio must be (> 0 and <= 1.0|a finite positive number)'
+        match = r'ratio must be a number in the range \(0, 1\]'
         with pytest.raises(ValueError, match=match):
             DAOStarFinder(threshold=3.0, fwhm=2, ratio=-10)
 

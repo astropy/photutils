@@ -54,9 +54,8 @@ def _validate_deblend_kwargs(*, n_levels, contrast, contrast_method, mode,
     """
     validate_positive_int(n_levels, 'n_levels')
 
-    if validate_positive_number(contrast, 'contrast', allow_zero=True) > 1:
-        msg = 'contrast must be >= 0 and <= 1'
-        raise ValueError(msg)
+    validate_positive_number(contrast, 'contrast', allow_zero=True,
+                             maximum=1)
 
     if contrast_method not in (None, 'basin', 'saddle'):
         msg = "contrast_method must be None, 'basin', or 'saddle'"

@@ -332,10 +332,7 @@ class Background2D:
 
         self.fill_value = fill_value
         validate_positive_number(exclude_percentile, 'exclude_percentile',
-                                 allow_zero=True)
-        if exclude_percentile > 100:
-            msg = 'exclude_percentile must be between 0 and 100 (inclusive)'
-            raise ValueError(msg)
+                                 allow_zero=True, maximum=100)
         self.exclude_percentile = exclude_percentile
         self.filter_size = as_pair('filter_size', filter_size,
                                    minimum=1, check_odd=True)

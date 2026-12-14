@@ -758,11 +758,8 @@ class _EPSFValidator:
         ValueError
             If converged_fraction is not in the range (0, 1].
         """
-        validate_positive_number(converged_fraction, 'converged_fraction')
-        if converged_fraction > 1.0:
-            msg = (f'converged_fraction must be in the range (0, 1], got '
-                   f'{converged_fraction}')
-            raise ValueError(msg)
+        validate_positive_number(converged_fraction, 'converged_fraction',
+                                 maximum=1)
 
     @staticmethod
     def validate_maxiters(maxiters):

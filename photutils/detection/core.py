@@ -894,9 +894,7 @@ class _StarFinderKernel:
             raise TypeError(msg)
 
         validate_positive_number(fwhm, 'fwhm')
-        if validate_positive_number(ratio, 'ratio') > 1:
-            msg = 'ratio must be > 0 and <= 1.0'
-            raise ValueError(msg)
+        validate_positive_number(ratio, 'ratio', maximum=1)
         validate_positive_number(sigma_radius, 'sigma_radius')
 
         self.fwhm = fwhm

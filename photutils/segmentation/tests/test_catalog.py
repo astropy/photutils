@@ -1357,7 +1357,7 @@ class TestSourceCatalog:
         assert radius.isscalar  # Quantity radius - can't use np.isscalar
         assert_allclose(radius.value, 7.899648)
 
-        match = r'fraction must be (> 0 and <= 1|a finite positive number)'
+        match = r'fraction must be a number in the range \(0, 1\]'
         with pytest.raises(ValueError, match=match):
             radius = cat.flux_radius(0)
         with pytest.raises(ValueError, match=match):

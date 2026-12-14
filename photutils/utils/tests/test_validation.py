@@ -297,6 +297,40 @@ class TestValidatePositiveNumber:
         with pytest.raises(ValueError, match=match):
             validate_positive_number(value, 'x', allow_zero=True)
 
+    @pytest.mark.parametrize('value', [0.5, 1, np.float32(1.0)])
+    def test_maximum(self, value):
+        assert validate_positive_number(value, 'x', maximum=1) == value
+
+    @pytest.mark.parametrize('value', [0, 1.5, np.inf, np.nan, -1])
+    def test_maximum_invalid(self, value):
+        match = r'x must be a number in the range \(0, 1\], got'
+        with pytest.raises(ValueError, match=match):
+            validate_positive_number(value, 'x', maximum=1)
+
+    def test_maximum_allow_zero(self):
+        assert validate_positive_number(0, 'x', allow_zero=True,
+                                        maximum=1) == 0
+
+        match = r'x must be a number in the range \[0, 1\], got'
+        with pytest.raises(ValueError, match=match):
+            validate_positive_number(2, 'x', allow_zero=True, maximum=1)
+
+    @pytest.mark.parametrize('value', [100, 150])
+    def test_maximum_exclusive(self, value):
+        assert validate_positive_number(99.9, 'x', maximum=100,
+                                        allow_maximum=False) == 99.9
+
+        match = r'x must be a number in the range \(0, 100\), got'
+        with pytest.raises(ValueError, match=match):
+            validate_positive_number(value, 'x', maximum=100,
+                                     allow_maximum=False)
+
+    @pytest.mark.parametrize('value', [True, '0.5'])
+    def test_maximum_type(self, value):
+        match = 'x must be a real number, got'
+        with pytest.raises(TypeError, match=match):
+            validate_positive_number(value, 'x', maximum=1)
+
 
 class TestValidateBool:
     """

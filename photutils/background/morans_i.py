@@ -1005,10 +1005,9 @@ def make_morans_i_mask(data, *, patch_size=21, n_sigma=3.0, percent=None,
     ...                    filter_size=(3, 3), exclude_percentile=50.0)
     """
     validate_positive_number(n_sigma, 'n_sigma')
-    if (percent is not None
-            and validate_positive_number(percent, 'percent') >= 100):
-        msg = 'percent must be a number between 0 and 100 (exclusive)'
-        raise ValueError(msg)
+    if percent is not None:
+        validate_positive_number(percent, 'percent', maximum=100,
+                                 allow_maximum=False)
     if opening_iterations is not None:
         opening_iterations = validate_positive_int(
             opening_iterations, 'opening_iterations', minimum=0)
