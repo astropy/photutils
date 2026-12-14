@@ -6440,3 +6440,194 @@ def test_plot_circular_apertures_centroid_detection_catalog(
     for patch_, xy in zip(patches, getattr(detcat, prop), strict=True):
         assert_equal(patch_.center, xy)
     assert not np.array_equal(patches[0].center, detcat.centroid[0])
+
+
+@pytest.fixture
+def blended_pair_inputs():
+    """
+    Two overlapping Gaussian sources whose segments touch, so that the
+    Kron and circular apertures of each source include pixels of its
+    neighbor.
+    """
+    yy, xx = np.mgrid[0:61, 0:81]
+    model = (100 * np.exp(-((xx - 32.3)**2 + (yy - 30.6)**2) / 18.0)
+             + 60 * np.exp(-((xx - 46.7)**2 + (yy - 29.2)**2) / 32.0))
+    data = model + np.random.default_rng(0).normal(0, 0.5, model.shape)
+    error = np.full(data.shape, 0.5)
+    segm_data = np.zeros(data.shape, dtype=int)
+    segm_data[model > 2.0] = 1
+    segm_data[(segm_data == 1) & (xx >= 39)] = 2
+    return data, error, SegmentationImage(segm_data)
+
+
+MASK_METHODS = ('correct', 'mask', 'none')
+PHOT_METHODS = ('kron_photometry', 'circular_photometry')
+
+
+def run_photometry(cat, method, **kwargs):
+    """
+    Run Kron photometry with the catalog's ``kron_params`` or circular
+    photometry with a radius of 10 pixels.
+    """
+    if method == 'kron_photometry':
+        return cat.kron_photometry(cat.kron_params, **kwargs)
+    return cat.circular_photometry(10.0, **kwargs)
+
+
+@pytest.mark.parametrize('method', PHOT_METHODS)
+@pytest.mark.parametrize('mask_method', MASK_METHODS)
+def test_photometry_aperture_mask_method_default(blended_pair_inputs,
+                                                 method, mask_method):
+    """
+    Test that aperture_mask_method=None and the catalog's own value
+    both give the photometry of the catalog's aperture_mask_method.
+    """
+    data, error, segm = blended_pair_inputs
+    cat = SourceCatalog(data, segm, error=error,
+                        aperture_mask_method=mask_method)
+    flux0, flux_err0 = run_photometry(cat, method)
+    for value in (None, mask_method):
+        flux, flux_err = run_photometry(cat, method,
+                                        aperture_mask_method=value)
+        assert_equal(flux, flux0)
+        assert_equal(flux_err, flux_err0)
+
+
+@pytest.mark.parametrize('method', PHOT_METHODS)
+def test_photometry_aperture_mask_method_neighbor_flux(blended_pair_inputs,
+                                                       method):
+    """
+    Test that the 'none' method includes the flux of the neighboring
+    source, which 'mask' excludes and 'correct' replaces.
+    """
+    data, error, segm = blended_pair_inputs
+    cat = SourceCatalog(data, segm, error=error)
+    fluxes = {mask_method: run_photometry(
+        cat, method, aperture_mask_method=mask_method)[0]
+        for mask_method in MASK_METHODS}
+    assert np.all(fluxes['none'] > fluxes['correct'])
+    assert np.all(fluxes['correct'] > fluxes['mask'])
+
+
+@pytest.mark.parametrize('cat_method', MASK_METHODS)
+@pytest.mark.parametrize('call_method', MASK_METHODS)
+def test_circular_photometry_aperture_mask_method(blended_pair_inputs,
+                                                  cat_method, call_method):
+    """
+    Test that circular_photometry with a per-call aperture_mask_method
+    matches a catalog created with that aperture_mask_method.
+    """
+    data, error, segm = blended_pair_inputs
+    cat = SourceCatalog(data, segm, error=error,
+                        aperture_mask_method=cat_method)
+    ref = SourceCatalog(data, segm, error=error,
+                        aperture_mask_method=call_method)
+    flux, flux_err = cat.circular_photometry(
+        10.0, aperture_mask_method=call_method)
+    flux_ref, flux_err_ref = ref.circular_photometry(10.0)
+    assert_equal(flux, flux_ref)
+    assert_equal(flux_err, flux_err_ref)
+    assert cat.aperture_mask_method == cat_method
+
+
+@pytest.mark.parametrize('cat_method', MASK_METHODS)
+@pytest.mark.parametrize('call_method', MASK_METHODS)
+def test_kron_photometry_aperture_mask_method(blended_pair_inputs,
+                                              cat_method, call_method):
+    """
+    Test that kron_photometry with a per-call aperture_mask_method
+    sums the pixels selected by that method within the catalog's Kron
+    apertures.
+    """
+    data, error, segm = blended_pair_inputs
+    cat = SourceCatalog(data, segm, error=error,
+                        aperture_mask_method=cat_method)
+    flux, flux_err = cat.kron_photometry(cat.kron_params,
+                                         aperture_mask_method=call_method)
+
+    # The reference changes the catalog attribute after its Kron
+    # apertures are cached
+    ref = SourceCatalog(data, segm, error=error,
+                        aperture_mask_method=cat_method)
+    _ = ref.kron_aperture
+    ref.aperture_mask_method = call_method
+    flux_ref, flux_err_ref = ref.kron_photometry(ref.kron_params)
+    assert_equal(flux, flux_ref)
+    assert_equal(flux_err, flux_err_ref)
+
+    if call_method == 'correct':
+        return
+    for i, (label, aper) in enumerate(zip(cat.labels, cat.kron_aperture,
+                                          strict=True)):
+        mask = None
+        if call_method == 'mask':
+            mask = (segm.data != 0) & (segm.data != label)
+        tbl = aperture_photometry(data, aper, error=error, mask=mask)
+        assert_allclose(flux[i], tbl['aperture_sum'][0], rtol=1e-12)
+        assert_allclose(flux_err[i], tbl['aperture_sum_err'][0],
+                        rtol=1e-12)
+
+
+@pytest.mark.parametrize('method', PHOT_METHODS)
+def test_photometry_aperture_mask_method_catalog_unchanged(
+        blended_pair_inputs, method):
+    """
+    Test that a per-call aperture_mask_method, used before any other
+    property is computed, does not change the catalog's properties.
+    """
+    data, error, segm = blended_pair_inputs
+    cat = SourceCatalog(data, segm, error=error,
+                        aperture_mask_method='mask')
+    run_photometry(cat, method, aperture_mask_method='none')
+    assert cat.aperture_mask_method == 'mask'
+
+    ref = SourceCatalog(data, segm, error=error,
+                        aperture_mask_method='mask')
+    for attr in ('kron_radius', 'kron_flux', 'kron_flux_err',
+                 'centroid_win'):
+        assert_equal(getattr(cat, attr), getattr(ref, attr))
+    assert_equal(cat.flux_radius(0.5), ref.flux_radius(0.5))
+    assert_equal(run_photometry(cat, method), run_photometry(ref, method))
+
+
+@pytest.mark.parametrize('method', PHOT_METHODS)
+def test_photometry_aperture_mask_method_invalid(blended_pair_inputs,
+                                                 method):
+    """
+    Test that an invalid aperture_mask_method raises an error.
+    """
+    data, error, segm = blended_pair_inputs
+    cat = SourceCatalog(data, segm, error=error)
+    match = 'Invalid aperture_mask_method value'
+    with pytest.raises(ValueError, match=match):
+        run_photometry(cat, method, aperture_mask_method='blank')
+
+
+@pytest.mark.parametrize('call_method', ['none', 'mask'])
+def test_photometry_aperture_mask_method_detection_catalog(
+        blended_pair_inputs, call_method):
+    """
+    Test that a per-call aperture_mask_method applies to the photometry
+    of a catalog with a detection catalog, whose apertures are used.
+    """
+    data, error, segm = blended_pair_inputs
+    rng = np.random.default_rng(1)
+    data2 = 2.0 * data + rng.normal(0, 1.0, data.shape)
+    detcat = SourceCatalog(data, segm, error=error)
+    cat = SourceCatalog(data2, segm, error=error, detection_catalog=detcat)
+    kron_flux, _ = cat.kron_photometry(cat.kron_params,
+                                       aperture_mask_method=call_method)
+    circ_flux, _ = cat.circular_photometry(
+        10.0, aperture_mask_method=call_method)
+    assert cat.aperture_mask_method == 'correct'
+
+    for i, label in enumerate(segm.labels):
+        mask = None
+        if call_method == 'mask':
+            mask = (segm.data != 0) & (segm.data != label)
+        kron = aperture_photometry(data2, detcat.kron_aperture[i],
+                                   mask=mask)
+        aper = CircularAperture(detcat.centroid[i], 10.0)
+        circ = aperture_photometry(data2, aper, mask=mask)
+        assert_allclose(kron_flux[i], kron['aperture_sum'][0], rtol=1e-12)
+        assert_allclose(circ_flux[i], circ['aperture_sum'][0], rtol=1e-12)

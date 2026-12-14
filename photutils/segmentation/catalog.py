@@ -643,6 +643,9 @@ class SourceCatalog:
         * 'none': do not mask any pixels (equivalent to MASK_TYPE=NONE
           in SourceExtractor).
 
+        The `circular_photometry` and `kron_photometry` methods can
+        use another method for a single call.
+
         This keyword will be ignored if ``detection_catalog`` is
         input. In that case, the ``aperture_mask_method`` set in the
         ``detection_catalog`` will be used.
@@ -6409,7 +6412,8 @@ class SourceCatalog:
 
     @deprecated_positional_kwargs(since='3.0', until='4.0')
     def circular_photometry(self, radius, name=None, overwrite=False, *,
-                            centroid='isophotal'):
+                            centroid='isophotal',
+                            aperture_mask_method=None):
         """
         Perform circular aperture photometry for each source.
 
@@ -6472,6 +6476,16 @@ class SourceCatalog:
             `flux_radius` are always centered on the isophotal
             centroid.
 
+        aperture_mask_method : {'correct', 'mask', 'none'} or `None`, \
+                optional
+            The method used to handle neighboring sources in this
+            photometry (see the `SourceCatalog` ``aperture_mask_method``
+            keyword for the options). If `None`, the catalog's
+            ``aperture_mask_method`` is used. Only the pixels summed
+            in the apertures are affected. The windowed and adaptive
+            centroids are always those measured with the catalog's
+            ``aperture_mask_method``.
+
         Returns
         -------
         flux, flux_err : float, `~numpy.ndarray`, or \
@@ -6486,8 +6500,12 @@ class SourceCatalog:
             msg = 'radius must be > 0'
             raise ValueError(msg)
 
-        flux, flux_err = self._calc_circular_photometry(radius,
-                                                        centroid=centroid)
+        if aperture_mask_method is not None:
+            self._validate_aperture_mask_method(aperture_mask_method)
+
+        flux, flux_err = self._calc_circular_photometry(
+            radius, centroid=centroid,
+            aperture_mask_method=aperture_mask_method)
 
         if self._data_unit is not None:
             flux <<= self._data_unit
@@ -6999,7 +7017,8 @@ class SourceCatalog:
             return 0, 1
         return 0, kwargs.get('subpixels', 5)
 
-    def _calc_circular_photometry(self, radius, *, centroid='isophotal'):
+    def _calc_circular_photometry(self, radius, *, centroid='isophotal',
+                                  aperture_mask_method=None):
         """
         Calculate the flux and flux error (without units) in a circular
         aperture of the given radius centered on each source centroid.
@@ -7018,6 +7037,11 @@ class SourceCatalog:
         centroid : {'isophotal', 'windowed', 'quadratic', 'adaptive'}, optional
             The centroid on which the apertures are centered (see
             ``_aperture_centers``).
+
+        aperture_mask_method : {'correct', 'mask', 'none'} or `None`, \
+                optional
+            The method used to handle neighboring sources. If `None`,
+            the catalog's ``aperture_mask_method`` is used.
 
         Returns
         -------
@@ -7049,8 +7073,10 @@ class SourceCatalog:
         if idx.size == 0:
             return flux, flux_err
 
+        if aperture_mask_method is None:
+            aperture_mask_method = self.aperture_mask_method
         arrays = self._get_batch_arrays()
-        seg_code = SEG_METHOD_CODES[self.aperture_mask_method]
+        seg_code = SEG_METHOD_CODES[aperture_mask_method]
         seg_arr = None
         seg_labels = None
         if seg_code != 0:
@@ -7147,7 +7173,8 @@ class SourceCatalog:
         circular = defined & (major == 0) & (minor == 0)
         return xcen, ycen, major, minor, theta, circular, defined
 
-    def _calc_kron_photometry(self, *, kron_params=None):
+    def _calc_kron_photometry(self, *, kron_params=None,
+                              aperture_mask_method=None):
         """
         Calculate the flux and flux error in the Kron aperture (without
         units).
@@ -7168,6 +7195,13 @@ class SourceCatalog:
         kron_params : tuple or `None`, optional
             The Kron parameters. If `None`, the apertures are those
             of `kron_aperture` (from the detection catalog, if input).
+
+        aperture_mask_method : {'correct', 'mask', 'none'} or `None`, \
+                optional
+            The method used to handle neighboring sources in the
+            photometry. If `None`, the catalog's
+            ``aperture_mask_method`` is used. The Kron radius is always
+            that of the catalog's ``aperture_mask_method``.
 
         Returns
         -------
@@ -7226,8 +7260,10 @@ class SourceCatalog:
         ell_params = np.column_stack((major, minor, theta))[ell_idx]
         positions = np.column_stack((xcen, ycen)).astype(float)
 
+        if aperture_mask_method is None:
+            aperture_mask_method = self.aperture_mask_method
         arrays = self._get_batch_arrays()
-        seg_code = SEG_METHOD_CODES[self.aperture_mask_method]
+        seg_code = SEG_METHOD_CODES[aperture_mask_method]
         seg_arr = arrays['segm'] if seg_code != 0 else None
         labels_arr = self._batch_labels()
         local_bkg = np.ascontiguousarray(self._local_background,
@@ -7299,7 +7335,8 @@ class SourceCatalog:
         return flux, flux_err, kron_flags
 
     @deprecated_positional_kwargs(since='3.0', until='4.0')
-    def kron_photometry(self, kron_params, name=None, overwrite=False):
+    def kron_photometry(self, kron_params, name=None, overwrite=False, *,
+                        aperture_mask_method=None):
         """
         Perform photometry for each source using an elliptical Kron
         aperture.
@@ -7339,6 +7376,19 @@ class SourceCatalog:
             If True, overwrite the attributes ``[name]_flux`` and
             ``[name]_flux_err`` if they exist.
 
+        aperture_mask_method : {'correct', 'mask', 'none'} or `None`, \
+                optional
+            The method used to handle neighboring sources in this
+            photometry (see the `SourceCatalog` ``aperture_mask_method``
+            keyword for the options). If `None`, the catalog's
+            ``aperture_mask_method`` is used. Only the pixels summed in
+            the Kron apertures are affected. The Kron apertures, and
+            the Kron radius that sets their size, are always those
+            measured with the catalog's ``aperture_mask_method``.
+            For example, the difference between the ``'none'`` flux
+            and `kron_flux` estimates the flux from neighboring
+            sources within the same apertures.
+
         Returns
         -------
         flux, flux_err : float, `~numpy.ndarray`, or \
@@ -7352,8 +7402,12 @@ class SourceCatalog:
             pixels within the data. If ``error`` was not input, then
             the flux errors are NaN.
         """
+        if aperture_mask_method is not None:
+            self._validate_aperture_mask_method(aperture_mask_method)
+
         kron_flux, kron_flux_err, _ = self._calc_kron_photometry(
-            kron_params=kron_params)
+            kron_params=kron_params,
+            aperture_mask_method=aperture_mask_method)
         if self._data_unit is not None:
             kron_flux <<= self._data_unit
             kron_flux_err <<= self._data_unit
