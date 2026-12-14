@@ -907,12 +907,15 @@ class SourceCatalog:
         self._background = self._validate_array(background, 'background')
         self.wcs = wcs
         self.local_bkg_width = validate_positive_int(
-            local_bkg_width, 'local_bkg_width', allow_zero=True)
+            local_bkg_width, 'local_bkg_width', minimum=0)
         self.aperture_mask_method = self._validate_aperture_mask_method(
             aperture_mask_method)
         self.kron_params = self._validate_kron_params(kron_params)
-        self.adaptive_max_iter = self._validate_adaptive_max_iter(
-            adaptive_max_iter)
+        # The upper limit is the largest value of the C int that the
+        # adaptive moments kernel takes
+        self.adaptive_max_iter = validate_positive_int(
+            adaptive_max_iter, 'adaptive_max_iter',
+            maximum=_ADAPTIVE_MAX_ITER_LIMIT)
         self.adaptive_max_shift = validate_positive_number(
             adaptive_max_shift, 'adaptive_max_shift', finite=False)
         self.adaptive_max_moment = validate_positive_number(
@@ -1011,19 +1014,6 @@ class SourceCatalog:
             validate_positive_number(kron_params[2], 'kron_params[2]',
                                      allow_zero=True)
         return tuple(kron_params)
-
-    @staticmethod
-    def _validate_adaptive_max_iter(adaptive_max_iter):
-        adaptive_max_iter = validate_positive_int(adaptive_max_iter,
-                                                  'adaptive_max_iter')
-
-        # The upper limit is the largest value of the C int that the
-        # adaptive moments kernel takes
-        if adaptive_max_iter > _ADAPTIVE_MAX_ITER_LIMIT:
-            msg = ('adaptive_max_iter must be a positive integer no larger '
-                   f'than {_ADAPTIVE_MAX_ITER_LIMIT}')
-            raise ValueError(msg)
-        return adaptive_max_iter
 
     def _validate_detection_catalog(self, detection_catalog):
         if detection_catalog is None:

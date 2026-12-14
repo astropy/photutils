@@ -532,7 +532,7 @@ class ApertureStats:
         self.sum_method = sum_method
         self.subpixels = subpixels
 
-        self.ddof = validate_positive_int(ddof, 'ddof', allow_zero=True)
+        self.ddof = validate_positive_int(ddof, 'ddof', minimum=0)
         self.n_threads = validate_positive_int(n_threads, 'n_threads')
         self._block_max_pixels = _BLOCK_MAX_PIXELS
         # The per-source results calculated by `_block_reduce`, keyed by

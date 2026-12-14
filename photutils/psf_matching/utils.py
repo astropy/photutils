@@ -371,10 +371,7 @@ def resize_psf(psf, input_pixel_scale, output_pixel_scale, *, order=3):
 
     _validate_psf(psf, 'psf')
 
-    order = validate_positive_int(order, 'order', allow_zero=True)
-    if order > 5:
-        msg = 'order must be an integer from 0 to 5'
-        raise ValueError(msg)
+    order = validate_positive_int(order, 'order', minimum=0, maximum=5)
 
     # The conversion to a float handles pixel scales that are quantities
     # with different units.

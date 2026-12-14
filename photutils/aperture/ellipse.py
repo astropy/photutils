@@ -80,10 +80,7 @@ def _elliptical_polygon_offsets(a, b, theta, n_vertices, *, swap_axes=False):
         (n_vertices, 2) where the columns correspond to the x and y
         coordinate offsets, respectively.
     """
-    n_vertices = validate_positive_int(n_vertices, 'n_vertices')
-    if n_vertices < 3:
-        msg = f'n_vertices must be at least 3, got {n_vertices}'
-        raise ValueError(msg)
+    n_vertices = validate_positive_int(n_vertices, 'n_vertices', minimum=3)
 
     angles = np.linspace(0.0, 2.0 * np.pi, n_vertices, endpoint=False)
     x = a * np.cos(angles)

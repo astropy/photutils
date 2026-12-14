@@ -1419,7 +1419,7 @@ class SegmentationImage:
         # The new label is zero or a label value that the dtype of the
         # segmentation array can hold
         new_label = validate_positive_int(new_label, 'new_label',
-                                          allow_zero=True)
+                                          minimum=0)
         if new_label > np.iinfo(self.data.dtype).max:
             msg = (f'new_label {new_label} cannot be represented in the '
                    f'dtype of the segmentation array ({self.data.dtype})')

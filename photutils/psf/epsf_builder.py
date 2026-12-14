@@ -2246,7 +2246,7 @@ class EPSFBuilder:
         self.maxiters = maxiters
 
         self.refinement_iters = validate_positive_int(
-            refinement_iters, 'refinement_iters', allow_zero=True)
+            refinement_iters, 'refinement_iters', minimum=0)
 
         self.wing_smoothing = validate_bool(wing_smoothing, 'wing_smoothing')
 

@@ -584,10 +584,8 @@ class PolygonAperture(PixelAperture):
         --------
         from_vertices
         """
-        n_vertices = validate_positive_int(n_vertices, 'n_vertices')
-        if n_vertices < 3:
-            msg = f'n_vertices must be at least 3, got {n_vertices}'
-            raise ValueError(msg)
+        n_vertices = validate_positive_int(n_vertices, 'n_vertices',
+                                           minimum=3)
 
         radius = validate_positive_number(radius, 'radius')
 
@@ -683,10 +681,7 @@ class PolygonAperture(PixelAperture):
         aperture : `PolygonAperture`
             The star-shaped polygon aperture.
         """
-        n_spikes = validate_positive_int(n_spikes, 'n_spikes')
-        if n_spikes < 2:
-            msg = f'n_spikes must be at least 2, got {n_spikes}'
-            raise ValueError(msg)
+        n_spikes = validate_positive_int(n_spikes, 'n_spikes', minimum=2)
 
         outer_radius = validate_positive_number(outer_radius, 'outer_radius')
 
@@ -1252,10 +1247,8 @@ class SkyPolygonAperture(SkyAperture):
         --------
         from_vertices
         """
-        n_vertices = validate_positive_int(n_vertices, 'n_vertices')
-        if n_vertices < 3:
-            msg = f'n_vertices must be at least 3, got {n_vertices}'
-            raise ValueError(msg)
+        n_vertices = validate_positive_int(n_vertices, 'n_vertices',
+                                           minimum=3)
 
         if (not isinstance(radius, u.Quantity)
                 or not radius.unit.is_equivalent(u.deg)):

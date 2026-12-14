@@ -11,7 +11,7 @@ import numpy as np
 from astropy.utils.exceptions import AstropyUserWarning
 
 
-def validate_positive_int(value, name, *, allow_zero=False):
+def validate_positive_int(value, name, *, minimum=1, maximum=None):
     """
     Validate that a value is a positive integer.
 
@@ -27,8 +27,12 @@ def validate_positive_int(value, name, *, allow_zero=False):
     name : str
         The name of the value used in the error messages.
 
-    allow_zero : bool, optional
-        Whether zero is a valid value.
+    minimum : int, optional
+        The smallest valid value. Use 0 to also accept zero.
+
+    maximum : int or `None`, optional
+        The largest valid value. If `None`, the value is not bounded
+        above.
 
     Returns
     -------
@@ -41,17 +45,25 @@ def validate_positive_int(value, name, *, allow_zero=False):
         If ``value`` is not an integer.
 
     ValueError
-        If ``value`` is negative, or if it is zero and ``allow_zero``
-        is `False`.
+        If ``value`` is smaller than ``minimum`` or larger than
+        ``maximum``.
     """
     if (isinstance(value, (bool, np.bool_))
             or not isinstance(value, numbers.Integral)):
         msg = f'{name} must be an integer, got {value!r}'
         raise TypeError(msg)
 
-    if value < 0 or (value == 0 and not allow_zero):
-        kind = 'nonnegative' if allow_zero else 'positive'
-        msg = f'{name} must be a {kind} integer, got {value!r}'
+    if value < minimum:
+        if minimum == 1:
+            msg = f'{name} must be a positive integer, got {value!r}'
+        elif minimum == 0:
+            msg = f'{name} must be a nonnegative integer, got {value!r}'
+        else:
+            msg = f'{name} must be an integer >= {minimum}, got {value!r}'
+        raise ValueError(msg)
+
+    if maximum is not None and value > maximum:
+        msg = f'{name} must be an integer <= {maximum}, got {value!r}'
         raise ValueError(msg)
 
     return int(value)

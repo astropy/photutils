@@ -67,10 +67,7 @@ def _circular_polygon_offsets(r, n_vertices):
         ``(x, y)`` offsets. The offsets are in the same units as the
         input ``r``.
     """
-    n_vertices = validate_positive_int(n_vertices, 'n_vertices')
-    if n_vertices < 3:
-        msg = f'n_vertices must be at least 3, got {n_vertices}'
-        raise ValueError(msg)
+    n_vertices = validate_positive_int(n_vertices, 'n_vertices', minimum=3)
 
     theta = np.linspace(0.0, 2.0 * np.pi, n_vertices, endpoint=False)
     return np.column_stack([np.cos(theta), np.sin(theta)]) * r

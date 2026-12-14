@@ -176,7 +176,7 @@ class _EllipseFitter:
         if max_center_shift is not None and not max_center_shift >= 0:
             msg = 'max_center_shift must be a non-negative number'
             raise ValueError(msg)
-        miniters = validate_positive_int(miniters, 'miniters', allow_zero=True)
+        miniters = validate_positive_int(miniters, 'miniters', minimum=0)
         maxiters = validate_positive_int(maxiters, 'maxiters')
 
         # The fit works on a copy of the input sample with its own

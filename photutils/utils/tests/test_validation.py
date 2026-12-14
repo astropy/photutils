@@ -214,7 +214,7 @@ class TestValidatePositiveInt:
         assert type(result) is int
 
     def test_zero_allowed(self):
-        assert validate_positive_int(0, 'n', allow_zero=True) == 0
+        assert validate_positive_int(0, 'n', minimum=0) == 0
 
     @pytest.mark.parametrize('value', [True, False, np.True_, 2.0, 2.5,
                                        np.float64(2.0), np.nan, np.inf,
@@ -231,10 +231,22 @@ class TestValidatePositiveInt:
         with pytest.raises(ValueError, match=match):
             validate_positive_int(value, 'n')
 
-    def test_negative_allow_zero(self):
+    def test_negative_minimum_zero(self):
         match = 'n must be a nonnegative integer, got -1'
         with pytest.raises(ValueError, match=match):
-            validate_positive_int(-1, 'n', allow_zero=True)
+            validate_positive_int(-1, 'n', minimum=0)
+
+    def test_minimum(self):
+        assert validate_positive_int(3, 'n', minimum=3) == 3
+        match = 'n must be an integer >= 3, got 2'
+        with pytest.raises(ValueError, match=match):
+            validate_positive_int(2, 'n', minimum=3)
+
+    def test_maximum(self):
+        assert validate_positive_int(5, 'n', maximum=5) == 5
+        match = 'n must be an integer <= 5, got 6'
+        with pytest.raises(ValueError, match=match):
+            validate_positive_int(6, 'n', maximum=5)
 
 
 class TestValidatePositiveNumber:

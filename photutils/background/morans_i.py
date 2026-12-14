@@ -1017,7 +1017,7 @@ def make_morans_i_mask(data, *, patch_size=21, n_sigma=3.0, percent=None,
         raise ValueError(msg)
     if opening_iterations is not None:
         opening_iterations = validate_positive_int(
-            opening_iterations, 'opening_iterations', allow_zero=True)
+            opening_iterations, 'opening_iterations', minimum=0)
 
     stat, count = _make_map(data, patch_size=patch_size, mask=mask,
                             weights=weights, with_count=percent is None)

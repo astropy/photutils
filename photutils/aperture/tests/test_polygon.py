@@ -904,7 +904,7 @@ class TestRegularPolygon:
                         (-np.sqrt(2) / 2, np.sqrt(2) / 2), atol=1e-12)
 
     def test_invalid_n_vertices(self):
-        match = 'n_vertices must be at least 3, got 2'
+        match = 'n_vertices must be an integer >= 3, got 2'
         with pytest.raises(ValueError, match=match):
             PolygonAperture.from_regular_polygon((0.0, 0.0), 2, 1.0)
 
@@ -980,7 +980,7 @@ class TestRegularPolygon:
         """
         xypos = (5, 5)
 
-        match = 'n_spikes must be at least 2, got 1'
+        match = 'n_spikes must be an integer >= 2, got 1'
         with pytest.raises(ValueError, match=match):
             PolygonAperture._from_star(xypos, 1, 5.0, inner_radius=2.0)
 
@@ -1161,7 +1161,7 @@ class TestSkyRegularPolygon:
 
     def test_invalid_n_vertices(self):
         pos = SkyCoord(ra=10.0 * u.deg, dec=30.0 * u.deg)
-        match = 'n_vertices must be at least 3, got 2'
+        match = 'n_vertices must be an integer >= 3, got 2'
         with pytest.raises(ValueError, match=match):
             SkyPolygonAperture.from_regular_polygon(pos, 2, 1.0 * u.arcsec)
 

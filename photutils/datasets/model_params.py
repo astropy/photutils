@@ -150,7 +150,7 @@ def make_model_params(shape, n_sources, *, x_name='x_0', y_name='y_0',
     border_size = as_pair('border_size', border_size, minimum=0)
 
     n_sources = validate_positive_int(n_sources, 'n_sources',
-                                      allow_zero=True)
+                                      minimum=0)
 
     xrange = (border_size[1], shape[1] - border_size[1])
     yrange = (border_size[0], shape[0] - border_size[0])
@@ -262,7 +262,7 @@ def make_random_models_table(n_sources, param_ranges, seed=None):
       5 906.63512 467.53621  218.89663 2.6907489 3.4615404 2.0434781
     """
     n_sources = validate_positive_int(n_sources, 'n_sources',
-                                      allow_zero=True)
+                                      minimum=0)
 
     if 'id' in param_ranges:
         msg = ("param_ranges cannot contain an 'id' key because it is the "
