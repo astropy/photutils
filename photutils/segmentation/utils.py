@@ -9,7 +9,7 @@ from astropy.stats import gaussian_fwhm_to_sigma
 from scipy.ndimage import generate_binary_structure
 
 from photutils.utils._deprecation import deprecated_positional_kwargs
-from photutils.utils._parameters import as_pair
+from photutils.utils._validation import as_pair
 
 __all__ = ['make_2dgaussian_kernel']
 

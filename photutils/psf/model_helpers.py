@@ -18,7 +18,7 @@ from scipy.interpolate import make_interp_spline
 from photutils.psf.gridded_models import GriddedPSFModel
 from photutils.psf.image_models import ImagePSF
 from photutils.utils._deprecation import deprecated_positional_kwargs
-from photutils.utils._parameters import as_pair
+from photutils.utils._validation import as_pair
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 __all__ = ['grid_from_epsfs', 'make_epsf_from_psf', 'make_psf_model']

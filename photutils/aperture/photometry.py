@@ -21,9 +21,9 @@ from photutils.aperture.region_converters import region_to_aperture
 from photutils.utils._deprecation import (create_empty_deprecated_qtable,
                                           deprecated_positional_kwargs)
 from photutils.utils._misc import _get_meta, deepcopy_instance
-from photutils.utils._parameters import validate_table_columns
 from photutils.utils._quantity_helpers import process_quantities
 from photutils.utils._repr import make_repr
+from photutils.utils._validation import validate_table_columns
 from photutils.utils._wcs_helpers import validate_wcs, warn_invalid_wcs
 
 __all__ = ['AperturePhotometry', 'aperture_photometry']

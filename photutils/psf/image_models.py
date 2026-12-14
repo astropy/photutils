@@ -14,7 +14,7 @@ from scipy.interpolate import RectBivariateSpline
 from photutils.psf._bispline import bispline_sum, bispline_sum_deriv
 from photutils.psf._bispline_inputs import ONE_PLANE, UNIT_WEIGHT, ZERO_WEIGHT
 from photutils.psf.utils import _copy_model_sharing_data, _out_of_grid_mask
-from photutils.utils._parameters import as_pair
+from photutils.utils._validation import as_pair
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 __all__ = ['ImagePSF']

@@ -25,11 +25,12 @@ from photutils.psf.epsf_stars import EPSFStar, EPSFStars, LinkedEPSFStar
 from photutils.psf.image_models import ImagePSF
 from photutils.psf.utils import _interpolate_missing_data
 from photutils.utils._overlap import overlap_slices
-from photutils.utils._parameters import (SigmaClipSentinelDefault, as_pair,
+from photutils.utils._parameters import (SigmaClipSentinelDefault,
                                          create_default_sigmaclip)
 from photutils.utils._progress_bars import add_progress_bar
 from photutils.utils._round import round_half_away
 from photutils.utils._stats import nanmedian
+from photutils.utils._validation import as_pair
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 __all__ = ['EPSFBuildResults', 'EPSFBuilder', 'EPSFFitter']

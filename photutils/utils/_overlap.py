@@ -15,7 +15,7 @@ def overlap_slices(large_array_shape, small_array_shape, position, *,
     converts ``small_array_shape`` to a tuple. The astropy function
     compares ``small_array_shape`` to a tuple, which raises a
     `ValueError` for a `~numpy.ndarray` shape (e.g., as returned by
-    `~photutils.utils._parameters.as_pair`) when the small array ends
+    `~photutils.utils._validation.as_pair`) when the small array ends
     exactly at the lower edge of the large array. With a tuple, the
     expected `~astropy.nddata.NoOverlapError` is raised instead.
 

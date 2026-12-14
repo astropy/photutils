@@ -10,7 +10,8 @@ import astropy.units as u
 import numpy as np
 
 from photutils.utils._deprecation import deprecated_positional_kwargs
-from photutils.utils._misc import deepcopy_instance, validate_mask
+from photutils.utils._misc import deepcopy_instance
+from photutils.utils._validation import validate_mask
 
 __all__ = ['ApertureMask']
 

@@ -50,7 +50,7 @@ from photutils.utils._deprecation import (DeprecatedDimensionlessArray,
                                           deprecated, deprecated_getattr,
                                           deprecated_positional_kwargs)
 from photutils.utils._misc import (_get_meta, deepcopy_instance,
-                                   get_cached_property_names, validate_mask)
+                                   get_cached_property_names)
 from photutils.utils._moments import (centroid_from_moments,
                                       covariance_determinant,
                                       covariance_from_moments,
@@ -62,8 +62,8 @@ from photutils.utils._moments import (centroid_from_moments,
                                       pixel_to_sky_covariance,
                                       regularize_covariance,
                                       sky_orientation_from_covariance)
-from photutils.utils._parameters import validate_table_columns
 from photutils.utils._quantity_helpers import process_quantities
+from photutils.utils._validation import validate_mask, validate_table_columns
 from photutils.utils._wcs_helpers import warn_invalid_wcs
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 

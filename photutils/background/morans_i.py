@@ -15,7 +15,8 @@ from astropy.units import Quantity
 from astropy.utils.exceptions import AstropyUserWarning
 from scipy.ndimage import label, uniform_filter1d
 
-from photutils.utils._misc import split_masked_array, validate_mask
+from photutils.utils._misc import split_masked_array
+from photutils.utils._validation import validate_mask
 
 __all__ = ['make_morans_i_map', 'make_morans_i_mask']
 

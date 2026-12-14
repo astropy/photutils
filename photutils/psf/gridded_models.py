@@ -23,7 +23,7 @@ from photutils.psf.model_io import (GriddedPSFModelRead, _get_metadata,
 from photutils.psf.model_plotting import (_ModelGridPlotter,
                                           _plot_grid_docstring)
 from photutils.psf.utils import _copy_model_sharing_data, _out_of_grid_mask
-from photutils.utils._parameters import as_pair
+from photutils.utils._validation import as_pair
 
 __all__ = ['GriddedPSFModel', 'STDPSFGrid']
 __doctest_skip__ = ['STDPSFGrid']

@@ -16,12 +16,11 @@ from scipy.optimize import minimize
 from photutils.centroids._utils import _process_data_mask
 from photutils.utils._deprecation import (deprecated_positional_kwargs,
                                           deprecated_renamed_argument)
-from photutils.utils._misc import validate_mask
 from photutils.utils._overlap import overlap_slices
-from photutils.utils._parameters import as_pair
 from photutils.utils._quantity_helpers import process_quantities
 from photutils.utils._repr import make_repr
 from photutils.utils._round import round_half_away
+from photutils.utils._validation import as_pair, validate_mask
 
 __all__ = ['CentroidQuadratic', 'centroid_com', 'centroid_quadratic',
            'centroid_sources', 'centroid_symmetry']

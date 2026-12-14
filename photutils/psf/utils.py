@@ -23,8 +23,7 @@ from photutils.psf.flags import PSF_FLAGS
 from photutils.psf.functional_models import CircularGaussianPRF
 from photutils.utils import CutoutImage
 from photutils.utils._flags import define_flag_docstring
-from photutils.utils._misc import validate_mask
-from photutils.utils._parameters import as_pair
+from photutils.utils._validation import as_pair, validate_mask
 
 __all__ = ['fit_2dgaussian', 'fit_fwhm']
 

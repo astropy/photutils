@@ -18,8 +18,8 @@ from photutils.psf.utils import (_create_call_docstring,
 from photutils.utils._deprecation import (deprecated_positional_kwargs,
                                           deprecated_renamed_argument)
 from photutils.utils._misc import split_masked_array
-from photutils.utils._parameters import as_pair
 from photutils.utils._repr import make_repr
+from photutils.utils._validation import as_pair
 from photutils.utils._wcs_helpers import warn_invalid_wcs
 from photutils.utils.exceptions import NoDetectionsWarning
 

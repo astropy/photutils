@@ -11,7 +11,7 @@ from astropy.table import QTable
 from photutils.utils._coords import make_random_xycoords
 from photutils.utils._deprecation import deprecated_positional_kwargs
 from photutils.utils._misc import _get_meta
-from photutils.utils._parameters import as_pair
+from photutils.utils._validation import as_pair
 
 __all__ = ['make_model_params', 'make_random_models_table',
            'params_table_to_models']

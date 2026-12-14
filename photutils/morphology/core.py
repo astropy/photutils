@@ -6,7 +6,7 @@ Tools for measuring morphological properties of sources.
 import numpy as np
 
 from photutils.utils._deprecation import deprecated_positional_kwargs
-from photutils.utils._misc import validate_mask
+from photutils.utils._validation import validate_mask
 
 __all__ = ['data_properties']
 

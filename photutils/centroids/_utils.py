@@ -8,7 +8,7 @@ import warnings
 import numpy as np
 from astropy.utils.exceptions import AstropyUserWarning
 
-from photutils.utils._misc import validate_mask
+from photutils.utils._validation import validate_mask
 
 
 def _validate_data(data, *, ndim=2):

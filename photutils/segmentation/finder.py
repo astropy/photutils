@@ -12,8 +12,8 @@ from photutils.utils._deprecation import (deprecated_getattr,
                                           deprecated_positional_kwargs,
                                           deprecated_renamed_argument)
 from photutils.utils._misc import split_masked_array
-from photutils.utils._parameters import as_pair
 from photutils.utils._repr import make_repr
+from photutils.utils._validation import as_pair
 
 __all__ = ['SourceFinder']
 

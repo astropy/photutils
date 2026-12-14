@@ -18,9 +18,9 @@ from photutils.aperture import BoundingBox
 from photutils.psf.utils import (_XY_COLNAME_SUFFIXES,
                                  _interpolate_missing_data,
                                  _update_colname_docstring)
-from photutils.utils._misc import deepcopy_instance, validate_mask
+from photutils.utils._misc import deepcopy_instance
 from photutils.utils._overlap import overlap_slices
-from photutils.utils._parameters import as_pair
+from photutils.utils._validation import as_pair, validate_mask
 from photutils.utils._wcs_helpers import (get_celestial_axis_indices,
                                           get_low_level_wcs,
                                           pixel_to_world_radians, validate_wcs,

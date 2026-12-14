@@ -67,8 +67,8 @@ from photutils.utils._moments import (PIXEL_VARIANCE, adaptive_moments_errors,
                                       pixel_to_sky_covariance,
                                       regularize_covariance,
                                       sky_orientation_from_covariance)
-from photutils.utils._parameters import validate_table_columns
 from photutils.utils._quantity_helpers import process_quantities
+from photutils.utils._validation import validate_table_columns
 from photutils.utils._wcs_helpers import warn_invalid_wcs
 from photutils.utils.cutouts import CutoutImage
 from photutils.utils.exceptions import PhotutilsDeprecationWarning

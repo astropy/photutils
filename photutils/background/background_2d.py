@@ -29,10 +29,10 @@ from photutils.background.interpolators import (BkgIDWInterpolator,
 from photutils.utils import ShepardIDWInterpolator
 from photutils.utils._deprecation import (deprecated,
                                           deprecated_renamed_argument)
-from photutils.utils._misc import validate_mask
-from photutils.utils._parameters import as_pair, create_default_sigmaclip
+from photutils.utils._parameters import create_default_sigmaclip
 from photutils.utils._repr import make_repr
 from photutils.utils._stats import nanmedian, nanmin
+from photutils.utils._validation import as_pair, validate_mask
 
 __all__ = ['Background2D']
 
