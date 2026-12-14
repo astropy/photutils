@@ -18,7 +18,8 @@ from photutils.aperture.region_converters import _shapely_polygon_to_region
 from photutils.segmentation._label_stats import label_stats
 from photutils.utils._deprecation import (deprecated_getattr,
                                           deprecated_positional_kwargs)
-from photutils.utils._misc import deepcopy_instance, get_cached_property_names
+from photutils.utils._misc import (deepcopy_instance,
+                                   get_cached_property_names, validate_mask)
 from photutils.utils._optional_deps import HAS_RASTERIO, HAS_SHAPELY
 from photutils.utils._parameters import as_pair
 from photutils.utils.colormaps import make_random_cmap
@@ -1907,8 +1908,8 @@ class SegmentationImage:
                [7, 7, 0, 5, 5, 5],
                [7, 7, 0, 0, 5, 5]])
         """
-        mask = np.asarray(mask, dtype=bool)
-        if mask.shape != self.shape:
+        mask = validate_mask(mask)
+        if mask is None or mask.shape != self.shape:
             msg = 'mask must have the same shape as the segmentation array'
             raise ValueError(msg)
         remove_labels = _get_labels(self.data[mask])

@@ -278,8 +278,8 @@ class Background2D:
             self._unit = data.unit
             # An NDData mask is combined with the input mask below, in
             # the same way as the mask of a masked array
-            if data.mask is not None:
-                data = np.ma.MaskedArray(data.data, mask=data.mask)
+            if (nddata_mask := validate_mask(data.mask)) is not None:
+                data = np.ma.MaskedArray(data.data, mask=nddata_mask)
             else:
                 data = data.data
         else:

@@ -1055,27 +1055,35 @@ class TestSegmentationImage:
         with pytest.raises(ValueError, match=match):
             segm.remove_masked_labels(mask)
 
-    @pytest.mark.parametrize('as_list', [False, True])
     @pytest.mark.parametrize('partial_overlap', [True, False])
-    def test_remove_masked_labels_non_bool_mask(self, as_list,
-                                                partial_overlap):
+    def test_remove_masked_labels_list_mask(self, partial_overlap):
         """
-        Test that a list mask and a 0/1 integer mask are used as a
-        boolean mask and not as a fancy index.
+        Test that a list of bools is used as a boolean mask.
         """
         bool_mask = np.zeros(self.data.shape, dtype=bool)
         bool_mask[2:, 3:] = True
         ref = SegmentationImage(self.data.copy())
         ref.remove_masked_labels(bool_mask, partial_overlap=partial_overlap)
 
-        mask = bool_mask.astype(int)
-        if as_list:
-            mask = mask.tolist()
         segm = SegmentationImage(self.data.copy())
-        segm.remove_masked_labels(mask, partial_overlap=partial_overlap)
+        segm.remove_masked_labels(bool_mask.tolist(),
+                                  partial_overlap=partial_overlap)
         assert_equal(segm.data, ref.data)
         expected = [1, 4, 7] if partial_overlap else [1, 3, 4, 7]
         assert_equal(segm.labels, expected)
+
+    @pytest.mark.parametrize('as_list', [False, True])
+    def test_remove_masked_labels_non_bool_mask(self, as_list):
+        """
+        Test that a nonboolean mask raises an error.
+        """
+        mask = np.zeros(self.data.shape, dtype=int)
+        if as_list:
+            mask = mask.tolist()
+        segm = SegmentationImage(self.data.copy())
+        match = 'mask must be a boolean array'
+        with pytest.raises(TypeError, match=match):
+            segm.remove_masked_labels(mask)
 
     @pytest.mark.parametrize('method', ['reassign_labels', 'remove_labels',
                                         'keep_label', 'keep_labels',

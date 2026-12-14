@@ -28,8 +28,8 @@ from photutils.background import LocalBackground, MMMBackground
 from photutils.datasets import make_gwcs, make_model_image, make_noise_image
 from photutils.detection import DAOStarFinder
 from photutils.psf import (CircularGaussianPRF, GaussianPRF, ImagePSF,
-                           PSFPhotometry, SourceGrouper, make_psf_model,
-                           make_psf_model_image)
+                           IterativePSFPhotometry, PSFPhotometry,
+                           SourceGrouper, make_psf_model, make_psf_model_image)
 from photutils.psf.flags import decode_psf_flags
 from photutils.utils import pixel_to_sky_covariance
 from photutils.utils._optional_deps import HAS_GWCS
@@ -158,7 +158,7 @@ def test_invalid_inputs():
 
     match = 'data and mask must have the same shape'
     data = np.ones((11, 11))
-    mask = np.ones((3, 3))
+    mask = np.ones((3, 3), dtype=bool)
     with pytest.raises(ValueError, match=match):
         _ = psfphot(data, mask=mask)
 
@@ -3411,26 +3411,33 @@ def test_decode_flags():
     assert 'non_positive_flux' in decoded2[3]
 
 
-def test_int_mask_matches_bool_mask():
+@pytest.mark.parametrize('dtype', [int, float])
+@pytest.mark.parametrize('use_nddata', [False, True])
+@pytest.mark.parametrize('iterative', [False, True])
+def test_non_bool_mask(dtype, use_nddata, iterative):
     """
-    Regression test that an integer 0/1 mask array behaves identically
-    to the equivalent boolean mask.
+    Test that a nonboolean mask, input with the ``mask`` keyword or as
+    the mask of an NDData input, raises an error.
     """
     model = CircularGaussianPRF(fwhm=2.7)
-    data, params = make_psf_model_image((35, 35), model, 1,
-                                        model_shape=(9, 9),
-                                        flux=(500, 500),
-                                        min_separation=10, seed=0)
-    init = Table({'x': params['x_0'], 'y': params['y_0']})
-    mask = np.zeros(data.shape, dtype=bool)
-    mask[int(params['y_0'][0]), int(params['x_0'][0])] = True
-
-    psfphot = PSFPhotometry(model, (5, 5), aperture_radius=4)
-    phot_bool = psfphot(data, init_params=init, mask=mask)
-    phot_int = psfphot(data, init_params=init, mask=mask.astype(int))
-    assert_equal(phot_int['n_pixels_fit'], phot_bool['n_pixels_fit'])
-    assert_equal(phot_int['flags'], phot_bool['flags'])
-    assert_allclose(phot_int['flux_fit'], phot_bool['flux_fit'])
+    data = np.ones((35, 35))
+    mask = np.zeros(data.shape, dtype=dtype)
+    init = Table({'x': [17], 'y': [17]})
+    if iterative:
+        psfphot = IterativePSFPhotometry(model, (5, 5),
+                                         finder=DAOStarFinder(6.0, 2.0),
+                                         aperture_radius=4)
+    else:
+        psfphot = PSFPhotometry(model, (5, 5), aperture_radius=4)
+    if use_nddata:
+        args = (NDData(data, mask=mask),)
+        kwargs = {'init_params': init}
+    else:
+        args = (data,)
+        kwargs = {'mask': mask, 'init_params': init}
+    match = 'mask must be a boolean array'
+    with pytest.raises(TypeError, match=match):
+        psfphot(*args, **kwargs)
 
 
 def test_masked_array(test_data):

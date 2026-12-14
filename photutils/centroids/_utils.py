@@ -8,6 +8,8 @@ import warnings
 import numpy as np
 from astropy.utils.exceptions import AstropyUserWarning
 
+from photutils.utils._misc import validate_mask
+
 
 def _validate_data(data, *, ndim=2):
     """
@@ -85,6 +87,7 @@ def _process_data_mask(data, mask, *, ndim=2, fill_value=np.nan):
     """
     data = _validate_data(data, ndim=ndim)
     is_copied = False
+    mask = validate_mask(mask)
     _validate_mask_shape(data, mask)
 
     # Work on the plain array of a MaskedArray. An assignment to a

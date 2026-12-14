@@ -52,6 +52,22 @@ class TestProfileInputs:
         with pytest.raises(ValueError, match=match):
             cls(data[0], xycen, radii, **kwargs)
 
+    @pytest.mark.parametrize('dtype', [int, float])
+    @pytest.mark.parametrize('masked_data', [False, True])
+    def test_non_bool_mask(self, profile_data, cls, kwargs, dtype,
+                           masked_data):
+        """
+        Test that a nonboolean mask raises an error, including for a
+        MaskedArray input.
+        """
+        xycen, data, _, mask = profile_data
+        radii = np.arange(1, 10)
+        if masked_data:
+            data = np.ma.MaskedArray(data, mask=mask)
+        match = 'mask must be a boolean array'
+        with pytest.raises(TypeError, match=match):
+            cls(data, xycen, radii, mask=mask.astype(dtype), **kwargs)
+
     def test_unit_mismatch(self, profile_data, cls, kwargs):
         """
         Test that data and error must have the same units.

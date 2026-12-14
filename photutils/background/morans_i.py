@@ -15,7 +15,7 @@ from astropy.units import Quantity
 from astropy.utils.exceptions import AstropyUserWarning
 from scipy.ndimage import label, uniform_filter1d
 
-from photutils.utils._misc import split_masked_array
+from photutils.utils._misc import split_masked_array, validate_mask
 
 __all__ = ['make_morans_i_map', 'make_morans_i_mask']
 
@@ -401,12 +401,12 @@ def _make_map(data, *, patch_size, mask, weights, with_count=False):
         pixels in a full patch. `None` if ``with_count`` is `False`.
     """
     if isinstance(data, NDData):
-        if data.mask is not None:
-            if np.shape(data.mask) != data.data.shape:
+        if (nddata_mask := validate_mask(data.mask)) is not None:
+            if nddata_mask.shape != data.data.shape:
                 msg = ('the mask of the NDData input must have the same '
                        'shape as its data')
                 raise ValueError(msg)
-            data = np.ma.MaskedArray(data.data, mask=data.mask)
+            data = np.ma.MaskedArray(data.data, mask=nddata_mask)
         else:
             data = data.data
     data, mask = split_masked_array(data, mask)

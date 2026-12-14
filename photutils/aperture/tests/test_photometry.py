@@ -1039,6 +1039,13 @@ class TestInputValidation:
             aperture_photometry(data, aper, mask=np.zeros(data.shape,
                                                           dtype=int))
 
+        # The mask of a MaskedArray input is combined with the input
+        # mask only after the input mask is validated
+        data_ma = np.ma.MaskedArray(data, mask=np.eye(11, dtype=bool))
+        with pytest.raises(TypeError, match=match):
+            aperture_photometry(data_ma, aper, mask=np.zeros(data.shape,
+                                                             dtype=int))
+
         match = 'mask and data must have the same shape'
         with pytest.raises(ValueError, match=match):
             aperture_photometry(data, aper,

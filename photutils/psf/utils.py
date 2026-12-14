@@ -23,6 +23,7 @@ from photutils.psf.flags import PSF_FLAGS
 from photutils.psf.functional_models import CircularGaussianPRF
 from photutils.utils import CutoutImage
 from photutils.utils._flags import define_flag_docstring
+from photutils.utils._misc import validate_mask
 from photutils.utils._parameters import as_pair
 
 __all__ = ['fit_2dgaussian', 'fit_fwhm']
@@ -127,6 +128,8 @@ def _make_mask(image, mask):
         msg = ('Input data contains unmasked nonfinite values '
                '(NaN or inf), which were automatically ignored.')
         warnings.warn(msg, AstropyUserWarning)
+
+    mask = validate_mask(mask)
 
     # If NaNs are in the data, no actual fitting takes place
     # https://github.com/astropy/astropy/pull/12811

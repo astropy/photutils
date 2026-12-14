@@ -600,6 +600,20 @@ class TestMakeMoransIMap:
         assert_equal(make_morans_i_map(data, mask=other),
                      make_morans_i_map(small, mask=mask | other))
 
+    @pytest.mark.parametrize('dtype', [int, float])
+    @pytest.mark.parametrize('func', [make_morans_i_map, make_morans_i_mask])
+    def test_non_bool_mask(self, small, func, dtype):
+        """
+        Test that a nonboolean mask, input with the ``mask`` keyword or
+        as the mask of an NDData input, raises an error.
+        """
+        mask = np.zeros(small.shape, dtype=dtype)
+        match = 'mask must be a boolean array'
+        with pytest.raises(TypeError, match=match):
+            func(small, mask=mask)
+        with pytest.raises(TypeError, match=match):
+            func(NDData(small, mask=mask))
+
     def test_masked_array(self, small):
         """
         Test that the mask of a MaskedArray input is combined with the

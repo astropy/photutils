@@ -205,7 +205,8 @@ class CurveOfGrowth(_CurveOfGrowthBase):
     Raises
     ------
     TypeError
-        If ``radii`` is a `~astropy.units.Quantity`.
+        If ``radii`` is a `~astropy.units.Quantity` or if ``mask`` is not
+        a boolean array.
 
     ValueError
         If ``data`` is not a 2D array, if ``radii`` is not a 1D array
@@ -549,7 +550,8 @@ class EnsquaredCurveOfGrowth(_CurveOfGrowthBase):
     Raises
     ------
     TypeError
-        If ``half_sizes`` is a `~astropy.units.Quantity`.
+        If ``half_sizes`` is a `~astropy.units.Quantity` or if ``mask`` is
+        not a boolean array.
 
     ValueError
         If ``data`` is not a 2D array, if ``half_sizes`` is not a 1D
@@ -901,7 +903,8 @@ class EllipticalCurveOfGrowth(_CurveOfGrowthBase):
     Raises
     ------
     TypeError
-        If ``radii`` is a `~astropy.units.Quantity`.
+        If ``radii`` is a `~astropy.units.Quantity` or if ``mask`` is not
+        a boolean array.
 
     ValueError
         If ``data`` is not a 2D array, if ``radii`` is not a 1D array

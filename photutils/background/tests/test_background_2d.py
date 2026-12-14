@@ -1528,6 +1528,17 @@ class TestFastBoxStatistics:
         bkg = Background2D(data, (25, 25), filter_size=(1, 1))
         assert bkg.n_pixels_mesh[0, 0] == 625
 
+    @pytest.mark.parametrize('dtype', [int, float])
+    def test_nddata_non_bool_mask(self, dtype):
+        """
+        Test that a nonboolean mask of NDData input raises an error.
+        """
+        data = NDData(np.ones((100, 100)),
+                      mask=np.zeros((100, 100), dtype=dtype))
+        match = 'mask must be a boolean array'
+        with pytest.raises(TypeError, match=match):
+            Background2D(data, (25, 25))
+
 
 @pytest.mark.parametrize('dtype', [np.float32, np.float64])
 @pytest.mark.parametrize(('bkg_estimator', 'bkg_rms_estimator'),

@@ -14,7 +14,7 @@ from scipy.ndimage import label as ndi_label
 from photutils.segmentation.core import SegmentationImage
 from photutils.segmentation.utils import _make_binary_structure
 from photutils.utils._deprecation import deprecated_renamed_argument
-from photutils.utils._misc import split_masked_array
+from photutils.utils._misc import split_masked_array, validate_mask
 from photutils.utils._parameters import (SigmaClipSentinelDefault,
                                          create_default_sigmaclip)
 from photutils.utils._quantity_helpers import check_units, process_quantities
@@ -120,6 +120,7 @@ def detect_threshold(data, n_sigma, *, background=None, error=None, mask=None,
         msg = 'sigma_clip must be a SigmaClip object or None'
         raise TypeError(msg)
 
+    mask = validate_mask(mask)
     if background is None or error is None:
         if mask is not None:
             data = np.ma.MaskedArray(data, mask)
@@ -369,6 +370,9 @@ def detect_sources(data, threshold, n_pixels, *, connectivity=8, mask=None):
 
     Raises
     ------
+    TypeError
+        If ``mask`` is not a boolean array.
+
     ValueError
         If ``n_pixels`` is not a positive integer, if ``connectivity``
         is not 4 or 8, if ``data`` and ``threshold`` do not have the

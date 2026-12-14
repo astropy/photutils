@@ -162,6 +162,20 @@ class TestDetectThreshold:
         ref = (1.0 / 8.0) * np.ones((3, 3))
         assert_equal(threshold, ref)
 
+    @pytest.mark.parametrize('dtype', [int, float])
+    def test_non_bool_mask(self, dtype):
+        """
+        Test that a nonboolean mask raises an error, even if the mask
+        is not used because ``background`` and ``error`` are input.
+        """
+        mask = REF1.astype(dtype)
+        match = 'mask must be a boolean array'
+        with pytest.raises(TypeError, match=match):
+            detect_threshold(DATA, n_sigma=1.0, mask=mask)
+        with pytest.raises(TypeError, match=match):
+            detect_threshold(DATA, n_sigma=1.0, background=0.0, error=1.0,
+                             mask=mask)
+
     def test_sigma_clip_none(self):
         """
         Test that sigma_clip=None turns off the sigma clipping.
@@ -495,7 +509,24 @@ class TestDetectSources:
         """
         match = 'mask must have the same shape as the input image'
         with pytest.raises(ValueError, match=match):
-            detect_sources(self.data, 1.0, 1.0, mask=np.ones((5, 5)))
+            detect_sources(self.data, 1.0, 1.0,
+                           mask=np.ones((5, 5), dtype=bool))
+
+    @pytest.mark.parametrize('dtype', [int, float])
+    @pytest.mark.parametrize('masked_data', [False, True])
+    def test_non_bool_mask(self, dtype, masked_data):
+        """
+        Test that a nonboolean mask raises an error, including for a
+        MaskedArray input.
+        """
+        data = self.data
+        if masked_data:
+            data_mask = np.zeros(data.shape, dtype=bool)
+            data = np.ma.MaskedArray(data, mask=data_mask)
+        mask = np.zeros(data.shape, dtype=dtype)
+        match = 'mask must be a boolean array'
+        with pytest.raises(TypeError, match=match):
+            detect_sources(data, 1.0, 1.0, mask=mask)
 
     def test_masked_array(self):
         """

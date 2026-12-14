@@ -169,7 +169,7 @@ def split_masked_array(data, mask):
     ----------
     data : array_like
         The input data. Any input other than a `~numpy.ma.MaskedArray`
-        is returned unchanged with ``mask``.
+        is returned unchanged with the validated ``mask``.
 
     mask : array_like of bool or `None`
         The input mask, where `True` values indicate masked pixels.
@@ -180,12 +180,18 @@ def split_masked_array(data, mask):
         The plain data array of a `~numpy.ma.MaskedArray` input.
         Otherwise the input ``data``.
 
-    mask : array_like of bool or `None`
+    mask : `~numpy.ndarray` of bool or `None`
         The union of ``mask`` and the mask of a `~numpy.ma.MaskedArray`
         input. Only ``mask`` is returned if ``data`` has no masked
         values or if the shapes of ``mask`` and ``data`` differ, so that
         the caller can report the shape mismatch.
+
+    Raises
+    ------
+    TypeError
+        If ``mask`` does not have a boolean dtype.
     """
+    mask = validate_mask(mask)
     if not isinstance(data, np.ma.MaskedArray):
         return data, mask
 
@@ -196,7 +202,6 @@ def split_masked_array(data, mask):
     if mask is None:
         return data, data_mask
 
-    mask = np.asanyarray(mask, dtype=bool)
     if mask.shape != data.shape:
         return data, mask
     return data, mask | data_mask

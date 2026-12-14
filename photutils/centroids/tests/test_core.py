@@ -200,6 +200,22 @@ def test_centroid_hard_masked_array(centroid_func):
     assert_allclose(hard, expected)
 
 
+@pytest.mark.parametrize('dtype', [int, float])
+@pytest.mark.parametrize('centroid_func', [centroid_com, centroid_symmetry,
+                                           centroid_quadratic,
+                                           CentroidQuadratic(),
+                                           centroid_1dg, centroid_2dg])
+def test_centroid_non_bool_mask(centroid_func, dtype):
+    """
+    Test that a nonboolean mask raises an error.
+    """
+    data = make_gaussian_source((21, 21), 10.0, 10.3, 9.8, 2.0, 2.0, 0)
+    mask = np.zeros(data.shape, dtype=dtype)
+    match = 'mask must be a boolean array'
+    with pytest.raises(TypeError, match=match):
+        centroid_func(data, mask=mask)
+
+
 def test_centroid_com_mutation():
     """
     Test that centroid_com does not mutate the input data or mask.
@@ -1278,6 +1294,29 @@ class TestCentroidSources:
         match = 'mask and data must have the same shape'
         with pytest.raises(ValueError, match=match):
             centroid_sources(data, 25, 25, box_size=11, mask=mask)
+
+    @pytest.mark.parametrize('dtype', [int, float])
+    def test_mask_non_bool(self, dtype):
+        """
+        Test that a nonboolean mask raises an error.
+        """
+        data = np.ones((50, 50))
+        mask = np.zeros(data.shape, dtype=dtype)
+        match = 'mask must be a boolean array'
+        with pytest.raises(TypeError, match=match):
+            centroid_sources(data, 25, 25, box_size=11, mask=mask)
+
+    def test_mask_list(self):
+        """
+        Test that a list of bools is used as a boolean mask.
+        """
+        data = make_gaussian_source((50, 50), 10.0, 25.3, 24.8, 2.0, 2.0, 0)
+        mask = np.zeros(data.shape, dtype=bool)
+        mask[20:23, 20:23] = True
+        expected = centroid_sources(data, 25, 25, box_size=11, mask=mask)
+        result = centroid_sources(data, 25, 25, box_size=11,
+                                  mask=mask.tolist())
+        assert_allclose(result, expected)
 
     def test_xypeak_multiple_sources(self):
         """

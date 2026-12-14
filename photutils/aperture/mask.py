@@ -10,7 +10,7 @@ import astropy.units as u
 import numpy as np
 
 from photutils.utils._deprecation import deprecated_positional_kwargs
-from photutils.utils._misc import deepcopy_instance
+from photutils.utils._misc import deepcopy_instance, validate_mask
 
 __all__ = ['ApertureMask']
 
@@ -308,6 +308,7 @@ class ApertureMask:
         applying the same slices, aper_weights, and pixel_mask to
         multiple associated arrays (e.g., data and error arrays).
         """
+        mask = validate_mask(mask)
         if mask is not None and mask.shape != shape:
             msg = 'mask and data must have the same shape'
             raise ValueError(msg)

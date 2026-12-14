@@ -620,7 +620,8 @@ class TestSourceCatalog:
 
         match = 'data and mask must have the same shape'
         with pytest.raises(ValueError, match=match):
-            SourceCatalog(self.data, self.segm, mask=wrong_shape)
+            SourceCatalog(self.data, self.segm,
+                          mask=wrong_shape.astype(bool))
 
         segm = SegmentationImage(wrong_shape)
         match = 'segmentation_image and data must have the same shape'
@@ -1893,24 +1894,15 @@ class TestSourceCatalog:
     @pytest.mark.parametrize('dtype', [int, np.uint8, float])
     def test_non_boolean_mask(self, dtype):
         """
-        Test that a nonboolean mask gives the same catalog as the
-        equivalent boolean mask.
+        Test that a nonboolean mask raises an error and that a boolean
+        mask is not copied.
         """
-        kwargs = {'error': self.error, 'local_bkg_width': 24}
-        cat1 = SourceCatalog(self.data, self.segm, mask=self.mask, **kwargs)
-        cat2 = SourceCatalog(self.data, self.segm,
-                             mask=self.mask.astype(dtype), **kwargs)
-        assert cat1._mask is self.mask
-        assert np.isnan(cat1.segment_flux[0])
-        props = ('segment_flux', 'segment_flux_err', 'centroid', 'area',
-                 'semimajor_axis', 'min_value', 'max_value',
-                 'local_background', 'kron_flux', 'kron_flux_err',
-                 'centroid_win', 'centroid_quad', 'flags')
-        for prop in props:
-            assert_equal(getattr(cat2, prop), getattr(cat1, prop))
-        for cutout1, cutout2 in zip(cat1.data_cutout_masked,
-                                    cat2.data_cutout_masked, strict=True):
-            assert_equal(cutout2.mask, cutout1.mask)
+        cat = SourceCatalog(self.data, self.segm, mask=self.mask)
+        assert cat._mask is self.mask
+
+        match = 'mask must be a boolean array'
+        with pytest.raises(TypeError, match=match):
+            SourceCatalog(self.data, self.segm, mask=self.mask.astype(dtype))
 
     def test_make_cutouts_detection_catalog_masked(self):
         """

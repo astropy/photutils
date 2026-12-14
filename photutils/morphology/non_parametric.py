@@ -6,6 +6,7 @@ Tools for measuring nonparametric morphologies of sources.
 import numpy as np
 
 from photutils.utils._deprecation import deprecated_positional_kwargs
+from photutils.utils._misc import validate_mask
 
 __all__ = ['gini']
 
@@ -72,6 +73,9 @@ def gini(data, mask=None):
 
     Raises
     ------
+    TypeError
+        If ``mask`` is provided and is not a boolean array.
+
     ValueError
         If ``mask`` is provided and does not have the same shape as
         ``data``.
@@ -81,8 +85,7 @@ def gini(data, mask=None):
         data_mask = np.ma.getmaskarray(data)
         data = data.data
     data = np.asarray(data)
-    if mask is not None:
-        mask = np.asarray(mask, dtype=bool)
+    if (mask := validate_mask(mask)) is not None:
         if mask.shape != data.shape:
             msg = 'mask must have the same shape as data'
             raise ValueError(msg)
