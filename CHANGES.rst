@@ -685,6 +685,22 @@ API Changes
     infinite and a ``TypeError`` if they are not real numbers.
     Previously, these inputs were accepted. [#2617]
 
+  - The ``median_factor`` and ``mean_factor`` inputs of
+    ``ModeEstimatorBackground`` must now be nonnegative finite numbers,
+    and the ``c`` input of ``BiweightLocationBackground`` and
+    ``BiweightScaleBackgroundRMS`` must now be a positive finite
+    number. The ``filter_threshold`` input of ``Background2D`` must
+    now be a real number that is not NaN. Previously, NaN or negative
+    values were accepted and could give NaN backgrounds, and a NaN
+    ``filter_threshold`` disabled the filtering. [#2618]
+
+  - A ``sigma_clip`` input of ``Background2D`` that is a callable
+    but not an astropy ``SigmaClip`` instance is deprecated and will
+    raise a ``TypeError`` in version 4.0. A ``sigma_clip`` input that
+    is not callable now raises a ``TypeError`` that names
+    ``sigma_clip``. Previously, it raised an unrelated ``TypeError``
+    (e.g., ``'float' object is not callable``). [#2618]
+
   - A non-integer ``box_size`` or ``filter_size`` input of
     ``Background2D`` (e.g., a float or a bool) now raises a
     ``TypeError``. Previously, it raised a ``ValueError``. [#2617]
@@ -761,6 +777,10 @@ API Changes
     raise a ``ValueError`` if they are NaN or infinite and a
     ``TypeError`` if they are not real numbers. Previously, a NaN
     ``fwhm`` was accepted and no sources were found. [#2617]
+
+  - ``find_peaks`` now raises a ``ValueError`` if ``data`` is not 2D.
+    Previously, it raised an unrelated error (e.g., a
+    ``RuntimeError`` from ``scipy.ndimage.maximum_filter``). [#2618]
 
 - ``photutils.isophote``
 
@@ -1064,6 +1084,21 @@ API Changes
     ``ValueError``. Previously, ``maxiters=0`` raised an unrelated
     ``AttributeError`` and a bool was used as an integer. [#2617]
 
+  - The ``convergence`` and ``min_valid_fraction`` inputs of
+    ``Ellipse.fit_image`` and ``Ellipse.fit_isophote``, and the
+    ``max_gradient_rel_err`` input of ``Ellipse.fit_image``, are now
+    validated. ``convergence`` must be a positive finite number,
+    ``min_valid_fraction`` must be in the range [0, 1], and
+    ``max_gradient_rel_err`` must be a positive number. Previously,
+    NaN and negative values were accepted, and a
+    ``min_valid_fraction`` larger than 1 returned no isophotes.
+    [#2618]
+
+  - The ``sma_interval`` input of ``IsophoteList.make_model_image``
+    and ``build_ellipse_model`` must now be a positive finite number.
+    Previously, zero raised a ``ZeroDivisionError`` and a negative
+    value was accepted. [#2618]
+
 - ``photutils.morphology``
 
   - A ``wcs`` input of ``data_properties`` that is not a
@@ -1087,6 +1122,10 @@ API Changes
     ``CurveOfGrowth``, ``EnsquaredCurveOfGrowth``, and
     ``EllipticalCurveOfGrowth`` now raises a ``TypeError``. Previously,
     it raised a ``ValueError``. [#2617]
+
+  - An ``axis_ratio`` input of ``EllipticalCurveOfGrowth`` that is not
+    a real number now raises a ``TypeError``. Previously, ``True`` was
+    accepted as an axis ratio of 1. [#2618]
 
 - ``photutils.psf``
 
@@ -1193,6 +1232,11 @@ API Changes
     ``ValueError``, and one that is not a real number raises a
     ``TypeError``. [#2617]
 
+  - An ``alpha`` or ``beta`` input of ``SplitCosineBellWindow`` (and
+    of the window classes based on it) that is not a real number now
+    raises a ``TypeError``. Previously, ``True`` was accepted as 1.
+    [#2618]
+
 - ``photutils.segmentation``
 
   - The ``SourceCatalog`` ``eccentricity``, ``elongation``, and
@@ -1295,6 +1339,13 @@ API Changes
     the ``adaptive_max_shift``, ``adaptive_max_moment``, and ``scale``
     inputs raised a ``ValueError`` for a wrong type. [#2617]
 
+  - The ``scale`` input of the ``SegmentationImage`` ``to_patches``,
+    ``get_patch``, ``get_patches``, and ``plot_patches`` methods must
+    now be a positive finite number. Previously, a negative or NaN
+    ``scale`` was accepted. An array ``scale``, which was previously
+    accepted and scaled each axis separately, now raises a
+    ``TypeError``. [#2618]
+
   - A non-integer ``size`` input of ``make_2dgaussian_kernel`` and
     ``SegmentationImage.make_source_mask`` now raises a ``TypeError``.
     Previously, it raised a ``ValueError``. A nonpositive ``size`` of
@@ -1330,6 +1381,10 @@ API Changes
     ``ImageDepth`` now raise a ``ValueError`` if they are NaN,
     infinite, or out of range and a ``TypeError`` if they are not real
     numbers. Previously, a NaN ``n_sigma`` gave NaN depths. [#2617]
+
+  - A ``sigma_clip`` input of ``ImageDepth`` that is a callable but
+    not an astropy ``SigmaClip`` instance is deprecated and will raise
+    a ``TypeError`` in version 4.0. [#2618]
 
 
 3.1.1 (2026-10-16)
