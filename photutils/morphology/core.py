@@ -20,8 +20,9 @@ def data_properties(data, mask=None, background=None, wcs=None):
     Parameters
     ----------
     data : array_like or `~astropy.units.Quantity`
-        The 2D array of the image. Nonfinite values (NaN and inf) are
-        automatically masked. If ``data`` is a
+        The 2D array of the image. Nonfinite values (NaN and inf)
+        are masked, and they are recorded by the ``non_finite_data``
+        flag in the ``flags`` of the returned catalog. If ``data`` is a
         `~numpy.ma.MaskedArray`, its mask is combined with the input
         ``mask``.
 
