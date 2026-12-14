@@ -642,7 +642,9 @@ background RMS maps would still contain interpolated values in the
 regions without data. Unlike ``mask``, ``coverage_mask`` is applied to
 the output background and background RMS maps. The ``fill_value``
 keyword defines the value assigned in the output background and
-background RMS maps where the input ``coverage_mask`` is `True`.
+background RMS maps where the input ``coverage_mask`` is `True`. If the
+data have units, ``fill_value`` can be a `~astropy.units.Quantity` in
+any compatible unit.
 
 Let's create a rotated image whose blank areas contain NaN values and
 plot it:
