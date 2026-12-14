@@ -663,8 +663,7 @@ API Changes
     ``centroid_sources`` now raise a ``TypeError`` if ``mask`` is not a
     boolean array. Previously, a nonboolean mask raised an unrelated
     NumPy error or, in ``centroid_sources``, was converted to a boolean
-    array. ``centroid_sources`` now also accepts a ``mask`` given as a
-    nested list of bools. [#2614]
+    array. [#2614]
 
 - ``photutils.datasets``
 
