@@ -780,8 +780,8 @@ def _create_call_docstring(*, iterative=False):
             ``unit``, and ``wcs`` attributes are used, and the ``mask``,
             ``error``, and ``wcs`` keywords must not be set. Like the
             ``wcs`` keyword, a ``wcs`` attribute must be a
-            two-dimensional celestial WCS. A ``wcs`` attribute that
-            is not is deprecated and is ignored.
+            two-dimensional celestial WCS. An invalid ``wcs``
+            attribute is deprecated and is ignored.
 
         mask : 2D bool `~numpy.ndarray`, optional
             A boolean mask with the same shape as ``data``, where

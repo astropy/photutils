@@ -636,16 +636,22 @@ API Changes
     Previously, such an input failed later with an unrelated error or
     gave invalid sky coordinates. The ``wcs`` attribute of an
     ``NDData`` input to ``aperture_photometry`` is validated in the
-    same way. [#2603]
+    same way. An invalid ``wcs`` keyword that is ignored because the
+    data is an ``NDData`` object is deprecated instead. It now emits a
+    ``PhotutilsDeprecationWarning`` and will raise an error in version
+    4.0. [#2603, #2614, #2621]
 
   - A ``wcs`` input of ``ApertureStats`` or ``AperturePhotometry`` that
     is not a two-dimensional celestial WCS (e.g., the WCS of a spectral
     cube) is deprecated, as is such a ``wcs`` attribute of an
     ``NDData`` input. It now emits a ``PhotutilsDeprecationWarning``
-    and will raise an error in version 4.0. To measure data whose WCS
-    is not celestial (e.g., a long-slit spectrum), input ``wcs=None``
-    or set the ``wcs`` attribute of the ``NDData`` object to ``None``.
-    [#2614]
+    and is ignored, so the sky-based results are ``None``. It will
+    raise an error in version 4.0. If a sky aperture is input, such an
+    input instead raises an error, because it is needed to convert the
+    aperture to pixels. To measure data whose WCS is not celestial
+    (e.g., a long-slit spectrum), input ``wcs=None`` or set the
+    ``wcs`` attribute of the ``NDData`` object to ``None``. [#2603,
+    #2614, #2621]
 
   - ``ApertureMask.get_values`` now raises a ``TypeError`` if ``mask``
     is not a boolean array. Previously, it raised an unrelated NumPy
@@ -1139,8 +1145,9 @@ API Changes
 
   - A ``wcs`` input of ``data_properties`` that is not a
     two-dimensional celestial WCS (e.g., the WCS of a spectral cube) is
-    deprecated. It now emits a ``PhotutilsDeprecationWarning`` and will
-    raise an error in version 4.0. [#2614]
+    deprecated. It now emits a ``PhotutilsDeprecationWarning`` and is
+    ignored, so the sky-based properties are ``None``. It will raise an
+    error in version 4.0. [#2603, #2614, #2621]
 
   - ``data_properties`` and ``gini`` now raise a ``TypeError`` if
     ``mask`` is not a boolean array. Previously, a nonboolean mask was
@@ -1211,17 +1218,21 @@ API Changes
     source was included, so the background was counted more than once.
     [#2601]
 
-  - A ``wcs`` attribute of an ``NDData`` input to ``extract_stars``
-    that is not a two-dimensional celestial WCS is deprecated. It now
-    emits a ``PhotutilsDeprecationWarning`` and will raise an error in
-    version 4.0. If a catalog gives the star positions in sky
-    coordinates, such an input now also raises a ``ValueError``.
-    Previously, it failed with an unrelated error. [#2603, 2614]
+  - ``extract_stars`` now raises a ``ValueError`` if a catalog gives
+    the star positions in sky coordinates and the ``wcs`` attribute
+    of the corresponding ``NDData`` input is not a two-dimensional
+    celestial WCS. Previously, it failed with an unrelated error. If
+    the star positions are given in pixel coordinates, such a ``wcs``
+    attribute is deprecated. It now emits a
+    ``PhotutilsDeprecationWarning`` and is ignored, so the
+    ``wcs_large`` attribute of the extracted stars is ``None``. It will
+    raise an error in version 4.0. [#2603, #2614, #2621]
 
   - A ``wcs_large`` input of ``EPSFStar`` that is not a
     two-dimensional celestial WCS (e.g., the WCS of a spectral cube) is
-    deprecated. It now emits a ``PhotutilsDeprecationWarning`` and will
-    raise an error in version 4.0. [#2614]
+    deprecated. It now emits a ``PhotutilsDeprecationWarning`` and is
+    ignored. It will raise an error in version 4.0. [#2603, #2614,
+    #2621]
 
   - A ``wcs`` attribute of an ``NDData`` input to ``PSFPhotometry``
     or ``IterativePSFPhotometry`` that is not a two-dimensional
@@ -1336,9 +1347,10 @@ API Changes
   - A ``wcs`` input of ``SourceCatalog`` that is not a two-dimensional
     celestial WCS (e.g., the WCS of a spectral cube) is deprecated. It
     now emits a ``PhotutilsDeprecationWarning`` when the catalog is
-    created and will raise an error in version 4.0. Previously, such an
-    input failed only when a sky-based property was accessed, with an
-    unrelated error or invalid sky coordinates. [#2614]
+    created and is ignored, so the sky-based properties are ``None``.
+    It will raise an error in version 4.0. Previously, such an input
+    failed only when a sky-based property was accessed, with an
+    unrelated error or invalid sky coordinates. [#2603, #2614, #2621]
 
   - The ``SourceCatalog`` quadratic centroid (``centroid_quad`` and
     the properties derived from it) now returns the isophotal centroid

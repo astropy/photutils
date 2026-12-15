@@ -333,16 +333,16 @@ class TestEPSFStar:
                              INVALID_WCS_PARAMS, indirect=['bad_wcs'])
     def test_invalid_wcs_large(self, bad_wcs, error, match):
         """
-        Test that an invalid wcs_large is deprecated.
+        Test that an invalid wcs_large is deprecated and ignored.
         """
         with pytest.warns(PhotutilsDeprecationWarning, match=match) as record:
             star = EPSFStar(np.ones((11, 11)), wcs_large=bad_wcs)
         assert record[0].filename == __file__
         message = str(record[0].message)
         assert message.startswith('wcs_large ')
-        assert 'An invalid wcs_large input is deprecated' in message
-        assert f'will raise a {error.__name__} in version 4.0' in message
-        assert star.wcs_large is bad_wcs
+        assert (f'An invalid wcs_large input was deprecated in version 3.2 '
+                f'and will raise a {error.__name__} in version 4.0') in message
+        assert star.wcs_large is None
 
     def test_low_level_wcs_large(self):
         """
@@ -1701,19 +1701,16 @@ class TestExtractStars:
     def test_extract_stars_invalid_wcs(self, simple_data, bad_wcs, error,
                                        match):
         """
-        Test that an invalid NDData WCS is deprecated, that it is
-        rejected when the catalog gives sky coordinates, and that the
-        stars are still extracted when the catalog gives pixel
-        coordinates.
+        Test that an invalid NDData WCS is rejected when the catalog
+        gives sky coordinates, and that it is deprecated and ignored
+        when the catalog gives pixel coordinates.
         """
         nddata = NDData(simple_data, wcs=bad_wcs)
         table = Table()
         table['skycoord'] = [SkyCoord(0, 0, unit='deg')]
-        with (pytest.warns(PhotutilsDeprecationWarning, match=match),
-              pytest.raises(error, match=match)):
+        with pytest.raises(error, match=match):
             extract_stars(nddata, table, size=11)
-        with (pytest.warns(PhotutilsDeprecationWarning, match=match),
-              pytest.raises(error, match=match)):
+        with pytest.raises(error, match=match):
             extract_stars([nddata, nddata], table, size=11)
 
         table = Table({'x': [25.0], 'y': [25.0]})
@@ -1721,7 +1718,7 @@ class TestExtractStars:
             stars = extract_stars(nddata, table, size=11)
         assert record[0].filename == __file__
         assert len(stars) == 1
-        assert stars[0].wcs_large is bad_wcs
+        assert stars[0].wcs_large is None
 
         with pytest.warns(PhotutilsDeprecationWarning, match=match):
             stars = extract_stars([NDData(simple_data), nddata],

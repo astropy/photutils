@@ -36,8 +36,8 @@ from photutils.aperture._batch_stats import (batch_aperture_gather,
                                              batch_sort_values)
 from photutils.aperture._common import (SCALAR_COLLAPSE_TYPES,
                                         batch_driver_inputs,
-                                        collapse_scalar_value, unpack_nddata,
-                                        validate_mask_method)
+                                        collapse_scalar_value, is_sky_aperture,
+                                        unpack_nddata, validate_mask_method)
 from photutils.aperture._segmentation import (make_segmentation_exclusion,
                                               process_segmentation_inputs)
 from photutils.aperture.core import (PixelAperture, _aperture_metadata,
@@ -66,7 +66,7 @@ from photutils.utils._quantity_helpers import process_quantities
 from photutils.utils._validation import (validate_array, validate_int,
                                          validate_mask, validate_sigma_clip,
                                          validate_table_columns)
-from photutils.utils._wcs_helpers import warn_invalid_wcs
+from photutils.utils._wcs_helpers import ignore_invalid_wcs
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 __all__ = ['ApertureStats']
@@ -242,6 +242,8 @@ class ApertureStats:
         only if it is a `~astropy.nddata.StdDevUncertainty`. Any other
         uncertainty type is ignored. Like the ``wcs`` keyword, a
         ``wcs`` attribute must be a two-dimensional celestial WCS.
+        An invalid ``wcs`` attribute is deprecated and is ignored for
+        a pixel aperture.
 
     aperture : `~photutils.aperture.Aperture` or supported `~regions.Region`
         The aperture or region to apply to the data. The aperture
@@ -276,9 +278,10 @@ class ApertureStats:
         supports the `astropy shared interface for WCS
         <https://docs.astropy.org/en/stable/wcs/wcsapi.html>`_ (e.g.,
         `astropy.wcs.WCS`, `gwcs.wcs.WCS`). The WCS must be a
-        two-dimensional celestial WCS. ``wcs`` is required if
-        the input ``aperture`` is a `~photutils.aperture.SkyAperture`
-        or `~regions.SkyRegion` object. If `None`, then all sky-based
+        two-dimensional celestial WCS. An invalid WCS is deprecated and
+        is ignored for a pixel aperture. ``wcs`` is required if the
+        input ``aperture`` is a `~photutils.aperture.SkyAperture` or
+        `~regions.SkyRegion` object. If `None`, then all sky-based
         properties will be set to `None`.
 
     sigma_clip : `None` or `astropy.stats.SigmaClip` instance, optional
@@ -488,13 +491,16 @@ class ApertureStats:
                  local_bkg=None, segmentation_image=None, labels=None,
                  mask_method='none', n_threads=1):
 
-        # Remove in 4.0, and validate the wcs instead
-        if wcs is not None:
-            warn_invalid_wcs(wcs)
-
+        # Remove in 4.0, and validate the wcs instead. An invalid wcs
+        # is ignored unless it is needed to convert a sky aperture.
+        wcs_required = is_sky_aperture(aperture)
         if isinstance(data, NDData):
-            data, error, mask, wcs = unpack_nddata(data, error, mask, wcs,
-                                                   strict_wcs=False)
+            # The wcs keyword is ignored for NDData input.
+            ignore_invalid_wcs(wcs)
+            data, error, mask, wcs = unpack_nddata(
+                data, error, mask, wcs, wcs_required=wcs_required)
+        else:
+            wcs = ignore_invalid_wcs(wcs, required=wcs_required)
 
         inputs = (data, error, local_bkg)
         names = ('data', 'error', 'local_bkg')

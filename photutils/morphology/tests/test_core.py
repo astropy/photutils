@@ -39,14 +39,16 @@ def test_data_properties():
                          indirect=['bad_wcs'])
 def test_data_properties_invalid_wcs(bad_wcs, error, match):
     """
-    Test that an invalid WCS is deprecated and that the pixel-based
-    properties are still measured.
+    Test that an invalid WCS is deprecated and ignored.
     """
     with pytest.warns(PhotutilsDeprecationWarning, match=match) as record:
         props = data_properties(np.ones((5, 5)), wcs=bad_wcs)
+    assert record[0].filename == __file__
     message = str(record[0].message)
-    assert f'will raise a {error.__name__} in version 4.0' in message
+    assert (f'deprecated in version 3.2 and will raise a '
+            f'{error.__name__} in version 4.0') in message
     assert_allclose(props.x_centroid, 2.0)
+    assert props.sky_centroid is None
 
 
 def test_data_properties_invalid_data_shape():

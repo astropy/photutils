@@ -25,6 +25,7 @@ from photutils.aperture.rectangle import (RectangularAnnulus,
 from photutils.aperture.tests.conftest import NoBatchCircularAperture
 from photutils.datasets import make_wcs
 from photutils.utils._optional_deps import HAS_MATPLOTLIB, HAS_REGIONS
+from photutils.utils.exceptions import PhotutilsDeprecationWarning
 from photutils.utils.tests.wcs_test_helpers import (INVALID_NDDATA_WCS_PARAMS,
                                                     INVALID_WCS_PARAMS)
 
@@ -534,6 +535,10 @@ class TestWcsInput:
     @pytest.mark.parametrize(('bad_wcs', 'error', 'match'),
                              INVALID_WCS_PARAMS, indirect=['bad_wcs'])
     def test_invalid_wcs(self, data, bad_wcs, error, match):
+        """
+        Test that an invalid wcs keyword is rejected, except for NDData
+        input, where it is deprecated and ignored.
+        """
         aper = CircularAperture((160.0, 70.0), 3.0)
         with pytest.raises(error, match=match):
             aperture_photometry(data, aper, wcs=bad_wcs)
@@ -541,8 +546,17 @@ class TestWcsInput:
         sky_aper = aper.to_sky(wcs)
         with pytest.raises(error, match=match):
             aperture_photometry(data, sky_aper, wcs=bad_wcs)
-        with pytest.raises(error, match=match):
-            aperture_photometry(NDData(data, wcs=wcs), aper, wcs=bad_wcs)
+
+        # The wcs keyword is ignored for NDData input
+        nddata = NDData(data, wcs=wcs)
+        ignored_match = "The 'wcs' keyword is ignored"
+        for aperture in (aper, sky_aper):
+            expected = aperture_photometry(nddata, aperture)
+            with (pytest.warns(PhotutilsDeprecationWarning, match=match),
+                  pytest.warns(AstropyUserWarning, match=ignored_match)):
+                tbl = aperture_photometry(nddata, aperture, wcs=bad_wcs)
+            assert tbl.colnames == expected.colnames
+            assert_allclose(tbl['aperture_sum'], expected['aperture_sum'])
 
     @pytest.mark.parametrize(('bad_wcs', 'error', 'match'),
                              INVALID_NDDATA_WCS_PARAMS, indirect=['bad_wcs'])

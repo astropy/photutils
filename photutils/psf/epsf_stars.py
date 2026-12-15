@@ -24,8 +24,8 @@ from photutils.utils._validation import (as_pair, mask_nonfinite,
                                          validate_array, validate_mask)
 from photutils.utils._wcs_helpers import (get_celestial_axis_indices,
                                           get_low_level_wcs,
-                                          pixel_to_world_radians, validate_wcs,
-                                          warn_invalid_wcs)
+                                          ignore_invalid_wcs,
+                                          pixel_to_world_radians)
 
 __all__ = ['EPSFStar', 'EPSFStars', 'LinkedEPSFStar', 'extract_stars']
 
@@ -73,9 +73,9 @@ class EPSFStar:
         object must support the `astropy shared interface for WCS
         <https://docs.astropy.org/en/stable/wcs/wcsapi.html>`_ (e.g.,
         `astropy.wcs.WCS`, `gwcs.wcs.WCS`). The WCS must be a
-        two-dimensional celestial WCS. ``origin`` and ``wcs_large``
-        must both be input for a linked star (a single star extracted
-        from different images).
+        two-dimensional celestial WCS. An invalid WCS is deprecated and
+        is ignored. ``origin`` and ``wcs_large`` must both be input for
+        a linked star (a single star extracted from different images).
 
     id_label : int, str, or `None`, optional
         An optional identification number or label for the star.
@@ -86,8 +86,8 @@ class EPSFStar:
 
         # Only the low-level WCS interface is used for a linked star.
         # Remove in 4.0, and validate the wcs instead.
-        if wcs_large is not None:
-            warn_invalid_wcs(wcs_large, high_level=False, name='wcs_large')
+        wcs_large = ignore_invalid_wcs(wcs_large, high_level=False,
+                                       name='wcs_large')
 
         if isinstance(data, u.Quantity):
             msg = ('data must be a plain ndarray. Quantity inputs are '
@@ -990,12 +990,6 @@ def _validate_nddata_list(data):
 
     ValueError
         If any NDData object does not have 2D data.
-
-    Warns
-    -----
-    PhotutilsDeprecationWarning
-        If any NDData object has a ``wcs`` attribute that is not a
-        two-dimensional celestial WCS.
     """
     for i, img in enumerate(data):
         if not isinstance(img, NDData):
@@ -1006,9 +1000,6 @@ def _validate_nddata_list(data):
             msg = (f'All input images must be 2D. The image at index '
                    f'{i} has {img.data.ndim}D data')
             raise ValueError(msg)
-        # Remove in 4.0, and validate the wcs instead
-        if img.wcs is not None:
-            warn_invalid_wcs(img.wcs, stacklevel=4)
 
 
 def _validate_catalog_list(catalogs):
@@ -1202,7 +1193,9 @@ def extract_stars(data, catalogs, *, size=(11, 11)):
         (i.e., not the pixel coordinates) of the stars then each image
         must be a `~astropy.nddata.NDData` object with a valid ``wcs``
         attribute. A ``wcs`` attribute must be a two-dimensional
-        celestial WCS. Any unit of an input `~astropy.units.Quantity` or
+        celestial WCS. An invalid ``wcs`` attribute is deprecated and
+        is ignored if the star positions are given in pixel
+        coordinates. Any unit of an input `~astropy.units.Quantity` or
         `~astropy.nddata.NDData` object is ignored.
 
     catalogs : `~astropy.table.Table`, list of `~astropy.table.Table`
@@ -1459,10 +1452,14 @@ def _extract_stars(data, catalog, *, size=(11, 11), use_xy=True):
     """
     colnames = catalog.colnames
     xy_colnames = _find_xy_colnames(catalog) if use_xy else None
+
+    # Remove in 4.0, and validate the wcs in _validate_nddata_list
+    # instead. An invalid wcs is ignored unless the star positions are
+    # given in sky coordinates.
+    wcs = ignore_invalid_wcs(data.wcs, required=xy_colnames is None)
+
     if xy_colnames is None:
-        # Remove in 4.0, when extract_stars validates the wcs
-        validate_wcs(data.wcs)
-        xcenters, ycenters = data.wcs.world_to_pixel(catalog['skycoord'])
+        xcenters, ycenters = wcs.world_to_pixel(catalog['skycoord'])
     else:
         xcenters = _get_pixel_positions(catalog[xy_colnames[0]])
         ycenters = _get_pixel_positions(catalog[xy_colnames[1]])
@@ -1532,9 +1529,9 @@ def _extract_stars(data, catalog, *, size=(11, 11), use_xy=True):
                                 cutout_center=cutout_center, origin=origin,
                                 id_label=ids[i], flux=flux)
 
-            # The WCS was validated by extract_stars, so it is set
-            # directly to avoid validating it again for every star
-            star.wcs_large = data.wcs
+            # The WCS was validated above, so it is set directly to
+            # avoid validating it again for every star.
+            star.wcs_large = wcs
             stars.append(star)
 
             # Track stars with all-zero data

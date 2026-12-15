@@ -71,7 +71,7 @@ from photutils.utils._quantity_helpers import process_quantities
 from photutils.utils._validation import (validate_array, validate_choice,
                                          validate_int, validate_number,
                                          validate_table_columns)
-from photutils.utils._wcs_helpers import warn_invalid_wcs
+from photutils.utils._wcs_helpers import ignore_invalid_wcs
 from photutils.utils.cutouts import CutoutImage
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
@@ -611,9 +611,10 @@ class SourceCatalog:
         supports the `astropy shared interface for WCS
         <https://docs.astropy.org/en/stable/wcs/wcsapi.html>`_ (e.g.,
         `astropy.wcs.WCS`, `gwcs.wcs.WCS`). The WCS must be a
-        two-dimensional celestial WCS. If `None`, then all
-        sky-based properties will be set to `None`. This keyword will be
-        ignored if ``detection_catalog`` is input.
+        two-dimensional celestial WCS. An invalid WCS is deprecated and
+        is ignored. If `None`, then all sky-based properties will be
+        set to `None`. This keyword will be ignored if
+        ``detection_catalog`` is input.
 
     local_bkg_width : int, optional
         The width of the rectangular annulus used to compute a
@@ -882,11 +883,8 @@ class SourceCatalog:
                  adaptive_max_moment=_ADAPTIVE_MAX_MOMENT,
                  detection_catalog=None, n_threads=1, progress_bar=False):
 
-        # Remove in 4.0, and validate the wcs instead. The stack level
-        # skips the frames of the five deprecated_renamed_argument
-        # decorators.
-        if wcs is not None:
-            warn_invalid_wcs(wcs, stacklevel=8)
+        # Remove in 4.0, and validate the wcs instead
+        wcs = ignore_invalid_wcs(wcs)
 
         data, mask = split_masked_array(data, mask)
         convolved_data, mask = split_masked_array(convolved_data, mask)

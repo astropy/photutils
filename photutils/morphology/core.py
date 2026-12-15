@@ -46,8 +46,9 @@ def data_properties(data, mask=None, background=None, wcs=None):
         supports the `astropy shared interface for WCS
         <https://docs.astropy.org/en/stable/wcs/wcsapi.html>`_ (e.g.,
         `astropy.wcs.WCS`, `gwcs.wcs.WCS`). The WCS must be a
-        two-dimensional celestial WCS. If `None`, then all
-        sky-based properties will be set to `None`.
+        two-dimensional celestial WCS. An invalid WCS is deprecated and
+        is ignored. If `None`, then all sky-based properties will be
+        set to `None`.
 
     Returns
     -------
