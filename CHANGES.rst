@@ -308,6 +308,11 @@ Bug Fixes
     warnings are now suppressed with ``numpy.errstate``, which is
     thread-safe, instead of ``warnings.catch_warnings``. [#2574]
 
+  - ``find_peaks`` now masks infinite ``data`` values. Previously, only
+    NaN values were masked, and an infinite value could be returned as
+    a peak. An ``AstropyUserWarning`` is now emitted if any nonfinite
+    ``data`` value is not already masked. [#XXXX]
+
 - ``photutils.isophote``
 
   - The isophote fits now follow the STSDAS ``ellipse`` task more

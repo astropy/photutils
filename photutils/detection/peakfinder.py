@@ -14,10 +14,9 @@ from scipy.spatial import cKDTree
 from photutils.utils._deprecation import deprecated_renamed_argument
 from photutils.utils._misc import _get_meta, split_masked_array
 from photutils.utils._quantity_helpers import process_quantities
-from photutils.utils._stats import nanmin
-from photutils.utils._validation import (as_pair, validate_array,
-                                         validate_callable, validate_int,
-                                         validate_number)
+from photutils.utils._validation import (as_pair, mask_nonfinite,
+                                         validate_array, validate_callable,
+                                         validate_int, validate_number)
 from photutils.utils._wcs_helpers import validate_wcs
 from photutils.utils.exceptions import NoDetectionsWarning
 
@@ -417,9 +416,18 @@ def find_peaks(data, threshold, *, box_size=3, footprint=None, mask=None,
     Parameters
     ----------
     data : array_like
-        The 2D array of the image. If ``data`` is a
+        The 2D array of the image. Nonfinite values (NaN and inf) are
+        automatically masked, and an
+        `~astropy.utils.exceptions.AstropyUserWarning` is emitted if
+        any of them is not already masked. If ``data`` is a
         `~numpy.ma.MaskedArray`, its mask is combined with the input
         ``mask``.
+
+        .. versionchanged:: 3.2
+           Infinite values are masked, and a warning is emitted for
+           nonfinite values that are not already masked. Previously,
+           only NaN values were masked (without a warning), and an
+           infinite value could be detected as a peak.
 
     threshold : float, scalar `~astropy.units.Quantity` or array_like
         The data value or pixel-wise data values to be used
@@ -454,7 +462,7 @@ def find_peaks(data, threshold, *, box_size=3, footprint=None, mask=None,
         value indicates the corresponding element of ``data`` is masked.
         Masked pixels can neither be detected as peaks nor suppress
         nearby peaks within the local region (they are treated the same
-        as NaN pixels).
+        as nonfinite pixels).
 
         .. versionchanged:: 3.1
             Masked pixels no longer suppress nearby peaks within the
@@ -586,10 +594,11 @@ def find_peaks(data, threshold, *, box_size=3, footprint=None, mask=None,
     image boundary are treated as zero. For images with all-negative
     values, this may suppress legitimate peaks near the borders.
 
-    Masked pixels and any NaN values in the input ``data`` are replaced
-    with the minimum non-NaN data value before peak detection, so they
-    can neither be detected as peaks nor suppress nearby peaks. NaN
-    pixels are automatically excluded from the results.
+    Masked pixels and any nonfinite (NaN or inf) values in the input
+    ``data`` are replaced with the minimum unmasked data value before
+    peak detection, so they can neither be detected as peaks nor
+    suppress nearby peaks. Nonfinite pixels are automatically excluded
+    from the results.
 
     The output column names (``x_peak``, ``y_peak``, ``peak_value``)
     differ from the star finder classes (e.g.,
@@ -634,20 +643,20 @@ def find_peaks(data, threshold, *, box_size=3, footprint=None, mask=None,
         border_width = as_pair('border_width', border_width,
                                minimum=0, upper_bound=data.shape)
 
-    # Combine the input mask with a mask of NaN pixels. Masked and
-    # NaN pixels are replaced by the minimum finite data value before
+    # Combine the input mask with a mask of nonfinite pixels. Masked
+    # pixels are replaced by the minimum unmasked data value before
     # peak detection so that they can neither be detected as peaks nor
     # suppress nearby peaks within the local region.
     validate_array(mask, 'mask', shape=data.shape)
-    nan_mask = np.isnan(data)
-    if mask is not None:
-        mask = mask | nan_mask
-    elif np.any(nan_mask):
-        mask = nan_mask
-
+    mask = mask_nonfinite(data, mask=mask)
     if mask is not None and np.any(mask):
+        if np.all(mask):
+            msg = 'No local peaks were found.'
+            warnings.warn(msg, NoDetectionsWarning)
+            return None
+
         data = np.copy(data)  # do not mutate the input data
-        data[mask] = nanmin(data)
+        data[mask] = np.min(data[~mask])
 
     # peak_goodmask: good pixels are True
     use_min_separation = min_separation is not None and min_separation > 0

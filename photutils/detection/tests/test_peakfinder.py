@@ -7,6 +7,7 @@ import astropy.units as u
 import numpy as np
 import pytest
 from astropy.tests.helper import assert_quantity_allclose
+from astropy.utils.exceptions import AstropyUserWarning
 from numpy.testing import assert_array_equal, assert_equal
 from scipy.spatial import cKDTree
 
@@ -16,6 +17,8 @@ from photutils.detection import find_peaks, peakfinder
 from photutils.utils._optional_deps import HAS_GWCS
 from photutils.utils.exceptions import NoDetectionsWarning
 from photutils.utils.tests.wcs_test_helpers import INVALID_WCS_PARAMS
+
+NONFINITE_MATCH = 'Input data contains nonfinite values'
 
 
 class TestFindPeaks:
@@ -120,7 +123,8 @@ class TestFindPeaks:
         data_nan[25, 25] = np.nan
 
         tbl_mask = find_peaks(data, 10.0, box_size=5, mask=mask)
-        tbl_nan = find_peaks(data_nan, 10.0, box_size=5)
+        with pytest.warns(AstropyUserWarning, match=NONFINITE_MATCH):
+            tbl_nan = find_peaks(data_nan, 10.0, box_size=5)
         assert_array_equal(tbl_mask, tbl_nan)
 
     def test_maskshape(self, data):
@@ -436,7 +440,8 @@ class TestFindPeaks:
         """
         data = np.copy(data)
         data[50:, :] = np.nan
-        find_peaks(data, 0.1)
+        with pytest.warns(AstropyUserWarning, match=NONFINITE_MATCH):
+            find_peaks(data, 0.1)
 
     def test_data_not_mutated(self, data):
         """
@@ -983,7 +988,8 @@ class TestFindPeaks:
         data[10, 10] = np.nan  # NaN pixel (fill value = 5.0 = background)
         data[10, 11] = np.nan
 
-        tbl = find_peaks(data, 6.0, box_size=3)
+        with pytest.warns(AstropyUserWarning, match=NONFINITE_MATCH):
+            tbl = find_peaks(data, 6.0, box_size=3)
         assert len(tbl) == 1
         assert tbl['x_peak'][0] == 25
         assert tbl['y_peak'][0] == 25
@@ -998,10 +1004,84 @@ class TestFindPeaks:
         data[25, 26] = np.nan
         data[24, 25] = np.nan
 
-        tbl = find_peaks(data, 1.0, box_size=3)
+        with pytest.warns(AstropyUserWarning, match=NONFINITE_MATCH):
+            tbl = find_peaks(data, 1.0, box_size=3)
         assert len(tbl) == 1
         assert tbl['x_peak'][0] == 25
         assert tbl['y_peak'][0] == 25
+
+    @pytest.mark.parametrize('value', [np.nan, np.inf, -np.inf])
+    @pytest.mark.parametrize('use_mask', [False, True])
+    @pytest.mark.parametrize('min_separation', [None, 5])
+    def test_nonfinite_equivalent_to_mask(self, value, use_mask,
+                                          min_separation):
+        """
+        Test that nonfinite pixels are masked with a warning, give the
+        same peaks and centroids as masking those pixels, and are never
+        detected as peaks.
+        """
+        rng = np.random.default_rng(0)
+        data = rng.normal(0.0, 1.0, (50, 50))
+        data[25, 25] = 100.0
+        data[10, 40] = 50.0
+
+        # An unrelated user-masked pixel
+        mask = None
+        if use_mask:
+            mask = np.zeros(data.shape, dtype=bool)
+            mask[40, 10] = True
+            data[40, 10] = 1000.0
+
+        # One bad pixel is next to a peak and one is isolated
+        bad = np.zeros(data.shape, dtype=bool)
+        bad[25, 26] = True
+        bad[5, 5] = True
+        data_bad = data.copy()
+        data_bad[bad] = value
+        mask_bad = bad if mask is None else mask | bad
+
+        kwargs = {'box_size': 5, 'min_separation': min_separation,
+                  'centroid_func': centroid_com}
+        tbl_mask = find_peaks(data, 10.0, mask=mask_bad, **kwargs)
+        with pytest.warns(AstropyUserWarning, match=NONFINITE_MATCH):
+            tbl = find_peaks(data_bad, 10.0, mask=mask, **kwargs)
+
+        assert_array_equal(tbl, tbl_mask)
+        assert_equal(tbl['x_peak'], [40, 25])
+        assert_equal(tbl['y_peak'], [10, 25])
+        assert np.all(np.isfinite(tbl['x_centroid']))
+        assert np.all(np.isfinite(tbl['y_centroid']))
+
+    def test_nonfinite_already_masked(self):
+        """
+        Test that nonfinite pixels that are already masked do not emit
+        a warning.
+        """
+        data = np.zeros((25, 25))
+        data[12, 12] = 10.0
+        data[12, 13] = np.nan
+        data[5, 5] = np.inf
+        data[20, 20] = -np.inf
+        mask = ~np.isfinite(data)
+
+        tbl = find_peaks(data, 1.0, mask=mask)
+        assert_equal(tbl['x_peak'], [12])
+        assert_equal(tbl['y_peak'], [12])
+
+        tbl = find_peaks(np.ma.MaskedArray(data, mask=mask), 1.0)
+        assert_equal(tbl['x_peak'], [12])
+        assert_equal(tbl['y_peak'], [12])
+
+    def test_all_nonfinite(self):
+        """
+        Test that data with only nonfinite values give no peaks.
+        """
+        data = np.full((5, 5), np.inf)
+        data[2, 2] = np.nan
+        match = 'No local peaks were found'
+        with (pytest.warns(AstropyUserWarning, match=NONFINITE_MATCH),
+              pytest.warns(NoDetectionsWarning, match=match)):
+            assert find_peaks(data, 1.0) is None
 
     def test_all_negative_data(self):
         """
