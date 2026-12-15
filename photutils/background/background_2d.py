@@ -1411,11 +1411,11 @@ class Background2D:
             `matplotlib.patches.Patch`, which is used to draw the box
             outlines. Used only if ``outlines`` is True.
         """
-        # matplotlib is an optional dependency
-        import matplotlib.pyplot as plt
-
         kwargs['color'] = color
         if ax is None:
+            # matplotlib is an optional dependency
+            import matplotlib.pyplot as plt
+
             ax = plt.gca()
 
         mesh_xycen = np.flipud(self._calculate_mesh_yxcen())

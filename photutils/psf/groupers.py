@@ -243,10 +243,11 @@ class SourceGroups:
             The matplotlib axes object.
         """
         # matplotlib is an optional dependency
-        import matplotlib.pyplot as plt
         from matplotlib import colormaps
 
         if ax is None:
+            import matplotlib.pyplot as plt
+
             ax = plt.gca()
 
         if cmap is None:
