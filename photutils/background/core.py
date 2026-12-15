@@ -9,6 +9,7 @@ import re
 import textwrap
 import warnings
 
+import astropy.units as u
 import numpy as np
 from astropy.stats import biweight_location, biweight_scale, mad_std
 from astropy.utils.masked import Masked
@@ -214,16 +215,23 @@ def _apply_masked(result, masked):
         The computed background or background RMS value(s).
 
     masked : bool
-        If `True` and ``result`` is an `~numpy.ndarray`, return a
-        `~numpy.ma.MaskedArray` with NaN values masked. Otherwise return
-        ``result`` unchanged.
+        If `True` and ``result`` is an array with at least one
+        dimension, return a `~numpy.ma.MaskedArray` with NaN values
+        masked, or an `~astropy.utils.masked.Masked` array if ``result``
+        is a `~astropy.units.Quantity`. Otherwise return ``result``
+        unchanged.
 
     Returns
     -------
-    result : `~numpy.ndarray`, `~numpy.ma.MaskedArray`, or scalar
+    result : `~numpy.ndarray`, `~numpy.ma.MaskedArray`, \
+            `~astropy.utils.masked.Masked`, or scalar
         The result, optionally wrapped as a masked array.
     """
-    if masked and isinstance(result, np.ndarray):
+    # A scalar result (e.g., a 0-d Quantity) is never masked
+    if masked and isinstance(result, np.ndarray) and result.ndim > 0:
+        # A MaskedArray cannot hold the unit of a Quantity
+        if isinstance(result, u.Quantity):
+            return Masked(result, mask=np.isnan(result))
         return np.ma.masked_where(np.isnan(result), result)
     return result
 
@@ -287,16 +295,19 @@ class BackgroundBase(_BackgroundCommonBase, abc.ABC):
 
         masked : bool, optional
             If `True`, an array result is returned as a
-            `~numpy.ma.MaskedArray` with NaN values masked. If `False`,
-            an array result is returned as a `~numpy.ndarray`, where
-            values that could not be calculated (e.g., all values along
-            the axis are masked, NaN, or clipped) are NaN. A scalar
-            result is returned as a NumPy floating-point scalar in
-            either case. The default is `False`.
+            `~numpy.ma.MaskedArray` with NaN values masked, or as an
+            `~astropy.utils.masked.Masked` array if ``data`` is a
+            `~astropy.units.Quantity`. If `False`, an array result is
+            returned as a `~numpy.ndarray`, where values that could not
+            be calculated (e.g., all values along the axis are masked,
+            NaN, or clipped) are NaN. A scalar result is returned as a
+            NumPy floating-point scalar in either case. The default is
+            `False`.
 
         Returns
         -------
-        result : float, `~numpy.ndarray`, or `~numpy.ma.MaskedArray`
+        result : float, `~numpy.ndarray`, `~numpy.ma.MaskedArray`, or \
+                `~astropy.utils.masked.Masked`
             The calculated background value. An array result is a
             `~numpy.ndarray` if ``masked`` is `False` or a
             `~numpy.ma.MaskedArray` if ``masked`` is `True`. A scalar
@@ -308,6 +319,9 @@ class BackgroundBase(_BackgroundCommonBase, abc.ABC):
             it. The biweight estimators always return a ``float64``
             result. If ``data`` is a `~astropy.units.Quantity`, the
             result is a `~astropy.units.Quantity` with the same unit.
+            A masked `~astropy.units.Quantity` result is an
+            `~astropy.utils.masked.Masked` array, because a
+            `~numpy.ma.MaskedArray` cannot hold a unit.
         """
 
 
@@ -348,16 +362,19 @@ class BackgroundRMSBase(_BackgroundCommonBase, abc.ABC):
 
         masked : bool, optional
             If `True`, an array result is returned as a
-            `~numpy.ma.MaskedArray` with NaN values masked. If `False`,
-            an array result is returned as a `~numpy.ndarray`, where
-            values that could not be calculated (e.g., all values along
-            the axis are masked, NaN, or clipped) are NaN. A scalar
-            result is returned as a NumPy floating-point scalar in
-            either case. The default is `False`.
+            `~numpy.ma.MaskedArray` with NaN values masked, or as an
+            `~astropy.utils.masked.Masked` array if ``data`` is a
+            `~astropy.units.Quantity`. If `False`, an array result is
+            returned as a `~numpy.ndarray`, where values that could not
+            be calculated (e.g., all values along the axis are masked,
+            NaN, or clipped) are NaN. A scalar result is returned as a
+            NumPy floating-point scalar in either case. The default is
+            `False`.
 
         Returns
         -------
-        result : float, `~numpy.ndarray`, or `~numpy.ma.MaskedArray`
+        result : float, `~numpy.ndarray`, `~numpy.ma.MaskedArray`, or \
+                `~astropy.utils.masked.Masked`
             The calculated background RMS value. An array result is a
             `~numpy.ndarray` if ``masked`` is `False` or a
             `~numpy.ma.MaskedArray` if ``masked`` is `True`. A scalar
@@ -369,6 +386,9 @@ class BackgroundRMSBase(_BackgroundCommonBase, abc.ABC):
             it. The biweight estimators always return a ``float64``
             result. If ``data`` is a `~astropy.units.Quantity`, the
             result is a `~astropy.units.Quantity` with the same unit.
+            A masked `~astropy.units.Quantity` result is an
+            `~astropy.utils.masked.Masked` array, because a
+            `~numpy.ma.MaskedArray` cannot hold a unit.
         """
 
 

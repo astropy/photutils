@@ -357,6 +357,36 @@ class TestBackgroundEdgeCases:
         assert result.dtype == expected.dtype
         assert_allclose(result, expected)
 
+    @pytest.mark.parametrize('estimator_class',
+                             BACKGROUND_CLASSES + BACKGROUND_RMS_CLASSES)
+    @pytest.mark.parametrize('masked_input', [False, True])
+    def test_masked_result_units(self, estimator_class, masked_input):
+        """
+        Test that a masked array result keeps the unit of a Quantity
+        input.
+        """
+        rng = np.random.default_rng(0)
+        values = rng.normal(5.0, 1.0, (10, 20))
+        values[3] = np.nan  # gives a NaN result for row 3
+        data = values << u.Jy
+        if masked_input:
+            data = Masked(data, mask=np.zeros(data.shape, dtype=bool))
+        estimator = estimator_class(sigma_clip=None)
+        expected = estimator(values, axis=1, masked=True)
+        result = estimator(data, axis=1, masked=True)
+        assert isinstance(result, Masked)
+        assert result.unit == u.Jy
+        assert_equal(result.mask, np.ma.getmaskarray(expected))
+        assert result.mask[3]
+        assert_allclose(result.unmasked.value, expected.data, equal_nan=True)
+
+        # A scalar result is not masked
+        result = estimator(data, masked=True)
+        assert not isinstance(result, (Masked, np.ma.MaskedArray))
+        assert isinstance(result, u.Quantity)
+        assert result.isscalar
+        assert result.unit == u.Jy
+
     def test_sigma_clipping_effect(self):
         """
         Test that sigma clipping removes outliers for MeanBackground.
