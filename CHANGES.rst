@@ -466,6 +466,11 @@ Bug Fixes
     coordinates previously excluded some of them, depending on the
     orientation. [#2585]
 
+  - The geometry errors and the higher-order harmonics of an isophote
+    with a zero gradient (e.g., in a flat image region) are now always
+    NaN, without NumPy ``RuntimeWarning`` messages. They were infinite
+    or NaN, depending on the warning filters. [#2624]
+
 - ``photutils.profiles``
 
   - Fixed a bug where ``copy.deepcopy`` of a ``RadialProfile``,

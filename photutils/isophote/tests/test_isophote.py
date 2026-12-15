@@ -560,6 +560,26 @@ class TestIsophoteErrors:
                      'total_flux_ellipse', 'n_pixels_circle'):
             assert np.isnan(getattr(central, name))
 
+    @pytest.mark.parametrize('action', ['error', 'ignore'])
+    def test_zero_gradient_errors(self, action):
+        """
+        Test that the geometry errors and the higher-order harmonics
+        are NaN if the gradient is zero, independent of the warning
+        filters.
+        """
+        sample = EllipseSample(np.ones((101, 101)), 10.0,
+                               integration_mode='nearest_neighbor')
+        sample.update()
+        assert sample.gradient == 0.0
+        with warnings.catch_warnings():
+            warnings.simplefilter(action)
+            isophote = Isophote(sample, 1, valid=True, stop_code=0)
+        for name in ('x_center_err', 'y_center_err', 'ellipticity_err',
+                     'a3', 'b3', 'a4', 'b4', 'a3_err', 'b3_err', 'a4_err',
+                     'b4_err'):
+            assert np.isnan(getattr(isophote, name))
+        assert np.isnan(isophote.orientation_err)
+
 
 @pytest.mark.usefixtures('isophote_lists')
 class TestIsophoteList:
