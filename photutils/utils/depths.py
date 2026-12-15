@@ -163,6 +163,34 @@ class ImageDepth:
     randomly-generated set of circular apertures. The returned flux
     limit is the average of these flux limits.
 
+    The precision of the flux limit depends mainly on the total number
+    of apertures, ``n_apertures * n_iters``, and not on how it is
+    divided between the two parameters. For Gaussian noise and
+    independent apertures, the fractional uncertainty of a standard
+    deviation measured from :math:`N` apertures is about
+    :math:`1 / \sqrt{2 N}`. However, every iteration samples the same
+    blank regions, so the apertures are no longer independent once
+    the total greatly exceeds the number of nonoverlapping apertures
+    that fit in those regions. Beyond that point, increasing
+    ``n_apertures`` or ``n_iters`` reduces only the scatter between
+    results computed with different seeds. It does not improve the
+    estimate of the underlying noise, which is limited by the blank
+    area of the image.
+
+    Overlapping apertures do not bias the flux limit. They are
+    correlated, so each adds less information than a nonoverlapping
+    aperture, but this matters only when ``n_apertures`` approaches
+    the number of nonoverlapping apertures that fit in the blank
+    regions. When ``overlap`` is `False`, the blank area limits the
+    number of apertures per iteration, and ``n_iters`` is the only way
+    to increase the total.
+
+    Sigma clipping slightly lowers the standard deviation even for
+    Gaussian noise, and this bias increases when ``n_apertures`` is
+    small. Averaging over more iterations does not reduce it, so use
+    at least several hundred apertures per iteration and increase
+    ``n_iters`` to add more samples.
+
     The magnitude limit is calculated from the flux limit using the
     input ``zeropoint`` keyword as:
 
