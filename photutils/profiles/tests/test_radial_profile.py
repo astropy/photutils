@@ -556,15 +556,18 @@ class TestRadialProfile:
 
         edge_radii = np.arange(36)
         rp = RadialProfile(data, xycen, edge_radii)
-        r = repr(rp)
-        assert 'RadialProfile' in r
-        assert f'xycen={xycen}' in r
-        assert f'n_radii={len(edge_radii)}' in r
-        assert 'normalized=False' in r
+        expected = ('<RadialProfile(xycen=(50.0, 39.5), n_radii=36, '
+                    'normalized=False)>')
+        assert repr(rp) == expected
+        assert str(rp) == repr(rp)
 
         rp.normalize()
-        r = repr(rp)
-        assert 'normalized=True' in r
+        assert 'normalized=True)>' in repr(rp)
+
+        # NumPy scalars are shown as Python numbers
+        xycen = (np.float64(50.0), np.int64(40))
+        rp = RadialProfile(data, xycen, edge_radii)
+        assert '(xycen=(50.0, 40),' in repr(rp)
 
     def test_gaussian_fit_all_masked(self, profile_data):
         """

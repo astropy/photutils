@@ -34,6 +34,12 @@ General
   ``n_labels`` and ``n_positions`` instead of ``Length``, which a
   scalar instance does not have. [#2629]
 
+- The ``repr`` of the ``photutils.profiles`` classes and
+  ``CutoutImage`` is now enclosed in angle brackets because it shows
+  derived values instead of the constructor arguments. The ``str`` of
+  ``CutoutImage`` now also shows the position, the input shape, and
+  the mode. [#2629]
+
 New Features
 ^^^^^^^^^^^^
 

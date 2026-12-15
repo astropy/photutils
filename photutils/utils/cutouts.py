@@ -11,6 +11,7 @@ from astropy.nddata import extract_array
 from photutils.utils._deprecation import deprecated_positional_kwargs
 from photutils.utils._misc import deepcopy_instance
 from photutils.utils._overlap import overlap_slices
+from photutils.utils._repr import make_repr, make_str
 from photutils.utils._round import round_half_away
 from photutils.utils._validation import validate_array
 
@@ -162,14 +163,12 @@ class CutoutImage:
         """
         return np.array(self.data, dtype=dtype, copy=copy)
 
-    def __str__(self):
-        cls_name = f'<{self.__class__.__module__}.{self.__class__.__name__}>'
-        props = f'Shape: {self.data.shape}'
-        return f'{cls_name}\n' + props
-
     def __repr__(self):
-        return (f'{self.__class__.__name__}(position={self.position}, '
-                f'shape={self.shape})')
+        return make_repr(self, ('position', 'shape'), brackets=True)
+
+    def __str__(self):
+        params = ('position', 'input_shape', 'shape', 'mode')
+        return make_str(self, params)
 
     @cached_property
     def slices_original(self):

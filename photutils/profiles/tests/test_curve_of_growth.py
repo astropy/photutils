@@ -296,11 +296,9 @@ class TestCurveOfGrowth:
 
         radii = np.arange(1, 36)
         cg = CurveOfGrowth(data, xycen, radii)
-        r = repr(cg)
-        assert 'CurveOfGrowth' in r
-        assert f'xycen={xycen}' in r
-        assert f'n_radii={len(radii)}' in r
-        assert 'normalized=False' in r
+        expected = ('<CurveOfGrowth(xycen=(50.0, 39.5), n_radii=35, '
+                    'normalized=False)>')
+        assert repr(cg) == expected
 
 
 class TestEnsquaredCurveOfGrowth:
@@ -551,11 +549,9 @@ class TestEnsquaredCurveOfGrowth:
 
         half_sizes = np.arange(1, 36)
         ecg = EnsquaredCurveOfGrowth(data, xycen, half_sizes)
-        r = repr(ecg)
-        assert 'EnsquaredCurveOfGrowth' in r
-        assert f'xycen={xycen}' in r
-        assert f'n_half_sizes={len(half_sizes)}' in r
-        assert 'normalized=False' in r
+        expected = ('<EnsquaredCurveOfGrowth(xycen=(50.0, 39.5), '
+                    'n_half_sizes=35, normalized=False)>')
+        assert repr(ecg) == expected
 
 
 class TestEllipticalCurveOfGrowth:
@@ -830,13 +826,10 @@ class TestEllipticalCurveOfGrowth:
         radii = np.arange(1, 36)
         ecg = EllipticalCurveOfGrowth(data, xycen, radii, axis_ratio=0.5,
                                       theta=0.7)
-        r = repr(ecg)
-        assert 'EllipticalCurveOfGrowth' in r
-        assert f'xycen={xycen}' in r
-        assert f'n_radii={len(radii)}' in r
-        assert 'axis_ratio=0.5' in r
-        assert 'theta=0.7' in r
-        assert 'normalized=False' in r
+        expected = ('<EllipticalCurveOfGrowth(xycen=(50.0, 39.5), '
+                    'n_radii=35, axis_ratio=0.5, theta=0.7, '
+                    'normalized=False)>')
+        assert repr(ecg) == expected
 
 
 INTERP_CASES = [
