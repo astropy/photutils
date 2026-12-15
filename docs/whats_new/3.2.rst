@@ -603,10 +603,17 @@ uncovered pixels with 5000 Jy. See :ref:`background` for details.
 Dependency Version Updates
 ==========================
 
-The minimum required version of the optional ``asdf`` dependency,
-which is needed to serialize Photutils objects to ASDF files, is
-now 4.4. The ``packaging`` package (24.2 or later), which Photutils
-already used, is now declared as a required dependency.
+Photutils 3.2 bumps the minimum required versions of several
+dependencies. The minimum required versions are now:
+
+- Astropy: 7.1
+- asdf: 4.4
+- Bottleneck: 1.5
+- gwcs: 0.24
+- packaging: 25.0
+- Rasterio: 1.5
+- regions: 0.11
+- tqdm: 4.68
 
 
 .. _whatsnew-3.2-api-changes:

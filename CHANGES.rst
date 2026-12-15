@@ -4,10 +4,22 @@
 General
 ^^^^^^^
 
+- The minimum required Astropy is now 7.1. [#2625]
+
 - The minimum required asdf is now 4.4. [#2539]
 
-- ``packaging`` 24.2 or later is now a declared required dependency.
-  Photutils already used it. [#2539]
+- The minimum required Bottleneck is now 1.5. [#2625]
+
+- The minimum required gwcs is now 0.24. [#2625]
+
+- The minimum required Rasterio is now 1.5. [#2625]
+
+- The minimum required regions is now 0.11. [#2625]
+
+- The minimum required tqdm is now 4.68. [#2625]
+
+- ``packaging`` 25.0 or later is now a declared required dependency.
+  Photutils already used it. [#2539, #2625]
 
 New Features
 ^^^^^^^^^^^^
