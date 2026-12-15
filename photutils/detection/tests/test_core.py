@@ -757,6 +757,19 @@ def fixture_star_finder(request, kernel):
     return StarFinder(1.0, kernel)
 
 
+def test_masked_nan_no_warning(data, star_finder):
+    """
+    Test that masked NaN values do not emit a warning.
+
+    The NaN values spread to unmasked pixels of the convolved data,
+    which must not make find_peaks warn.
+    """
+    data = data.copy()
+    data[50, 40:60] = np.nan
+    tbl = star_finder(data, mask=np.isnan(data))
+    assert len(tbl) > 0
+
+
 class TestMaskedArrayInput:
     """
     Tests for star finders with a MaskedArray input.

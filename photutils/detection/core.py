@@ -26,7 +26,8 @@ from photutils.utils._misc import (_get_meta, deepcopy_instance,
 from photutils.utils._quantity_helpers import check_units
 from photutils.utils._repr import make_repr
 from photutils.utils._round import round_half_away
-from photutils.utils._validation import (validate_int, validate_number,
+from photutils.utils._validation import (mask_nonfinite, validate_array,
+                                         validate_int, validate_number,
                                          validate_table_columns)
 from photutils.utils.cutouts import _make_cutouts
 from photutils.utils.exceptions import (NoDetectionsWarning,
@@ -86,8 +87,8 @@ class StarFinderBase(metaclass=abc.ABCMeta):
         Parameters
         ----------
         convolved_data : 2D `~numpy.ndarray`
-            The convolved 2D array. Should be NaN-free. Any NaN values
-            should be handled before calling this method.
+            The convolved 2D array. Its nonfinite values are masked
+            without a warning.
 
         kernel : `_StarFinderKernel` or 2D `~numpy.ndarray`
             The convolution kernel. ``StarFinder`` inputs the kernel
@@ -164,6 +165,12 @@ class StarFinderBase(metaclass=abc.ABCMeta):
             border_width = (yborder, xborder)
         else:
             border_width = None
+
+        # The convolved data can have nonfinite values from the input
+        # data. They are masked here so that find_peaks does not warn
+        # about them.
+        mask = validate_array(mask, 'mask', shape=convolved_data.shape)
+        mask = mask_nonfinite(convolved_data, mask=mask, warn=False)
 
         # Find local peaks in the convolved data.
         # Suppress any NoDetectionsWarning from find_peaks.
