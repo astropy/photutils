@@ -506,6 +506,21 @@ class TestApertureReprStr:
                     '    (10., 20.)>, r=1.0 arcsec)')
         assert repr(aper) == expected
 
+    def test_repr_unset(self):
+        """
+        Test that an aperture whose parameters are not set has no such
+        attributes and can still be shown.
+        """
+        aper = CircularAperture.__new__(CircularAperture)
+        assert not hasattr(aper, 'r')
+        with pytest.raises(AttributeError, match="no attribute 'positions'"):
+            _ = aper.positions
+        assert repr(aper) == 'CircularAperture(<unset>, r=<unset>)'
+        expected = ('<photutils.aperture.CircularAperture>\n'
+                    'positions: <unset>\n'
+                    'r: <unset>')
+        assert str(aper) == expected
+
 
 class TestApertureIteration:
     """

@@ -1273,6 +1273,11 @@ class TestEPSFBuilder:
                     'progress_bar=False)')
         assert repr(builder) == expected
 
+        # The input center_accuracy is shown even if its square
+        # underflows.
+        builder = EPSFBuilder(center_accuracy=1e-170, progress_bar=False)
+        assert 'center_accuracy=1e-170,' in repr(builder)
+
     @pytest.mark.parametrize('extract_shape', [(25, 25), (19, 25), (25, 19)])
     def test_build(self, epsf_test_data, extract_shape):
         """

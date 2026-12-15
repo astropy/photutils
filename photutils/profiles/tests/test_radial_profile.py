@@ -564,7 +564,7 @@ class TestRadialProfile:
         rp.normalize()
         assert 'normalized=True)>' in repr(rp)
 
-        # NumPy scalars are shown as Python numbers
+        # NumPy scalars are shown as Python numbers.
         xycen = (np.float64(50.0), np.int64(40))
         rp = RadialProfile(data, xycen, edge_radii)
         assert '(xycen=(50.0, 40),' in repr(rp)

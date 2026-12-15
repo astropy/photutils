@@ -1049,6 +1049,11 @@ class TestBackground2D:
         assert cls_repr.startswith(f'{bkg.__class__.__name__}')
         assert 'coverage_mask' in cls_repr
 
+        bkg = Background2D(data * u.Jy, (74, 99), mask=mask)
+        expected = ('Background2D(data=<array; shape=(300, 500), unit=Jy>, '
+                    'box_size=[74, 99], mask=<array; shape=(300, 500)>,')
+        assert repr(bkg).startswith(expected)
+
     def test_str(self):
         """
         Test the __str__ method.
@@ -1140,7 +1145,7 @@ class TestBackground2D:
         assert_allclose(bkg.background, test_data)
 
         # The default interpolator is not shown because the keyword is
-        # deprecated
+        # deprecated.
         assert 'interpolator' not in repr(bkg)
         assert 'interpolator' not in str(bkg)
 

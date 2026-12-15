@@ -3,19 +3,30 @@
 Tests for the _repr module.
 """
 
+import decimal
+import functools
+
 import astropy.units as u
 import numpy as np
 import pytest
 from astropy.stats import SigmaClip
+from astropy.table import Column, MaskedColumn
+from astropy.utils.masked import Masked
 
 from photutils.centroids import CentroidQuadratic
 from photutils.detection.core import _StarFinderKernel
 from photutils.utils._repr import (Placeholder, array_placeholder,
-                                   format_value, make_repr, make_str)
+                                   format_value, get_public_path, make_repr,
+                                   make_str)
 
 
 class PlainClass:
     pass
+
+
+class OuterClass:
+    class InnerClass:
+        pass
 
 
 def example_function():
@@ -31,6 +42,10 @@ class ExampleClass:
     @property
     def total(self):
         return self.x + self.y
+
+    @property
+    def broken(self):
+        return self.missing_attribute
 
 
 class TestFormatValue:
@@ -74,12 +89,44 @@ class TestFormatValue:
         (np.median, 'median'),
         (len, 'len'),
         (PlainClass(), '<PlainClass>'),
+        (functools.partial(example_function), 'partial(example_function)'),
+        (functools.partial(np.median, axis=np.int64(0)),
+         'partial(median, axis=0)'),
+        (functools.partial(functools.partial(len), [1]),
+         'partial(len, [1])'),
+        (np.complex128(1 + 2j), '(1+2j)'),
+        (np.complex64(1.1 + 2j), '(1.1+2j)'),
+        (3 - 0.5j, '(3-0.5j)'),
+        (decimal.Decimal('1.1'), "Decimal('1.1')"),
+        (np.add, 'add'),
+        (SigmaClip, 'SigmaClip'),
+        (functools.partial(SigmaClip, sigma=3), 'partial(SigmaClip, sigma=3)'),
+        ({np.str_('a'): np.int64(1)}, "{'a': 1}"),
+        (Column([1.0, 2.0], unit='m'), '[1.0, 2.0] m'),
+        (Column([1.0, 2.0]), '[1.0, 2.0]'),
+        (np.array([1 + 2j, 3.5j]), '[(1+2j), 3.5j]'),
+        (np.array(['a', 'b']), "['a', 'b']"),
+        ({'a': np.float64(1.0), 'b': [np.int64(2)]}, "{'a': 1.0, 'b': [2]}"),
+        (dict.fromkeys(range(11), 0), '<dict; len=11>'),
+        (np.ma.array([1.0, 2.0, 3.0], mask=[0, 1, 0]), '[1.0, --, 3.0]'),
+        (np.ma.array([1.0, 2.0]), '[1.0, 2.0]'),
+        (np.ma.masked, '--'),
+        (np.ma.array(np.ones((3, 4)), mask=True),
+         '<masked array; shape=(3, 4)>'),
+        (Masked(np.ones(12) * u.m), '<masked array; shape=(12,), unit=m>'),
+        (np.datetime64('2020-01-01'), "np.datetime64('2020-01-01')"),
+        (np.timedelta64(5, 's'), "np.timedelta64(5,'s')"),
+        (np.array([5], dtype='timedelta64[s]'), "[np.timedelta64(5,'s')]"),
+        (Masked([1.0, 2.0], mask=[True, False]), '[--, 2.0]'),
+        (Masked([1.0, 2.0] * u.m, mask=[False, True]), '[1.0, --] m'),
+        (MaskedColumn([1.0, 2.0], mask=[False, True]), '[1.0, --]'),
     ])
     def test_format_value(self, value, expected):
         """
         Test that values use their repr except for NumPy and Python
-        numbers, arrays, quantities, containers, functions, and objects
-        whose repr is the default ``object`` repr.
+        numbers, arrays (including masked arrays), quantities,
+        containers, functions, and objects whose repr is the default
+        ``object`` repr.
         """
         assert format_value(value) == expected
 
@@ -175,14 +222,31 @@ class TestMakeRepr:
         with pytest.raises(ValueError, match=match):
             make_repr(obj, ('x', 'y'), overrides={'a': 1})
 
-    def test_missing_param(self):
+    def test_property_error(self):
         """
-        Test that a parameter that is not an attribute or an override
-        raises an error.
+        Test that an error raised inside a property is not hidden as an
+        unset parameter.
         """
         obj = ExampleClass(1, 2)
-        with pytest.raises(AttributeError, match="no attribute 'a'"):
-            make_repr(obj, ('a', 'x'))
+        match = "no attribute 'missing_attribute'"
+        with pytest.raises(AttributeError, match=match):
+            make_repr(obj, ('x', 'broken'))
+        with pytest.raises(AttributeError, match=match):
+            make_str(obj, ('x', 'broken'))
+
+    def test_missing_param(self):
+        """
+        Test that a parameter that is not set (e.g., on a partially
+        constructed instance) is shown as unset instead of raising an
+        error.
+        """
+        obj = ExampleClass(1, 2)
+        assert make_repr(obj, ('a', 'x')) == 'ExampleClass(a=<unset>, x=1)'
+
+        obj = ExampleClass.__new__(ExampleClass)
+        expected = ('<photutils.utils.tests.test_repr.ExampleClass>\n'
+                    'x: <unset>')
+        assert make_str(obj, 'x') == expected
 
 
 class TestMakeStr:
@@ -217,6 +281,13 @@ class TestMakeStr:
         str_str = make_str(_StarFinderKernel(3), 'fwhm')
         expected = '<photutils.detection.core._StarFinderKernel>'
         assert str_str.startswith(expected)
+
+    def test_nested_class_path(self):
+        """
+        Test that the header of a nested class includes its outer class.
+        """
+        expected = 'photutils.utils.tests.test_repr.OuterClass.InnerClass'
+        assert get_public_path(OuterClass.InnerClass) == expected
 
     def test_n_digits(self):
         """

@@ -313,7 +313,8 @@ class AperturePhotometry:
         return deepcopy_instance(self, memo)
 
     def __repr__(self):
-        return make_repr(self, self._repr_params)
+        # Brackets because the data and apertures are not shown
+        return make_repr(self, self._repr_params, brackets=True)
 
     def __str__(self):
         return make_str(self, self._repr_params)

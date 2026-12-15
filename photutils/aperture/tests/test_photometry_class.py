@@ -1115,8 +1115,9 @@ class TestReprAndImmutability:
     def test_repr(self, data):
         aper = CircularAperture((150, 25), 8)
         phot = AperturePhotometry(data, aper)
-        assert 'AperturePhotometry' in repr(phot)
-        assert "method='exact'" in repr(phot)
+        expected = ("<AperturePhotometry(method='exact', subpixels=5, "
+                    "mask_method='none', n_threads=1)>")
+        assert repr(phot) == expected
 
     def test_str(self, data):
         aper = CircularAperture((150, 25), 8)

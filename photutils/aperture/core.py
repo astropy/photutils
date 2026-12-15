@@ -38,7 +38,8 @@ from photutils.utils._flags import define_flag_docstring
 from photutils.utils._misc import (deepcopy_instance,
                                    get_cached_property_names,
                                    split_masked_array)
-from photutils.utils._repr import Placeholder, format_value, make_str
+from photutils.utils._repr import (Placeholder, format_value, get_param_value,
+                                   make_str)
 from photutils.utils._validation import validate_array, validate_origin
 
 __all__ = ['Aperture', 'PixelAperture', 'SkyAperture']
@@ -339,7 +340,7 @@ class Aperture(metaclass=abc.ABCMeta):
         ``prefix``, the text that precedes it on its line. Other values
         are formatted with `format_value`.
         """
-        value = getattr(self, param)
+        value = get_param_value(self, param)
         if not isinstance(value, np.ndarray) or value.ndim == 0:
             return format_value(value)
 
@@ -351,7 +352,7 @@ class Aperture(metaclass=abc.ABCMeta):
 
     def __repr__(self):
         # The positions are the first positional argument of every
-        # aperture class
+        # aperture class.
         text = f'{self.__class__.__name__}('
         for i, param in enumerate(self._params):
             if i > 0:

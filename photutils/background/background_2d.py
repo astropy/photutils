@@ -449,8 +449,9 @@ class Background2D:
             params += ('interpolator',)
 
         # The input data and mask arrays are not stored.
-        data_repr = array_placeholder(self._interp_kwargs['shape'])
-        mask_repr = data_repr if self._has_mask else None
+        shape = self._interp_kwargs['shape']
+        data_repr = array_placeholder(shape, unit=self._unit)
+        mask_repr = array_placeholder(shape) if self._has_mask else None
         overrides = {'data': data_repr, 'mask': mask_repr}
 
         return params, overrides

@@ -6,7 +6,6 @@ King 2000 (PASP 112, 1360) and Anderson 2016 (WFC3 ISR 2016-12).
 
 import copy
 import inspect
-import math
 import numbers
 import warnings
 from dataclasses import dataclass, field
@@ -2227,6 +2226,7 @@ class EPSFBuilder:
 
         # Validate center accuracy using the validator
         _EPSFValidator.validate_center_accuracy(center_accuracy)
+        self._center_accuracy = center_accuracy
         self.center_accuracy_sq = center_accuracy**2
 
         # Validate converged_fraction using the validator
@@ -2255,7 +2255,7 @@ class EPSFBuilder:
                   'maxiters', 'refinement_iters', 'wing_smoothing',
                   'progress_bar')
         overrides = {'sigma_clip': self._sigma_clip,
-                     'center_accuracy': math.sqrt(self.center_accuracy_sq)}
+                     'center_accuracy': self._center_accuracy}
         return params, overrides
 
     def __repr__(self):
