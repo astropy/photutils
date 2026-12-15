@@ -82,6 +82,20 @@ class StarFinder(StarFinderBase):
     For the convolution step, this routine sets pixels beyond the image
     borders to 0.0.
 
+    The ``mask`` is used only to find the peaks of the convolved data.
+    Masked pixels cannot be detected as stars, but their data values
+    are still used to convolve the data and to measure the properties
+    of nearby stars (e.g., the centroid, sharpness, and roundness).
+
+    Nonfinite (NaN or inf) data values, even if they are masked,
+    propagate through the convolution and into the star properties. A
+    star near such a value can be missed or have nonfinite properties,
+    which removes it from the results. Replace the nonfinite values
+    before finding stars, e.g., with the background level of the data
+    (zero for background-subtracted data)::
+
+        data = np.where(np.isfinite(data), data, 0.0)
+
     The source properties are calculated using image moments.
     """
 
@@ -196,8 +210,9 @@ class StarFinder(StarFinderBase):
         mask : 2D bool array, optional
             A boolean mask with the same shape as ``data``, where a
             `True` value indicates the corresponding element of ``data``
-            is masked. Masked pixels are ignored when searching for
-            stars.
+            is masked. Masked pixels cannot be detected as stars, but
+            their data values are still used to convolve the data and
+            to measure the star properties (see Notes).
 
         Returns
         -------
