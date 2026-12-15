@@ -4158,8 +4158,7 @@ class SourceCatalog:
         patches = []
         for aperture in self._make_adaptive_apertures(scale):
             if aperture is not None:
-                aperture.plot(ax=ax, origin=origin, **kwargs)
-                patches.append(aperture._to_patch(origin=origin, **kwargs))
+                patches.extend(aperture.plot(ax=ax, origin=origin, **kwargs))
         return self._make_scalar(patches)
 
     @cached_property
@@ -6349,8 +6348,7 @@ class SourceCatalog:
         patches = []
         for aperture in apertures:
             if aperture is not None:
-                aperture.plot(ax=ax, origin=origin, **kwargs)
-                patches.append(aperture._to_patch(origin=origin, **kwargs))
+                patches.extend(aperture.plot(ax=ax, origin=origin, **kwargs))
         return self._make_scalar(patches)
 
     @deprecated_positional_kwargs(since='3.0', until='4.0')
@@ -6939,8 +6937,7 @@ class SourceCatalog:
         patches = []
         for aperture in apertures:
             if aperture is not None:
-                aperture.plot(ax=ax, origin=origin, **kwargs)
-                patches.append(aperture._to_patch(origin=origin, **kwargs))
+                patches.extend(aperture.plot(ax=ax, origin=origin, **kwargs))
         return self._make_scalar(patches)
 
     @staticmethod

@@ -1268,6 +1268,25 @@ class TestSourceCatalog:
         assert_allclose(patch_shifted.center,
                         np.array(patch.center) - origin)
 
+    @pytest.mark.skipif(not HAS_MATPLOTLIB, reason='matplotlib is required')
+    @pytest.mark.parametrize('method', ['plot_circular_apertures',
+                                        'plot_kron_apertures',
+                                        'plot_adaptive_apertures'])
+    def test_plot_returns_drawn_patches(self, method):
+        """
+        Test that the plot methods return the patches drawn on the axes.
+        """
+        # matplotlib is an optional dependency
+        from matplotlib import pyplot as plt
+
+        _, ax = plt.subplots()
+        args = (5.0,) if method == 'plot_circular_apertures' else ()
+        patches = getattr(self.cat, method)(*args, ax=ax)
+        assert len(patches) > 0
+        assert len(patches) == len(ax.patches)
+        for patch_ in patches:
+            assert patch_.axes is ax
+
     @pytest.mark.parametrize('method', ['plot_circular_apertures',
                                         'plot_kron_apertures',
                                         'plot_adaptive_apertures'])

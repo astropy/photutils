@@ -598,6 +598,12 @@ Bug Fixes
     bounding box of a ``gwcs`` WCS, where the sky centroid is also NaN.
     [#2599]
 
+  - Fixed the ``SourceCatalog`` ``plot_circular_apertures``,
+    ``plot_kron_apertures``, and ``plot_adaptive_apertures`` methods so
+    that they return the patches drawn on the axes. Previously, they
+    returned copies that were not drawn, so changing a returned patch
+    did not change the plot. [#2627]
+
 - ``photutils.utils``
 
   - Fixed a bug where ``copy.deepcopy`` of a ``CutoutImage`` could
