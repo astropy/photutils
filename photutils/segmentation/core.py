@@ -2500,10 +2500,10 @@ class SegmentationImage:
             segm.imshow(figsize=(5, 5))
             segm.plot_patches(edgecolor='white', lw=2)
         """
-        # matplotlib is an optional dependency
-        import matplotlib.pyplot as plt
-
         if ax is None:
+            # matplotlib is an optional dependency
+            import matplotlib.pyplot as plt
+
             ax = plt.gca()
 
         patches = self.to_patches(origin=origin, scale=scale, **kwargs)
