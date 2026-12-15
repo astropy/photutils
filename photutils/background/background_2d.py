@@ -131,9 +131,13 @@ class Background2D:
         assigned a value of ``fill_value`` (default = 0) in the output
         background and background RMS maps.
 
-    fill_value : float, optional
+    fill_value : float or `~astropy.units.Quantity`, optional
         The value used to fill the output background and background RMS
-        maps where the input ``coverage_mask`` is `True`.
+        maps where the input ``coverage_mask`` is `True`. The same value
+        is used for both maps. It can be NaN. A
+        `~astropy.units.Quantity` must have units that can be
+        converted to the units of ``data`` (or be dimensionless if
+        ``data`` has no units). A float is in the units of ``data``.
 
     exclude_percentile : float in the range of [0, 100], optional
         The percentage of masked pixels allowed in a box for it to be
@@ -164,11 +168,14 @@ class Background2D:
         must be odd along both axes. A filter size of ``1`` (or
         ``(1, 1)``) means no filtering. The default is ``(3, 3)``.
 
-    filter_threshold : float or `None`, optional
+    filter_threshold : float, `~astropy.units.Quantity`, or `None`, optional
         The threshold value used for selective median filtering of the
         low-resolution 2D background and background RMS maps. The
         median filter will be applied to only the boxes with background
         values larger than ``filter_threshold``. It must not be NaN.
+        A `~astropy.units.Quantity` must have units that can be
+        converted to the units of ``data`` (or be dimensionless if
+        ``data`` has no units). A float is in the units of ``data``.
         Set to `None` to filter all boxes (default).
 
     sigma_clip : `~astropy.stats.SigmaClip` or `None`, optional
@@ -329,14 +336,32 @@ class Background2D:
         self.box_size = as_pair('box_size', box_size, minimum=1,
                                 upper_bound=self._data_shape)
 
-        self.fill_value = fill_value
+        # The fill_value is validated here so that an invalid value fails
+        # at construction, and it is converted again where it is used so
+        # that a new value assigned to the attribute takes effect. The
+        # attribute keeps a Quantity as given and stores a plain number
+        # as a Python float.
+        plain_fill_value = self._to_data_units(fill_value, 'fill_value',
+                                               allow_nan=True)
+        self.fill_value = (fill_value if isinstance(fill_value, u.Quantity)
+                           else plain_fill_value)
         validate_number(exclude_percentile, 'exclude_percentile',
                         allow_zero=True, maximum=100)
         self.exclude_percentile = exclude_percentile
         self.filter_size = as_pair('filter_size', filter_size,
                                    minimum=1, check_odd=True)
-        self.filter_threshold = self._validate_filter_threshold(
-            filter_threshold)
+        # The private attribute holds the threshold in the data units.
+        # The public attribute keeps a Quantity as given and stores a
+        # plain number as a Python float. A NaN threshold is rejected
+        # because no background value is larger than NaN, so nothing
+        # would be filtered.
+        self._filter_threshold = (
+            None if filter_threshold is None
+            else self._to_data_units(filter_threshold, 'filter_threshold',
+                                     allow_nan=False))
+        self.filter_threshold = (
+            filter_threshold if isinstance(filter_threshold, u.Quantity)
+            else self._filter_threshold)
 
         self.n_threads = validate_int(n_threads, 'n_threads')
 
@@ -439,30 +464,62 @@ class Background2D:
         params, overrides = self._repr_str_params()
         return make_repr(self, params, overrides=overrides, long=True)
 
-    @staticmethod
-    def _validate_filter_threshold(filter_threshold):
+    def _to_data_units(self, value, name, *, allow_nan):
         """
-        Validate that ``filter_threshold`` is a real number or `None`.
+        Validate a scalar input and return it in the data units.
 
-        Unlike most number parameters, ``filter_threshold`` can be
-        negative or infinite. A NaN value is rejected because no
-        background value is larger than NaN, so nothing would be
-        filtered. A valid number is returned as a Python `float`, as in
-        ``validate_number``.
+        The input can be negative or infinite.
+
+        Parameters
+        ----------
+        value : float or `~astropy.units.Quantity`
+            The input value. A `~astropy.units.Quantity` is converted
+            to the units of the input data (or to dimensionless if the
+            data have no units). A float is in the data units.
+
+        name : str
+            The name of the input used in the error messages.
+
+        allow_nan : bool
+            Whether NaN is a valid value.
+
+        Returns
+        -------
+        result : float
+            The value as a plain float in the units of the input data.
+
+        Raises
+        ------
+        TypeError
+            If ``value`` is not a real scalar or a scalar
+            `~astropy.units.Quantity`.
+
+        ValueError
+            If a `~astropy.units.Quantity` has units that cannot be
+            converted to the data units, or if ``value`` is NaN and
+            ``allow_nan`` is `False`.
         """
-        if filter_threshold is None:
-            return None
+        if isinstance(value, u.Quantity):
+            unit = (u.dimensionless_unscaled if self._unit is None
+                    else self._unit)
+            try:
+                plain_value = value.to_value(unit)
+            except u.UnitConversionError as exc:
+                msg = (f'{name} must have units that can be converted to '
+                       f'the data units ({unit!r}), got {value!r}')
+                raise ValueError(msg) from exc
+        else:
+            plain_value = value
 
-        threshold = np.asarray(filter_threshold)
-        if (isinstance(filter_threshold, u.Quantity) or threshold.ndim != 0
-                or threshold.dtype.kind not in 'fiu'):
-            msg = ('filter_threshold must be a real number or None, got '
-                   f'{filter_threshold!r}')
+        array = np.asarray(plain_value)
+        if array.ndim != 0 or array.dtype.kind not in 'fiu':
+            msg = (f'{name} must be a real number or a scalar Quantity, '
+                   f'got {value!r}')
             raise TypeError(msg)
-        if np.isnan(threshold):
-            msg = 'filter_threshold must not be NaN'
+        if not allow_nan and np.isnan(array):
+            msg = f'{name} must not be NaN'
             raise ValueError(msg)
-        return float(threshold)
+        return float(array)
 
     def _apply_units(self, data):
         """
@@ -1101,7 +1158,7 @@ class Background2D:
         result : 2D `~numpy.ndarray`
             The filtered 2D array of mesh values.
         """
-        above_threshold = bkg_grid > self.filter_threshold
+        above_threshold = bkg_grid > self._filter_threshold
         if not np.any(above_threshold):
             return data
 
@@ -1135,8 +1192,8 @@ class Background2D:
         if tuple(self.filter_size) == (1, 1):
             return data
 
-        if (self.filter_threshold is None
-                or self.filter_threshold < self._min_bkg_stats):
+        if (self._filter_threshold is None
+                or self._filter_threshold < self._min_bkg_stats):
             # Filter the entire array
             filtdata = generic_filter(data, nanmedian, size=self.filter_size,
                                       mode='constant', cval=np.nan)
@@ -1279,7 +1336,8 @@ class Background2D:
         data = self.interpolator(data, **self._interp_kwargs)
 
         if self.coverage_mask is not None:
-            data[self.coverage_mask] = self.fill_value
+            data[self.coverage_mask] = self._to_data_units(
+                self.fill_value, 'fill_value', allow_nan=True)
 
         return self._apply_units(data)
 

@@ -642,7 +642,9 @@ background RMS maps would still contain interpolated values in the
 regions without data. Unlike ``mask``, ``coverage_mask`` is applied to
 the output background and background RMS maps. The ``fill_value``
 keyword defines the value assigned in the output background and
-background RMS maps where the input ``coverage_mask`` is `True`.
+background RMS maps where the input ``coverage_mask`` is `True`. If the
+data have units, ``fill_value`` can be a `~astropy.units.Quantity` in
+any compatible unit.
 
 Let's create a rotated image whose blank areas contain NaN values and
 plot it:
@@ -901,7 +903,8 @@ suppress local underestimates or overestimates (e.g., due to bright
 galaxies in a particular box). Setting ``filter_size=1`` turns the
 filtering off. The median filter can also be applied only to those
 boxes where the background level is above a specified threshold
-(``filter_threshold``).
+(``filter_threshold``). If the data have units, the threshold can be a
+`~astropy.units.Quantity` in any compatible unit.
 
 The low-resolution background and background RMS images are resized to
 the original data size using cubic spline interpolation via

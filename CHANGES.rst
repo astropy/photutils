@@ -35,6 +35,10 @@ New Features
     background noise to be known, so it can be used as the ``mask``
     input to ``Background2D``. [#2545]
 
+  - The ``filter_threshold`` input of ``Background2D`` can now be a
+    ``Quantity``, which is converted to the units of the input data,
+    as is a ``Quantity`` ``fill_value``. [#2620]
+
 - ``photutils.isophote``
 
   - Improved the performance of the isophote fits. The
@@ -270,6 +274,13 @@ Bug Fixes
     excluded boxes are now interpolated using all of the neighboring
     boxes that are at the same distance as the last nearest neighbor.
     [#2548]
+
+  - Fixed ``Background2D`` ignoring the units of a ``Quantity``
+    ``fill_value``. The ``fill_value`` is now converted to the units of
+    the data. A ``fill_value`` that is not a real number or a scalar
+    ``Quantity`` now raises a ``TypeError`` when the class is created.
+    This includes ``None``, which previously filled the pixels with NaN
+    (use ``np.nan`` instead). [#2620]
 
 - ``photutils.datasets``
 
