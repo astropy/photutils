@@ -43,7 +43,7 @@ class TestEllipseGeometry:
                     'orientation=40.0 deg)>')
         assert repr(geometry) == expected
 
-        expected = ('<photutils.isophote.geometry.EllipseGeometry>\n'
+        expected = ('<photutils.isophote.EllipseGeometry>\n'
                     'x_center: 256.0\n'
                     'y_center: 255.5\n'
                     'sma: 20.0\n'

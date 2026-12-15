@@ -263,7 +263,7 @@ class TestProperties(BaseApertureStatsData):
         Test the one-line repr and the multiline str.
         """
         assert repr(self.apstats1) == '<ApertureStats(n_positions=3)>'
-        expected = ('<photutils.aperture.stats.ApertureStats>\n'
+        expected = ('<photutils.aperture.ApertureStats>\n'
                     'n_positions: 3')
         assert str(self.apstats1) == expected
 

@@ -479,7 +479,7 @@ class TestApertureReprStr:
         Test __str__ for a scalar CircularAperture.
         """
         aper = CircularAperture(SCALAR_POS, r=3)
-        expected = ('<photutils.aperture.circle.CircularAperture>\n'
+        expected = ('<photutils.aperture.CircularAperture>\n'
                     'positions: [5., 5.]\n'
                     'r: 3.0')
         assert str(aper) == expected
@@ -489,7 +489,7 @@ class TestApertureReprStr:
         Test that the rows of the positions are aligned in __str__.
         """
         aper = CircularAperture(POSITIONS, r=3)
-        expected = ('<photutils.aperture.circle.CircularAperture>\n'
+        expected = ('<photutils.aperture.CircularAperture>\n'
                     'positions: [[ 5.,  5.],\n'
                     '            [10., 10.],\n'
                     '            [15., 15.]]\n'

@@ -539,7 +539,7 @@ class TestSegmentationImage:
         expected = '<SegmentationImage(shape=(6, 6), n_labels=5)>'
         assert repr(self.segm) == expected
 
-        expected = ('<photutils.segmentation.core.SegmentationImage>\n'
+        expected = ('<photutils.segmentation.SegmentationImage>\n'
                     'shape: (6, 6)\n'
                     'n_labels: 5\n'
                     'labels: [1 3 4 5 7]')
@@ -553,7 +553,7 @@ class TestSegmentationImage:
         segment = self.segm.segments[0]
         assert repr(segment) == '<Segment(label=1, area=2)>'
 
-        expected = ('<photutils.segmentation.core.Segment>\n'
+        expected = ('<photutils.segmentation.Segment>\n'
                     'label: 1\n'
                     'slices: (slice(0, 1, None), slice(0, 2, None))\n'
                     'area: 2')

@@ -70,7 +70,7 @@ where pixels touch along their edges or corners. One can also use
     >>> from photutils.segmentation import detect_sources
     >>> segment_map = detect_sources(convolved_data, threshold, n_pixels=10)
     >>> print(segment_map)
-    <photutils.segmentation.core.SegmentationImage>
+    <photutils.segmentation.SegmentationImage>
     shape: (300, 500)
     n_labels: 86
     labels: [ 1  2  3  4  5 ... 82 83 84 85 86]
@@ -276,7 +276,7 @@ the background-subtracted (convolved) image and threshold::
     >>> finder = SourceFinder(n_pixels=10)
     >>> segment_map = finder(convolved_data, threshold)
     >>> print(segment_map)
-    <photutils.segmentation.core.SegmentationImage>
+    <photutils.segmentation.SegmentationImage>
     shape: (300, 500)
     n_labels: 93
     labels: [ 1  2  3  4  5 ... 89 90 91 92 93]
@@ -315,7 +315,7 @@ result::
     >>> segment_map3 = segment_map.copy()
     >>> segment_map3.remove_border_labels(border_width=10, relabel=True)
     >>> print(segment_map3)
-    <photutils.segmentation.core.SegmentationImage>
+    <photutils.segmentation.SegmentationImage>
     shape: (300, 500)
     n_labels: 79
     labels: [ 1  2  3  4  5 ... 75 76 77 78 79]
@@ -463,7 +463,7 @@ labels::
     >>> segments[0]
     <Segment(label=1, area=47)>
     >>> print(segments[0])
-    <photutils.segmentation.core.Segment>
+    <photutils.segmentation.Segment>
     label: 1
     slices: (slice(0, 5, None), slice(230, 242, None))
     area: 47
@@ -509,7 +509,7 @@ detected sources::
     >>> from photutils.segmentation import SourceCatalog
     >>> cat = SourceCatalog(data, segment_map, convolved_data=convolved_data)
     >>> print(cat)
-    <photutils.segmentation.catalog.SourceCatalog>
+    <photutils.segmentation.SourceCatalog>
     n_labels: 93
     labels: [ 1  2  3  4  5 ... 89 90 91 92 93]
 

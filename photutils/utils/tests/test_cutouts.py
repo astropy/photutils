@@ -137,7 +137,7 @@ class TestCutoutImage:
         expected = '<CutoutImage(position=(1, 2.5), shape=(4, 5))>'
         assert repr(cutout) == expected
 
-        expected = ('<photutils.utils.cutouts.CutoutImage>\n'
+        expected = ('<photutils.utils.CutoutImage>\n'
                     'position: (1, 2.5)\n'
                     'input_shape: (5, 5)\n'
                     'shape: (4, 5)\n'

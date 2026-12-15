@@ -53,6 +53,19 @@ General
   ``EPSFStar``, ``EPSFStars``, ``LinkedEPSFStar``, and
   ``ShepardIDWInterpolator``. [#2629]
 
+- Every class whose ``repr`` shows its constructor parameters now
+  also has a multiline ``str``, with one ``name: value`` line per
+  parameter. The header of the multiline ``str`` is now the public
+  import path of the class (e.g.,
+  ``<photutils.segmentation.SegmentationImage>``) instead of the path
+  of the module that defines it. [#2629]
+
+- The ``repr`` of ``MMMBackground`` no longer shows the fixed
+  ``median_factor`` and ``mean_factor``, which are not parameters of
+  its constructor. The ``repr`` and ``str`` of ``Background2D`` no
+  longer show the default interpolator, because the ``interpolator``
+  keyword is deprecated. [#2629]
+
 New Features
 ^^^^^^^^^^^^
 

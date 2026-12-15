@@ -845,13 +845,13 @@ class TestSourceCatalog:
         """
         cat = SourceCatalog(self.data, self.segm)
         assert repr(cat) == '<SourceCatalog(n_labels=7)>'
-        expected = ('<photutils.segmentation.catalog.SourceCatalog>\n'
+        expected = ('<photutils.segmentation.SourceCatalog>\n'
                     'n_labels: 7\n'
                     'labels: [1 2 3 4 5 6 7]')
         assert str(cat) == expected
 
         assert repr(cat[0]) == '<SourceCatalog(n_labels=1)>'
-        expected = ('<photutils.segmentation.catalog.SourceCatalog>\n'
+        expected = ('<photutils.segmentation.SourceCatalog>\n'
                     'n_labels: 1\n'
                     'labels: [1]')
         assert str(cat[0]) == expected

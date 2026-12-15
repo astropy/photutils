@@ -27,7 +27,7 @@ from photutils.psf.utils import _interpolate_missing_data
 from photutils.utils._overlap import overlap_slices
 from photutils.utils._parameters import SigmaClipSentinelDefault
 from photutils.utils._progress_bars import add_progress_bar
-from photutils.utils._repr import make_repr
+from photutils.utils._repr import make_repr, make_str
 from photutils.utils._round import round_half_away
 from photutils.utils._stats import nanmedian
 from photutils.utils._validation import (as_pair, validate_array,
@@ -2246,7 +2246,7 @@ class EPSFBuilder:
 
         self._sigma_clip = validate_sigma_clip(sigma_clip)
 
-    def __repr__(self):
+    def _repr_str_params(self):
         params = ('oversampling', 'shape', 'smoothing_kernel',
                   'alias_passband', 'sigma_clip', 'recentering_func',
                   'recentering_boxsize', 'recentering_maxiters',
@@ -2256,7 +2256,15 @@ class EPSFBuilder:
                   'progress_bar')
         overrides = {'sigma_clip': self._sigma_clip,
                      'center_accuracy': math.sqrt(self.center_accuracy_sq)}
+        return params, overrides
+
+    def __repr__(self):
+        params, overrides = self._repr_str_params()
         return make_repr(self, params, overrides=overrides)
+
+    def __str__(self):
+        params, overrides = self._repr_str_params()
+        return make_str(self, params, overrides=overrides)
 
     def __call__(self, stars):
         """

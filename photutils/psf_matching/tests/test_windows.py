@@ -181,20 +181,25 @@ def test_repr_and_str():
     """
     window = SplitCosineBellWindow(alpha=0.4, beta=0.3)
     assert repr(window) == 'SplitCosineBellWindow(alpha=0.4, beta=0.3)'
-    assert str(window) == repr(window)
+    expected = ('<photutils.psf_matching.SplitCosineBellWindow>\n'
+                'alpha: 0.4\nbeta: 0.3')
+    assert str(window) == expected
 
     window = HanningWindow()
     assert repr(window) == 'HanningWindow()'
-    assert str(window) == repr(window)
+    assert str(window) == '<photutils.psf_matching.HanningWindow>'
 
-    window = TukeyWindow(alpha=0.5)
+    window = TukeyWindow(alpha=np.float64(0.5))
     assert repr(window) == 'TukeyWindow(alpha=0.5)'
-    assert str(window) == repr(window)
+    expected = '<photutils.psf_matching.TukeyWindow>\nalpha: 0.5'
+    assert str(window) == expected
 
     window = CosineBellWindow(alpha=0.3)
     assert repr(window) == 'CosineBellWindow(alpha=0.3)'
-    assert str(window) == repr(window)
+    expected = '<photutils.psf_matching.CosineBellWindow>\nalpha: 0.3'
+    assert str(window) == expected
 
     window = TopHatWindow(beta=0.4)
     assert repr(window) == 'TopHatWindow(beta=0.4)'
-    assert str(window) == repr(window)
+    expected = '<photutils.psf_matching.TopHatWindow>\nbeta: 0.4'
+    assert str(window) == expected

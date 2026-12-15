@@ -227,9 +227,19 @@ class TestBackgroundEstimators:
         Test string representation.
         """
         bkg = bkg_class()
-        bkg_repr = repr(bkg)
-        assert bkg_repr == str(bkg)
-        assert bkg_repr.startswith(f'{bkg.__class__.__name__}')
+        assert repr(bkg).startswith(f'{bkg.__class__.__name__}(')
+        header = f'<photutils.background.{bkg.__class__.__name__}>\n'
+        assert str(bkg).startswith(header)
+
+    def test_repr_mmm(self):
+        """
+        Test that the repr of MMMBackground shows only its constructor
+        parameter.
+        """
+        bkg = MMMBackground(sigma_clip=None)
+        assert repr(bkg) == 'MMMBackground(sigma_clip=None)'
+        expected = '<photutils.background.MMMBackground>\nsigma_clip: None'
+        assert str(bkg) == expected
 
     @pytest.mark.parametrize('bkg_class', BACKGROUND_CLASSES)
     def test_invalid_sigma_clip(self, bkg_class):
@@ -597,9 +607,9 @@ class TestBackgroundRMSEstimators:
         Test string representation.
         """
         bkgrms = rms_class()
-        rms_repr = repr(bkgrms)
-        assert rms_repr == str(bkgrms)
-        assert rms_repr.startswith(f'{bkgrms.__class__.__name__}')
+        assert repr(bkgrms).startswith(f'{bkgrms.__class__.__name__}(')
+        header = f'<photutils.background.{bkgrms.__class__.__name__}>\n'
+        assert str(bkgrms).startswith(header)
 
     @pytest.mark.parametrize('rms_class', BACKGROUND_RMS_CLASSES)
     def test_invalid_sigma_clip(self, rms_class):

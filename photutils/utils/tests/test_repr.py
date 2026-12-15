@@ -8,6 +8,8 @@ import numpy as np
 import pytest
 from astropy.stats import SigmaClip
 
+from photutils.centroids import CentroidQuadratic
+from photutils.detection.core import _StarFinderKernel
 from photutils.utils._repr import (Placeholder, array_placeholder,
                                    format_value, make_repr, make_str)
 
@@ -203,6 +205,18 @@ class TestMakeStr:
                     "z: 'a'\n"
                     'total: <custom>')
         assert str_str == expected
+
+    def test_public_path(self):
+        """
+        Test that the header uses the public import path of the class,
+        or its module path if the class is not exported.
+        """
+        str_str = make_str(CentroidQuadratic(), 'fit_boxsize')
+        assert str_str.startswith('<photutils.centroids.CentroidQuadratic>')
+
+        str_str = make_str(_StarFinderKernel(3), 'fwhm')
+        expected = '<photutils.detection.core._StarFinderKernel>'
+        assert str_str.startswith(expected)
 
     def test_n_digits(self):
         """

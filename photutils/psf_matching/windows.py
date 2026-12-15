@@ -8,6 +8,7 @@ import warnings
 import numpy as np
 from astropy.utils.exceptions import AstropyUserWarning
 
+from photutils.utils._repr import make_repr, make_str
 from photutils.utils._validation import validate_number
 
 __all__ = [
@@ -120,6 +121,8 @@ class SplitCosineBellWindow:
         ax.plot(data[50, :])
     """
 
+    _repr_params = ('alpha', 'beta')
+
     def __init__(self, alpha, beta):
         validate_number(alpha, 'alpha', allow_zero=True, maximum=1)
         validate_number(beta, 'beta', allow_zero=True, maximum=1)
@@ -133,11 +136,10 @@ class SplitCosineBellWindow:
         self.beta = float(beta)
 
     def __repr__(self):
-        return (f'{self.__class__.__name__}('
-                f'alpha={self.alpha!r}, beta={self.beta!r})')
+        return make_repr(self, self._repr_params)
 
     def __str__(self):
-        return self.__repr__()
+        return make_str(self, self._repr_params)
 
     def __call__(self, shape):
         """
@@ -232,12 +234,11 @@ class HanningWindow(SplitCosineBellWindow):
         ax.plot(data[50, :])
     """
 
+    _repr_params = ()
+
     def __init__(self):
         # alpha=1.0 (full taper), beta=0.0 (taper starts at center)
         super().__init__(alpha=1.0, beta=0.0)
-
-    def __repr__(self):
-        return f'{self.__class__.__name__}()'
 
 
 class TukeyWindow(SplitCosineBellWindow):
@@ -309,12 +310,10 @@ class TukeyWindow(SplitCosineBellWindow):
         ax.plot(data[50, :])
     """
 
+    _repr_params = ('alpha',)
+
     def __init__(self, alpha):
         super().__init__(alpha=alpha, beta=1.0 - alpha)
-
-    def __repr__(self):
-        return (f'{self.__class__.__name__}'
-                f'(alpha={self.alpha!r})')
 
 
 class CosineBellWindow(SplitCosineBellWindow):
@@ -383,12 +382,10 @@ class CosineBellWindow(SplitCosineBellWindow):
         ax.plot(data[50, :])
     """
 
+    _repr_params = ('alpha',)
+
     def __init__(self, alpha):
         super().__init__(alpha=alpha, beta=0.0)
-
-    def __repr__(self):
-        return (f'{self.__class__.__name__}'
-                f'(alpha={self.alpha!r})')
 
 
 class TopHatWindow(SplitCosineBellWindow):
@@ -459,9 +456,7 @@ class TopHatWindow(SplitCosineBellWindow):
         ax.plot(data[50, :])
     """
 
+    _repr_params = ('beta',)
+
     def __init__(self, beta):
         super().__init__(alpha=0.0, beta=beta)
-
-    def __repr__(self):
-        return (f'{self.__class__.__name__}'
-                f'(beta={self.beta!r})')

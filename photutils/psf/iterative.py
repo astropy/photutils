@@ -18,7 +18,7 @@ from photutils.psf.utils import (_create_call_docstring,
 from photutils.utils._deprecation import (deprecated_positional_kwargs,
                                           deprecated_renamed_argument)
 from photutils.utils._misc import split_masked_array
-from photutils.utils._repr import make_repr
+from photutils.utils._repr import make_repr, make_str
 from photutils.utils._validation import as_pair, validate_choice, validate_int
 from photutils.utils._wcs_helpers import ignore_invalid_wcs
 from photutils.utils.exceptions import NoDetectionsWarning
@@ -352,7 +352,7 @@ class IterativePSFPhotometry(_ModelImageMixin):
         self.fit_results = []
         self.results = None
 
-    def __repr__(self):
+    def _repr_str_params(self):
         params = ('psf_model', 'fit_shape', 'finder', 'grouper', 'fitter',
                   'fitter_maxiters', 'xy_bounds', 'maxiters', 'mode',
                   'local_bkg_estimator', 'aperture_radius',
@@ -373,7 +373,15 @@ class IterativePSFPhotometry(_ModelImageMixin):
             'n_threads': self._psfphot.n_threads,
             'progress_bar': self._psfphot.progress_bar,
         }
+        return params, overrides
+
+    def __repr__(self):
+        params, overrides = self._repr_str_params()
         return make_repr(self, params, overrides=overrides)
+
+    def __str__(self):
+        params, overrides = self._repr_str_params()
+        return make_str(self, params, overrides=overrides)
 
     @staticmethod
     def _emit_warnings(recorded_warnings):

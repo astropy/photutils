@@ -14,7 +14,7 @@ from astropy.stats import biweight_location, biweight_scale, mad_std
 
 from photutils.utils._deprecation import deprecated_positional_kwargs
 from photutils.utils._parameters import SigmaClipSentinelDefault
-from photutils.utils._repr import make_repr
+from photutils.utils._repr import make_repr, make_str
 from photutils.utils._stats import nanmean, nanmedian, nanstd
 from photutils.utils._validation import validate_number, validate_sigma_clip
 
@@ -221,12 +221,17 @@ class _BackgroundCommonBase:
     instantiated directly or subclassed outside of this module.
     """
 
+    _repr_params = ('sigma_clip',)
+
     @deprecated_positional_kwargs(since='3.0', until='4.0')
     def __init__(self, sigma_clip=SIGMA_CLIP):
         self.sigma_clip = validate_sigma_clip(sigma_clip)
 
     def __repr__(self):
-        return make_repr(self, ('sigma_clip',))
+        return make_repr(self, self._repr_params)
+
+    def __str__(self):
+        return make_str(self, self._repr_params)
 
 
 class BackgroundBase(_BackgroundCommonBase, abc.ABC):
@@ -482,6 +487,8 @@ class ModeEstimatorBackground(BackgroundBase):
     49.5
     """
 
+    _repr_params = ('median_factor', 'mean_factor', 'sigma_clip')
+
     @deprecated_positional_kwargs(since='3.0', until='4.0')
     def __init__(self, median_factor=3.0, mean_factor=2.0,
                  sigma_clip=SIGMA_CLIP):
@@ -490,10 +497,6 @@ class ModeEstimatorBackground(BackgroundBase):
             median_factor, 'median_factor', allow_zero=True)
         self.mean_factor = validate_number(
             mean_factor, 'mean_factor', allow_zero=True)
-
-    def __repr__(self):
-        params = ('median_factor', 'mean_factor', 'sigma_clip')
-        return make_repr(self, params)
 
     @deprecated_positional_kwargs(since='3.0', until='4.0')
     def calc_background(self, data, axis=None, masked=False):
@@ -544,6 +547,9 @@ class MMMBackground(ModeEstimatorBackground):
     >>> print(bkg_value)
     49.5
     """
+
+    # The median and mean factors are fixed.
+    _repr_params = ('sigma_clip',)
 
     @deprecated_positional_kwargs(since='3.0', until='4.0')
     def __init__(self, sigma_clip=SIGMA_CLIP):
@@ -668,15 +674,13 @@ class BiweightLocationBackground(BackgroundBase):
     49.5
     """
 
+    _repr_params = ('c', 'M', 'sigma_clip')
+
     @deprecated_positional_kwargs(since='3.0', until='4.0')
     def __init__(self, c=6.0, M=None, sigma_clip=SIGMA_CLIP):
         super().__init__(sigma_clip=sigma_clip)
         self.c = validate_number(c, 'c')
         self.M = M
-
-    def __repr__(self):
-        params = ('c', 'M', 'sigma_clip')
-        return make_repr(self, params)
 
     @deprecated_positional_kwargs(since='3.0', until='4.0')
     def calc_background(self, data, axis=None, masked=False):
@@ -845,15 +849,13 @@ class BiweightScaleBackgroundRMS(BackgroundRMSBase):
     30.094338485893392
     """
 
+    _repr_params = ('c', 'M', 'sigma_clip')
+
     @deprecated_positional_kwargs(since='3.0', until='4.0')
     def __init__(self, c=9.0, M=None, sigma_clip=SIGMA_CLIP):
         super().__init__(sigma_clip=sigma_clip)
         self.c = validate_number(c, 'c')
         self.M = M
-
-    def __repr__(self):
-        params = ('c', 'M', 'sigma_clip')
-        return make_repr(self, params)
 
     @deprecated_positional_kwargs(since='3.0', until='4.0')
     def calc_background_rms(self, data, axis=None, masked=False):

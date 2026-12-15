@@ -35,7 +35,7 @@ from photutils.utils._deprecation import (deprecated_positional_kwargs,
 from photutils.utils._misc import split_masked_array
 from photutils.utils._progress_bars import add_progress_bar
 from photutils.utils._quantity_helpers import process_quantities
-from photutils.utils._repr import make_repr
+from photutils.utils._repr import make_repr, make_str
 from photutils.utils._validation import (as_pair, mask_nonfinite,
                                          validate_array, validate_callable,
                                          validate_int, validate_number)
@@ -1082,6 +1082,9 @@ class PSFPhotometry(_ModelImageMixin):
 
     def __repr__(self):
         return make_repr(self, self._attrs)
+
+    def __str__(self):
+        return make_str(self, self._attrs)
 
     @staticmethod
     def _validate_type(obj, name, expected_type):

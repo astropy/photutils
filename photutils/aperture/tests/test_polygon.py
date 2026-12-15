@@ -103,7 +103,7 @@ class TestPolygonAperture(BaseTestAperture, BaseTestPlotOrigin):
                     '                                            [5., 5.]])')
         assert repr(aper) == expected
 
-        expected = ('<photutils.aperture.polygon.PolygonAperture>\n'
+        expected = ('<photutils.aperture.PolygonAperture>\n'
                     'positions: [10., 10.]\n'
                     'vertex_offsets: [[0., 0.],\n'
                     '                 [5., 0.],\n'

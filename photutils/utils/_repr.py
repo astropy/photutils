@@ -5,6 +5,7 @@ Tools for class __repr__ and __str__ strings.
 
 import inspect
 import numbers
+import sys
 
 import numpy as np
 from astropy.units import Quantity
@@ -256,6 +257,33 @@ def format_params(instance, params, overrides, n_digits):
     return result
 
 
+def get_public_path(cls):
+    """
+    Get the import path of a class from its shortest public module.
+
+    For example, the path of the ``DAOStarFinder`` class, which is
+    defined in ``photutils.detection.daofinder``, is
+    ``photutils.detection.DAOStarFinder``. A class that no parent
+    module exports (e.g., a private class) uses its own module path.
+
+    Parameters
+    ----------
+    cls : type
+        The class.
+
+    Returns
+    -------
+    path : str
+        The import path of the class.
+    """
+    parts = cls.__module__.split('.')
+    for i in range(1, len(parts)):
+        module = sys.modules.get('.'.join(parts[:i]))
+        if getattr(module, cls.__name__, None) is cls:
+            return f'{module.__name__}.{cls.__name__}'
+    return f'{cls.__module__}.{cls.__name__}'
+
+
 def make_repr(instance, params, *, overrides=None, brackets=False,
               n_digits=None):
     """
@@ -306,8 +334,9 @@ def make_str(instance, params, *, overrides=None, n_digits=None):
     """
     Make the multiline ``__str__`` string of a class instance.
 
-    The string has the fully qualified class name in angle brackets,
-    followed by one ``name: value`` line per parameter. The values are
+    The string has the public import path of the class (see
+    `get_public_path`) in angle brackets, followed by one ``name:
+    value`` line per parameter. The values are
     formatted with `format_value`.
 
     Parameters
@@ -334,8 +363,7 @@ def make_str(instance, params, *, overrides=None, n_digits=None):
     str_str : str
         The str string.
     """
-    cls = instance.__class__
-    lines = [f'<{cls.__module__}.{cls.__name__}>']
+    lines = [f'<{get_public_path(instance.__class__)}>']
     params = format_params(instance, params, overrides, n_digits)
     lines.extend(f'{name}: {value}' for name, value in params)
     return '\n'.join(lines)

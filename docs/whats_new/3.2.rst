@@ -1467,8 +1467,10 @@ rules. A ``repr`` that lists the constructor arguments has no angle
 brackets (e.g., ``CircularAperture([10., 20.], r=3.0)``). A ``repr``
 that summarizes an object is enclosed in angle brackets (e.g.,
 ``<SegmentationImage(shape=(300, 500), n_labels=91)>``) and fits on
-one line. The multiline ``str`` starts with the class name in angle
-brackets, followed by one ``name: value`` line per parameter. NumPy
-numbers are shown as plain numbers, and large arrays by their shape
-(e.g., ``<array; shape=(5, 5)>``). Code or doctests that match the
-previous output must be updated.
+one line. Every class whose ``repr`` lists its constructor arguments
+also has a multiline ``str``, which starts with the public import path
+of the class in angle brackets (e.g.,
+``<photutils.background.MedianBackground>``), followed by one ``name:
+value`` line per parameter. NumPy numbers are shown as plain numbers,
+and large arrays by their shape (e.g., ``<array; shape=(5, 5)>``).
+Code or doctests that match the previous output must be updated.

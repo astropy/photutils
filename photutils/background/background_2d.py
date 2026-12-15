@@ -442,7 +442,11 @@ class Background2D:
         params = ('data', 'box_size', 'mask', 'coverage_mask', 'fill_value',
                   'exclude_percentile', 'filter_size', 'filter_threshold',
                   'sigma_clip', 'bkg_estimator', 'bkg_rms_estimator',
-                  'n_threads', 'interpolator')
+                  'n_threads')
+        # Show only an interpolator that was input with the deprecated
+        # keyword. Remove in 4.0.
+        if type(self.interpolator) is not _BkgZoomInterpolator:
+            params += ('interpolator',)
 
         # The input data and mask arrays are not stored.
         data_repr = array_placeholder(self._interp_kwargs['shape'])
