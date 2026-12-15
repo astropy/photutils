@@ -73,8 +73,9 @@ class Ellipse:
     ----------
     image : 2D array_like
         The image array. Masked pixels (if ``image`` is a
-        `~numpy.ma.MaskedArray`) and nonfinite (NaN or infinity)
-        values are excluded from the fits.
+        `~numpy.ma.MaskedArray` or an `~astropy.utils.masked.Masked`
+        array) and nonfinite (NaN or infinity) values are excluded from
+        the fits.
 
     geometry : `~photutils.isophote.EllipseGeometry` instance or `None`, \
             optional
@@ -241,7 +242,7 @@ class Ellipse:
     @deprecated_positional_kwargs(since='3.0', until='4.0', stacklevel=3)
     def __init__(self, image, geometry=None,
                  threshold=None):  # noqa: ARG002
-        image = _validate_image(image)
+        image = _validate_image(image, drop_empty_mask=True)
         self.image = image
 
         # Only warn here. The nonfinite values are excluded when the

@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 from astropy.modeling.models import Gaussian2D
 from astropy.utils.exceptions import AstropyUserWarning
+from astropy.utils.masked import Masked
 from numpy.testing import assert_allclose, assert_array_equal
 
 from photutils.centroids._utils import (_gaussian2d_moments,
@@ -140,16 +141,18 @@ class TestProcessDataMask:
         assert not isinstance(result, np.ma.MaskedArray)
         assert isinstance(result, np.ndarray)
 
-    def test_masked_array_mask_combined(self):
+    @pytest.mark.parametrize('masked_cls', [np.ma.MaskedArray, Masked])
+    def test_masked_array_mask_combined(self, masked_cls):
         """
-        MaskedArray mask and keyword mask are combined correctly.
+        Masked array mask and keyword mask are combined correctly.
         """
-        masked_data = np.ma.array([[1.0, 2.0], [3.0, 4.0]],
-                                  mask=[[False, True], [False, False]])
+        masked_data = masked_cls([[1.0, 2.0], [3.0, 4.0]],
+                                 mask=[[False, True], [False, False]])
         extra_mask = np.array([[True, False], [False, False]])
         result = _process_data_mask(masked_data, extra_mask, fill_value=0.0)
-        # Both (0,0) from extra_mask and (0,1) from MaskedArray should
-        # be 0
+        # Both (0,0) from extra_mask and (0,1) from the masked array
+        # should be 0
+        assert type(result) is np.ndarray
         assert result[0, 0] == 0.0
         assert result[0, 1] == 0.0
 

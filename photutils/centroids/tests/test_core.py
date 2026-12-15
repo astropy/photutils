@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 from astropy.modeling.models import Gaussian2D
 from astropy.utils.exceptions import AstropyUserWarning
+from astropy.utils.masked import Masked
 from numpy.testing import assert_allclose, assert_array_equal
 
 from photutils.centroids.core import (CentroidQuadratic, centroid_com,
@@ -148,23 +149,25 @@ def test_centroid_com_zero_sum(ndim):
         assert np.isnan(cen_)
 
 
-def test_centroid_com_masked_array():
+@pytest.mark.parametrize('masked_cls', [np.ma.MaskedArray, Masked])
+def test_centroid_com_masked_array(masked_cls):
     """
-    Test centroid_com with a MaskedArray input.
+    Test centroid_com with a masked array input.
     """
-    data = np.ma.array([[1.0, 1.0, 1.0],
-                        [1.0, 100.0, 1.0],
-                        [10.0, 1.0, 1.0]],
-                       mask=[[0, 0, 0],
-                             [0, 1, 0],
-                             [0, 0, 0]])
+    values = np.array([[1.0, 1.0, 1.0],
+                       [1.0, 100.0, 1.0],
+                       [10.0, 1.0, 1.0]])
+    mask = np.array([[0, 0, 0],
+                     [0, 1, 0],
+                     [0, 0, 0]], dtype=bool)
+    data = masked_cls(values, mask=mask)
 
     # If mask is respected, peak (1, 1) is ignored and centroid will be
     # pulled towards (0, 0).
     xc1, yc1 = centroid_com(data)
 
     # Compare with explicit mask
-    xc2, yc2 = centroid_com(data.data, mask=data.mask)
+    xc2, yc2 = centroid_com(values, mask=mask)
     assert xc1 == xc2
     assert yc1 == yc2
 
@@ -174,8 +177,7 @@ def test_centroid_com_masked_array():
     # Now both (1, 1) and (0, 0) are masked.
     xc3, yc3 = centroid_com(data, mask=mask_arg)
 
-    full_mask = data.mask | mask_arg
-    xc4, yc4 = centroid_com(data.data, mask=full_mask)
+    xc4, yc4 = centroid_com(values, mask=mask | mask_arg)
     assert xc3 == xc4
     assert yc3 == yc4
 
@@ -829,9 +831,10 @@ def test_centroid_quadratic_all_masked():
         centroid_quadratic(data)
 
 
-def test_centroid_quadratic_masked_array():
+@pytest.mark.parametrize('masked_cls', [np.ma.MaskedArray, Masked])
+def test_centroid_quadratic_masked_array(masked_cls):
     """
-    Test that a MaskedArray input to centroid_quadratic gives the same
+    Test that a masked array input to centroid_quadratic gives the same
     result as equivalent plain array and mask inputs.
     """
     xc_ref = 24.7
@@ -841,7 +844,7 @@ def test_centroid_quadratic_masked_array():
     mask[25, 25] = True
 
     xc1, yc1 = centroid_quadratic(data, mask=mask)
-    xc2, yc2 = centroid_quadratic(np.ma.array(data, mask=mask))
+    xc2, yc2 = centroid_quadratic(masked_cls(data, mask=mask))
     assert_allclose((xc1, yc1), (xc2, yc2))
     assert_allclose((xc1, yc1), (xc_ref, yc_ref), atol=0.03)
 

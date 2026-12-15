@@ -29,6 +29,7 @@ from photutils.background.interpolators import (BkgIDWInterpolator,
 from photutils.utils import ShepardIDWInterpolator
 from photutils.utils._deprecation import (deprecated,
                                           deprecated_renamed_argument)
+from photutils.utils._misc import split_masked_array
 from photutils.utils._repr import array_placeholder, make_repr, make_str
 from photutils.utils._stats import nanmedian, nanmin
 from photutils.utils._validation import (as_pair, mask_nonfinite,
@@ -91,11 +92,13 @@ class Background2D:
     Parameters
     ----------
     data : 2D `~numpy.ndarray`, `~numpy.ma.MaskedArray`, \
-            `~astropy.units.Quantity`, or `~astropy.nddata.NDData`
+            `~astropy.utils.masked.Masked`, `~astropy.units.Quantity`, or \
+            `~astropy.nddata.NDData`
         The 2D array from which to estimate the background and/or
-        background RMS map. If ``data`` is a `~numpy.ma.MaskedArray` or
-        an `~astropy.nddata.NDData` with a ``mask``, its mask is
-        combined with the input ``mask``.
+        background RMS map. If ``data`` is a `~numpy.ma.MaskedArray`, an
+        `~astropy.utils.masked.Masked` array, or an
+        `~astropy.nddata.NDData` with a ``mask``, its mask is combined
+        with the input ``mask``.
 
     box_size : int or array_like (int)
         The box size along each axis. If ``box_size`` is a scalar then
@@ -301,11 +304,7 @@ class Background2D:
 
         # For masked-array input, extract the data values. The data mask
         # is combined with the input mask below.
-        data_mask = None
-        if isinstance(data, np.ma.MaskedArray):
-            if data.mask is not np.ma.nomask:
-                data_mask = np.asarray(data.mask, dtype=bool)
-            data = data.data
+        data, data_mask = split_masked_array(data, None)
 
         # self._data is a temporary instance variable to store the input
         # data (the variable is deleted in self._calculate_stats)

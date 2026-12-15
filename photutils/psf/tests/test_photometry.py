@@ -3444,9 +3444,10 @@ def test_non_bool_mask(dtype, use_nddata, iterative):
         psfphot(*args, **kwargs)
 
 
-def test_masked_array(test_data):
+@pytest.mark.parametrize('masked_cls', [np.ma.MaskedArray, Masked])
+def test_masked_array(test_data, masked_cls):
     """
-    Test that the mask of a MaskedArray input is used and combined with
+    Test that the mask of a masked array input is used and combined with
     the input mask.
     """
     data, error, _ = test_data
@@ -3461,7 +3462,7 @@ def test_masked_array(test_data):
     mask1[:, :62] = True
     mask2 = np.zeros(data.shape, dtype=bool)
     mask2[51, 62:66] = True
-    data_ma = np.ma.MaskedArray(data, mask=mask1)
+    data_ma = masked_cls(data, mask=mask1)
 
     phot0 = psfphot(data, error=error, mask=mask1)
     phot1 = psfphot(data_ma, error=error)
@@ -3475,6 +3476,12 @@ def test_masked_array(test_data):
     assert np.any(phot1['n_pixels_fit'] == 16)
     assert_equal(phot1['n_pixels_fit'], phot0['n_pixels_fit'])
     assert_allclose(phot1['flux_fit'], phot0['flux_fit'])
+
+    # The residual image is made from the data values, as for plain
+    # data, so the masked pixels have a residual value too
+    resid = psfphot.make_residual_image(data_ma)
+    assert type(resid) is np.ndarray
+    assert_allclose(resid, psfphot.make_residual_image(data))
 
 
 @pytest.mark.parametrize(('maxiters', 'error', 'match'), [

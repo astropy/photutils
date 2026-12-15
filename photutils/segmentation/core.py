@@ -11,6 +11,7 @@ from functools import cached_property
 
 import numpy as np
 from astropy.utils.exceptions import AstropyUserWarning
+from astropy.utils.masked import Masked
 from scipy.ndimage import find_objects, grey_dilation
 
 from photutils.aperture import BoundingBox
@@ -655,8 +656,8 @@ class SegmentationImage:
         if not isinstance(value, np.ndarray):
             msg = 'Input data must be a numpy array'
             raise TypeError(msg)
-        if isinstance(value, np.ma.MaskedArray):
-            msg = 'Input data must not be a numpy masked array'
+        if isinstance(value, (np.ma.MaskedArray, Masked)):
+            msg = 'Input data must not be a masked array'
             raise TypeError(msg)
         if not np.issubdtype(value.dtype, np.integer):
             msg = 'data must have integer type'

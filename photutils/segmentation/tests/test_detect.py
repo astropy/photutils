@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 from astropy.stats import SigmaClip
 from astropy.utils.exceptions import AstropyUserWarning
+from astropy.utils.masked import Masked
 from numpy.testing import assert_allclose, assert_equal
 
 from photutils.segmentation.detect import detect_sources, detect_threshold
@@ -208,6 +209,39 @@ class TestDetectThreshold:
                                      sigma_clip=None)
         expected = np.mean(data[~mask]) + 2.0 * np.std(data[~mask])
         assert_allclose(threshold, expected)
+
+    @pytest.mark.parametrize('masked_cls', [np.ma.MaskedArray, Masked])
+    @pytest.mark.parametrize('sigma_clip', [None, SigmaClip(sigma=3.0)])
+    def test_masked_array(self, masked_cls, sigma_clip):
+        """
+        Test that the mask of a masked array input is used and combined
+        with the input mask.
+        """
+        # The masked regions are too large to be sigma clipped
+        rng = np.random.default_rng(0)
+        data = rng.normal(5.0, 1.0, (50, 50))
+        data[:20] += 5.0
+        data[40:] += 3.0
+        mask1 = np.zeros(data.shape, dtype=bool)
+        mask1[:20] = True
+        mask2 = np.zeros(data.shape, dtype=bool)
+        mask2[40:] = True
+        data_ma = masked_cls(data, mask=mask1)
+
+        threshold0 = detect_threshold(data, n_sigma=2.0, mask=mask1,
+                                      sigma_clip=sigma_clip)
+        threshold1 = detect_threshold(data_ma, n_sigma=2.0,
+                                      sigma_clip=sigma_clip)
+        assert type(threshold1) is np.ndarray
+        assert_allclose(threshold1, threshold0)
+        nomask = detect_threshold(data, n_sigma=2.0, sigma_clip=sigma_clip)
+        assert not np.allclose(threshold1, nomask)
+
+        threshold0 = detect_threshold(data, n_sigma=2.0, mask=mask1 | mask2,
+                                      sigma_clip=sigma_clip)
+        threshold1 = detect_threshold(data_ma, n_sigma=2.0, mask=mask2,
+                                      sigma_clip=sigma_clip)
+        assert_allclose(threshold1, threshold0)
 
     @pytest.mark.parametrize('value', [np.nan, np.inf, -np.inf])
     def test_sigma_clip_none_nonfinite(self, value):
@@ -576,9 +610,10 @@ class TestDetectSources:
         with pytest.raises(TypeError, match=match):
             detect_sources(data, 1.0, 1, mask=mask)
 
-    def test_masked_array(self):
+    @pytest.mark.parametrize('masked_cls', [np.ma.MaskedArray, Masked])
+    def test_masked_array(self, masked_cls):
         """
-        Test that the mask of a MaskedArray input is used and combined
+        Test that the mask of a masked array input is used and combined
         with the input mask.
         """
         data = np.zeros((11, 11))
@@ -587,7 +622,7 @@ class TestDetectSources:
         mask1[4:6, 4:6] = True
         mask2 = np.zeros(data.shape, dtype=bool)
         mask2[6, 3:8] = True
-        data_ma = np.ma.MaskedArray(data, mask=mask1)
+        data_ma = masked_cls(data, mask=mask1)
 
         segm1 = detect_sources(data_ma, 1.0, 1)
         segm2 = detect_sources(data, 1.0, 1, mask=mask1)

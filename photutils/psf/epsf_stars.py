@@ -13,6 +13,7 @@ from astropy.nddata import (NDData, NoOverlapError, PartialOverlapError,
                             StdDevUncertainty)
 from astropy.table import Table
 from astropy.utils.exceptions import AstropyUserWarning
+from astropy.utils.masked import Masked
 
 from photutils.aperture import BoundingBox
 from photutils.psf.utils import (_XY_COLNAME_SUFFIXES,
@@ -94,8 +95,8 @@ class EPSFStar:
             msg = ('data must be a plain ndarray. Quantity inputs are '
                    'not supported')
             raise TypeError(msg)
-        if isinstance(data, np.ma.MaskedArray):
-            msg = ('data must be a plain ndarray. MaskedArray inputs '
+        if isinstance(data, (np.ma.MaskedArray, Masked)):
+            msg = ('data must be a plain ndarray. Masked array inputs '
                    'are not supported. Use the weights keyword to mask '
                    'pixels')
             raise TypeError(msg)
@@ -1185,9 +1186,10 @@ def extract_stars(data, catalogs, *, size=(11, 11)):
         A plain array carries no uncertainty or WCS, so its
         stars are given uniform weights and the star positions
         must be in pixel coordinates. If the array is a
-        `~numpy.ma.MaskedArray`, its masked pixels are given zero
-        weight. Use a `~astropy.nddata.NDData` object to input an
-        uncertainty, mask, or WCS.
+        `~numpy.ma.MaskedArray` or an `~astropy.utils.masked.Masked`
+        array, its masked pixels are given zero weight. Use a
+        `~astropy.nddata.NDData` object to input an uncertainty, mask,
+        or WCS.
 
         If an `~astropy.nddata.NDData` object has an ``uncertainty``,
         it is converted to a standard deviation and the weights of

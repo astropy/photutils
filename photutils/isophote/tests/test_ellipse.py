@@ -13,12 +13,14 @@ import pytest
 from astropy.modeling.models import Gaussian2D, Sersic2D
 from astropy.stats import SigmaClip
 from astropy.utils.exceptions import AstropyUserWarning
+from astropy.utils.masked import Masked
 from numpy.testing import assert_allclose, assert_array_equal, assert_equal
 
 from photutils.datasets import make_noise_image
 from photutils.isophote.ellipse import Ellipse
 from photutils.isophote.geometry import EllipseGeometry
 from photutils.isophote.isophote import Isophote, IsophoteList
+from photutils.isophote.sample import EllipseSample
 from photutils.isophote.tests.helpers import make_test_image
 
 # The center of the off-center galaxy and the position angle of the
@@ -394,6 +396,47 @@ class TestFitImage:
         assert np.isnan(isolist[0].intensity)
         assert isolist[0].n_data == 0
         assert np.all(np.isfinite(isolist.intensity[1:]))
+
+    def test_astropy_masked_input(self):
+        """
+        Test that an astropy Masked image gives the same isophotes as
+        the equivalent MaskedArray image.
+        """
+        data = make_test_image(eps=0.0, seed=0)
+        yy, xx = np.mgrid[0:data.shape[0], 0:data.shape[1]]
+        mask = (xx > 260) & (xx < 270) & (yy > 250) & (yy < 262)
+        geometry = EllipseGeometry(256.0, 256.0, 10.0, 0.05, 0.1 * u.rad)
+        isolist0 = Ellipse(np.ma.MaskedArray(data, mask=mask),
+                           geometry=geometry).fit_image(max_sma=30.0)
+        isolist1 = Ellipse(Masked(data, mask=mask),
+                           geometry=geometry).fit_image(max_sma=30.0)
+        isolist2 = Ellipse(data, geometry=geometry).fit_image(max_sma=30.0)
+        assert len(isolist1) == len(isolist0)
+        assert_equal(isolist1.intensity, isolist0.intensity)
+        assert_equal(isolist1.n_data, isolist0.n_data)
+        assert not np.array_equal(isolist1.n_data, isolist2.n_data)
+
+    def test_astropy_masked_input_no_masked_values(self):
+        """
+        Test that an astropy Masked image with no masked values is
+        stored without a mask array, so that the fits skip the
+        per-pixel mask checks.
+        """
+        data = make_test_image(eps=0.0, seed=0)
+        image = Ellipse(Masked(data)).image
+        assert np.ma.getmask(image) is np.ma.nomask
+        assert_equal(np.ma.getdata(image), data)
+
+        # A single sample does not scan the mask, because it may be one
+        # of many samples made from the same image (e.g., by
+        # EllipseGeometry.find_center)
+        image = EllipseSample(Masked(data), 20.0).image
+        assert np.ma.getmask(image) is not np.ma.nomask
+
+        mask = np.zeros(data.shape, dtype=bool)
+        mask[0, 0] = True
+        image = Ellipse(Masked(data, mask=mask)).image
+        assert_equal(np.ma.getmaskarray(image), mask)
 
 
 @pytest.mark.usefixtures('tilted_galaxy')

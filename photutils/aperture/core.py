@@ -674,10 +674,11 @@ class PixelAperture(Aperture):
 
         Parameters
         ----------
-        data : `~numpy.ndarray`, `~numpy.ma.MaskedArray`, or \
-                `~astropy.units.Quantity`
-            A 2D array. If ``data`` is a `~numpy.ma.MaskedArray`, its
-            mask is combined with the input ``mask``.
+        data : `~numpy.ndarray`, `~numpy.ma.MaskedArray`, \
+                `~astropy.utils.masked.Masked`, or `~astropy.units.Quantity`
+            A 2D array. If ``data`` is a `~numpy.ma.MaskedArray` or an
+            `~astropy.utils.masked.Masked` array, its mask is combined
+            with the input ``mask``.
 
         mask : array_like (bool), optional
             A boolean mask with the same shape as ``data`` where a
@@ -1083,8 +1084,8 @@ class PixelAperture(Aperture):
         data : array_like or `~astropy.units.Quantity` instance
             The 2D array on which to perform photometry. ``data`` should
             be background subtracted. If ``data`` is a
-            `~numpy.ma.MaskedArray`, its mask is combined with the input
-            ``mask``.
+            `~numpy.ma.MaskedArray` or an `~astropy.utils.masked.Masked`
+            array, its mask is combined with the input ``mask``.
 
         error : array_like or `~astropy.units.Quantity`, optional
             The pixel-wise Gaussian 1-sigma errors of the input
@@ -1230,8 +1231,8 @@ class PixelAperture(Aperture):
         data : array_like or `~astropy.units.Quantity` instance
             The 2D array on which to perform photometry. ``data`` should
             be background subtracted. If ``data`` is a
-            `~numpy.ma.MaskedArray`, its mask is combined with the input
-            ``mask``.
+            `~numpy.ma.MaskedArray` or an `~astropy.utils.masked.Masked`
+            array, its mask is combined with the input ``mask``.
 
         error : array_like or `~astropy.units.Quantity`, optional
             The pixel-wise Gaussian 1-sigma errors of the input

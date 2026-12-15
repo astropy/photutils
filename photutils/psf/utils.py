@@ -23,8 +23,8 @@ from photutils.psf.flags import PSF_FLAGS
 from photutils.psf.functional_models import CircularGaussianPRF
 from photutils.utils import CutoutImage
 from photutils.utils._flags import define_flag_docstring
-from photutils.utils._validation import (as_pair, mask_nonfinite,
-                                         validate_array, validate_mask)
+from photutils.utils._misc import split_masked_array
+from photutils.utils._validation import as_pair, mask_nonfinite, validate_array
 
 __all__ = ['fit_2dgaussian', 'fit_fwhm']
 
@@ -144,7 +144,9 @@ def fit_2dgaussian(data, *, xypos=None, fwhm=None, fix_fwhm=True,
     ----------
     data : 2D array
         The 2D array of the image. The input array must be background
-        subtracted.
+        subtracted. If ``data`` is a `~numpy.ma.MaskedArray` or an
+        `~astropy.utils.masked.Masked` array, its mask is combined with
+        the input ``mask``.
 
     xypos : array-like, optional
         The initial (x, y) pixel coordinates of the sources as a list
@@ -287,9 +289,12 @@ def _fit_2dgaussian(data, *, xypos=None, fwhm=None, fix_fwhm=True,
     # Avoid a circular import with photutils.psf.photometry
     from photutils.psf.photometry import PSFPhotometry
 
-    # If NaNs are in the data, no actual fitting takes place
-    # https://github.com/astropy/astropy/pull/12811
-    mask = mask_nonfinite(data, mask=validate_mask(mask))
+    # The initial flux sums below use the plain data, so the mask of a
+    # masked array is combined with the input mask first. If NaNs are
+    # in the data, no actual fitting takes place
+    # (https://github.com/astropy/astropy/pull/12811).
+    data, mask = split_masked_array(data, mask)
+    mask = mask_nonfinite(data, mask=mask)
 
     if xypos is None:
         xypos = centroid_com(data, mask=mask)
@@ -382,7 +387,9 @@ def fit_fwhm(data, *, xypos=None, fwhm=None, fit_shape=None, mask=None,
     ----------
     data : 2D array
         The 2D array of the image. The input array must be background
-        subtracted.
+        subtracted. If ``data`` is a `~numpy.ma.MaskedArray` or an
+        `~astropy.utils.masked.Masked` array, its mask is combined with
+        the input ``mask``.
 
     xypos : array-like, optional
         The initial (x, y) pixel coordinates of the sources as a list
@@ -771,17 +778,19 @@ def _create_call_docstring(*, iterative=False):
         Parameters
         ----------
         data : 2D `~numpy.ndarray`, `~numpy.ma.MaskedArray`, \
-                `~astropy.units.Quantity`, or `~astropy.nddata.NDData`
+                `~astropy.utils.masked.Masked`, `~astropy.units.Quantity`, or \
+                `~astropy.nddata.NDData`
             The 2D array on which to perform photometry. Invalid data
             values (i.e., NaN or inf) are automatically masked. If
-            ``data`` is a `~numpy.ma.MaskedArray`, its mask is combined
+            ``data`` is a `~numpy.ma.MaskedArray` or an
+            `~astropy.utils.masked.Masked` array, its mask is combined
             with the input ``mask``. If an `~astropy.nddata.NDData`
             object is input, its ``data``, ``mask``, ``uncertainty``,
             ``unit``, and ``wcs`` attributes are used, and the ``mask``,
             ``error``, and ``wcs`` keywords must not be set. Like the
             ``wcs`` keyword, a ``wcs`` attribute must be a
-            two-dimensional celestial WCS. An invalid ``wcs``
-            attribute is deprecated and is ignored.
+            two-dimensional celestial WCS. An invalid ``wcs`` attribute
+            is deprecated and is ignored.
 
         mask : 2D bool `~numpy.ndarray`, optional
             A boolean mask with the same shape as ``data``, where

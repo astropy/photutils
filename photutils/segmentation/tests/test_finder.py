@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 from astropy.convolution import convolve
 from astropy.modeling.models import Gaussian2D
+from astropy.utils.masked import Masked
 from numpy.testing import assert_equal
 
 from photutils.datasets import make_100gaussians_image
@@ -37,14 +38,15 @@ class TestSourceFinder:
         assert segm2.n_labels == 94
         assert np.all(segm1.data == segm2.data)
 
-    def test_masked_array(self):
+    @pytest.mark.parametrize('masked_cls', [np.ma.MaskedArray, Masked])
+    def test_masked_array(self, masked_cls):
         """
-        Test that the mask of a MaskedArray input is used.
+        Test that the mask of a masked array input is used.
         """
         mask = np.zeros(self.data.shape, dtype=bool)
         mask[:, :250] = True
         finder = SourceFinder(n_pixels=self.n_pixels)
-        data_ma = np.ma.MaskedArray(self.convolved_data, mask=mask)
+        data_ma = masked_cls(self.convolved_data, mask=mask)
         segm1 = finder(data_ma, self.threshold)
         segm2 = finder(self.convolved_data, self.threshold, mask=mask)
         assert segm1.n_labels < 94

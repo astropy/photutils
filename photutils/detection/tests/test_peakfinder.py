@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 from astropy.tests.helper import assert_quantity_allclose
 from astropy.utils.exceptions import AstropyUserWarning
+from astropy.utils.masked import Masked
 from numpy.testing import assert_array_equal, assert_equal
 from scipy.spatial import cKDTree
 
@@ -146,9 +147,10 @@ class TestFindPeaks:
         assert len(tbl1) < len(find_peaks(data, 0.1))
         assert_array_equal(tbl1, tbl0)
 
-    def test_masked_array_combined_mask(self, data):
+    @pytest.mark.parametrize('masked_cls', [np.ma.MaskedArray, Masked])
+    def test_masked_array_combined_mask(self, data, masked_cls):
         """
-        Test that the mask of a MaskedArray input is combined with the
+        Test that the mask of a masked array input is combined with the
         input mask.
         """
         mask1 = np.zeros(data.shape, dtype=bool)
@@ -156,8 +158,7 @@ class TestFindPeaks:
         mask2 = np.zeros(data.shape, dtype=bool)
         mask2[60:, :] = True
         tbl0 = find_peaks(data, 0.1, mask=mask1 | mask2)
-        tbl1 = find_peaks(np.ma.MaskedArray(data, mask=mask1), 0.1,
-                          mask=mask2)
+        tbl1 = find_peaks(masked_cls(data, mask=mask1), 0.1, mask=mask2)
         assert_array_equal(tbl1, tbl0)
 
     def test_masked_array_maskshape(self, data):

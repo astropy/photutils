@@ -10,12 +10,16 @@ from datetime import UTC
 from functools import cached_property
 from unittest.mock import patch
 
+import astropy.units as u
 import numpy as np
 import pytest
+from astropy.utils.masked import Masked
+from numpy.testing import assert_equal
 
 from photutils.utils._misc import (_get_date, _get_meta, _get_version_info,
                                    deepcopy_instance,
-                                   get_cached_property_names)
+                                   get_cached_property_names,
+                                   split_masked_array)
 
 
 def test_get_cached_property_names():
@@ -225,3 +229,84 @@ def test_get_meta(utc):
             'matplotlib', 'gwcs', 'bottleneck')
     for key in keys:
         assert key in versions
+
+
+class TestSplitMaskedArray:
+    """
+    Tests for split_masked_array.
+    """
+
+    @pytest.fixture(autouse=True)
+    def setup(self):
+        self.data = np.arange(12.0).reshape(3, 4)
+        self.mask1 = np.zeros(self.data.shape, dtype=bool)
+        self.mask1[0, 1] = True
+        self.mask2 = np.zeros(self.data.shape, dtype=bool)
+        self.mask2[2, 3] = True
+
+    def test_plain_array(self):
+        """
+        Test that a plain array is returned unchanged with the input
+        mask.
+        """
+        data, mask = split_masked_array(self.data, self.mask2)
+        assert data is self.data
+        assert mask is self.mask2
+
+        match = 'mask must be a boolean array'
+        with pytest.raises(TypeError, match=match):
+            split_masked_array(self.data, self.mask2.astype(int))
+
+    @pytest.mark.parametrize('masked_cls', [np.ma.MaskedArray, Masked])
+    def test_masked_input(self, masked_cls):
+        """
+        Test that a masked array is split into its plain data and its
+        mask, combined with the input mask.
+        """
+        mask2 = self.mask2.copy()
+        data_ma = masked_cls(self.data, mask=self.mask1)
+        data, mask = split_masked_array(data_ma, None)
+        assert type(data) is np.ndarray
+        assert_equal(data, self.data)
+        assert_equal(mask, self.mask1)
+
+        data, mask = split_masked_array(data_ma, mask2)
+        assert type(data) is np.ndarray
+        assert_equal(mask, self.mask1 | self.mask2)
+        assert_equal(mask2, self.mask2)
+
+    @pytest.mark.parametrize('masked_cls', [np.ma.MaskedArray, Masked])
+    def test_no_masked_values(self, masked_cls):
+        """
+        Test that only the input mask is returned for a masked array
+        with no masked values.
+        """
+        data_ma = masked_cls(self.data)
+        data, mask = split_masked_array(data_ma, None)
+        assert type(data) is np.ndarray
+        assert mask is None
+
+        data, mask = split_masked_array(data_ma, self.mask2)
+        assert mask is self.mask2
+
+    @pytest.mark.parametrize('masked_cls', [np.ma.MaskedArray, Masked])
+    def test_shape_mismatch(self, masked_cls):
+        """
+        Test that the input mask is returned unchanged if its shape
+        differs from the data shape, so the caller can report it.
+        """
+        data_ma = masked_cls(self.data, mask=self.mask1)
+        mask2 = np.zeros((2, 2), dtype=bool)
+        _, mask = split_masked_array(data_ma, mask2)
+        assert mask is mask2
+
+    def test_masked_quantity(self):
+        """
+        Test that the plain data of a masked Quantity is a Quantity.
+        """
+        data_ma = Masked(self.data << u.Jy, mask=self.mask1)
+        data, mask = split_masked_array(data_ma, self.mask2)
+        assert type(data) is u.Quantity
+        assert data.unit == u.Jy
+        assert_equal(data.value, self.data)
+        assert_equal(mask, self.mask1 | self.mask2)

@@ -9,6 +9,7 @@ from functools import cached_property
 
 import numpy as np
 import pytest
+from astropy.utils.masked import Masked
 from numpy.testing import assert_array_equal
 
 from photutils.detection import DAOStarFinder, IRAFStarFinder, StarFinder
@@ -786,9 +787,10 @@ class TestMaskedArrayInput:
         assert len(tbl1) < len(star_finder(data))
         assert_array_equal(tbl1, tbl0)
 
-    def test_masked_array_combined_mask(self, data, star_finder):
+    @pytest.mark.parametrize('masked_cls', [np.ma.MaskedArray, Masked])
+    def test_masked_array_combined_mask(self, data, star_finder, masked_cls):
         """
-        Test that the mask of a MaskedArray input is combined with the
+        Test that the mask of a masked array input is combined with the
         input mask.
         """
         mask1 = np.zeros(data.shape, dtype=bool)
@@ -796,6 +798,6 @@ class TestMaskedArrayInput:
         mask2 = np.zeros(data.shape, dtype=bool)
         mask2[60:, :] = True
         tbl0 = star_finder(data, mask=mask1 | mask2)
-        tbl1 = star_finder.find_stars(np.ma.MaskedArray(data, mask=mask1),
+        tbl1 = star_finder.find_stars(masked_cls(data, mask=mask1),
                                       mask=mask2)
         assert_array_equal(tbl1, tbl0)

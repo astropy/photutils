@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 from astropy.modeling.models import Gaussian1D
 from astropy.utils.exceptions import AstropyUserWarning
+from astropy.utils.masked import Masked
 from numpy.testing import assert_allclose, assert_array_equal
 
 from photutils.centroids._utils import _gaussian1d_moments, _gaussian2d_moments
@@ -350,24 +351,29 @@ def test_nonfinite_error(centroid_func, value):
     assert_allclose(result, expected)
 
 
-def test_masked_array_input():
+@pytest.mark.parametrize('masked_cls', [np.ma.MaskedArray, Masked])
+def test_masked_array_input(masked_cls):
     """
-    Test that MaskedArray inputs to centroid_1dg and centroid_2dg give
+    Test that masked array inputs to centroid_1dg and centroid_2dg give
     the same results as equivalent plain array and mask inputs.
     """
     data = make_gaussian_source((50, 50), 2.4, 25.0, 25.0, 5.0, 5.0, 0.0)
 
+    # A masked outlier on the wing of the source, which shifts the
+    # centroids if it is not masked
     mask = np.zeros(data.shape, dtype=bool)
-    mask[10, 10] = True
+    mask[22, 28] = True
+    data[mask] = 100.0
 
     # Plain array with mask keyword
     xc1, yc1 = centroid_1dg(data, mask=mask)
     xc2, yc2 = centroid_2dg(data, mask=mask)
 
-    # MaskedArray (no mask keyword)
-    masked_data = np.ma.array(data, mask=mask)
+    # Masked array (no mask keyword)
+    masked_data = masked_cls(data, mask=mask)
     xc1_ma, yc1_ma = centroid_1dg(masked_data)
     xc2_ma, yc2_ma = centroid_2dg(masked_data)
 
     assert_allclose([xc1_ma, yc1_ma], [xc1, yc1])
     assert_allclose([xc2_ma, yc2_ma], [xc2, yc2])
+    assert_allclose([xc2_ma, yc2_ma], [25.0, 25.0], atol=0.01)

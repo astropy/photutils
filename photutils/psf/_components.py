@@ -24,7 +24,7 @@ from photutils.datasets import make_model_image as _make_model_image
 from photutils.utils._deprecation import (DeprecatedColumnQTable,
                                           deprecated_renamed_argument)
 from photutils.utils._flags import update_flag_docstring
-from photutils.utils._misc import _get_meta
+from photutils.utils._misc import _get_meta, split_masked_array
 from photutils.utils._moments import is_invalid_xy_covariance
 from photutils.utils._overlap import overlap_slices
 from photutils.utils.wcs import pixel_to_sky_covariance
@@ -1815,7 +1815,10 @@ def _make_residual_image_docstring(func):
 `~astropy.nddata.NDData`
             The 2D array on which photometry was performed. This should
             be the same array input when calling the PSF-photometry
-            class.
+            class. If ``data`` is a `~numpy.ma.MaskedArray` or an
+            `~astropy.utils.masked.Masked` array, the residual image
+            is made from its data values, including the masked ones,
+            and is returned as a plain array.
 
         psf_shape : int, 2-tuple of int, or `None`, optional
             The shape of the region around the center of the fit model
@@ -1919,6 +1922,9 @@ optional
                 data_arr, psf_shape=psf_shape,
                 include_local_bkg=include_local_bkg)
         else:
+            # A masked array cannot be written to the plain residual
+            # array, so its data values are used
+            data, _ = split_masked_array(data, None)
             residual = self.make_model_image(
                 data.shape, psf_shape=psf_shape,
                 include_local_bkg=include_local_bkg)

@@ -7,6 +7,7 @@ import astropy.units as u
 import numpy as np
 import pytest
 from astropy.utils.exceptions import AstropyUserWarning
+from astropy.utils.masked import Masked
 from numpy.testing import assert_allclose, assert_equal
 
 from photutils.profiles import (CurveOfGrowth, EllipticalCurveOfGrowth,
@@ -96,16 +97,17 @@ class TestProfileInputs:
         assert profile.normalization_value == 1.0
         assert_allclose(profile.profile, expected)
 
-    def test_masked_array(self, profile_data, cls, kwargs):
+    @pytest.mark.parametrize('masked_cls', [np.ma.MaskedArray, Masked])
+    def test_masked_array(self, profile_data, cls, kwargs, masked_cls):
         """
-        Test that the mask of a MaskedArray input is used and combined
+        Test that the mask of a masked array input is used and combined
         with the input mask.
         """
         xycen, data, error, mask = profile_data
         radii = np.arange(1, 30)
         mask2 = np.zeros(data.shape, dtype=bool)
         mask2[45:50, 55:60] = True
-        data_ma = np.ma.MaskedArray(data, mask=mask)
+        data_ma = masked_cls(data, mask=mask)
 
         profile0 = cls(data, xycen, radii, error=error, mask=mask | mask2,
                        **kwargs)

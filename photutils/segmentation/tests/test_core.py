@@ -14,6 +14,7 @@ from unittest.mock import PropertyMock, patch
 import numpy as np
 import pytest
 from astropy.utils.exceptions import AstropyUserWarning
+from astropy.utils.masked import Masked
 from numpy.testing import assert_allclose, assert_equal
 from scipy.ndimage import find_objects
 
@@ -475,10 +476,14 @@ class TestSegmentationImage:
         with pytest.raises(TypeError, match=match):
             SegmentationImage(data)
 
-        # Is a masked array
-        data = np.ma.masked_array([[1, 1], [0, 1]],
-                                  mask=[[False, True], [False, False]])
-        match = 'Input data must not be a numpy masked array'
+    @pytest.mark.parametrize('masked_cls', [np.ma.MaskedArray, Masked])
+    def test_masked_array_data(self, masked_cls):
+        """
+        Test that masked array data raise an error.
+        """
+        data = masked_cls([[1, 1], [0, 1]],
+                          mask=[[False, True], [False, False]])
+        match = 'Input data must not be a masked array'
         with pytest.raises(TypeError, match=match):
             SegmentationImage(data)
 

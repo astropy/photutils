@@ -6,6 +6,7 @@ Tests for the non_parametric module.
 import numpy as np
 import pytest
 from astropy.utils.exceptions import AstropyUserWarning
+from astropy.utils.masked import Masked
 
 from photutils.morphology.non_parametric import gini
 
@@ -63,7 +64,8 @@ def test_gini_mask():
     assert gini(data2, mask=mask2) == 1.0
 
 
-def test_gini_masked_array():
+@pytest.mark.parametrize('masked_cls', [np.ma.MaskedArray, Masked])
+def test_gini_masked_array(masked_cls):
     """
     Test that the mask of a masked array is used and is combined with
     the ``mask`` keyword.
@@ -76,13 +78,13 @@ def test_gini_masked_array():
     mask1[0, 0] = True
     mask2 = np.zeros(data.shape, dtype=bool)
     mask2[5, 5] = True
-    data_ma = np.ma.MaskedArray(data, mask=mask1)
+    data_ma = masked_cls(data, mask=mask1)
 
     assert gini(data_ma) == gini(data, mask=mask1)
     assert gini(data_ma) != gini(data)
     assert gini(data_ma, mask=mask2) == gini(data, mask=mask1 | mask2)
 
-    data_ma = np.ma.MaskedArray(data, mask=True)
+    data_ma = masked_cls(data, mask=np.ones(data.shape, dtype=bool))
     assert np.isnan(gini(data_ma))
 
 

@@ -9,6 +9,7 @@ import warnings
 import astropy.units as u
 import numpy as np
 from astropy.stats import SigmaClip
+from astropy.utils.masked import Masked
 
 from photutils.isophote._polar_path import compute_polar_path
 from photutils.isophote.geometry import (EllipseGeometry,
@@ -202,7 +203,7 @@ def _deprecated_clip_attribute(name, since):
     return property(getter, setter, doc=doc)
 
 
-def _validate_image(image):
+def _validate_image(image, *, drop_empty_mask=False):
     """
     Validate the input image for the isophote fitting tools.
 
@@ -211,11 +212,19 @@ def _validate_image(image):
     image : 2D array_like
         The input image.
 
+    drop_empty_mask : bool, optional
+        If `True`, an `~astropy.utils.masked.Masked` image with no
+        masked values is returned with `~numpy.ma.nomask` as its mask,
+        so that the fits skip the per-pixel mask checks. This scans the
+        whole mask, so it is done only once per fit (by `Ellipse`), not
+        for each sample.
+
     Returns
     -------
     image : 2D `~numpy.ndarray`
         The input image as an array. A `~numpy.ma.MaskedArray` is
-        returned unchanged.
+        returned unchanged, and an `~astropy.utils.masked.Masked`
+        array is returned as a `~numpy.ma.MaskedArray`.
 
     Raises
     ------
@@ -229,6 +238,13 @@ def _validate_image(image):
         msg = ('image must not be a Quantity array. Input the image '
                'values without units, e.g., image.value.')
         raise TypeError(msg)
+    if isinstance(image, Masked):
+        # A Masked array always has a mask array, even if nothing is
+        # masked
+        mask = image.mask
+        if drop_empty_mask and not np.any(mask):
+            mask = np.ma.nomask
+        image = np.ma.MaskedArray(image.unmasked, mask=mask)
     return validate_array(image, 'image')
 
 
@@ -246,8 +262,9 @@ class EllipseSample:
     ----------
     image : 2D array_like
         The input image. Masked pixels (if ``image`` is a
-        `~numpy.ma.MaskedArray`) and nonfinite (NaN or infinity) values
-        are excluded from the sample.
+        `~numpy.ma.MaskedArray` or an `~astropy.utils.masked.Masked`
+        array) and nonfinite (NaN or infinity) values are excluded from
+        the sample.
 
     sma : float
         The semimajor axis length in pixels. It must be finite and
@@ -354,7 +371,8 @@ class EllipseSample:
     ----------
     image : 2D `~numpy.ndarray`
         The input image as an array. A `~numpy.ma.MaskedArray` input is
-        kept as is.
+        kept as is, and an `~astropy.utils.masked.Masked` input is
+        converted to a `~numpy.ma.MaskedArray`.
 
     integration_mode : str
         The integration mode.

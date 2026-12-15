@@ -395,11 +395,11 @@ class IRAFStarFinder(StarFinderBase):
         Parameters
         ----------
         data : 2D `~numpy.ndarray`, `~numpy.ma.MaskedArray`, \
-                or `~astropy.units.Quantity`
+                `~astropy.utils.masked.Masked`, or `~astropy.units.Quantity`
             The 2D image array. The image should be
             background-subtracted. If ``data`` is a
-            `~numpy.ma.MaskedArray`, its mask is combined with the input
-            ``mask``.
+            `~numpy.ma.MaskedArray` or an `~astropy.utils.masked.Masked`
+            array, its mask is combined with the input ``mask``.
 
         mask : 2D bool array, optional
             A boolean mask with the same shape as ``data``, where a

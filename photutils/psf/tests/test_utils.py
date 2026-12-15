@@ -9,6 +9,7 @@ import pytest
 from astropy.modeling.models import Gaussian1D, Gaussian2D, Identity
 from astropy.table import QTable
 from astropy.utils.exceptions import AstropyUserWarning
+from astropy.utils.masked import Masked
 from numpy.testing import assert_allclose
 
 from photutils.psf import (CircularGaussianPRF, IterativePSFPhotometry,
@@ -478,6 +479,36 @@ def test_fit_2dgaussian_flux_init_excludes_masked_pixels():
     assert fit.results['flux_init'][0] < 100.0
     assert_allclose(fit.results['flux_fit'][0], 50.0, rtol=0.01)
     assert_allclose(fit.results['fwhm_fit'][0], 3.1, atol=0.01)
+
+
+@pytest.mark.parametrize('masked_cls', [np.ma.MaskedArray, Masked])
+def test_fit_masked_array(masked_cls):
+    """
+    Test that the mask of a masked array input is combined with the
+    input mask in fit_2dgaussian and fit_fwhm.
+    """
+    yy, xx = np.mgrid[0:31, 0:31]
+    data = CircularGaussianPRF(flux=50, x_0=15, y_0=15, fwhm=3.1)(xx, yy)
+    data[15, 14] = 1e7
+    data[16, 16] = 1e7
+    mask1 = np.zeros(data.shape, dtype=bool)
+    mask1[15, 14] = True
+    mask2 = np.zeros(data.shape, dtype=bool)
+    mask2[16, 16] = True
+    data_ma = masked_cls(data, mask=mask1)
+    kwargs = {'xypos': (15, 15), 'fit_shape': 7}
+
+    fit0 = fit_2dgaussian(data, mask=mask1 | mask2, fix_fwhm=False,
+                          **kwargs)
+    fit1 = fit_2dgaussian(data_ma, mask=mask2, fix_fwhm=False, **kwargs)
+    for col in ('flux_init', 'flux_fit', 'fwhm_fit', 'n_pixels_fit'):
+        assert_allclose(fit1.results[col], fit0.results[col])
+    assert_allclose(fit1.results['flux_fit'][0], 50.0, rtol=0.01)
+
+    fwhm0 = fit_fwhm(data, mask=mask1 | mask2, **kwargs)
+    fwhm1 = fit_fwhm(data_ma, mask=mask2, **kwargs)
+    assert_allclose(fwhm1, fwhm0)
+    assert_allclose(fwhm1, 3.1, atol=0.01)
 
 
 def test_fit_fwhm_reemits_other_warnings():
