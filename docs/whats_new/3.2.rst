@@ -580,7 +580,7 @@ See :doc:`../user_guide/isophote` for an example.
 
 
 Background2D Inputs with Units
-------------------------------
+==============================
 
 The ``filter_threshold`` and ``fill_value`` keywords of
 `~photutils.background.Background2D` can now be
