@@ -11,10 +11,11 @@ base classes here.
 """
 
 import astropy.units as u
+import numpy as np
 import pytest
 from astropy.coordinates import SkyCoord
 from astropy.tests.helper import assert_quantity_allclose
-from numpy.testing import assert_equal
+from numpy.testing import assert_allclose, assert_equal
 
 from photutils.utils._optional_deps import HAS_MATPLOTLIB
 
@@ -84,7 +85,44 @@ class BaseTestAperture(BaseTestApertureParams):
         assert aper != self.aperture
 
 
-class BaseTestPixelAperture(BaseTestAperture):
+class BaseTestPlotOrigin:
+    """
+    Tests of the ``origin`` keyword of the ``plot`` method.
+
+    These tests are separate from `BaseTestPixelAperture` so that the
+    polygon aperture tests, which do not use that class, can include
+    them.
+    """
+
+    @pytest.mark.skipif(not HAS_MATPLOTLIB, reason='matplotlib is required')
+    def test_plot_origin(self):
+        """
+        Test that plot shifts the patches by -origin.
+        """
+        origin = (3.5, -2.25)
+        patches = self.aperture.plot()
+        shifted = self.aperture.plot(origin=origin)
+        for patch, patch_shifted in zip(patches, shifted, strict=True):
+            verts = patch.get_patch_transform().transform(
+                patch.get_path().vertices)
+            verts_shifted = patch_shifted.get_patch_transform().transform(
+                patch_shifted.get_path().vertices)
+            assert_allclose(verts_shifted, verts - origin, atol=1e-12)
+
+    @pytest.mark.skipif(not HAS_MATPLOTLIB, reason='matplotlib is required')
+    def test_plot_invalid_origin(self):
+        match = 'origin must contain exactly two values'
+        with pytest.raises(ValueError, match=match):
+            self.aperture.plot(origin=(1, 2, 3))
+        match = 'origin must contain only finite values'
+        with pytest.raises(ValueError, match=match):
+            self.aperture.plot(origin=(np.nan, 0))
+        match = 'origin must contain real numbers'
+        with pytest.raises(TypeError, match=match):
+            self.aperture.plot(origin=(1, 2) * u.pix)
+
+
+class BaseTestPixelAperture(BaseTestAperture, BaseTestPlotOrigin):
     """
     Tests that apply to every pixel aperture.
     """

@@ -70,6 +70,7 @@ from photutils.utils._moments import (PIXEL_VARIANCE, adaptive_moments_errors,
 from photutils.utils._quantity_helpers import process_quantities
 from photutils.utils._validation import (validate_array, validate_choice,
                                          validate_int, validate_number,
+                                         validate_origin,
                                          validate_table_columns)
 from photutils.utils._wcs_helpers import ignore_invalid_wcs
 from photutils.utils.cutouts import CutoutImage
@@ -4130,8 +4131,17 @@ class SourceCatalog:
             current `~matplotlib.axes.Axes` instance is used.
 
         origin : array_like, optional
-            The ``(x, y)`` position of the origin of the displayed
-            image.
+            The ``(x, y)`` pixel position of the ``(0, 0)`` pixel of the
+            displayed image, in the same pixel frame as the input data.
+            The aperture positions are shifted by ``-origin`` before
+            plotting, which is useful when the displayed image is a
+            cutout of a larger image. For a slice
+            ``data[y0:y1, x0:x1]``, use ``(x0, y0)``. For a
+            `~photutils.utils.CutoutImage`, use its ``xyorigin``
+            attribute. For an `~astropy.nddata.Cutout2D`, use its
+            ``origin_original`` attribute minus its ``origin_cutout``
+            attribute. It must contain two finite real numbers, which do
+            not need to be integers.
 
         **kwargs : dict, optional
             Any keyword arguments accepted by
@@ -4144,6 +4154,7 @@ class SourceCatalog:
             The matplotlib patch for each plotted aperture. The patches
             can be used, for example, when adding a plot legend.
         """
+        origin = validate_origin(origin)
         patches = []
         for aperture in self._make_adaptive_apertures(scale):
             if aperture is not None:
@@ -6276,8 +6287,17 @@ class SourceCatalog:
             current `~matplotlib.axes.Axes` instance is used.
 
         origin : array_like, optional
-            The ``(x, y)`` position of the origin of the displayed
-            image.
+            The ``(x, y)`` pixel position of the ``(0, 0)`` pixel of the
+            displayed image, in the same pixel frame as the input data.
+            The aperture positions are shifted by ``-origin`` before
+            plotting, which is useful when the displayed image is a
+            cutout of a larger image. For a slice
+            ``data[y0:y1, x0:x1]``, use ``(x0, y0)``. For a
+            `~photutils.utils.CutoutImage`, use its ``xyorigin``
+            attribute. For an `~astropy.nddata.Cutout2D`, use its
+            ``origin_original`` attribute minus its ``origin_cutout``
+            attribute. It must contain two finite real numbers, which do
+            not need to be integers.
 
         centroid : {'isophotal', 'windowed', 'quadratic', 'adaptive'}, optional
             The centroid on which the apertures are centered:
@@ -6324,6 +6344,7 @@ class SourceCatalog:
             The matplotlib patch for each plotted aperture. The patches
             can be used, for example, when adding a plot legend.
         """
+        origin = validate_origin(origin)
         apertures = self._make_circular_apertures(radius, centroid=centroid)
         patches = []
         for aperture in apertures:
@@ -6885,8 +6906,17 @@ class SourceCatalog:
             current `~matplotlib.axes.Axes` instance is used.
 
         origin : array_like, optional
-            The ``(x, y)`` position of the origin of the displayed
-            image.
+            The ``(x, y)`` pixel position of the ``(0, 0)`` pixel of the
+            displayed image, in the same pixel frame as the input data.
+            The aperture positions are shifted by ``-origin`` before
+            plotting, which is useful when the displayed image is a
+            cutout of a larger image. For a slice
+            ``data[y0:y1, x0:x1]``, use ``(x0, y0)``. For a
+            `~photutils.utils.CutoutImage`, use its ``xyorigin``
+            attribute. For an `~astropy.nddata.Cutout2D`, use its
+            ``origin_original`` attribute minus its ``origin_cutout``
+            attribute. It must contain two finite real numbers, which do
+            not need to be integers.
 
         **kwargs : dict, optional
             Any keyword arguments accepted by
@@ -6899,6 +6929,7 @@ class SourceCatalog:
             The matplotlib patch for each plotted aperture. The patches
             can be used, for example, when adding a plot legend.
         """
+        origin = validate_origin(origin)
         if kron_params is None:
             apertures = self._array('kron_aperture')
         else:

@@ -23,7 +23,8 @@ from photutils.psf.model_io import (GriddedPSFModelRead, _get_metadata,
 from photutils.psf.model_plotting import (_ModelGridPlotter,
                                           _plot_grid_docstring)
 from photutils.psf.utils import _copy_model_sharing_data, _out_of_grid_mask
-from photutils.utils._validation import as_pair, validate_array
+from photutils.utils._validation import (as_pair, validate_array,
+                                         validate_origin)
 
 __all__ = ['GriddedPSFModel', 'STDPSFGrid']
 __doctest_skip__ = ['STDPSFGrid']
@@ -610,6 +611,8 @@ class GriddedPSFModel(Fittable2DModel):
             cutout made with ``data[y0:y1, x0:x1]``, where ``x0`` and
             ``y0`` are not negative, this is ``(x0, y0)``. For a
             `~photutils.utils.CutoutImage`, this is its ``xyorigin``
+            attribute. For an `~astropy.nddata.Cutout2D`, this is its
+            ``origin_original`` attribute minus its ``origin_cutout``
             attribute.
 
         Returns
@@ -626,6 +629,9 @@ class GriddedPSFModel(Fittable2DModel):
 
         Raises
         ------
+        TypeError
+            If ``xyorigin`` does not contain real numbers.
+
         ValueError
             If ``xyorigin`` does not contain exactly two finite values.
 
@@ -665,11 +671,7 @@ class GriddedPSFModel(Fittable2DModel):
         >>> print(np.allclose(cutout_values, values))
         True
         """
-        xyorigin = np.asarray(xyorigin, dtype=float)
-        if (xyorigin.shape != (2,)
-                or not np.all(np.isfinite(xyorigin))):
-            msg = 'xyorigin must contain two finite (x, y) values'
-            raise ValueError(msg)
+        xyorigin = validate_origin(xyorigin, name='xyorigin')
         x_origin = float(xyorigin[0])
         y_origin = float(xyorigin[1])
 

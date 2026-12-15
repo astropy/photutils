@@ -14,7 +14,8 @@ from scipy.interpolate import RectBivariateSpline
 from photutils.psf._bispline import bispline_sum, bispline_sum_deriv
 from photutils.psf._bispline_inputs import ONE_PLANE, UNIT_WEIGHT, ZERO_WEIGHT
 from photutils.psf.utils import _copy_model_sharing_data, _out_of_grid_mask
-from photutils.utils._validation import as_pair, validate_array
+from photutils.utils._validation import (as_pair, validate_array,
+                                         validate_origin)
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 __all__ = ['ImagePSF']
@@ -408,13 +409,7 @@ class ImagePSF(Fittable2DModel):
             origin = (np.array(self.data.shape) - 1.0) / 2.0
             origin = origin[::-1]  # flip to (x, y) order
         else:
-            origin = np.asarray(origin)
-            if origin.ndim != 1 or len(origin) != 2:
-                msg = 'origin must be 1D and have 2-elements'
-                raise ValueError(msg)
-            if not np.all(np.isfinite(origin)):
-                msg = 'All elements of origin must be finite'
-                raise ValueError(msg)
+            origin = validate_origin(origin)
         self._origin = origin
 
     @cached_property

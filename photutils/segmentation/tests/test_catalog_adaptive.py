@@ -1104,6 +1104,18 @@ def test_adaptive_apertures_keyword_only(scene):
 
 
 @pytest.mark.skipif(not HAS_MATPLOTLIB, reason='matplotlib is required')
+def test_plot_adaptive_apertures_origin(scene):
+    """
+    Test that plot_adaptive_apertures shifts the apertures by -origin.
+    """
+    origin = (10.5, -3.0)
+    cat = make_catalog(scene)[3]
+    patch = cat.plot_adaptive_apertures()
+    patch_shifted = cat.plot_adaptive_apertures(origin=origin)
+    assert_allclose(patch_shifted.center, np.array(patch.center) - origin)
+
+
+@pytest.mark.skipif(not HAS_MATPLOTLIB, reason='matplotlib is required')
 def test_plot_adaptive_apertures(scene):
     # matplotlib is an optional dependency
     from matplotlib.patches import Patch

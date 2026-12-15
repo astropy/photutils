@@ -1407,6 +1407,38 @@ class TestSegmentationImage:
         assert isinstance(patches, list)
         assert isinstance(patches[0], PathPatch)
 
+    @pytest.mark.skipif(not HAS_RASTERIO, reason='rasterio is required')
+    @pytest.mark.skipif(not HAS_SHAPELY, reason='shapely is required')
+    @pytest.mark.skipif(not HAS_MATPLOTLIB, reason='matplotlib is required')
+    @pytest.mark.parametrize('scale', [1.0, 2.0, 3.5])
+    def test_patches_origin_slice(self, scale):
+        """
+        Test that the patches of a slice data[y0:y1, x0:x1] match those
+        of the full image with origin=(scale * x0, scale * y0).
+        """
+        data = np.zeros((10, 12), dtype=int)
+        data[3:6, 4:8] = 1
+        data[5:8, 6:7] = 1
+        segm = SegmentationImage(data)
+        y0, x0 = 2, 3
+        segm_slice = SegmentationImage(data[y0:9, x0:10])
+
+        origin = (scale * x0, scale * y0)
+        verts = segm.to_patches(origin=origin, scale=scale)[0].get_verts()
+        verts_slice = segm_slice.to_patches(scale=scale)[0].get_verts()
+        assert_allclose(verts, verts_slice)
+
+        patch = segm.get_patch(1, origin=origin, scale=scale)
+        assert_allclose(patch.get_verts(), verts_slice)
+
+    @pytest.mark.parametrize('origin', [5, (1, 2, 3), (np.nan, 0)])
+    def test_patches_invalid_origin(self, origin):
+        match = 'origin must contain'
+        with pytest.raises(ValueError, match=match):
+            self.segm.to_patches(origin=origin)
+        with pytest.raises(ValueError, match=match):
+            self.segm.get_patches(1, origin=origin)
+
     @pytest.mark.parametrize('scale', [0.0, -1.0, np.nan, np.inf])
     def test_patches_invalid_scale(self, scale):
         match = 'scale must be a finite positive number'

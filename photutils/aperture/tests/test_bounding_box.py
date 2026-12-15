@@ -221,6 +221,19 @@ class TestPlotting:
         patch = bbox.plot()
         assert isinstance(patch, Rectangle)
 
+    def test_plot_origin(self):
+        bbox = BoundingBox(1, 10, 2, 20)
+        origin = (1, 2)
+        patch = bbox.plot(origin=origin)
+        verts = patch.get_patch_transform().transform(
+            patch.get_path().vertices)
+        assert_allclose(verts.min(axis=0), (-0.5, -0.5))
+        assert_allclose(verts.max(axis=0), (8.5, 17.5))
+
+        match = 'origin must contain exactly two values'
+        with pytest.raises(ValueError, match=match):
+            bbox.plot(origin=5)
+
     def test_to_aperture(self):
         bbox = BoundingBox(1, 10, 2, 20)
         aper = RectangularAperture((5.0, 10.5), w=9.0, h=18.0, theta=0.0)

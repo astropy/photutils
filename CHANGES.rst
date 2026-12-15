@@ -693,6 +693,12 @@ API Changes
     ``PolygonAperture.from_regular_polygon`` that is not a real number
     (e.g., a bool) now raises a ``TypeError``. [#2617]
 
+  - The ``origin`` keyword of the aperture and ``BoundingBox``
+    ``plot`` methods must now contain exactly two finite real numbers.
+    Otherwise, a ``ValueError`` or ``TypeError`` is raised. Previously,
+    an invalid ``origin`` raised an unclear error or was silently
+    accepted. [#2627]
+
 - ``photutils.asdf``
 
   - The ASDF converters, extension, schemas, and manifests moved to the
@@ -1308,6 +1314,12 @@ API Changes
   - ``EPSFStar`` and ``extract_stars`` no longer warn about nonfinite
     ``data`` values whose weight is already zero. [#2619]
 
+  - An ``ImagePSF`` ``origin`` that is a ``Quantity`` or does not
+    contain real numbers now raises a ``TypeError``, and the error
+    messages for an ``origin`` without exactly two finite values
+    changed. The ``origin`` attribute is now always a float array.
+    [#2627]
+
 - ``photutils.psf_matching``
 
   - A non-integer ``order`` input of ``resize_psf`` now raises a
@@ -1443,6 +1455,16 @@ API Changes
     tools. With a ``SigmaClip`` instance, this warning replaces the
     astropy sigma-clipping warning and is emitted only for the values
     that are not already masked. [#2619]
+
+  - The ``origin`` keyword of the ``SegmentationImage``
+    ``to_patches``, ``get_patch``, ``get_patches``, and
+    ``plot_patches`` methods and of the ``SourceCatalog``
+    ``plot_circular_apertures``, ``plot_kron_apertures``, and
+    ``plot_adaptive_apertures`` methods must now contain exactly two
+    finite real numbers. Otherwise, a ``ValueError`` or ``TypeError``
+    is raised. Previously, an invalid ``origin`` raised an unclear
+    error or was silently accepted, and a ``Quantity`` ``origin`` lost
+    its unit without an error. [#2627]
 
 - ``photutils.utils``
 
