@@ -9,7 +9,7 @@ import astropy.units as u
 import numpy as np
 from astropy.table import Table
 
-from photutils.isophote.geometry import EllipseGeometry, _make_repr
+from photutils.isophote.geometry import EllipseGeometry
 from photutils.isophote.harmonics import (_first_and_second_harmonic_function,
                                           _fit_first_and_second_harmonics,
                                           _fit_upper_harmonic)
@@ -21,6 +21,7 @@ from photutils.utils._deprecation import (create_empty_deprecated_qtable,
                                           deprecated_positional_kwargs,
                                           warn_deprecated_attribute)
 from photutils.utils._misc import _get_meta
+from photutils.utils._repr import make_repr
 from photutils.utils._validation import validate_table_columns
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
@@ -621,10 +622,9 @@ class Isophote:
             return NotImplemented
 
     def __repr__(self):
-        names = ('sma', 'intensity', 'ellipticity', 'orientation', 'x_center',
-                 'y_center', 'stop_code')
-        return _make_repr(self, [(name, getattr(self, name))
-                                 for name in names])
+        params = ('sma', 'intensity', 'ellipticity', 'orientation',
+                  'x_center', 'y_center', 'stop_code')
+        return make_repr(self, params, brackets=True, n_digits=6)
 
     def __str__(self):
         return str(self.to_table())
@@ -1104,11 +1104,13 @@ class IsophoteList:
                                   since=_DEPRECATED_SINCE, until='4.0')
 
     def __repr__(self):
-        params = [('n_isophotes', len(self))]
+        overrides = {'n_isophotes': len(self)}
         if self._list:
             sma = [isophote.sma for isophote in self._list]
-            params.extend([('min_sma', min(sma)), ('max_sma', max(sma))])
-        return _make_repr(self, params)
+            overrides['min_sma'] = min(sma)
+            overrides['max_sma'] = max(sma)
+        return make_repr(self, list(overrides), overrides=overrides,
+                         brackets=True, n_digits=6)
 
     def __str__(self):
         return str(self.to_table())

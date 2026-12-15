@@ -17,7 +17,7 @@ from photutils.utils._deprecation import (deprecated_positional_kwargs,
                                           deprecated_renamed_argument)
 from photutils.utils._overlap import overlap_slices
 from photutils.utils._quantity_helpers import process_quantities
-from photutils.utils._repr import make_repr
+from photutils.utils._repr import make_repr, make_str
 from photutils.utils._round import round_half_away
 from photutils.utils._validation import (as_pair, validate_array,
                                          validate_mask, validate_number)
@@ -934,7 +934,7 @@ class CentroidQuadratic:
         return make_repr(self, ['fit_boxsize'])
 
     def __str__(self):
-        return make_repr(self, ['fit_boxsize'], long=True)
+        return make_str(self, ['fit_boxsize'])
 
     def __call__(self, data, *, mask=None):
         """

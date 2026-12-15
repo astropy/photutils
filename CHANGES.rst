@@ -21,6 +21,11 @@ General
 - ``packaging`` 25.0 or later is now a declared required dependency.
   Photutils already used it. [#2539, #2625]
 
+- The ``repr`` and ``str`` of photutils classes now show NumPy numbers
+  as plain numbers (e.g., ``5.0`` instead of ``np.float64(5.0)``),
+  small 1D arrays as lists, and other arrays by their shape without
+  quotes (e.g., ``<array; shape=(5, 5)>``). [#2629]
+
 New Features
 ^^^^^^^^^^^^
 

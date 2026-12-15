@@ -29,7 +29,7 @@ from photutils.background.interpolators import (BkgIDWInterpolator,
 from photutils.utils import ShepardIDWInterpolator
 from photutils.utils._deprecation import (deprecated,
                                           deprecated_renamed_argument)
-from photutils.utils._repr import make_repr
+from photutils.utils._repr import array_placeholder, make_repr, make_str
 from photutils.utils._stats import nanmedian, nanmin
 from photutils.utils._validation import (as_pair, mask_nonfinite,
                                          validate_array, validate_int,
@@ -444,15 +444,10 @@ class Background2D:
                   'sigma_clip', 'bkg_estimator', 'bkg_rms_estimator',
                   'n_threads', 'interpolator')
 
-        data_repr = f'<array; shape={self._interp_kwargs["shape"]}>'
-
-        mask_repr = None if not self._has_mask else data_repr
-
-        coverage_mask_repr = (None if self.coverage_mask is None
-                              else data_repr)
-
-        overrides = {'data': data_repr, 'mask': mask_repr,
-                     'coverage_mask': coverage_mask_repr}
+        # The input data and mask arrays are not stored.
+        data_repr = array_placeholder(self._interp_kwargs['shape'])
+        mask_repr = data_repr if self._has_mask else None
+        overrides = {'data': data_repr, 'mask': mask_repr}
 
         return params, overrides
 
@@ -462,7 +457,7 @@ class Background2D:
 
     def __str__(self):
         params, overrides = self._repr_str_params()
-        return make_repr(self, params, overrides=overrides, long=True)
+        return make_str(self, params, overrides=overrides)
 
     def _to_data_units(self, value, name, *, allow_nan):
         """

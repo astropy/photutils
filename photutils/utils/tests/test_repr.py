@@ -3,9 +3,13 @@
 Tests for the _repr module.
 """
 
+import astropy.units as u
+import numpy as np
 import pytest
+from astropy.stats import SigmaClip
 
-from photutils.utils._repr import make_repr
+from photutils.utils._repr import (Placeholder, array_placeholder,
+                                   format_value, make_repr, make_str)
 
 
 class ExampleClass:
@@ -14,73 +18,194 @@ class ExampleClass:
         self.y = y
         self.z = z
 
+    @property
+    def total(self):
+        return self.x + self.y
 
-def test_make_repr():
+
+class TestFormatValue:
     """
-    Test make_repr with various parameter and override combinations.
+    Test the formatting of parameter values.
     """
-    obj = ExampleClass(1, 2)
-    params = ('x', 'y', 'z')
-    repr_str = make_repr(obj, params)
-    assert repr_str == 'ExampleClass(x=1, y=2, z=1)'
 
-    params = ('x', 'y')
-    repr_str = make_repr(obj, params)
-    assert repr_str == 'ExampleClass(x=1, y=2)'
+    @pytest.mark.parametrize(('value', 'expected'), [
+        (None, 'None'),
+        (True, 'True'),
+        (np.False_, 'False'),
+        (3, '3'),
+        (np.int64(44), '44'),
+        (0.5, '0.5'),
+        (256.0, '256.0'),
+        (np.float64(0.1), '0.1'),
+        (np.float32(0.1), '0.1'),
+        (np.float32(7.5), '7.5'),
+        (1e-10, '1e-10'),
+        (np.nan, 'nan'),
+        (-np.inf, '-inf'),
+        ('exponential', "'exponential'"),
+        ((0.2, np.float64(1.0)), '(0.2, 1.0)'),
+        ((np.int64(5),), '(5,)'),
+        ([np.int64(1), 2.5], '[1, 2.5]'),
+        (list(range(11)), '<list; len=11>'),
+        ([[1] * 20] * 2, '[<list; len=20>, <list; len=20>]'),
+        (np.array([50, 50]), '[50, 50]'),
+        (np.array(2.5), '2.5'),
+        (np.arange(11), '<array; shape=(11,)>'),
+        (np.ones((5, 5)), '<array; shape=(5, 5)>'),
+        (30.0 * u.deg, '30.0 deg'),
+        (np.float32(1.5) * u.Jy, '1.5 Jy'),
+        (2.0 * u.dimensionless_unscaled, '2.0'),
+        ([1.0, 2.0] * u.deg, '[1.0, 2.0] deg'),
+        (np.ones((3, 4)) * u.Jy, '<array; shape=(3, 4), unit=Jy>'),
+        (SigmaClip(sigma=2.0, maxiters=5),
+         repr(SigmaClip(sigma=2.0, maxiters=5))),
+        (Placeholder('<custom>'), '<custom>'),
+    ])
+    def test_format_value(self, value, expected):
+        """
+        Test that values use their repr except for NumPy and Python
+        numbers, arrays, quantities, and containers.
+        """
+        assert format_value(value) == expected
 
-    params = 'x'
-    repr_str = make_repr(obj, params)
-    assert repr_str == 'ExampleClass(x=1)'
+    @pytest.mark.parametrize(('value', 'expected'), [
+        (256.0, '256.0'),
+        (np.float64(0.25405541098942225), '0.254055'),
+        (29.282000000000007, '29.282'),
+        (-1.0e-10, '-1e-10'),
+        (123456789.0, '1.23457e+08'),
+        (np.nan, 'nan'),
+        (np.inf, 'inf'),
+        (np.int64(44), '44'),
+        (True, 'True'),
+        (179.16365970229916 * u.deg, '179.164 deg'),
+        ((0.123456789, 2), '(0.123457, 2)'),
+    ])
+    def test_format_value_n_digits(self, value, expected):
+        """
+        Test that ``n_digits`` rounds floats to the given number of
+        significant digits and keeps a decimal point for whole numbers.
+        """
+        assert format_value(value, n_digits=6) == expected
 
-    params = ('x', 'y', 'z')
-    repr_str = make_repr(obj, params, long=True)
-    ref = ('<photutils.utils.tests.test_repr.ExampleClass>\n'
-           'x: 1\n'
-           'y: 2\n'
-           'z: 1')
-    assert repr_str == ref
+    def test_array_placeholder(self):
+        """
+        Test that an array placeholder shows the shape as Python
+        integers.
+        """
+        shape = (np.int64(300), np.int64(500))
+        assert repr(array_placeholder(shape)) == '<array; shape=(300, 500)>'
 
-    overrides = {'x': '...'}
-    repr_str = make_repr(obj, params, overrides=overrides)
-    assert repr_str == "ExampleClass(x='...', y=2, z=1)"
 
-    overrides = {'x': '...', 'z': '...'}
-    repr_str = make_repr(obj, params, overrides=overrides)
-    assert repr_str == "ExampleClass(x='...', y=2, z='...')"
+class TestMakeRepr:
+    """
+    Test the one-line repr.
+    """
 
-    params = ('a', 'x', 'y', 'z')
-    match = 'not found in instance or overrides'
-    with pytest.raises(ValueError, match=match):
-        repr_str = make_repr(obj, params)
+    def test_params(self):
+        """
+        Test that the parameters are shown in the given order.
+        """
+        obj = ExampleClass(1, 2)
+        assert make_repr(obj, ('x', 'y', 'z')) == 'ExampleClass(x=1, y=2, z=1)'
+        assert make_repr(obj, ('z', 'x')) == 'ExampleClass(z=1, x=1)'
+        assert make_repr(obj, 'x') == 'ExampleClass(x=1)'
+        assert make_repr(obj, ()) == 'ExampleClass()'
 
-    params = ('x', 'y', 'z')
-    overrides = {'a': '...'}
-    match = 'The overrides keys must be a subset of the params list'
-    with pytest.raises(ValueError, match=match):
+    def test_property(self):
+        """
+        Test that a property can be shown.
+        """
+        obj = ExampleClass(1, 2)
+        assert make_repr(obj, ('x', 'total')) == 'ExampleClass(x=1, total=3)'
+
+    def test_brackets(self):
+        """
+        Test that the repr can be enclosed in angle brackets.
+        """
+        obj = ExampleClass(1, 2)
+        repr_str = make_repr(obj, ('x', 'y', 'z'), brackets=True)
+        assert repr_str == '<ExampleClass(x=1, y=2, z=1)>'
+
+    def test_formatting(self):
+        """
+        Test that the values are formatted with ``format_value``.
+        """
+        obj = ExampleClass(np.float64(0.25405541098942225),
+                           np.ones((3, 3)), z='a')
+        repr_str = make_repr(obj, ('x', 'y', 'z'))
+        expected = ('ExampleClass(x=0.25405541098942225, '
+                    "y=<array; shape=(3, 3)>, z='a')")
+        assert repr_str == expected
+
+        repr_str = make_repr(obj, ('x',), n_digits=6)
+        assert repr_str == 'ExampleClass(x=0.254055)'
+
+    def test_overrides(self):
+        """
+        Test that the overrides replace or add values.
+        """
+        obj = ExampleClass(None, 2)
+        params = ('a', 'x', 'y', 'z')
+        overrides = {'a': 'text', 'x': Placeholder('<custom>')}
         repr_str = make_repr(obj, params, overrides=overrides)
+        assert repr_str == "ExampleClass(a='text', x=<custom>, y=2, z=1)"
 
-    params = ('a', 'x', 'y', 'z')
-    overrides = {'a': '...'}
-    repr_str = make_repr(obj, params, overrides=overrides)
-    assert repr_str == "ExampleClass(a='...', x=1, y=2, z=1)"
+    def test_overrides_not_in_params(self):
+        """
+        Test that an override that is not shown raises an error.
+        """
+        obj = ExampleClass(1, 2)
+        match = 'The overrides keys must be a subset of the params list'
+        with pytest.raises(ValueError, match=match):
+            make_repr(obj, ('x', 'y'), overrides={'a': 1})
 
-    params = ('a', 'x', 'y', 'z')
-    overrides = {'a': '...', 'z': '...'}
-    repr_str = make_repr(obj, params, overrides=overrides)
-    assert repr_str == "ExampleClass(a='...', x=1, y=2, z='...')"
-
-    params = ('x', 'y', 'z')
-    overrides = {'x': '...'}
-    obj = ExampleClass(None, 2)
-    repr_str = make_repr(obj, params, overrides=overrides)
-    assert repr_str == "ExampleClass(x='...', y=2, z=1)"
+    def test_missing_param(self):
+        """
+        Test that a parameter that is not an attribute or an override
+        raises an error.
+        """
+        obj = ExampleClass(1, 2)
+        with pytest.raises(AttributeError, match="no attribute 'a'"):
+            make_repr(obj, ('a', 'x'))
 
 
-def test_make_repr_brackets():
+class TestMakeStr:
     """
-    Test make_repr with brackets=True.
+    Test the multiline str.
     """
-    obj = ExampleClass(1, 2)
-    params = ('x', 'y', 'z')
-    repr_str = make_repr(obj, params, brackets=True)
-    assert repr_str == '<ExampleClass(x=1, y=2, z=1)>'
+
+    def test_str(self):
+        """
+        Test the class header and one ``name: value`` line per
+        parameter.
+        """
+        obj = ExampleClass(1, np.ones((3, 3)), z='a')
+        overrides = {'total': Placeholder('<custom>')}
+        str_str = make_str(obj, ('x', 'y', 'z', 'total'),
+                           overrides=overrides)
+        expected = ('<photutils.utils.tests.test_repr.ExampleClass>\n'
+                    'x: 1\n'
+                    'y: <array; shape=(3, 3)>\n'
+                    "z: 'a'\n"
+                    'total: <custom>')
+        assert str_str == expected
+
+    def test_n_digits(self):
+        """
+        Test that ``n_digits`` rounds the float values.
+        """
+        obj = ExampleClass(1 / 3, 2)
+        str_str = make_str(obj, 'x', n_digits=3)
+        expected = ('<photutils.utils.tests.test_repr.ExampleClass>\n'
+                    'x: 0.333')
+        assert str_str == expected
+
+    def test_overrides_not_in_params(self):
+        """
+        Test that an override that is not shown raises an error.
+        """
+        obj = ExampleClass(1, 2)
+        match = 'The overrides keys must be a subset of the params list'
+        with pytest.raises(ValueError, match=match):
+            make_str(obj, ('x',), overrides={'a': 1})

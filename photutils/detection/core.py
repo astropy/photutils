@@ -24,7 +24,7 @@ from photutils.utils._deprecation import (create_empty_deprecated_qtable,
 from photutils.utils._misc import (_get_meta, deepcopy_instance,
                                    get_cached_property_names)
 from photutils.utils._quantity_helpers import check_units
-from photutils.utils._repr import make_repr
+from photutils.utils._repr import make_repr, make_str
 from photutils.utils._round import round_half_away
 from photutils.utils._validation import (mask_nonfinite, validate_array,
                                          validate_int, validate_number,
@@ -311,7 +311,7 @@ class StarFinderCatalogBase(metaclass=abc.ABCMeta):
     def __str__(self):
         params = ('n_sources',)
         overrides = {'n_sources': len(self)}
-        return make_repr(self, params, overrides=overrides, long=True)
+        return make_str(self, params, overrides=overrides)
 
     def __len__(self):
         return len(self.xypos)
@@ -976,7 +976,7 @@ class _StarFinderKernel:
 
     def __str__(self):
         params = ('fwhm', 'ratio', 'theta', 'sigma_radius')
-        return make_repr(self, params, long=True)
+        return make_str(self, params)
 
 
 def _validate_n_brightest(n_brightest):

@@ -19,7 +19,7 @@ from photutils.utils._deprecation import (deprecated_positional_kwargs,
                                           deprecated_renamed_argument)
 from photutils.utils._misc import split_masked_array
 from photutils.utils._quantity_helpers import check_units, isscalar
-from photutils.utils._repr import make_repr
+from photutils.utils._repr import make_repr, make_str
 from photutils.utils._validation import validate_number
 from photutils.utils.exceptions import NoDetectionsWarning
 
@@ -274,6 +274,11 @@ class DAOStarFinder(StarFinderBase):
            (https://ui.adsabs.harvard.edu/abs/1987PASP...99..191S/abstract)
     """
 
+    _repr_params = ('threshold', 'fwhm', 'ratio', 'theta', 'sigma_radius',
+                    'sharpness_range', 'roundness_range', 'exclude_border',
+                    'n_brightest', 'peak_max', 'xycoords', 'min_separation',
+                    'scale_threshold')
+
     @deprecated_positional_kwargs(since='3.0', until='4.0')
     @deprecated_renamed_argument('brightest', 'n_brightest', '3.0',
                                  until='4.0')
@@ -352,27 +357,11 @@ class DAOStarFinder(StarFinderBase):
         else:
             self.threshold_eff = self.threshold
 
-    def _repr_str_params(self):
-        params = ('threshold', 'fwhm', 'ratio', 'theta', 'sigma_radius',
-                  'sharpness_range', 'roundness_range',
-                  'exclude_border', 'n_brightest', 'peak_max', 'xycoords',
-                  'min_separation', 'scale_threshold')
-        overrides = {}
-        if not isscalar(self.threshold):
-            overrides['threshold'] = (
-                f'<array; shape={np.shape(self.threshold)}>')
-        if self.xycoords is not None:
-            overrides['xycoords'] = (
-                f'<array; shape={self.xycoords.shape}>')
-        return params, overrides
-
     def __repr__(self):
-        params, overrides = self._repr_str_params()
-        return make_repr(self, params, overrides=overrides)
+        return make_repr(self, self._repr_params)
 
     def __str__(self):
-        params, overrides = self._repr_str_params()
-        return make_repr(self, params, overrides=overrides, long=True)
+        return make_str(self, self._repr_params)
 
     def _get_raw_catalog(self, data, *, mask=None):
         """

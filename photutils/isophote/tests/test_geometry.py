@@ -17,7 +17,7 @@ from scipy.integrate import quad
 
 from photutils.aperture import EllipticalAperture
 from photutils.datasets import make_noise_image
-from photutils.isophote.geometry import EllipseGeometry, _format_repr_value
+from photutils.isophote.geometry import EllipseGeometry
 from photutils.isophote.tests.helpers import (make_geometry, make_test_image,
                                               record_deprecation_warnings)
 
@@ -30,29 +30,6 @@ class TestEllipseGeometry:
     """
     Test the attributes and representation of a geometry.
     """
-
-    @pytest.mark.parametrize(('value', 'expected'), [
-        (256.0, '256.0'),
-        (np.float64(0.25405541098942225), '0.254055'),
-        (29.282000000000007, '29.282'),
-        (-1.0e-10, '-1e-10'),
-        (123456789.0, '1.23457e+08'),
-        (np.nan, 'nan'),
-        (np.inf, 'inf'),
-        (np.int64(44), '44'),
-        (True, 'True'),
-        (np.False_, 'False'),
-        (None, 'None'),
-        (40.0 * u.deg, '40.0 deg'),
-        (179.16365970229916 * u.deg, '179.164 deg'),
-        ('bilinear', "'bilinear'"),
-    ])
-    def test_format_repr_value(self, value, expected):
-        """
-        Test that the repr and str values round floats to 6 significant
-        digits and keep a decimal point for whole numbers.
-        """
-        assert _format_repr_value(value) == expected
 
     def test_repr_str(self):
         """
