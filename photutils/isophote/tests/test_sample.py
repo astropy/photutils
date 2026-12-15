@@ -56,7 +56,7 @@ class TestEllipseSample:
                     f'sigma_clip={sigma_clip!r})>')
         assert repr(sample) == expected
 
-        expected = ('<photutils.isophote.sample.EllipseSample>\n'
+        expected = ('<photutils.isophote.EllipseSample>\n'
                     'sma: 40.0\n'
                     'x_center: 256.0\n'
                     'y_center: 255.5\n'

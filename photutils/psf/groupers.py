@@ -13,7 +13,7 @@ from photutils.aperture import CircularAperture
 from photutils.utils import make_random_cmap
 from photutils.utils._deprecation import deprecated_positional_kwargs
 from photutils.utils._misc import deepcopy_instance
-from photutils.utils._repr import make_repr
+from photutils.utils._repr import make_repr, make_str
 from photutils.utils._validation import validate_array, validate_number
 
 __all__ = ['SourceGrouper', 'SourceGroups']
@@ -355,6 +355,9 @@ class SourceGrouper:
 
     def __repr__(self):
         return make_repr(self, 'min_separation')
+
+    def __str__(self):
+        return make_str(self, 'min_separation')
 
     def _compute_groups(self, x, y):
         """

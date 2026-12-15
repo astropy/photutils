@@ -20,6 +20,7 @@ from photutils.utils._deprecation import (deprecated_getattr,
                                           deprecated_positional_kwargs)
 from photutils.utils._misc import deepcopy_instance, get_cached_property_names
 from photutils.utils._optional_deps import HAS_RASTERIO, HAS_SHAPELY
+from photutils.utils._repr import Placeholder, make_repr, make_str
 from photutils.utils._validation import (as_pair, validate_array, validate_int,
                                          validate_mask, validate_number,
                                          validate_origin)
@@ -394,19 +395,13 @@ class SegmentationImage:
             segm._deblend_label_map = deblend_label_map
         return segm
 
-    def __str__(self):
-        cls_name = f'<{self.__class__.__module__}.{self.__class__.__name__}>'
-
-        params = ['shape', 'n_labels']
-        cls_info = [(param, getattr(self, param)) for param in params]
-        cls_info.append(('labels', self.labels))
-        with np.printoptions(threshold=25, edgeitems=5):
-            fmt = [f'{key}: {val}' for key, val in cls_info]
-
-        return f'{cls_name}\n' + '\n'.join(fmt)
-
     def __repr__(self):
-        return self.__str__()
+        return make_repr(self, ('shape', 'n_labels'), brackets=True)
+
+    def __str__(self):
+        labels = np.array2string(self.labels, threshold=25, edgeitems=5)
+        return make_str(self, ('shape', 'n_labels', 'labels'),
+                        overrides={'labels': Placeholder(labels)})
 
     # Remove in 4.0
     def __getattr__(self, name):
@@ -3111,18 +3106,11 @@ class Segment:
         self.area = area
         self.polygon = polygon
 
-    def __str__(self):
-        cls_name = f'<{self.__class__.__module__}.{self.__class__.__name__}>'
-
-        params = ['label', 'slices', 'area']
-        cls_info = [(param, getattr(self, param)) for param in params]
-
-        fmt = [f'{key}: {val}' for key, val in cls_info]
-
-        return f'{cls_name}\n' + '\n'.join(fmt)
-
     def __repr__(self):
-        return self.__str__()
+        return make_repr(self, ('label', 'area'), brackets=True)
+
+    def __str__(self):
+        return make_str(self, ('label', 'slices', 'area'))
 
     # Remove in 4.0
     def __getattr__(self, name):

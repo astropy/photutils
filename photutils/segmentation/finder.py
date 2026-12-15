@@ -11,7 +11,7 @@ from photutils.utils._deprecation import (deprecated_getattr,
                                           deprecated_positional_kwargs,
                                           deprecated_renamed_argument)
 from photutils.utils._misc import split_masked_array
-from photutils.utils._repr import make_repr
+from photutils.utils._repr import make_repr, make_str
 from photutils.utils._validation import as_pair, validate_bool
 
 __all__ = ['SourceFinder']
@@ -186,6 +186,10 @@ class SourceFinder:
         fig.tight_layout()
     """
 
+    _repr_params = ('n_pixels', 'deblend', 'connectivity', 'n_levels',
+                    'contrast', 'contrast_method', 'mode', 'relabel',
+                    'n_threads', 'n_processes', 'progress_bar')
+
     @deprecated_renamed_argument('npixels', 'n_pixels', '3.0', until='4.0')
     @deprecated_renamed_argument('nlevels', 'n_levels', '3.0', until='4.0')
     @deprecated_renamed_argument('nproc', None, '3.0', until='4.0')
@@ -216,10 +220,10 @@ class SourceFinder:
         self.progress_bar = progress_bar
 
     def __repr__(self):
-        params = ('n_pixels', 'deblend', 'connectivity', 'n_levels',
-                  'contrast', 'contrast_method', 'mode', 'relabel',
-                  'n_threads', 'n_processes', 'progress_bar')
-        return make_repr(self, params)
+        return make_repr(self, self._repr_params)
+
+    def __str__(self):
+        return make_str(self, self._repr_params)
 
     # Remove in 4.0
     def __getattr__(self, name):

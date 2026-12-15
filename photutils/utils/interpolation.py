@@ -9,6 +9,7 @@ from scipy.spatial import cKDTree
 from photutils.utils._deprecation import (deprecated_getattr,
                                           deprecated_positional_kwargs,
                                           deprecated_renamed_argument)
+from photutils.utils._repr import make_repr, make_str
 from photutils.utils._validation import validate_int
 
 __all__ = ['ShepardIDWInterpolator']
@@ -268,6 +269,19 @@ class ShepardIDWInterpolator:
         all_distances[tied] = tied_distances[:, :n_used]
         all_idx[tied] = tied_idx[:, :n_used]
         return all_distances, all_idx
+
+    def _repr_str_params(self):
+        params = ('coordinates', 'values', 'weights', 'leafsize')
+        overrides = {'leafsize': self.kdtree.leafsize}
+        return params, overrides
+
+    def __repr__(self):
+        params, overrides = self._repr_str_params()
+        return make_repr(self, params, overrides=overrides)
+
+    def __str__(self):
+        params, overrides = self._repr_str_params()
+        return make_str(self, params, overrides=overrides)
 
     @deprecated_renamed_argument('reg', 'regularization', '3.0',
                                  until='4.0')

@@ -23,6 +23,7 @@ from photutils.psf.model_io import (GriddedPSFModelRead, _get_metadata,
 from photutils.psf.model_plotting import (_ModelGridPlotter,
                                           _plot_grid_docstring)
 from photutils.psf.utils import _copy_model_sharing_data, _out_of_grid_mask
+from photutils.utils._repr import get_public_path, make_repr
 from photutils.utils._validation import (as_pair, validate_array,
                                          validate_origin)
 
@@ -1474,7 +1475,7 @@ class STDPSFGrid:
                                  divider_ls=divider_ls, figsize=figsize)
 
     def __str__(self):
-        cls_name = f'<{self.__class__.__module__}.{self.__class__.__name__}>'
+        cls_name = f'<{get_public_path(self.__class__)}>'
         cls_info = []
         # Use int to avoid printing numpy int64 values in the string
         # representation
@@ -1498,7 +1499,9 @@ class STDPSFGrid:
         return f'{cls_name}\n' + '\n'.join(fmt)
 
     def __repr__(self):
-        return self.__str__()
+        params = ('grid_shape', 'psf_shape', 'oversampling')
+        overrides = {'psf_shape': self.data.shape[1:]}
+        return make_repr(self, params, overrides=overrides, brackets=True)
 
 
 with registry.delay_doc_updates(GriddedPSFModel):

@@ -1356,8 +1356,11 @@ def test_stdpsfgrid_repr_str():
     filename = STDPSF_FILENAMES[0]
     filename = op.join(op.dirname(op.abspath(__file__)), 'data', filename)
     psfgrid = STDPSFGrid(filename)
-    grid_str = repr(psfgrid)
-    assert grid_str == str(psfgrid)
+    expected = ('<STDPSFGrid(grid_shape=(5, 5), psf_shape=(5, 5), '
+                'oversampling=[4, 4])>')
+    assert repr(psfgrid) == expected
+
+    grid_str = str(psfgrid)
 
     assert 'STDPSF_NRCA1_F150W_mock.fits' in grid_str
     assert 'Instrument: JWST/NIRCam' in grid_str
@@ -1441,8 +1444,8 @@ class TestSTDPSFGridFromASDF:
         assert psfgrid.grid_shape == (4, 2)
         assert_equal(psfgrid._xgrid, [0, 1])
         assert_equal(psfgrid._ygrid, [0, 5, 5, 9])
-        assert 'Grid shape: (4, 2)' in repr(psfgrid)
-        assert 'Number of PSFs: 8' in repr(psfgrid)
+        assert 'Grid shape: (4, 2)' in str(psfgrid)
+        assert 'Number of PSFs: 8' in str(psfgrid)
 
     def test_oversampling_is_read_only(self):
         psfgrid = STDPSFGrid._from_asdf(np.ones((4, 4, 4)), self.make_meta())

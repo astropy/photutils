@@ -1458,3 +1458,24 @@ The ``relabel`` keyword of
 :func:`~photutils.segmentation.deblend_sources` must now be a bool, as
 for `~photutils.segmentation.SourceFinder`. Previously, any value was
 used for its truth value, so ``relabel='no'`` relabeled the sources.
+
+Object Representations
+^^^^^^^^^^^^^^^^^^^^^^
+
+The ``repr`` and ``str`` of Photutils objects now follow one set of
+rules. A ``repr`` that lists the constructor arguments has no angle
+brackets (e.g., ``CircularAperture([10., 20.], r=3.0)``). A ``repr``
+that summarizes an object, or that rounds its values (e.g.,
+`~photutils.isophote.EllipseGeometry`), is enclosed in angle brackets
+(e.g., ``<SegmentationImage(shape=(300, 500), n_labels=91)>``) and
+fits on one line. The tool and configuration classes whose ``repr``
+lists their constructor arguments (e.g., the source finders,
+background estimators, and PSF photometry classes) also have a
+multiline ``str``, which starts with the public import path of the
+class in angle brackets (e.g.,
+``<photutils.background.MedianBackground>``), followed by one ``name:
+value`` line per parameter. NumPy numbers are shown as plain numbers,
+masked array elements as ``--``, and arrays with more than one
+dimension or more than 10 elements by their shape (e.g., ``<array;
+shape=(5, 5)>``). Code or doctests that match the previous output must
+be updated.

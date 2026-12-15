@@ -22,7 +22,7 @@ from photutils.utils._deprecation import (create_empty_deprecated_qtable,
                                           deprecated_positional_kwargs)
 from photutils.utils._misc import _get_meta, deepcopy_instance
 from photutils.utils._quantity_helpers import process_quantities
-from photutils.utils._repr import make_repr
+from photutils.utils._repr import make_repr, make_str
 from photutils.utils._validation import (validate_array, validate_int,
                                          validate_mask, validate_table_columns)
 from photutils.utils._wcs_helpers import ignore_invalid_wcs, validate_wcs
@@ -313,10 +313,11 @@ class AperturePhotometry:
         return deepcopy_instance(self, memo)
 
     def __repr__(self):
-        return make_repr(self, self._repr_params)
+        # Brackets because the data and apertures are not shown
+        return make_repr(self, self._repr_params, brackets=True)
 
     def __str__(self):
-        return make_repr(self, self._repr_params, long=True)
+        return make_str(self, self._repr_params)
 
     def __getattribute__(self, name):
         # Collapse the leading position axis of the public array-valued

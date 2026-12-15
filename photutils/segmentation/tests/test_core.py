@@ -534,22 +534,30 @@ class TestSegmentationImage:
 
     def test_repr_str(self):
         """
-        Test repr str.
+        Test the one-line repr and the multiline str.
         """
-        assert repr(self.segm) == str(self.segm)
+        expected = '<SegmentationImage(shape=(6, 6), n_labels=5)>'
+        assert repr(self.segm) == expected
 
-        props = ['shape', 'n_labels']
-        for prop in props:
-            assert f'{prop}:' in repr(self.segm)
+        expected = ('<photutils.segmentation.SegmentationImage>\n'
+                    'shape: (6, 6)\n'
+                    'n_labels: 5\n'
+                    'labels: [1 3 4 5 7]')
+        assert str(self.segm) == expected
 
     @pytest.mark.thread_unsafe(reason='rasterio is not thread-safe')
     def test_segment_repr_str(self):
         """
-        Test segment repr str.
+        Test the one-line repr and the multiline str of a segment.
         """
-        props = ['label', 'slices', 'area']
-        for prop in props:
-            assert f'{prop}:' in repr(self.segm.segments[0])
+        segment = self.segm.segments[0]
+        assert repr(segment) == '<Segment(label=1, area=2)>'
+
+        expected = ('<photutils.segmentation.Segment>\n'
+                    'label: 1\n'
+                    'slices: (slice(0, 1, None), slice(0, 2, None))\n'
+                    'area: 2')
+        assert str(segment) == expected
 
     @pytest.mark.skipif(not HAS_RASTERIO, reason='rasterio is required')
     @pytest.mark.skipif(not HAS_SHAPELY, reason='shapely is required')

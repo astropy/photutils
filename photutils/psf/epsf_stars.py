@@ -20,6 +20,7 @@ from photutils.psf.utils import (_XY_COLNAME_SUFFIXES,
                                  _update_colname_docstring)
 from photutils.utils._misc import deepcopy_instance
 from photutils.utils._overlap import overlap_slices
+from photutils.utils._repr import make_repr
 from photutils.utils._validation import (as_pair, mask_nonfinite,
                                          validate_array, validate_mask)
 from photutils.utils._wcs_helpers import (get_celestial_axis_indices,
@@ -189,6 +190,10 @@ class EPSFStar:
         self._excluded_from_fit = False
         self._fit_error_status = 0  # 0: no error, >0: error during fitting
         self._fit_info = None
+
+    def __repr__(self):
+        params = ('id_label', 'center', 'flux', 'shape')
+        return make_repr(self, params, brackets=True)
 
     def __deepcopy__(self, memo):
         # Other threads may add cached properties while the copy runs
@@ -418,6 +423,10 @@ class EPSFStars:
         else:
             raise TypeError(msg)
 
+    def __repr__(self):
+        params = ('n_stars', 'n_all_stars', 'n_good_stars')
+        return make_repr(self, params, brackets=True)
+
     def __len__(self):
         """
         Return the number of stars in this container.
@@ -633,6 +642,9 @@ class LinkedEPSFStar:
                 raise ValueError(msg)
 
         self._data = list(stars_list)
+
+    def __repr__(self):
+        return make_repr(self, ('n_stars', 'n_good_stars'), brackets=True)
 
     def __len__(self):
         """

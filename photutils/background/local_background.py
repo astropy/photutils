@@ -14,7 +14,7 @@ from photutils.background.core import (BiweightLocationBackground,
                                        ModeEstimatorBackground,
                                        SExtractorBackground, StdBackgroundRMS)
 from photutils.utils._deprecation import deprecated_positional_kwargs
-from photutils.utils._repr import make_repr
+from photutils.utils._repr import make_repr, make_str
 from photutils.utils._validation import (validate_array, validate_int,
                                          validate_number)
 
@@ -76,6 +76,9 @@ class LocalBackground:
     [1. 1. 1.]
     """
 
+    _repr_params = ('inner_radius', 'outer_radius', 'bkg_estimator',
+                    'n_threads')
+
     @deprecated_positional_kwargs(since='3.0', until='4.0')
     def __init__(self, inner_radius, outer_radius, bkg_estimator=None, *,
                  n_threads=1):
@@ -94,9 +97,10 @@ class LocalBackground:
         self.n_threads = validate_int(n_threads, 'n_threads')
 
     def __repr__(self):
-        params = ('inner_radius', 'outer_radius', 'bkg_estimator',
-                  'n_threads')
-        return make_repr(self, params)
+        return make_repr(self, self._repr_params)
+
+    def __str__(self):
+        return make_str(self, self._repr_params)
 
     def _fast_estimator_spec(self):
         """
@@ -235,13 +239,13 @@ class LocalBackground:
         >>> local_bkg = LocalBackground(5, 10)
         >>> aperture = local_bkg.to_aperture(50, 50)
         >>> aperture
-        <CircularAnnulus([[50., 50.]], r_in=5.0, r_out=10.0)>
+        CircularAnnulus([[50., 50.]], r_in=5.0, r_out=10.0)
 
         >>> # Multiple positions
         >>> aperture = local_bkg.to_aperture([30, 70], [40, 80])
         >>> aperture
-        <CircularAnnulus([[30., 40.],
-                          [70., 80.]], r_in=5.0, r_out=10.0)>
+        CircularAnnulus([[30., 40.],
+                         [70., 80.]], r_in=5.0, r_out=10.0)
         >>> print(len(aperture.positions))
         2
         """

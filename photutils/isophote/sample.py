@@ -12,15 +12,15 @@ from astropy.stats import SigmaClip
 
 from photutils.isophote._polar_path import compute_polar_path
 from photutils.isophote.geometry import (EllipseGeometry,
-                                         _legacy_orientation_rad, _make_repr,
-                                         _make_str, _orientation_argument,
-                                         _validate_sma)
+                                         _legacy_orientation_rad,
+                                         _orientation_argument, _validate_sma)
 from photutils.isophote.integrator import _INTEGRATORS
 from photutils.utils._deprecation import (deprecated_attribute,
                                           deprecated_getattr,
                                           deprecated_positional_kwargs,
                                           deprecated_renamed_argument,
                                           warn_deprecated_attribute)
+from photutils.utils._repr import make_repr, make_str
 from photutils.utils._validation import (validate_array, validate_choice,
                                          validate_sigma_clip)
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
@@ -480,6 +480,10 @@ class EllipseSample:
         mode.
     """
 
+    _repr_params = ('sma', 'x_center', 'y_center', 'ellipticity',
+                    'orientation', 'step', 'linear_growth',
+                    'integration_mode', 'sigma_clip')
+
     @deprecated_renamed_argument(
         ['x0', 'y0', 'astep', 'eps', 'integrmode', 'sclip', 'n_clip',
          'nclip'],
@@ -649,25 +653,24 @@ class EllipseSample:
         """
         return None if self._values is None else self._values[2]
 
-    def _repr_params(self):
+    def _repr_overrides(self):
         """
-        Return the (name, value) pairs of the parameters that are shown
-        by the repr and str.
+        Return the repr and str values that are stored by the geometry.
         """
         geometry = self.geometry
         names = ('sma', 'x_center', 'y_center', 'ellipticity', 'orientation')
-        params = [(name, getattr(geometry, name)) for name in names]
-        params.append(('step', geometry._step))
-        params.append(('linear_growth', geometry._linear_growth))
-        params.append(('integration_mode', self.integration_mode))
-        params.append(('sigma_clip', self.sigma_clip))
-        return params
+        overrides = {name: getattr(geometry, name) for name in names}
+        overrides['step'] = geometry._step
+        overrides['linear_growth'] = geometry._linear_growth
+        return overrides
 
     def __repr__(self):
-        return _make_repr(self, self._repr_params())
+        return make_repr(self, self._repr_params, brackets=True, n_digits=6,
+                         overrides=self._repr_overrides())
 
     def __str__(self):
-        return _make_str(self, self._repr_params())
+        return make_str(self, self._repr_params, n_digits=6,
+                        overrides=self._repr_overrides())
 
     # Remove in 4.0
     def __getattr__(self, name):

@@ -13,6 +13,7 @@ from scipy.interpolate import PchipInterpolator
 from photutils.aperture import EllipticalAperture, RectangularAperture
 from photutils.aperture.core import _update_method_subpixels_docstring
 from photutils.profiles.core import ProfileBase
+from photutils.utils._repr import make_repr
 from photutils.utils._validation import validate_number
 
 __all__ = ['CurveOfGrowth', 'EllipticalCurveOfGrowth',
@@ -708,12 +709,10 @@ class EnsquaredCurveOfGrowth(_CurveOfGrowthBase):
         self.half_sizes = self.radii
 
     def __repr__(self):
-        cls_name = self.__class__.__name__
-        n_half_sizes = len(self.half_sizes)
-        normalized = self.normalization_value != 1.0
-        return (f'{cls_name}(xycen={self.xycen}, '
-                f'n_half_sizes={n_half_sizes}, '
-                f'normalized={normalized})')
+        overrides = {'n_half_sizes': len(self.half_sizes),
+                     'normalized': self.normalization_value != 1.0}
+        return make_repr(self, ('xycen', 'n_half_sizes', 'normalized'),
+                         overrides=overrides, brackets=True)
 
     @cached_property
     def half_size(self):
@@ -1071,12 +1070,10 @@ class EllipticalCurveOfGrowth(_CurveOfGrowthBase):
                          method=method, subpixels=subpixels)
 
     def __repr__(self):
-        cls_name = self.__class__.__name__
-        n_radii = len(self.radii)
-        normalized = self.normalization_value != 1.0
-        return (f'{cls_name}(xycen={self.xycen}, n_radii={n_radii}, '
-                f'axis_ratio={self.axis_ratio}, theta={self.theta}, '
-                f'normalized={normalized})')
+        params = ('xycen', 'n_radii', 'axis_ratio', 'theta', 'normalized')
+        overrides = {'n_radii': len(self.radii),
+                     'normalized': self.normalization_value != 1.0}
+        return make_repr(self, params, overrides=overrides, brackets=True)
 
     @cached_property
     def radius(self):

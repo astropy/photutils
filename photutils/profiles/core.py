@@ -18,6 +18,7 @@ from photutils.aperture.photometry import AperturePhotometry
 from photutils.utils._deprecation import deprecated_positional_kwargs
 from photutils.utils._misc import deepcopy_instance, split_masked_array
 from photutils.utils._quantity_helpers import process_quantities
+from photutils.utils._repr import make_repr
 from photutils.utils._stats import nanmax, nansum
 from photutils.utils._validation import (mask_nonfinite, validate_array,
                                          validate_choice)
@@ -358,11 +359,10 @@ class ProfileBase(metaclass=abc.ABCMeta):
         self.normalization_value = 1.0
 
     def __repr__(self):
-        cls_name = self.__class__.__name__
-        n_radii = len(self.radii)
-        normalized = self.normalization_value != 1.0
-        return (f'{cls_name}(xycen={self.xycen}, n_radii={n_radii}, '
-                f'normalized={normalized})')
+        overrides = {'n_radii': len(self.radii),
+                     'normalized': self.normalization_value != 1.0}
+        return make_repr(self, ('xycen', 'n_radii', 'normalized'),
+                         overrides=overrides, brackets=True)
 
     @deprecated_positional_kwargs(since='3.0', until='4.0')
     def plot(self, ax=None, **kwargs):

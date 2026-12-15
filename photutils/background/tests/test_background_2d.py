@@ -1049,6 +1049,11 @@ class TestBackground2D:
         assert cls_repr.startswith(f'{bkg.__class__.__name__}')
         assert 'coverage_mask' in cls_repr
 
+        bkg = Background2D(data * u.Jy, (74, 99), mask=mask)
+        expected = ('Background2D(data=<array; shape=(300, 500), unit=Jy>, '
+                    'box_size=[74, 99], mask=<array; shape=(300, 500)>,')
+        assert repr(bkg).startswith(expected)
+
     def test_str(self):
         """
         Test the __str__ method.
@@ -1056,9 +1061,7 @@ class TestBackground2D:
         data = np.ones((300, 500))
         bkg = Background2D(data, (74, 99))
         cls_str = str(bkg)
-        cls_name = bkg.__class__.__name__
-        cls_name = f'{bkg.__class__.__module__}.{cls_name}'
-        assert cls_str.startswith(f'<{cls_name}>')
+        assert cls_str.startswith('<photutils.background.Background2D>')
 
     def test_masks(self):
         """
@@ -1134,9 +1137,17 @@ class TestBackground2D:
             bkg = Background2D(test_data, (25, 25), interpolator=interp)
 
         assert_allclose(bkg.background, test_data)
+        expected = ('interpolator=BkgZoomInterpolator(order=3, '
+                    "mode='reflect', cval=0.0, clip=True))")
+        assert repr(bkg).endswith(expected)
 
         bkg = Background2D(test_data, (25, 25))  # Should not raise
         assert_allclose(bkg.background, test_data)
+
+        # The default interpolator is not shown because the keyword is
+        # deprecated.
+        assert 'interpolator' not in repr(bkg)
+        assert 'interpolator' not in str(bkg)
 
     def test_background_box_size_one(self, test_data):
         """

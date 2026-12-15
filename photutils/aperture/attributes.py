@@ -38,7 +38,13 @@ class ApertureAttribute:
     def __get__(self, instance, owner):
         if instance is None:
             return self
-        return instance.__dict__[self.name]
+        try:
+            return instance.__dict__[self.name]
+        except KeyError:
+            msg = (f'{type(instance).__name__!r} object has no attribute '
+                   f'{self.name!r}')
+            raise AttributeError(msg, name=self.name,
+                                 obj=instance) from None
 
     def __set__(self, instance, value):
         self._validate(value)

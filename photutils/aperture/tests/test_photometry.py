@@ -899,38 +899,45 @@ class TestApertureRepr:
 
     def test_pixel(self):
         aper = CircularAperture((10, 20), r=3.0)
-        assert '<CircularAperture(' in repr(aper)
-        assert 'Aperture: CircularAperture' in str(aper)
+        assert repr(aper).startswith('CircularAperture(')
+        assert str(aper).startswith(
+            '<photutils.aperture.CircularAperture>')
 
         aper = CircularAnnulus((10, 20), r_in=3.0, r_out=5.0)
-        assert '<CircularAnnulus(' in repr(aper)
-        assert 'Aperture: CircularAnnulus' in str(aper)
+        assert repr(aper).startswith('CircularAnnulus(')
+        assert str(aper).startswith(
+            '<photutils.aperture.CircularAnnulus>')
 
         aper = EllipticalAperture((10, 20), a=5.0, b=3.0, theta=15.0)
-        assert '<EllipticalAperture(' in repr(aper)
-        assert 'Aperture: EllipticalAperture' in str(aper)
+        assert repr(aper).startswith('EllipticalAperture(')
+        assert str(aper).startswith(
+            '<photutils.aperture.EllipticalAperture>')
 
         aper = EllipticalAnnulus((10, 20), a_in=4.0, a_out=8.0, b_out=4.0,
                                  theta=15.0)
-        assert '<EllipticalAnnulus(' in repr(aper)
-        assert 'Aperture: EllipticalAnnulus' in str(aper)
+        assert repr(aper).startswith('EllipticalAnnulus(')
+        assert str(aper).startswith(
+            '<photutils.aperture.EllipticalAnnulus>')
 
         aper = RectangularAperture((10, 20), w=5.0, h=3.0, theta=15.0)
-        assert '<RectangularAperture(' in repr(aper)
-        assert 'Aperture: RectangularAperture' in str(aper)
+        assert repr(aper).startswith('RectangularAperture(')
+        assert str(aper).startswith(
+            '<photutils.aperture.RectangularAperture>')
 
         aper = RectangularAnnulus((10, 20), w_in=4.0, w_out=8.0, h_out=4.0,
                                   theta=15.0)
-        assert '<RectangularAnnulus(' in repr(aper)
-        assert 'Aperture: RectangularAnnulus' in str(aper)
+        assert repr(aper).startswith('RectangularAnnulus(')
+        assert str(aper).startswith(
+            '<photutils.aperture.RectangularAnnulus>')
 
     def test_sky(self):
         s = SkyCoord([1, 2], [3, 4], unit='deg')
 
         aper = SkyCircularAperture(s, r=3 * u.deg)
-        a_repr = ('<SkyCircularAperture(<SkyCoord (ICRS): (ra, dec) in deg\n'
-                  '    [(1., 3.), (2., 4.)]>, r=3.0 deg)>')
-        a_str = ('Aperture: SkyCircularAperture\npositions: <SkyCoord '
+        a_repr = ('SkyCircularAperture(<SkyCoord (ICRS): (ra, dec) in deg\n'
+                  '    [(1., 3.), (2., 4.)]>, r=3.0 deg)')
+        a_str = ('<photutils.aperture.SkyCircularAperture>\n'
+                 'positions: <SkyCoord '
                  '(ICRS): (ra, dec) in deg\n    [(1., 3.), (2., 4.)]>\n'
                  'r: 3.0 deg')
 
@@ -938,9 +945,10 @@ class TestApertureRepr:
         assert str(aper) == a_str
 
         aper = SkyCircularAnnulus(s, r_in=3.0 * u.deg, r_out=5 * u.deg)
-        a_repr = ('<SkyCircularAnnulus(<SkyCoord (ICRS): (ra, dec) in deg\n'
-                  '    [(1., 3.), (2., 4.)]>, r_in=3.0 deg, r_out=5.0 deg)>')
-        a_str = ('Aperture: SkyCircularAnnulus\npositions: <SkyCoord '
+        a_repr = ('SkyCircularAnnulus(<SkyCoord (ICRS): (ra, dec) in deg\n'
+                  '    [(1., 3.), (2., 4.)]>, r_in=3.0 deg, r_out=5.0 deg)')
+        a_str = ('<photutils.aperture.SkyCircularAnnulus>\n'
+                 'positions: <SkyCoord '
                  '(ICRS): (ra, dec) in deg\n    [(1., 3.), (2., 4.)]>\n'
                  'r_in: 3.0 deg\nr_out: 5.0 deg')
 
@@ -949,10 +957,11 @@ class TestApertureRepr:
 
         aper = SkyEllipticalAperture(s, a=3 * u.deg, b=5 * u.deg,
                                      theta=15 * u.deg)
-        a_repr = ('<SkyEllipticalAperture(<SkyCoord (ICRS): (ra, dec) in '
+        a_repr = ('SkyEllipticalAperture(<SkyCoord (ICRS): (ra, dec) in '
                   'deg\n    [(1., 3.), (2., 4.)]>, a=3.0 deg, b=5.0 deg, '
-                  'theta=15.0 deg)>')
-        a_str = ('Aperture: SkyEllipticalAperture\npositions: <SkyCoord '
+                  'theta=15.0 deg)')
+        a_str = ('<photutils.aperture.SkyEllipticalAperture>\n'
+                 'positions: <SkyCoord '
                  '(ICRS): (ra, dec) in deg\n    [(1., 3.), (2., 4.)]>\n'
                  'a: 3.0 deg\nb: 5.0 deg\ntheta: 15.0 deg')
 
@@ -961,11 +970,12 @@ class TestApertureRepr:
 
         aper = SkyEllipticalAnnulus(s, a_in=3 * u.deg, a_out=5 * u.deg,
                                     b_out=3 * u.deg, theta=15 * u.deg)
-        a_repr = ('<SkyEllipticalAnnulus(<SkyCoord (ICRS): (ra, dec) in '
+        a_repr = ('SkyEllipticalAnnulus(<SkyCoord (ICRS): (ra, dec) in '
                   'deg\n    [(1., 3.), (2., 4.)]>, a_in=3.0 deg, '
                   'a_out=5.0 deg, b_in=1.8 deg, b_out=3.0 deg, '
-                  'theta=15.0 deg)>')
-        a_str = ('Aperture: SkyEllipticalAnnulus\npositions: <SkyCoord '
+                  'theta=15.0 deg)')
+        a_str = ('<photutils.aperture.SkyEllipticalAnnulus>\n'
+                 'positions: <SkyCoord '
                  '(ICRS): (ra, dec) in deg\n    [(1., 3.), (2., 4.)]>\n'
                  'a_in: 3.0 deg\na_out: 5.0 deg\nb_in: 1.8 deg\n'
                  'b_out: 3.0 deg\ntheta: 15.0 deg')
@@ -975,10 +985,11 @@ class TestApertureRepr:
 
         aper = SkyRectangularAperture(s, w=3 * u.deg, h=5 * u.deg,
                                       theta=15 * u.deg)
-        a_repr = ('<SkyRectangularAperture(<SkyCoord (ICRS): (ra, dec) in '
+        a_repr = ('SkyRectangularAperture(<SkyCoord (ICRS): (ra, dec) in '
                   'deg\n    [(1., 3.), (2., 4.)]>, w=3.0 deg, h=5.0 deg'
-                  ', theta=15.0 deg)>')
-        a_str = ('Aperture: SkyRectangularAperture\npositions: <SkyCoord '
+                  ', theta=15.0 deg)')
+        a_str = ('<photutils.aperture.SkyRectangularAperture>\n'
+                 'positions: <SkyCoord '
                  '(ICRS): (ra, dec) in deg\n    [(1., 3.), (2., 4.)]>\n'
                  'w: 3.0 deg\nh: 5.0 deg\ntheta: 15.0 deg')
 
@@ -987,11 +998,12 @@ class TestApertureRepr:
 
         aper = SkyRectangularAnnulus(s, w_in=5 * u.deg, w_out=10 * u.deg,
                                      h_out=6 * u.deg, theta=15 * u.deg)
-        a_repr = ('<SkyRectangularAnnulus(<SkyCoord (ICRS): (ra, dec) in deg'
+        a_repr = ('SkyRectangularAnnulus(<SkyCoord (ICRS): (ra, dec) in deg'
                   '\n    [(1., 3.), (2., 4.)]>, w_in=5.0 deg, '
                   'w_out=10.0 deg, h_in=3.0 deg, h_out=6.0 deg, '
-                  'theta=15.0 deg)>')
-        a_str = ('Aperture: SkyRectangularAnnulus\npositions: <SkyCoord '
+                  'theta=15.0 deg)')
+        a_str = ('<photutils.aperture.SkyRectangularAnnulus>\n'
+                 'positions: <SkyCoord '
                  '(ICRS): (ra, dec) in deg\n    [(1., 3.), (2., 4.)]>\n'
                  'w_in: 5.0 deg\nw_out: 10.0 deg\nh_in: 3.0 deg\n'
                  'h_out: 6.0 deg\ntheta: 15.0 deg')

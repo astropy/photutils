@@ -259,8 +259,15 @@ class TestProperties(BaseApertureStatsData):
             (*names, 'custom')))
 
     def test_repr_str(self):
-        assert repr(self.apstats1) == str(self.apstats1)
-        assert 'Length: 3' in repr(self.apstats1)
+        """
+        Test the one-line repr and the multiline str.
+        """
+        assert repr(self.apstats1) == '<ApertureStats(n_positions=3)>'
+        expected = ('<photutils.aperture.ApertureStats>\n'
+                    'n_positions: 3')
+        assert str(self.apstats1) == expected
+
+        assert repr(self.apstats1[0]) == '<ApertureStats(n_positions=1)>'
 
 
 class TestSumMethod(BaseApertureStatsData):

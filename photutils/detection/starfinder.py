@@ -15,7 +15,7 @@ from photutils.utils._deprecation import (deprecated_positional_kwargs,
                                           deprecated_renamed_argument)
 from photutils.utils._misc import split_masked_array
 from photutils.utils._quantity_helpers import check_units
-from photutils.utils._repr import make_repr
+from photutils.utils._repr import make_repr, make_str
 from photutils.utils._validation import validate_array, validate_number
 from photutils.utils.exceptions import NoDetectionsWarning
 
@@ -99,6 +99,9 @@ class StarFinder(StarFinderBase):
     The source properties are calculated using image moments.
     """
 
+    _repr_params = ('threshold', 'kernel', 'min_separation',
+                    'exclude_border', 'n_brightest', 'peak_max')
+
     @deprecated_positional_kwargs(since='3.0', until='4.0')
     @deprecated_renamed_argument('brightest', 'n_brightest', '3.0',
                                  until='4.0')
@@ -130,22 +133,11 @@ class StarFinder(StarFinderBase):
         self.n_brightest = _validate_n_brightest(n_brightest)
         self.peak_max = peak_max
 
-    def _repr_str_params(self):
-        params = ('threshold', 'kernel', 'min_separation',
-                  'exclude_border', 'n_brightest', 'peak_max')
-        overrides = {'kernel': f'<array; shape={self.kernel.shape}>'}
-        if not np.isscalar(self.threshold):
-            overrides['threshold'] = (
-                f'<array; shape={np.shape(self.threshold)}>')
-        return params, overrides
-
     def __repr__(self):
-        params, overrides = self._repr_str_params()
-        return make_repr(self, params, overrides=overrides)
+        return make_repr(self, self._repr_params)
 
     def __str__(self):
-        params, overrides = self._repr_str_params()
-        return make_repr(self, params, overrides=overrides, long=True)
+        return make_str(self, self._repr_params)
 
     def _get_raw_catalog(self, data, *, mask=None):
         """

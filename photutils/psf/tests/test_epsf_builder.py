@@ -1252,6 +1252,32 @@ class TestEPSFBuilder:
     Tests for the EPSFBuilder class.
     """
 
+    def test_repr(self):
+        """
+        Test that the repr shows the constructor parameters.
+        """
+        builder = EPSFBuilder(oversampling=2, center_accuracy=0.002,
+                              recentering_func=centroid_com,
+                              progress_bar=False)
+        expected = ('EPSFBuilder(oversampling=[2, 2], shape=None, '
+                    "smoothing_kernel='auto', alias_passband='auto', "
+                    'sigma_clip=SigmaClip(sigma=3.0, sigma_lower=3.0, '
+                    "sigma_upper=3.0, maxiters=10, cenfunc='median', "
+                    "stdfunc='std', grow=False), "
+                    'recentering_func=centroid_com, '
+                    'recentering_boxsize=[5, 5], recentering_maxiters=20, '
+                    'center_accuracy=0.002, converged_fraction=0.95, '
+                    "fitter=<TRFLSQFitter>, fit_shape='auto', "
+                    'fitter_maxiters=100, constrain_fluxes=True, '
+                    'maxiters=10, refinement_iters=5, wing_smoothing=True, '
+                    'progress_bar=False)')
+        assert repr(builder) == expected
+
+        # The input center_accuracy is shown even if its square
+        # underflows.
+        builder = EPSFBuilder(center_accuracy=1e-170, progress_bar=False)
+        assert 'center_accuracy=1e-170,' in repr(builder)
+
     @pytest.mark.parametrize('extract_shape', [(25, 25), (19, 25), (25, 19)])
     def test_build(self, epsf_test_data, extract_shape):
         """

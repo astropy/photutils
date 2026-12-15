@@ -1520,7 +1520,7 @@ class TestCentroidQuadraticClass:
         """
         centroid_func = CentroidQuadratic()
         cls_str = str(centroid_func)
-        cls_name = 'photutils.centroids.core.CentroidQuadratic'
+        cls_name = 'photutils.centroids.CentroidQuadratic'
         expected = f'<{cls_name}>\nfit_boxsize: 5'
         assert cls_str == expected
 

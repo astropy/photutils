@@ -13,12 +13,13 @@ import pytest
 from astropy.coordinates import SkyCoord
 from numpy.testing import assert_allclose
 
-from photutils.aperture import (Aperture, AperturePhotometry, CircularAperture,
-                                EllipticalAnnulus, EllipticalAperture,
-                                PolygonAperture, RectangularAnnulus,
-                                RectangularAperture, SkyCircularAperture,
-                                SkyEllipticalAnnulus, SkyEllipticalAperture,
-                                SkyRectangularAnnulus, SkyRectangularAperture)
+from photutils.aperture import (AperturePhotometry, CircularAnnulus,
+                                CircularAperture, EllipticalAnnulus,
+                                EllipticalAperture, PolygonAperture,
+                                RectangularAnnulus, RectangularAperture,
+                                SkyCircularAperture, SkyEllipticalAnnulus,
+                                SkyEllipticalAperture, SkyRectangularAnnulus,
+                                SkyRectangularAperture)
 from photutils.aperture.core import (_aperture_metadata,
                                      _update_method_subpixels_docstring)
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
@@ -49,24 +50,6 @@ ROTATABLE_SKY_APERTURES = [
     (SkyRectangularAnnulus, {'w_in': 4.0 * u.arcsec, 'w_out': 9.0 * u.arcsec,
                              'h_out': 6.0 * u.arcsec}),
 ]
-
-
-class MinimalAperture(Aperture):
-    """
-    Minimal concrete Aperture subclass that is neither PixelAperture nor
-    SkyAperture.
-
-    Used to exercise bare-Aperture code paths.
-    """
-
-    _params = ('positions',)
-
-    @property
-    def positions(self):
-        """
-        Return a fixed single position.
-        """
-        return np.array([[5.0, 5.0]])
 
 
 class _CachedMaskAperture(CircularAperture):
@@ -103,16 +86,6 @@ class TestAperture:
     """
     Tests for branches of the Aperture base class not covered elsewhere.
     """
-
-    def test_positions_str_raises_for_unknown_type(self):
-        """
-        Test that _positions_str raises TypeError when the aperture is
-        not a PixelAperture or SkyAperture subclass.
-        """
-        aper = MinimalAperture()
-        match = 'Aperture must be a subclass of PixelAperture or SkyAperture'
-        with pytest.raises(TypeError, match=match):
-            aper._positions_str()
 
     def test_eq_different_class(self):
         """
@@ -480,35 +453,48 @@ class TestApertureReprStr:
         """
         Test __repr__ for a scalar CircularAperture.
         """
-        aper = CircularAperture(SCALAR_POS, r=3)
-        result = repr(aper)
-        assert 'CircularAperture' in result
-        assert 'r=3.0' in result
+        aper = CircularAperture(SCALAR_POS, r=np.float64(3))
+        assert repr(aper) == 'CircularAperture([5., 5.], r=3.0)'
 
     def test_repr_multi(self):
         """
-        Test __repr__ for a multiposition CircularAperture.
+        Test that the rows of the positions are aligned in __repr__.
         """
-        aper = CircularAperture(POSITIONS, r=3)
-        result = repr(aper)
-        assert 'CircularAperture' in result
+        aper = CircularAnnulus(POSITIONS, r_in=3, r_out=5)
+        expected = ('CircularAnnulus([[ 5.,  5.],\n'
+                    '                 [10., 10.],\n'
+                    '                 [15., 15.]], r_in=3.0, r_out=5.0)')
+        assert repr(aper) == expected
+
+    def test_repr_quantity(self):
+        """
+        Test __repr__ for an angle Quantity.
+        """
+        aper = EllipticalAperture(SCALAR_POS, a=3, b=2, theta=30 * u.deg)
+        expected = 'EllipticalAperture([5., 5.], a=3.0, b=2.0, theta=30.0 deg)'
+        assert repr(aper) == expected
 
     def test_str_scalar(self):
         """
         Test __str__ for a scalar CircularAperture.
         """
         aper = CircularAperture(SCALAR_POS, r=3)
-        result = str(aper)
-        assert 'Aperture: CircularAperture' in result
-        assert 'r: 3.0' in result
+        expected = ('<photutils.aperture.CircularAperture>\n'
+                    'positions: [5., 5.]\n'
+                    'r: 3.0')
+        assert str(aper) == expected
 
     def test_str_multi(self):
         """
-        Test __str__ for a multiposition CircularAperture.
+        Test that the rows of the positions are aligned in __str__.
         """
         aper = CircularAperture(POSITIONS, r=3)
-        result = str(aper)
-        assert 'Aperture: CircularAperture' in result
+        expected = ('<photutils.aperture.CircularAperture>\n'
+                    'positions: [[ 5.,  5.],\n'
+                    '            [10., 10.],\n'
+                    '            [15., 15.]]\n'
+                    'r: 3.0')
+        assert str(aper) == expected
 
     def test_repr_sky(self):
         """
@@ -516,8 +502,24 @@ class TestApertureReprStr:
         """
         pos = SkyCoord(ra=10, dec=20, unit='deg')
         aper = SkyCircularAperture(pos, r=1.0 * u.arcsec)
-        result = repr(aper)
-        assert 'SkyCircularAperture' in result
+        expected = ('SkyCircularAperture(<SkyCoord (ICRS): (ra, dec) in deg\n'
+                    '    (10., 20.)>, r=1.0 arcsec)')
+        assert repr(aper) == expected
+
+    def test_repr_unset(self):
+        """
+        Test that an aperture whose parameters are not set has no such
+        attributes and can still be shown.
+        """
+        aper = CircularAperture.__new__(CircularAperture)
+        assert not hasattr(aper, 'r')
+        with pytest.raises(AttributeError, match="no attribute 'positions'"):
+            _ = aper.positions
+        assert repr(aper) == 'CircularAperture(<unset>, r=<unset>)'
+        expected = ('<photutils.aperture.CircularAperture>\n'
+                    'positions: <unset>\n'
+                    'r: <unset>')
+        assert str(aper) == expected
 
 
 class TestApertureIteration:

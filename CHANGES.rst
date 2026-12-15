@@ -21,6 +21,60 @@ General
 - ``packaging`` 25.0 or later is now a declared required dependency.
   Photutils already used it. [#2539, #2625]
 
+- The ``repr`` and ``str`` of Photutils objects now show NumPy
+  numbers as plain numbers (e.g., ``5.0`` instead of
+  ``np.float64(5.0)``), 1D arrays with at most 10 elements as lists,
+  and other arrays by their shape without quotes (e.g., ``<array;
+  shape=(5, 5)>``). Masked array elements are shown as ``--``.
+  Functions, classes, and ufuncs are shown by their name,
+  ``functools.partial`` objects by their function and arguments
+  (e.g., ``partial(median, axis=0)``), and objects without their own
+  ``repr`` (e.g., astropy fitters) by their class name instead of
+  their memory address. A parameter attribute that is not set (e.g.,
+  on a partially constructed aperture) is shown as ``<unset>``.
+  [#2629]
+
+- The ``repr`` of ``Segment``, ``SegmentationImage``,
+  ``SourceCatalog``, ``ApertureStats``, and ``STDPSFGrid`` is now a
+  single line (e.g., ``<SegmentationImage(shape=(300, 500),
+  n_labels=91)>``) instead of a copy of the multiline ``str``. The
+  ``str`` of ``SourceCatalog`` and ``ApertureStats`` now shows
+  ``n_labels`` and ``n_positions`` instead of ``Length``, which a
+  scalar instance does not have. [#2629]
+
+- The ``repr`` of the ``photutils.profiles`` classes,
+  ``CutoutImage``, and ``AperturePhotometry`` is now enclosed in angle
+  brackets because it shows derived values or only some of the
+  constructor arguments. The ``str`` of ``CutoutImage`` now also shows
+  the position, the input shape, and the mode. [#2629]
+
+- The ``repr`` of the aperture classes is no longer enclosed in angle
+  brackets, because it shows the constructor arguments (e.g.,
+  ``CircularAperture([10., 20.], r=3.0)``). The ``str`` header is now
+  the public import path of the class in angle brackets (e.g.,
+  ``<photutils.aperture.CircularAperture>``) instead of
+  ``Aperture:``, and the polygon vertex offsets are formatted like the
+  positions. [#2629]
+
+- Added a ``repr`` to ``ApertureMask``, ``Ellipse``, ``EPSFBuilder``,
+  ``EPSFStar``, ``EPSFStars``, ``LinkedEPSFStar``, and
+  ``ShepardIDWInterpolator``. [#2629]
+
+- The tool and configuration classes whose ``repr`` shows their
+  constructor parameters (e.g., the source finders, background
+  estimators, and PSF photometry classes) now also have a multiline
+  ``str``, with one ``name: value`` line per parameter. The header of
+  the multiline ``str`` is now the public import path of the class
+  (e.g., ``<photutils.segmentation.SegmentationImage>``) instead of the
+  path of the module that defines it. [#2629]
+
+- The ``repr`` of ``MMMBackground`` no longer shows the fixed
+  ``median_factor`` and ``mean_factor``, which are not parameters of
+  its constructor. The ``repr`` and ``str`` of ``Background2D`` no
+  longer show the default interpolator, because the ``interpolator``
+  keyword is deprecated, and they show the unit of ``Quantity`` input
+  data. [#2629]
+
 New Features
 ^^^^^^^^^^^^
 
@@ -241,6 +295,10 @@ Bug Fixes
 ^^^^^^^^^
 
 - ``photutils.aperture``
+
+  - Accessing an aperture parameter that is not set now raises an
+    ``AttributeError`` instead of a ``KeyError``, so ``hasattr`` and
+    ``getattr`` with a default work as expected. [#2629]
 
   - Fixed a race condition on free-threaded Python builds where the
     first parameter reassignments of an aperture class made from

@@ -32,6 +32,13 @@ class TestApertureMaskConstruction:
         with pytest.raises(ValueError, match=match):
             ApertureMask(mask_data, bbox)
 
+    def test_repr(self):
+        mask = ApertureMask(np.ones((10, 5)), BoundingBox(5, 10, 3, 13))
+        expected = ('ApertureMask(data=<array; shape=(10, 5)>, '
+                    'bbox=BoundingBox(ixmin=5, ixmax=10, iymin=3, '
+                    'iymax=13))')
+        assert repr(mask) == expected
+
     def test_array(self):
         mask_data = np.ones((10, 10))
         bbox = BoundingBox(5, 15, 5, 15)

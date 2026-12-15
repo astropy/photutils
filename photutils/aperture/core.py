@@ -38,6 +38,8 @@ from photutils.utils._flags import define_flag_docstring
 from photutils.utils._misc import (deepcopy_instance,
                                    get_cached_property_names,
                                    split_masked_array)
+from photutils.utils._repr import (Placeholder, format_value, get_param_value,
+                                   make_str)
 from photutils.utils._validation import validate_array, validate_origin
 
 __all__ = ['Aperture', 'PixelAperture', 'SkyAperture']
@@ -329,39 +331,42 @@ class Aperture(metaclass=abc.ABCMeta):
         for i in range(len(self)):
             yield self.__getitem__(i)
 
-    def _positions_str(self, *, prefix=None):
-        if isinstance(self, PixelAperture):
-            return np.array2string(self.positions, separator=', ',
-                                   prefix=prefix)
+    def _format_param(self, param, *, prefix):
+        """
+        Format a parameter value for the repr or str.
 
-        if isinstance(self, SkyAperture):
-            return repr(self.positions)
+        A NumPy array (e.g., the pixel positions or the polygon vertex
+        offsets) is shown in full, with its rows aligned after
+        ``prefix``, the text that precedes it on its line. Other values
+        are formatted with `format_value`.
+        """
+        value = get_param_value(self, param)
+        if not isinstance(value, np.ndarray) or value.ndim == 0:
+            return format_value(value)
 
-        msg = 'Aperture must be a subclass of PixelAperture or SkyAperture'
-        raise TypeError(msg)
+        unit = ''
+        if isinstance(value, u.Quantity):
+            unit = f' {value.unit}'
+            value = value.value
+        return np.array2string(value, separator=', ', prefix=prefix) + unit
 
     def __repr__(self):
-        prefix = f'{self.__class__.__name__}'
-        cls_info = []
-        for param in self._params:
-            if param == 'positions':
-                cls_info.append(self._positions_str(prefix=prefix))
-            else:
-                cls_info.append(f'{param}={getattr(self, param)}')
-        cls_info = ', '.join(cls_info)
-        return f'<{prefix}({cls_info})>'
+        # The positions are the first positional argument of every
+        # aperture class.
+        text = f'{self.__class__.__name__}('
+        for i, param in enumerate(self._params):
+            if i > 0:
+                text += ', '
+            if param != 'positions':
+                text += f'{param}='
+            prefix = text.rsplit('\n', maxsplit=1)[-1]
+            text += self._format_param(param, prefix=prefix)
+        return f'{text})'
 
     def __str__(self):
-        cls_info = [('Aperture', self.__class__.__name__)]
-        for param in self._params:
-            if param == 'positions':
-                prefix = 'positions'
-                cls_info.append((prefix,
-                                 self._positions_str(prefix=prefix + ': ')))
-            else:
-                cls_info.append((param, getattr(self, param)))
-        fmt = [f'{key}: {val}' for key, val in cls_info]
-        return '\n'.join(fmt)
+        overrides = {param: Placeholder(self._format_param(
+            param, prefix=f'{param}: ')) for param in self._params}
+        return make_str(self, self._params, overrides=overrides)
 
     def __eq__(self, other):
         """

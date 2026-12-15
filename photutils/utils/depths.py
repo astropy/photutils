@@ -17,7 +17,7 @@ from photutils.utils._deprecation import (deprecated_getattr,
 from photutils.utils._misc import split_masked_array
 from photutils.utils._parameters import SigmaClipSentinelDefault
 from photutils.utils._progress_bars import add_progress_bar
-from photutils.utils._repr import make_repr
+from photutils.utils._repr import make_repr, make_str
 from photutils.utils._validation import (validate_int, validate_number,
                                          validate_sigma_clip)
 from photutils.utils.footprints import circular_footprint
@@ -277,6 +277,10 @@ class ImageDepth:
         fig.tight_layout()
     """
 
+    _repr_params = ('aper_radius', 'n_sigma', 'mask_pad', 'n_apertures',
+                    'n_iters', 'overlap', 'seed', 'zeropoint', 'sigma_clip',
+                    'progress_bar')
+
     @deprecated_renamed_argument('nsigma', 'n_sigma', '3.0', until='4.0')
     @deprecated_renamed_argument('napers', 'n_apertures', '3.0', until='4.0')
     @deprecated_renamed_argument('niters', 'n_iters', '3.0', until='4.0')
@@ -316,10 +320,10 @@ class ImageDepth:
         self.mag_limits = np.array([])
 
     def __repr__(self):
-        params = ('aper_radius', 'n_sigma', 'mask_pad', 'n_apertures',
-                  'n_iters', 'overlap', 'seed', 'zeropoint', 'sigma_clip',
-                  'progress_bar')
-        return make_repr(self, params)
+        return make_repr(self, self._repr_params)
+
+    def __str__(self):
+        return make_str(self, self._repr_params)
 
     # Remove in 4.0
     def __getattr__(self, name):
