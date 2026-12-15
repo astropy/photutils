@@ -584,10 +584,11 @@ First, we fit this image without rejecting any pixels::
     >>> isolist1 = Ellipse(contaminated, geometry=geometry).fit_image()
 
 Masked pixels are excluded from the fits when the image is a
-`~numpy.ma.MaskedArray`. Nonfinite (NaN or infinity) image values are
-excluded in the same way, with a warning if they are not masked. A
-mask is the best choice for a large contaminated region whose location
-is known. Let's mask a circular region around the companion::
+`~numpy.ma.MaskedArray` or an `~astropy.utils.masked.Masked` array.
+Nonfinite (NaN or infinity) image values are excluded in the same
+way, with a warning if they are not masked. A mask is the best choice
+for a large contaminated region whose location is known. Let's mask a
+circular region around the companion::
 
     >>> mask = np.hypot(xx - 110.0, yy - 190.0) < 25.0
     >>> masked_data = np.ma.masked_array(contaminated, mask=mask)

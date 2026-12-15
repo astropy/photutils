@@ -6,6 +6,7 @@ Tools for measuring nonparametric morphologies of sources.
 import numpy as np
 
 from photutils.utils._deprecation import deprecated_positional_kwargs
+from photutils.utils._misc import split_masked_array
 from photutils.utils._validation import (mask_nonfinite, validate_array,
                                          validate_mask)
 
@@ -59,8 +60,9 @@ def gini(data, mask=None):
         The data array or object that can be converted to an array. The
         array may have any dimensionality (e.g., a 1D array or a 2D
         image), with its values treated as a flattened set. If ``data``
-        is a `~numpy.ma.MaskedArray`, its mask is combined with the
-        input ``mask``.
+        is a `~numpy.ma.MaskedArray` or an
+        `~astropy.utils.masked.Masked` array, its mask is combined with
+        the input ``mask``.
 
     mask : array_like (bool), optional
         A boolean mask with the same shape as ``data`` where `True`
@@ -82,10 +84,7 @@ def gini(data, mask=None):
         If ``mask`` is provided and does not have the same shape as
         ``data``.
     """
-    data_mask = None
-    if isinstance(data, np.ma.MaskedArray):
-        data_mask = np.ma.getmaskarray(data)
-        data = data.data
+    data, data_mask = split_masked_array(data, None)
     data = np.asarray(data)
     mask = validate_array(validate_mask(mask), 'mask', ndim=data.ndim,
                           shape=data.shape)

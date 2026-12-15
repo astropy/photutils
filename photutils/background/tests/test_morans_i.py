@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 from astropy.nddata import NDData
 from astropy.utils.exceptions import AstropyUserWarning
+from astropy.utils.masked import Masked
 from numpy.testing import assert_allclose, assert_equal
 from scipy.ndimage import (binary_dilation, binary_erosion, binary_fill_holes,
                            uniform_filter)
@@ -624,23 +625,24 @@ class TestMakeMoransIMap:
         with pytest.raises(TypeError, match=match):
             func(NDData(small, mask=mask))
 
-    def test_masked_array(self, small):
+    @pytest.mark.parametrize('masked_cls', [np.ma.MaskedArray, Masked])
+    def test_masked_array(self, small, masked_cls):
         """
-        Test that the mask of a MaskedArray input is combined with the
+        Test that the mask of a masked array input is combined with the
         input mask.
         """
         mask = np.zeros(small.shape, dtype=bool)
         mask[10:14, 10:14] = True
         other = np.zeros(small.shape, dtype=bool)
         other[30:33, 5:9] = True
-        data = np.ma.MaskedArray(small, mask=mask)
+        data = masked_cls(small, mask=mask)
 
         expected = make_morans_i_map(small, mask=mask)
         assert np.all(np.isnan(expected[mask]))
         assert_equal(make_morans_i_map(data), expected)
         assert_equal(make_morans_i_map(data, mask=other),
                      make_morans_i_map(small, mask=mask | other))
-        assert_equal(make_morans_i_map(np.ma.MaskedArray(small)),
+        assert_equal(make_morans_i_map(masked_cls(small)),
                      make_morans_i_map(small))
 
     def test_inputs_unchanged(self, noise):
@@ -941,9 +943,10 @@ class TestMakeMoransIMask:
         assert not np.any(mask[bad])
         assert np.any(mask[~bad])
 
-    def test_masked_array(self):
+    @pytest.mark.parametrize('masked_cls', [np.ma.MaskedArray, Masked])
+    def test_masked_array(self, masked_cls):
         """
-        Test that the mask of a MaskedArray input is excluded from the
+        Test that the mask of a masked array input is excluded from the
         statistic.
         """
         data = make_100gaussians_image()
@@ -951,7 +954,7 @@ class TestMakeMoransIMask:
         bad[:, 250:] = True
         data[bad] = 1.0e10
         expected = make_morans_i_mask(data, mask=bad)
-        assert_equal(make_morans_i_mask(np.ma.MaskedArray(data, mask=bad)),
+        assert_equal(make_morans_i_mask(masked_cls(data, mask=bad)),
                      expected)
 
     @pytest.mark.parametrize('data', [np.full((50, 50), np.nan),

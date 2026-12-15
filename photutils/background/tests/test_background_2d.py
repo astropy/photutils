@@ -9,6 +9,7 @@ import pytest
 from astropy.nddata import CCDData, NDData
 from astropy.stats import SigmaClip, biweight_location, biweight_scale
 from astropy.utils.exceptions import AstropyUserWarning
+from astropy.utils.masked import Masked
 from numpy.testing import assert_allclose, assert_equal
 
 from photutils.background import (Background2D, BiweightLocationBackground,
@@ -1706,7 +1707,8 @@ class TestFastBoxStatistics:
         assert_equal(bkg1.background_rms_mesh, bkg2.background_rms_mesh)
         assert_equal(bkg1.n_pixels_mesh, bkg2.n_pixels_mesh)
 
-    def test_masked_array_data_mask(self):
+    @pytest.mark.parametrize('masked_cls', [np.ma.MaskedArray, Masked])
+    def test_masked_array_data_mask(self, masked_cls):
         """
         Test that the mask of masked-array input data is respected
         and combined with the input mask.
@@ -1716,7 +1718,7 @@ class TestFastBoxStatistics:
         data_values[25:50, 25:50] = 1e6
         data_mask = np.zeros(data_values.shape, dtype=bool)
         data_mask[0:25, 0:25] = True
-        data_ma = np.ma.MaskedArray(data_values, mask=data_mask)
+        data_ma = masked_cls(data_values, mask=data_mask)
 
         # Without an input mask, the data mask alone is used
         mask = np.zeros(data_values.shape, dtype=bool)
@@ -1726,11 +1728,39 @@ class TestFastBoxStatistics:
         assert_allclose(bkg.background_mesh, 1.0)
         assert bkg.n_pixels_mesh[0, 0] == 0
         assert bkg.n_pixels_mesh[1, 1] == 0
+        assert ', mask=<array; shape=(100, 100)>,' in repr(bkg)
 
-        # A masked array with no masked values (nomask)
-        data_nomask = np.ma.MaskedArray(np.ones((100, 100)))
-        bkg = Background2D(data_nomask, (25, 25), filter_size=(1, 1))
+    @pytest.mark.parametrize('masked_cls', [np.ma.MaskedArray, Masked])
+    @pytest.mark.parametrize('empty_mask', [False, True])
+    def test_masked_array_no_masked_values(self, masked_cls, empty_mask):
+        """
+        Test that masked-array input data with no masked values, created
+        without a mask or with an all-False mask, has no mask.
+        """
+        kwargs = {}
+        if empty_mask:
+            kwargs['mask'] = np.zeros((100, 100), dtype=bool)
+        data = masked_cls(np.ones((100, 100)), **kwargs)
+        bkg = Background2D(data, (25, 25), filter_size=(1, 1))
         assert_allclose(bkg.background_mesh, 1.0)
+        assert ', mask=None,' in repr(bkg)
+
+    def test_masked_quantity(self, test_data):
+        """
+        Test that a masked Quantity input gives the same background as
+        the equivalent Quantity and mask inputs.
+        """
+        data = test_data.copy()
+        mask = np.zeros(data.shape, dtype=bool)
+        mask[0:20, 0:30] = True
+        data[mask] = 1.0e6
+        data <<= u.Jy
+        bkg0 = Background2D(data, (25, 25), filter_size=(1, 1), mask=mask)
+        bkg1 = Background2D(Masked(data, mask=mask), (25, 25),
+                            filter_size=(1, 1))
+        assert bkg1.background.unit == u.Jy
+        assert_allclose(bkg1.background, bkg0.background)
+        assert_allclose(bkg1.background_rms, bkg0.background_rms)
 
 
 @pytest.mark.parametrize('dtype', [np.float32, np.float64])

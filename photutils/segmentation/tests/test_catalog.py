@@ -18,6 +18,7 @@ from astropy.convolution import convolve
 from astropy.coordinates import SkyCoord
 from astropy.modeling.models import Gaussian2D
 from astropy.table import QTable
+from astropy.utils.masked import Masked
 from astropy.wcs import WCS
 from numpy.testing import assert_allclose, assert_equal
 
@@ -806,16 +807,17 @@ class TestSourceCatalog:
         cat2 = SourceCatalog(data, self.segm, mask=np.ma.nomask)
         assert cat1[0].x_centroid == cat2[0].x_centroid
 
-    def test_masked_array(self):
+    @pytest.mark.parametrize('masked_cls', [np.ma.MaskedArray, Masked])
+    def test_masked_array(self, masked_cls):
         """
-        Test that the masks of MaskedArray data and convolved_data
+        Test that the masks of masked array data and convolved_data
         inputs are used and combined with the input mask.
         """
         columns = ('x_centroid', 'y_centroid', 'area', 'segment_flux',
                    'segment_flux_err', 'kron_flux', 'fwhm')
         mask2 = np.zeros(self.data.shape, dtype=bool)
         mask2[45:55, 45:60] = True
-        data_ma = np.ma.MaskedArray(self.data, mask=self.mask)
+        data_ma = masked_cls(self.data, mask=self.mask)
 
         tbl0 = SourceCatalog(self.data, self.segm, error=self.error,
                              mask=self.mask).to_table(columns=columns)

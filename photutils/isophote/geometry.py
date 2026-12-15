@@ -680,8 +680,8 @@ class EllipseGeometry:
         ----------
         image : 2D `~numpy.ndarray`
             The image array. Masked pixels (if ``image`` is a
-            `~numpy.ma.MaskedArray`) and nonfinite (NaN or infinity)
-            values are excluded.
+            `~numpy.ma.MaskedArray` or an `~astropy.utils.masked.Masked`
+            array) and nonfinite (NaN or infinity) values are excluded.
 
         threshold : float, optional
             The centerer threshold. To turn off the centerer, set this
@@ -729,11 +729,16 @@ class EllipseGeometry:
         centerer is shut off entirely only by setting the threshold to
         `numpy.inf`.
         """
-        self.centerer_threshold = threshold
-
         # The sample module imports this module, so it is imported here
         # to avoid a circular import.
-        from photutils.isophote.sample import EllipseSample, _sample_std
+        from photutils.isophote.sample import (EllipseSample, _sample_std,
+                                               _validate_image)
+
+        # The image is validated once here, before the geometry is
+        # changed, so that a Masked image is converted once instead of
+        # once for each sample below
+        image = _validate_image(image)
+        self.centerer_threshold = threshold
 
         # Check if center coordinates point to somewhere inside the frame.
         # If not, set them to frame center.

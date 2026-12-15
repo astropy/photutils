@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 from functools import cached_property
 
 import numpy as np
+from astropy.utils.masked import Masked
 
 from photutils.utils._validation import validate_mask
 
@@ -122,17 +123,25 @@ def deepcopy_instance(obj, memo, *, cache_names=()):
 
 def split_masked_array(data, mask):
     """
-    Split a `~numpy.ma.MaskedArray` into its plain data array and a
-    mask that combines its mask with an input mask.
+    Split a masked array into its plain data array and a mask that
+    combines its mask with an input mask.
 
-    Functions that pass ``data`` to `scipy` must use the plain array
-    because scipy 2.0 rejects `~numpy.ma.MaskedArray` inputs.
+    Both `~numpy.ma.MaskedArray` and `~astropy.utils.masked.Masked`
+    inputs are split. Functions that pass ``data`` to `scipy` must use
+    the plain array because scipy 2.0 rejects `~numpy.ma.MaskedArray`
+    inputs.
+
+    The returned arrays may share memory with the input. The plain
+    data is a view of the input data, and the returned mask can be the
+    mask array of the input or the input ``mask`` itself. Callers must
+    not modify them in place.
 
     Parameters
     ----------
     data : array_like
         The input data. Any input other than a `~numpy.ma.MaskedArray`
-        is returned unchanged with the validated ``mask``.
+        or `~astropy.utils.masked.Masked` array is returned unchanged
+        with the validated ``mask``.
 
     mask : array_like of bool or `None`
         The input mask, where `True` values indicate masked pixels.
@@ -140,14 +149,15 @@ def split_masked_array(data, mask):
     Returns
     -------
     data : array_like
-        The plain data array of a `~numpy.ma.MaskedArray` input.
+        The plain data array of a masked input. The plain data of a
+        masked `~astropy.units.Quantity` is a `~astropy.units.Quantity`.
         Otherwise the input ``data``.
 
     mask : `~numpy.ndarray` of bool or `None`
-        The union of ``mask`` and the mask of a `~numpy.ma.MaskedArray`
-        input. Only ``mask`` is returned if ``data`` has no masked
-        values or if the shapes of ``mask`` and ``data`` differ, so that
-        the caller can report the shape mismatch.
+        The union of ``mask`` and the mask of a masked input. Only
+        ``mask`` is returned if ``data`` has no masked values or if
+        the shapes of ``mask`` and ``data`` differ, so that the caller
+        can report the shape mismatch.
 
     Raises
     ------
@@ -155,11 +165,15 @@ def split_masked_array(data, mask):
         If ``mask`` does not have a boolean dtype.
     """
     mask = validate_mask(mask)
-    if not isinstance(data, np.ma.MaskedArray):
+    if isinstance(data, Masked):
+        data_mask = data.mask
+        data = data.unmasked
+    elif isinstance(data, np.ma.MaskedArray):
+        data_mask = np.ma.getmaskarray(data)
+        data = np.ma.getdata(data)
+    else:
         return data, mask
 
-    data_mask = np.ma.getmaskarray(data)
-    data = np.ma.getdata(data)
     if not np.any(data_mask):
         return data, mask
     if mask is None:

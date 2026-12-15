@@ -75,7 +75,8 @@ class AperturePhotometry:
         array, then ``error`` (if input) must also be a
         `~astropy.units.Quantity` array with the same units. Nonfinite
         ``data`` values (NaN and inf) are automatically masked. If
-        ``data`` is a `~numpy.ma.MaskedArray`, its mask is combined with
+        ``data`` is a `~numpy.ma.MaskedArray` or an
+        `~astropy.utils.masked.Masked` array, its mask is combined with
         the input ``mask``. See the Notes section below for more
         information about `~astropy.nddata.NDData` input.
 
@@ -619,9 +620,10 @@ def aperture_photometry(data, apertures, error=None, mask=None,
         must also be a `~astropy.units.Quantity` array with the same
         units. Nonfinite ``data`` values (NaN and inf) are not masked
         automatically. An aperture that contains one has a nonfinite
-        sum. If ``data`` is a `~numpy.ma.MaskedArray`, its mask is
-        combined with the input ``mask``. See the Notes section below
-        for more information about `~astropy.nddata.NDData` input.
+        sum. If ``data`` is a `~numpy.ma.MaskedArray` or an
+        `~astropy.utils.masked.Masked` array, its mask is combined with
+        the input ``mask``. See the Notes section below for more
+        information about `~astropy.nddata.NDData` input.
 
     apertures : `~photutils.aperture.Aperture`, supported `regions.Region`, \
         list of `~photutils.aperture.Aperture` or `regions.Region`

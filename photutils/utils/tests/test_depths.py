@@ -10,6 +10,7 @@ from astropy.convolution import convolve
 from astropy.stats import SigmaClip
 from astropy.tests.helper import assert_quantity_allclose
 from astropy.utils.exceptions import AstropyUserWarning
+from astropy.utils.masked import Masked
 from numpy.testing import assert_allclose
 
 from photutils.datasets import make_100gaussians_image
@@ -64,16 +65,17 @@ class TestImageDepth:
         else:
             assert_quantity_allclose(limits[0], fluxlim)
 
-    def test_masked_array(self):
+    @pytest.mark.parametrize('masked_cls', [np.ma.MaskedArray, Masked])
+    def test_masked_array(self, masked_cls):
         """
-        Test that the mask of a MaskedArray input is used and combined
+        Test that the mask of a masked array input is used and combined
         with the input mask.
         """
         depth = ImageDepth(4, n_sigma=5.0, n_apertures=100, n_iters=2,
                            mask_pad=5, seed=123, progress_bar=False)
         mask2 = np.zeros(self.data.shape, dtype=bool)
         mask2[:, :250] = True
-        data_ma = np.ma.MaskedArray(self.data, mask=mask2)
+        data_ma = masked_cls(self.data, mask=mask2)
 
         limits0 = depth(self.data, mask2)
         limits1 = depth(data_ma, None)

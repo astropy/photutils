@@ -337,11 +337,12 @@ class ImageDepth:
 
         Parameters
         ----------
-        data : 2D `~numpy.ndarray`, `~numpy.ma.MaskedArray`, or \
-                `~astropy.units.Quantity`
+        data : 2D `~numpy.ndarray`, `~numpy.ma.MaskedArray`, \
+                `~astropy.utils.masked.Masked`, or `~astropy.units.Quantity`
             The 2D array, which should be in flux units (not surface
-            brightness units). If ``data`` is a `~numpy.ma.MaskedArray`,
-            its mask is combined with the input ``mask``.
+            brightness units). If ``data`` is a `~numpy.ma.MaskedArray`
+            or an `~astropy.utils.masked.Masked` array, its mask is
+            combined with the input ``mask``.
 
         mask : 2D bool `~numpy.ndarray`
             A 2D mask array with the same shape as ``data`` where

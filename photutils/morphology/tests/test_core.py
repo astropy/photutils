@@ -6,6 +6,7 @@ Tests for the core module.
 import astropy.units as u
 import numpy as np
 import pytest
+from astropy.utils.masked import Masked
 from numpy.testing import assert_allclose
 
 from photutils.datasets import make_wcs
@@ -157,7 +158,8 @@ def test_data_properties_all_masked():
         data_properties(data, mask=mask)
 
 
-def test_data_properties_masked_array():
+@pytest.mark.parametrize('masked_cls', [np.ma.MaskedArray, Masked])
+def test_data_properties_masked_array(masked_cls):
     """
     Test that the mask of a masked array is used and is combined with
     the ``mask`` keyword.
@@ -168,7 +170,7 @@ def test_data_properties_masked_array():
     mask1[2:5, 3:7] = True
     mask2 = np.zeros(data.shape, dtype=bool)
     mask2[8:, :4] = True
-    data_ma = np.ma.MaskedArray(data, mask=mask1)
+    data_ma = masked_cls(data, mask=mask1)
 
     props1 = data_properties(data_ma)
     props2 = data_properties(data, mask=mask1)
@@ -181,7 +183,7 @@ def test_data_properties_masked_array():
     assert props1.area == props2.area
     assert_allclose(props1.centroid, props2.centroid)
 
-    data_ma = np.ma.MaskedArray(data, mask=True)
+    data_ma = masked_cls(data, mask=np.ones(data.shape, dtype=bool))
     match = 'All pixels in data are masked'
     with pytest.raises(ValueError, match=match):
         data_properties(data_ma)

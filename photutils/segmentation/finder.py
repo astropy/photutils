@@ -239,11 +239,13 @@ class SourceFinder:
 
         Parameters
         ----------
-        data : 2D `~numpy.ndarray` or `~numpy.ma.MaskedArray`
+        data : 2D `~numpy.ndarray`, `~numpy.ma.MaskedArray`, or \
+                `~astropy.utils.masked.Masked`
             The 2D array from which to detect sources. Typically, this
             array should be an image that has been convolved with a
-            smoothing kernel. If ``data`` is a `~numpy.ma.MaskedArray`,
-            its mask is combined with the input ``mask``.
+            smoothing kernel. If ``data`` is a `~numpy.ma.MaskedArray`
+            or an `~astropy.utils.masked.Masked` array, its mask is
+            combined with the input ``mask``.
 
         threshold : 2D `~numpy.ndarray` or float
             The data value or pixel-wise data values (as an array) to be

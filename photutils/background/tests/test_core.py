@@ -9,6 +9,7 @@ import astropy.units as u
 import numpy as np
 import pytest
 from astropy.stats import SigmaClip
+from astropy.utils.masked import Masked
 from numpy.testing import assert_allclose, assert_equal
 
 from photutils.background.core import (BiweightLocationBackground,
@@ -190,14 +191,17 @@ class TestBackgroundEstimators:
         assert val.shape == (10000,)
 
     @pytest.mark.parametrize('bkg_class', BACKGROUND_CLASSES)
-    def test_masked_arrays(self, bkg_class, test_data, bkg_value):
+    @pytest.mark.parametrize('masked_cls', [np.ma.MaskedArray, Masked])
+    def test_masked_arrays(self, bkg_class, test_data, bkg_value, masked_cls):
         """
         Test masked array handling with masked parameter.
         """
         bkg = bkg_class(sigma_clip=None)
         mask = np.zeros(test_data.shape, dtype=bool)
         mask[0, 0:10] = True
-        data = np.ma.MaskedArray(test_data, mask=mask)
+        values = test_data.copy()
+        values[mask] = 1.0e4
+        data = masked_cls(values, mask=mask)
 
         # Test masked array with masked=True with axis
         bkgval1 = bkg(data, masked=True, axis=1)
@@ -211,6 +215,9 @@ class TestBackgroundEstimators:
         assert not np.ma.isMaskedArray(bkgval2)
         assert_allclose(nanmean(bkgval2), bkg_value, atol=0.004)
 
+        # The masked values of the first row are excluded
+        assert_allclose(bkgval2[0], bkg.calc_background(values[0, 10:]))
+
     @pytest.mark.parametrize('bkg_class', BACKGROUND_CLASSES)
     def test_units(self, bkg_class, sigma_clip):
         """
@@ -220,6 +227,29 @@ class TestBackgroundEstimators:
         bkg = bkg_class(sigma_clip=sigma_clip)
         bkgval = bkg.calc_background(data)
         assert isinstance(bkgval, u.Quantity)
+
+    @pytest.mark.parametrize('bkg_class', BACKGROUND_CLASSES)
+    @pytest.mark.parametrize('sigma_clip', [None, SigmaClip(sigma=3.0)])
+    @pytest.mark.parametrize('axis', [None, 1])
+    def test_astropy_masked(self, bkg_class, sigma_clip, axis, test_data):
+        """
+        Test that an astropy Masked input gives the same result as the
+        equivalent MaskedArray input, and that the unit of a masked
+        Quantity input is kept.
+        """
+        mask = np.zeros(test_data.shape, dtype=bool)
+        mask[0, 0:10] = True
+        data = test_data.copy()
+        data[mask] = 1.0e6
+        estimator = bkg_class(sigma_clip=sigma_clip)
+        func = estimator.calc_background
+        expected = func(np.ma.MaskedArray(data, mask=mask), axis=axis)
+        result = func(Masked(data, mask=mask), axis=axis)
+        assert_allclose(result, expected)
+
+        result = func(Masked(data << u.Jy, mask=mask), axis=axis)
+        assert result.unit == u.Jy
+        assert_allclose(result.value, expected)
 
     @pytest.mark.parametrize('bkg_class', BACKGROUND_CLASSES)
     def test_repr(self, bkg_class):
@@ -570,14 +600,17 @@ class TestBackgroundRMSEstimators:
         assert val.shape == (10000,)
 
     @pytest.mark.parametrize('rms_class', BACKGROUND_RMS_CLASSES)
-    def test_masked_arrays(self, rms_class, test_data, std_value):
+    @pytest.mark.parametrize('masked_cls', [np.ma.MaskedArray, Masked])
+    def test_masked_arrays(self, rms_class, test_data, std_value, masked_cls):
         """
         Test masked array handling with masked parameter.
         """
         bkgrms = rms_class(sigma_clip=None)
         mask = np.zeros(test_data.shape, dtype=bool)
         mask[0, 0:10] = True
-        data = np.ma.MaskedArray(test_data, mask=mask)
+        values = test_data.copy()
+        values[mask] = 1.0e4
+        data = masked_cls(values, mask=mask)
 
         # Test masked array with masked=True with axis
         rms1 = bkgrms(data, masked=True, axis=1)
@@ -591,6 +624,9 @@ class TestBackgroundRMSEstimators:
         assert not np.ma.isMaskedArray(rms3)
         assert_allclose(nanmean(rms3), std_value, atol=0.04)
 
+        # The masked values of the first row are excluded
+        assert_allclose(rms3[0], bkgrms.calc_background_rms(values[0, 10:]))
+
     @pytest.mark.parametrize('rms_class', BACKGROUND_RMS_CLASSES)
     def test_units(self, rms_class, sigma_clip):
         """
@@ -600,6 +636,29 @@ class TestBackgroundRMSEstimators:
         bkgrms = rms_class(sigma_clip=sigma_clip)
         rmsval = bkgrms.calc_background_rms(data)
         assert isinstance(rmsval, u.Quantity)
+
+    @pytest.mark.parametrize('rms_class', BACKGROUND_RMS_CLASSES)
+    @pytest.mark.parametrize('sigma_clip', [None, SigmaClip(sigma=3.0)])
+    @pytest.mark.parametrize('axis', [None, 1])
+    def test_astropy_masked(self, rms_class, sigma_clip, axis, test_data):
+        """
+        Test that an astropy Masked input gives the same result as the
+        equivalent MaskedArray input, and that the unit of a masked
+        Quantity input is kept.
+        """
+        mask = np.zeros(test_data.shape, dtype=bool)
+        mask[0, 0:10] = True
+        data = test_data.copy()
+        data[mask] = 1.0e6
+        estimator = rms_class(sigma_clip=sigma_clip)
+        func = estimator.calc_background_rms
+        expected = func(np.ma.MaskedArray(data, mask=mask), axis=axis)
+        result = func(Masked(data, mask=mask), axis=axis)
+        assert_allclose(result, expected)
+
+        result = func(Masked(data << u.Jy, mask=mask), axis=axis)
+        assert result.unit == u.Jy
+        assert_allclose(result.value, expected)
 
     @pytest.mark.parametrize('rms_class', BACKGROUND_RMS_CLASSES)
     def test_repr(self, rms_class):

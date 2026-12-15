@@ -39,26 +39,28 @@ def centroid_com(data, mask=None):
     of them is not already masked. The final mask is a logical OR
     combination of the input ``mask``, the automatically generated mask
     for nonfinite values, and the mask of the input ``data`` if it is a
-    `~numpy.ma.MaskedArray`. The centroid is calculated using only the
-    unmasked data values.
+    `~numpy.ma.MaskedArray` or an `~astropy.utils.masked.Masked` array.
+    The centroid is calculated using only the unmasked data values.
 
     Parameters
     ----------
     data : array_like
         The input n-dimensional array. ``data`` can be a
-        `~numpy.ma.MaskedArray` or a `~astropy.units.Quantity`. The
-        image should be a background-subtracted cutout image containing
-        a single source. The source should be significantly stronger
-        than the background noise. If the data contains nearly equal
-        positive and negative values (i.e., the sum is close to zero),
-        the centroid calculation will be numerically unstable and may
-        produce undefined results that fall outside the array bounds.
+        `~numpy.ma.MaskedArray`, an `~astropy.utils.masked.Masked`
+        array, or a `~astropy.units.Quantity`. The image should be a
+        background-subtracted cutout image containing a single source.
+        The source should be significantly stronger than the background
+        noise. If the data contains nearly equal positive and negative
+        values (i.e., the sum is close to zero), the centroid
+        calculation will be numerically unstable and may produce
+        undefined results that fall outside the array bounds.
 
     mask : bool `~numpy.ndarray`, optional
         A boolean mask, with the same shape as ``data``, where a `True`
         value indicates the corresponding element of ``data`` is masked.
-        If ``data`` is a `~numpy.ma.MaskedArray`, its mask will be
-        combined (using bitwise OR) with the input ``mask``.
+        If ``data`` is a `~numpy.ma.MaskedArray` or an
+        `~astropy.utils.masked.Masked` array, its mask will be combined
+        (using bitwise OR) with the input ``mask``.
 
     Returns
     -------
@@ -144,10 +146,10 @@ def centroid_symmetry(data, *, mask=None, radius=None):
     `~astropy.utils.exceptions.AstropyUserWarning` is emitted if any
     of them is not already masked. The final mask is a logical OR
     combination of the input ``mask``, the automatically generated mask
-    for nonfinite values, and the mask of the input ``data`` if it is
-    a `~numpy.ma.MaskedArray`. The pairs of opposite offsets with a
-    position near a masked value are given a lower weight or are not
-    used.
+    for nonfinite values, and the mask of the input ``data`` if it is a
+    `~numpy.ma.MaskedArray` or an `~astropy.utils.masked.Masked` array.
+    The pairs of opposite offsets with a position near a masked value
+    are given a lower weight or are not used.
 
     .. warning::
 
@@ -173,8 +175,9 @@ def centroid_symmetry(data, *, mask=None, radius=None):
     Parameters
     ----------
     data : 2D array_like
-        The 2D image data. ``data`` can be a `~numpy.ma.MaskedArray`
-        or a `~astropy.units.Quantity`. The image should be a
+        The 2D image data. ``data`` can be a `~numpy.ma.MaskedArray`, an
+        `~astropy.utils.masked.Masked` array, or a
+        `~astropy.units.Quantity`. The image should be a
         background-subtracted cutout image containing a single positive
         source near its center. It must have at least 4 pixels along
         each axis.
@@ -182,8 +185,9 @@ def centroid_symmetry(data, *, mask=None, radius=None):
     mask : 2D bool `~numpy.ndarray`, optional
         A boolean mask, with the same shape as ``data``, where a `True`
         value indicates the corresponding element of ``data`` is masked.
-        If ``data`` is a `~numpy.ma.MaskedArray`, its mask will be
-        combined (using bitwise OR) with the input ``mask``.
+        If ``data`` is a `~numpy.ma.MaskedArray` or an
+        `~astropy.utils.masked.Masked` array, its mask will be combined
+        (using bitwise OR) with the input ``mask``.
 
     radius : float or `None`, optional
         The radius (in pixels) of the circular region around the center
@@ -587,8 +591,8 @@ def centroid_quadratic(data, mask=None, fit_boxsize=5, xpeak=None,
     of them is not already masked. The final mask is a logical OR
     combination of the input ``mask``, the automatically generated mask
     for nonfinite values, and the mask of the input ``data`` if it is a
-    `~numpy.ma.MaskedArray`. The centroid is calculated using only the
-    unmasked data values.
+    `~numpy.ma.MaskedArray` or an `~astropy.utils.masked.Masked` array.
+    The centroid is calculated using only the unmasked data values.
 
     A second degree 2D polynomial is fit within a small region of the
     data defined by ``fit_boxsize`` to calculate the centroid position.
@@ -612,16 +616,18 @@ def centroid_quadratic(data, mask=None, fit_boxsize=5, xpeak=None,
     Parameters
     ----------
     data : 2D array_like
-        The 2D image data. ``data`` can be a `~numpy.ma.MaskedArray`
-        or a `~astropy.units.Quantity`. The image should be a
+        The 2D image data. ``data`` can be a `~numpy.ma.MaskedArray`, an
+        `~astropy.utils.masked.Masked` array, or a
+        `~astropy.units.Quantity`. The image should be a
         background-subtracted cutout image containing a single source.
 
     mask : 2D bool `~numpy.ndarray`, optional
         A boolean mask, with the same shape as ``data``, where a `True`
         value indicates the corresponding element of ``data`` is masked.
-        Masked data are excluded from calculations. If ``data`` is
-        a `~numpy.ma.MaskedArray`, its mask will be combined (using
-        bitwise OR) with the input ``mask``.
+        Masked data are excluded from calculations. If ``data`` is a
+        `~numpy.ma.MaskedArray` or an `~astropy.utils.masked.Masked`
+        array, its mask will be combined (using bitwise OR) with the
+        input ``mask``.
 
     fit_boxsize : int or tuple of int, optional
         The size (in pixels) of the box used to define the fitting
@@ -945,23 +951,26 @@ class CentroidQuadratic:
         `~astropy.utils.exceptions.AstropyUserWarning` is emitted if
         any of them is not already masked. The automatically masked
         values are combined (using bitwise OR) with the input ``mask``.
-        If ``data`` is a `~numpy.ma.MaskedArray`, its mask will also be
+        If ``data`` is a `~numpy.ma.MaskedArray` or an
+        `~astropy.utils.masked.Masked` array, its mask will also be
         combined (using bitwise OR) with the input ``mask``.
 
         Parameters
         ----------
         data : 2D array_like
             The 2D image data. ``data`` can be a
-            `~numpy.ma.MaskedArray` or a `~astropy.units.Quantity`.
-            The image should be a background-subtracted cutout image
-            containing a single source.
+            `~numpy.ma.MaskedArray`, an `~astropy.utils.masked.Masked`
+            array, or a `~astropy.units.Quantity`. The image should be a
+            background-subtracted cutout image containing a single
+            source.
 
         mask : 2D bool `~numpy.ndarray`, optional
             A boolean mask, with the same shape as ``data``, where a
             `True` value indicates the corresponding element of ``data``
-            is masked. If ``data`` is a `~numpy.ma.MaskedArray`, its
-            mask will be combined (using bitwise OR) with the input
-            ``mask``. Masked data are excluded from calculations.
+            is masked. If ``data`` is a `~numpy.ma.MaskedArray` or an
+            `~astropy.utils.masked.Masked` array, its mask will be
+            combined (using bitwise OR) with the input ``mask``. Masked
+            data are excluded from calculations.
 
         Returns
         -------
@@ -1004,14 +1013,16 @@ def centroid_sources(data, xpos, ypos, box_size=11, footprint=None,
     nonfinite ``error`` array values. The final mask is a logical OR
     combination of the input ``mask``, the automatically generated
     mask(s) for nonfinite values, and the mask of the input ``data`` if
-    it is a `~numpy.ma.MaskedArray`. The centroid is calculated using
-    only the unmasked data values.
+    it is a `~numpy.ma.MaskedArray` or an `~astropy.utils.masked.Masked`
+    array. The centroid is calculated using only the unmasked data
+    values.
 
     Parameters
     ----------
     data : 2D `~numpy.ndarray`
-        The 2D image data. ``data`` can be a `~numpy.ma.MaskedArray`.
-        The image should be background-subtracted.
+        The 2D image data. ``data`` can be a `~numpy.ma.MaskedArray` or
+        an `~astropy.utils.masked.Masked` array. The image should be
+        background-subtracted.
 
     xpos, ypos : float or array_like of float
         The initial ``x`` and ``y`` pixel position(s) of the sources. A
@@ -1039,8 +1050,9 @@ def centroid_sources(data, xpos, ypos, box_size=11, footprint=None,
     mask : 2D bool `~numpy.ndarray`, optional
         A 2D boolean array with the same shape as ``data``, where a
         `True` value indicates the corresponding element of ``data`` is
-        masked. If ``data`` is a `~numpy.ma.MaskedArray`, its mask will
-        be combined (using bitwise OR) with the input ``mask``.
+        masked. If ``data`` is a `~numpy.ma.MaskedArray` or an
+        `~astropy.utils.masked.Masked` array, its mask will be combined
+        (using bitwise OR) with the input ``mask``.
 
     centroid_func : callable, optional
         A callable object (e.g., function or class) that is used to

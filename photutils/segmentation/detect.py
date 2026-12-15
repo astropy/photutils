@@ -18,8 +18,8 @@ from photutils.utils._parameters import SigmaClipSentinelDefault
 from photutils.utils._quantity_helpers import check_units, process_quantities
 from photutils.utils._stats import nanmean, nanstd
 from photutils.utils._validation import (mask_nonfinite, validate_array,
-                                         validate_int, validate_mask,
-                                         validate_number, validate_sigma_clip)
+                                         validate_int, validate_number,
+                                         validate_sigma_clip)
 from photutils.utils.exceptions import NoDetectionsWarning
 
 __all__ = ['detect_sources', 'detect_threshold']
@@ -111,6 +111,7 @@ def detect_threshold(data, n_sigma, *, background=None, error=None, mask=None,
     """
     validate_number(n_sigma, 'n_sigma', allow_zero=True)
 
+    data, mask = split_masked_array(data, mask)
     inputs = (data, background, error)
     names = ('data', 'background', 'error')
     inputs, unit = process_quantities(inputs, names)
@@ -118,7 +119,6 @@ def detect_threshold(data, n_sigma, *, background=None, error=None, mask=None,
 
     sigma_clip = validate_sigma_clip(sigma_clip)
 
-    mask = validate_mask(mask)
     if background is None or error is None:
         if mask is not None:
             data = np.ma.MaskedArray(data, mask)
@@ -327,11 +327,13 @@ def detect_sources(data, threshold, n_pixels, *, connectivity=8, mask=None):
 
     Parameters
     ----------
-    data : 2D `~numpy.ndarray` or `~numpy.ma.MaskedArray`
+    data : 2D `~numpy.ndarray`, `~numpy.ma.MaskedArray`, or \
+            `~astropy.utils.masked.Masked`
         The 2D array of the image. If filtering is desired, please input
         a convolved image. Pixels with NaN values are never included in
-        a source. If ``data`` is a `~numpy.ma.MaskedArray`, its mask is
-        combined with the input ``mask``.
+        a source. If ``data`` is a `~numpy.ma.MaskedArray` or an
+        `~astropy.utils.masked.Masked` array, its mask is combined with
+        the input ``mask``.
 
     threshold : float or 2D `~numpy.ndarray`
         The data value or pixel-wise data values to be used for the

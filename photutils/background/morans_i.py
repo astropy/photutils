@@ -507,7 +507,8 @@ def make_morans_i_map(data, *, patch_size=21, mask=None, weights=None):
     data : 2D array_like, `~astropy.units.Quantity`, or \
             `~astropy.nddata.NDData`
         The 2D image. Nonfinite values (NaN and inf) are excluded. If
-        ``data`` is a `~numpy.ma.MaskedArray` or an
+        ``data`` is a `~numpy.ma.MaskedArray`, an
+        `~astropy.utils.masked.Masked` array, or an
         `~astropy.nddata.NDData` with a ``mask``, its mask is combined
         with the input ``mask``.
 
@@ -527,12 +528,13 @@ def make_morans_i_map(data, *, patch_size=21, mask=None, weights=None):
         (e.g., an inverse-variance map). The patch means, the patch
         variance, and the neighbor means are then weighted. Pixels with
         a nonfinite or nonpositive weight are excluded, as are the
-        masked pixels if ``weights`` is a `~numpy.ma.MaskedArray`. The
-        statistic does not change if the weights are multiplied by a
-        positive constant. Weights that differ from the median weight
-        by more than a factor of ``1e6`` are limited to that factor,
-        which limits the rounding error of the patch sums. If `None`,
-        all of the pixels have the same weight.
+        masked pixels if ``weights`` is a `~numpy.ma.MaskedArray` or an
+        `~astropy.utils.masked.Masked` array. The statistic does not
+        change if the weights are multiplied by a positive constant.
+        Weights that differ from the median weight by more than a factor
+        of ``1e6`` are limited to that factor, which limits the rounding
+        error of the patch sums. If `None`, all of the pixels have the
+        same weight.
 
     Returns
     -------
@@ -874,7 +876,8 @@ def make_morans_i_mask(data, *, patch_size=21, n_sigma=3.0, percent=None,
     data : 2D array_like, `~astropy.units.Quantity`, or \
             `~astropy.nddata.NDData`
         The 2D image. Nonfinite values (NaN and inf) are excluded. If
-        ``data`` is a `~numpy.ma.MaskedArray` or an
+        ``data`` is a `~numpy.ma.MaskedArray`, an
+        `~astropy.utils.masked.Masked` array, or an
         `~astropy.nddata.NDData` with a ``mask``, its mask is combined
         with the input ``mask``.
 
@@ -936,13 +939,14 @@ def make_morans_i_mask(data, *, patch_size=21, n_sigma=3.0, percent=None,
         with the same shape as ``data`` (e.g., an inverse-variance
         map). Pixels with a nonfinite or nonpositive weight are
         excluded, as are the masked pixels if ``weights`` is a
-        `~numpy.ma.MaskedArray`. The range of the weights is limited
-        (see `make_morans_i_map`). The ``n_sigma`` threshold assumes
-        that the weights are inverse variances that change little
-        between adjacent pixels. Otherwise, the statistic is noisier
-        where the weights differ strongly within a patch, which gives
-        more false detections there. If `None`, all of the pixels have
-        the same weight.
+        `~numpy.ma.MaskedArray` or an `~astropy.utils.masked.Masked`
+        array. The range of the weights is limited (see
+        `make_morans_i_map`). The ``n_sigma`` threshold assumes that the
+        weights are inverse variances that change little between
+        adjacent pixels. Otherwise, the statistic is noisier where the
+        weights differ strongly within a patch, which gives more false
+        detections there. If `None`, all of the pixels have the same
+        weight.
 
     opening_iterations : int or `None`, optional
         The number of iterations of the binary opening that is applied

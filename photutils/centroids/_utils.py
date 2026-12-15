@@ -5,6 +5,7 @@ Private utility functions for centroiding.
 
 import numpy as np
 
+from photutils.utils._misc import split_masked_array
 from photutils.utils._validation import (mask_nonfinite, validate_array,
                                          validate_mask)
 
@@ -41,7 +42,8 @@ def _process_data_mask(data, mask, *, ndim=2, fill_value=np.nan):
     This function validates the input data and mask, handles nonfinite
     values, and returns the processed data. The input ``mask`` is never
     mutated. A new array is created if the mask needs to be combined
-    with a `~numpy.ma.MaskedArray` mask. Copies of ``data`` are made
+    with the mask of a `~numpy.ma.MaskedArray` or
+    `~astropy.utils.masked.Masked` input. Copies of ``data`` are made
     only when modifications are required.
 
     Parameters
@@ -63,21 +65,18 @@ def _process_data_mask(data, mask, *, ndim=2, fill_value=np.nan):
     -------
     data : `~numpy.ndarray`
         Processed data with masked and nonfinite values replaced by
-        ``fill_value``. A `~numpy.ma.MaskedArray` input is returned as
-        a plain `~numpy.ndarray`.
+        ``fill_value``. A `~numpy.ma.MaskedArray` or
+        `~astropy.utils.masked.Masked` input is returned as a plain
+        `~numpy.ndarray`.
     """
     data = _validate_data(data, ndim=ndim)
     mask = validate_array(validate_mask(mask), 'mask', ndim=data.ndim,
                           shape=data.shape)
 
-    # Work on the plain array of a MaskedArray. An assignment to a
-    # masked element of an array with a hard mask is silently ignored,
-    # so its masked values could not be filled.
-    if isinstance(data, np.ma.MaskedArray):
-        mask2 = np.ma.getmaskarray(data)
-        if np.any(mask2):
-            mask = mask2 if mask is None else mask | mask2
-        data = data.data
+    # Work on the plain array of a masked array. An assignment to a
+    # masked element of a MaskedArray with a hard mask is silently
+    # ignored, so its masked values could not be filled.
+    data, mask = split_masked_array(data, mask)
 
     mask = mask_nonfinite(data, mask=mask)
     if mask is not None and np.any(mask):

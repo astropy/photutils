@@ -420,8 +420,8 @@ def find_peaks(data, threshold, *, box_size=3, footprint=None, mask=None,
         automatically masked, and an
         `~astropy.utils.exceptions.AstropyUserWarning` is emitted if
         any of them is not already masked. If ``data`` is a
-        `~numpy.ma.MaskedArray`, its mask is combined with the input
-        ``mask``.
+        `~numpy.ma.MaskedArray` or an `~astropy.utils.masked.Masked`
+        array, its mask is combined with the input ``mask``.
 
         .. versionchanged:: 3.2
            Infinite values are masked, and a warning is emitted for

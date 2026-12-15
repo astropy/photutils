@@ -6,6 +6,7 @@ Tools for measuring morphological properties of sources.
 import numpy as np
 
 from photutils.utils._deprecation import deprecated_positional_kwargs
+from photutils.utils._misc import split_masked_array
 from photutils.utils._validation import validate_array, validate_mask
 
 __all__ = ['data_properties']
@@ -23,8 +24,8 @@ def data_properties(data, mask=None, background=None, wcs=None):
         The 2D array of the image. Nonfinite values (NaN and inf)
         are masked, and they are recorded by the ``non_finite_data``
         flag in the ``flags`` of the returned catalog. If ``data`` is a
-        `~numpy.ma.MaskedArray`, its mask is combined with the input
-        ``mask``.
+        `~numpy.ma.MaskedArray` or an `~astropy.utils.masked.Masked`
+        array, its mask is combined with the input ``mask``.
 
     mask : array_like (bool), optional
         A boolean mask, with the same shape as ``data``, where a `True`
@@ -81,10 +82,7 @@ def data_properties(data, mask=None, background=None, wcs=None):
     # Avoid a circular import with photutils.segmentation
     from photutils.segmentation import SegmentationImage, SourceCatalog
 
-    data_mask = None
-    if isinstance(data, np.ma.MaskedArray):
-        data_mask = np.ma.getmaskarray(data)
-        data = data.data
+    data, data_mask = split_masked_array(data, None)
     data = validate_array(data, 'data')
     if data.size == 0:
         msg = 'data must not be empty'

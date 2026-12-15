@@ -2507,10 +2507,10 @@ def test_zero_flux_star_normalization_no_warning():
     assert np.all(np.isnan(values))
 
 
-def test_masked_array_data_raises():
-    data = np.ma.MaskedArray(np.ones((5, 5)),
-                             mask=np.zeros((5, 5), dtype=bool))
-    match = 'MaskedArray inputs are not supported'
+@pytest.mark.parametrize('masked_cls', [np.ma.MaskedArray, Masked])
+def test_masked_array_data_raises(masked_cls):
+    data = masked_cls(np.ones((5, 5)), mask=np.zeros((5, 5), dtype=bool))
+    match = 'Masked array inputs are not supported'
     with pytest.raises(TypeError, match=match):
         EPSFStar(data)
 

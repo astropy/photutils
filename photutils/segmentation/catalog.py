@@ -523,8 +523,8 @@ class SourceCatalog:
 
     Parameters
     ----------
-    data : 2D `~numpy.ndarray`, `~numpy.ma.MaskedArray`, or \
-            `~astropy.units.Quantity`
+    data : 2D `~numpy.ndarray`, `~numpy.ma.MaskedArray`, \
+            `~astropy.utils.masked.Masked`, or `~astropy.units.Quantity`
         The 2D array from which to calculate the source photometry and
         properties. If ``convolved_data`` is input, then a convolved
         version of ``data`` will be used instead of ``data`` to
@@ -533,15 +533,16 @@ class SourceCatalog:
         accurate source properties and photometry, ``data`` should be
         background-subtracted. Nonfinite ``data`` values (NaN and inf)
         are automatically masked. If ``data`` is a
-        `~numpy.ma.MaskedArray`, its mask is combined with the input
-        ``mask``.
+        `~numpy.ma.MaskedArray` or an `~astropy.utils.masked.Masked`
+        array, its mask is combined with the input ``mask``.
 
     segmentation_image : `~photutils.segmentation.SegmentationImage`
         A `~photutils.segmentation.SegmentationImage` object defining
         the sources.
 
-    convolved_data : 2D `~numpy.ndarray`, `~numpy.ma.MaskedArray`, or \
-            `~astropy.units.Quantity`, optional
+    convolved_data : 2D `~numpy.ndarray`, `~numpy.ma.MaskedArray`, \
+            `~astropy.utils.masked.Masked`, or `~astropy.units.Quantity`, \
+            optional
         The 2D array used to calculate the source centroid and
         morphological properties. Typically, ``convolved_data``
         should be the input ``data`` array convolved by the
@@ -568,9 +569,9 @@ class SourceCatalog:
         ``mask=~np.isfinite(data)``). A source whose ``data`` values
         are all nonfinite is completely masked, so these properties
         are NaN for it, also where its ``convolved_data`` values are
-        finite. If ``convolved_data`` is a
-        `~numpy.ma.MaskedArray`, its mask is combined with the input
-        ``mask``.
+        finite. If ``convolved_data`` is a `~numpy.ma.MaskedArray` or an
+        `~astropy.utils.masked.Masked` array, its mask is combined with
+        the input ``mask``.
 
     error : 2D `~numpy.ndarray` or `~astropy.units.Quantity`, optional
         The total error array corresponding to the input ``data``

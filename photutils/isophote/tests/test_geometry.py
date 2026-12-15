@@ -554,3 +554,19 @@ class TestFindCenter:
                              verbose=False)
         assert geometry.x_center == 52.0
         assert geometry.y_center == 48.0
+
+    def test_invalid_image_keeps_threshold(self):
+        """
+        Test that a call with an invalid image raises an error without
+        changing the geometry.
+        """
+        geometry = EllipseGeometry(52.0, 48.0, 10.0, 0.2, 0.1 * u.rad)
+        geometry.find_center(np.ones((101, 101)), threshold=2.0,
+                             verbose=False)
+        match = 'image must not be a Quantity array'
+        with pytest.raises(TypeError, match=match):
+            geometry.find_center(np.ones((101, 101)) * u.Jy, threshold=0.5,
+                                 verbose=False)
+        assert geometry.centerer_threshold == 2.0
+        assert geometry.x_center == 52.0
+        assert geometry.y_center == 48.0

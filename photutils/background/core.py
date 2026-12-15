@@ -11,6 +11,7 @@ import warnings
 
 import numpy as np
 from astropy.stats import biweight_location, biweight_scale, mad_std
+from astropy.utils.masked import Masked
 
 from photutils.utils._deprecation import deprecated_positional_kwargs
 from photutils.utils._parameters import SigmaClipSentinelDefault
@@ -106,7 +107,10 @@ def _prepare_data(sigma_clip, data, axis):
 
     Applies sigma clipping when a `~astropy.stats.SigmaClip` instance
     is provided, or replaces masked values with NaN when the input is a
-    `~numpy.ma.MaskedArray` and sigma clipping is disabled.
+    `~numpy.ma.MaskedArray` and sigma clipping is disabled. An
+    `~astropy.utils.masked.Masked` input is handled as a
+    `~numpy.ma.MaskedArray`, and the unit of a masked
+    `~astropy.units.Quantity` is applied to the result.
 
     Parameters
     ----------
@@ -114,7 +118,8 @@ def _prepare_data(sigma_clip, data, axis):
         The sigma-clipping object to apply. If `None`, no clipping is
         performed.
 
-    data : `~numpy.ndarray` or `~numpy.ma.MaskedArray`
+    data : `~numpy.ndarray`, `~numpy.ma.MaskedArray`, or \
+            `~astropy.utils.masked.Masked`
         The input data array.
 
     axis : int, tuple of int, or `None`
@@ -132,6 +137,14 @@ def _prepare_data(sigma_clip, data, axis):
         is returned as a `~numpy.ndarray` with masked values replaced by
         NaN, and any other input is returned unchanged.
     """
+    # A MaskedArray cannot hold a Quantity, so the unit of a masked
+    # Quantity is removed here and applied to the prepared data
+    unit = None
+    if isinstance(data, Masked):
+        unit = getattr(data, 'unit', None)
+        values = data.unmasked if unit is None else data.unmasked.value
+        data = np.ma.MaskedArray(values, mask=data.mask)
+
     if sigma_clip is not None:
         if axis is None and _use_fast_flat_clip(sigma_clip):
             # Clip the raveled data along axis=0 to use astropy's
@@ -139,14 +152,14 @@ def _prepare_data(sigma_clip, data, axis):
             # NaN (rather than removed), which is equivalent for the
             # NaN-aware statistics used by the estimator classes. This
             # branch can be removed when astropy >= 8.1 is required.
-            return sigma_clip(np.ravel(data), axis=0, masked=False)
-        return sigma_clip(data, axis=axis, masked=False)
-
-    if isinstance(data, np.ma.MaskedArray):
+            data = sigma_clip(np.ravel(data), axis=0, masked=False)
+        else:
+            data = sigma_clip(data, axis=axis, masked=False)
+    elif isinstance(data, np.ma.MaskedArray):
         # Convert to ndarray with masked values replaced by NaN
-        return data.filled(np.nan)
+        data = data.filled(np.nan)
 
-    return data
+    return data if unit is None else data << unit
 
 
 def _prepare_biweight_location(location, data, axis):
@@ -258,8 +271,8 @@ class BackgroundBase(_BackgroundCommonBase, abc.ABC):
 
         Parameters
         ----------
-        data : array_like, `~numpy.ma.MaskedArray`, or \
-                `~astropy.units.Quantity`
+        data : array_like, `~numpy.ma.MaskedArray`, \
+                `~astropy.utils.masked.Masked`, or `~astropy.units.Quantity`
             The array for which to calculate the background value. NaN
             values are ignored. If sigma clipping is enabled, an
             `~astropy.utils.exceptions.AstropyUserWarning` is emitted
@@ -319,8 +332,8 @@ class BackgroundRMSBase(_BackgroundCommonBase, abc.ABC):
 
         Parameters
         ----------
-        data : array_like, `~numpy.ma.MaskedArray`, or \
-                `~astropy.units.Quantity`
+        data : array_like, `~numpy.ma.MaskedArray`, \
+                `~astropy.utils.masked.Masked`, or `~astropy.units.Quantity`
             The array for which to calculate the background RMS value. NaN
             values are ignored. If sigma clipping is enabled, an
             `~astropy.utils.exceptions.AstropyUserWarning` is emitted

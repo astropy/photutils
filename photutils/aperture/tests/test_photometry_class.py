@@ -12,6 +12,7 @@ from astropy.coordinates import SkyCoord
 from astropy.nddata import NDData, StdDevUncertainty
 from astropy.stats import SigmaClip
 from astropy.utils.exceptions import AstropyUserWarning
+from astropy.utils.masked import Masked
 from numpy.testing import assert_allclose, assert_equal
 
 from photutils.aperture.circle import (CircularAnnulus, CircularAperture,
@@ -454,23 +455,24 @@ class TestToTable:
                          [CircularAperture, NoBatchCircularAperture])
 class TestMaskedArrayInput:
     """
-    Tests for aperture photometry with a MaskedArray input, on both the
-    batch and the mask-based code paths.
+    Tests for aperture photometry with a `~numpy.ma.MaskedArray` or
+    `~astropy.utils.masked.Masked` input, on both the batch and the
+    mask-based code paths.
     """
 
-    @pytest.fixture(autouse=True)
-    def setup(self):
+    @pytest.fixture(autouse=True, params=[np.ma.MaskedArray, Masked])
+    def setup(self, request):
         self.data = np.ones((50, 50))
         self.error = np.ones((50, 50))
         self.mask = np.zeros(self.data.shape, dtype=bool)
         self.mask[:, :25] = True
-        self.data_ma = np.ma.MaskedArray(self.data, mask=self.mask)
+        self.data_ma = request.param(self.data, mask=self.mask)
         # The apertures are partly masked, fully masked, and unmasked
         self.positions = [(25, 25), (10, 25), (40, 25)]
 
     def test_aperture_photometry_class(self, aperture_cls):
         """
-        Test that AperturePhotometry uses the mask of a MaskedArray
+        Test that AperturePhotometry uses the mask of a masked array
         input for the flux, flux error, area, and flags.
         """
         aper = aperture_cls(self.positions, r=4)
@@ -485,7 +487,7 @@ class TestMaskedArrayInput:
 
     def test_aperture_photometry_func(self, aperture_cls):
         """
-        Test that aperture_photometry uses the mask of a MaskedArray
+        Test that aperture_photometry uses the mask of a masked array
         input and combines it with the input mask.
         """
         aper = aperture_cls(self.positions, r=4)
@@ -500,13 +502,30 @@ class TestMaskedArrayInput:
 
     def test_area_overlap(self, aperture_cls):
         """
-        Test that area_overlap uses the mask of a MaskedArray input.
+        Test that area_overlap uses the mask of a masked array input.
         """
         aper = aperture_cls(self.positions, r=4)
         area0 = aper.area_overlap(self.data, mask=self.mask)
         area1 = aper.area_overlap(self.data_ma)
         assert area1[1] == 0.0
         assert_allclose(area1, area0)
+
+
+def test_masked_quantity_input():
+    """
+    Test that a masked Quantity input gives the same photometry as the
+    equivalent Quantity and mask inputs.
+    """
+    data = np.ones((50, 50)) << u.Jy
+    error = np.ones((50, 50)) << u.Jy
+    mask = np.zeros(data.shape, dtype=bool)
+    mask[:, :25] = True
+    aper = CircularAperture([(25, 25), (10, 25), (40, 25)], r=4)
+    tbl0 = aperture_photometry(data, aper, error=error, mask=mask)
+    tbl1 = aperture_photometry(Masked(data, mask=mask), aper, error=error)
+    for col in ('aperture_sum', 'aperture_sum_err'):
+        assert tbl1[col].unit == u.Jy
+        assert_allclose(tbl1[col], tbl0[col])
 
 
 class TestFlagsAndArea:
