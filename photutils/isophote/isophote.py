@@ -826,10 +826,12 @@ class Isophote:
         after the lower harmonics were subtracted. The residuals after
         this harmonic is also subtracted are returned for the fit of
         the next harmonic. If ``residual`` is `None` (the lower harmonic
-        fit could not be done), all of the returned values are NaN or
-        `None`.
+        fit could not be done) or the gradient is zero, all of the
+        returned values are NaN or `None`.
         """
-        if residual is None:
+        # The amplitudes are divided by the gradient, so they cannot be
+        # computed for a zero gradient.
+        if residual is None or sample.gradient == 0:
             return np.nan, np.nan, np.nan, np.nan, None
 
         try:
@@ -898,9 +900,11 @@ class Isophote:
             residual = self.sample.intensities - model
 
             # The errors of a geometry that was not fitted are not
-            # measured.
-            if self.stop_code == 4 or (self.stop_code == 1
-                                       and self.n_iter == 0):
+            # measured. The errors are divided by the gradient, so they
+            # cannot be computed for a zero gradient.
+            if (self.stop_code == 4
+                    or (self.stop_code == 1 and self.n_iter == 0)
+                    or self.gradient == 0):
                 return residual
 
             var_residual = np.std(residual, ddof=len(coeffs)) ** 2
