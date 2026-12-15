@@ -50,7 +50,8 @@ from photutils.utils._deprecation import (DeprecatedDimensionlessArray,
                                           deprecated, deprecated_getattr,
                                           deprecated_positional_kwargs)
 from photutils.utils._misc import (_get_meta, deepcopy_instance,
-                                   get_cached_property_names)
+                                   get_cached_property_names,
+                                   split_masked_array)
 from photutils.utils._moments import (centroid_from_moments,
                                       covariance_determinant,
                                       covariance_from_moments,
@@ -234,17 +235,19 @@ class ApertureStats:
         The 2D array from which to calculate the source properties.
         For accurate source properties, ``data`` should be
         background-subtracted. Nonfinite ``data`` values (NaN and inf)
-        are automatically masked. If ``data`` is an
-        `~astropy.nddata.NDData` object, its ``mask``, ``wcs``, unit,
-        and uncertainty are used. The ``error``, ``mask``, and ``wcs``
-        keywords are then ignored, and an
+        are automatically masked. If ``data`` is a
+        `~numpy.ma.MaskedArray` or an `~astropy.utils.masked.Masked`
+        array, its mask is combined with the input ``mask``. If ``data``
+        is an `~astropy.nddata.NDData` object, its ``mask``, ``wcs``,
+        unit, and uncertainty are used. The ``error``, ``mask``, and
+        ``wcs`` keywords are then ignored, and an
         `~astropy.utils.exceptions.AstropyUserWarning` is issued for
         each one that is input. The uncertainty is used as ``error``
         only if it is a `~astropy.nddata.StdDevUncertainty`. Any other
-        uncertainty type is ignored. Like the ``wcs`` keyword, a
-        ``wcs`` attribute must be a two-dimensional celestial WCS.
-        An invalid ``wcs`` attribute is deprecated and is ignored for
-        a pixel aperture.
+        uncertainty type is ignored. Like the ``wcs`` keyword, a ``wcs``
+        attribute must be a two-dimensional celestial WCS. An invalid
+        ``wcs`` attribute is deprecated and is ignored for a pixel
+        aperture.
 
     aperture : `~photutils.aperture.Aperture` or supported `~regions.Region`
         The aperture or region to apply to the data. The aperture
@@ -503,6 +506,7 @@ class ApertureStats:
         else:
             wcs = ignore_invalid_wcs(wcs, required=wcs_required)
 
+        data, mask = split_masked_array(data, mask)
         inputs = (data, error, local_bkg)
         names = ('data', 'error', 'local_bkg')
         inputs, unit = process_quantities(inputs, names)

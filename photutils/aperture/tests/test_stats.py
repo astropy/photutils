@@ -17,6 +17,7 @@ from astropy.modeling.models import Gaussian2D
 from astropy.nddata import NDData, StdDevUncertainty
 from astropy.stats import SigmaClip, biweight_location, biweight_scale, mad_std
 from astropy.utils.exceptions import AstropyUserWarning
+from astropy.utils.masked import Masked
 from astropy.wcs import WCS
 from numpy.testing import assert_allclose, assert_equal
 
@@ -54,6 +55,13 @@ class _NoneSpecCircular(CircularAperture):
 
     def _batch_shape_params(self):
         return None
+
+
+class _NdarraySubclass(np.ndarray):
+    """
+    A plain `~numpy.ndarray` subclass, which the fast batch driver does
+    not support, so data of this type use the mask-based code path.
+    """
 
 
 @pytest.fixture(scope='class')
@@ -385,6 +393,30 @@ class TestMasking(BaseApertureStatsData):
         apstats1 = ApertureStats(self.data, self.aperture, mask=None)
         apstats2 = ApertureStats(self.data, self.aperture, mask=np.ma.nomask)
         assert_equal(apstats1.centroid, apstats2.centroid)
+
+    @pytest.mark.parametrize('masked_cls', [np.ma.MaskedArray, Masked])
+    def test_masked_array(self, masked_cls):
+        """
+        Test that the mask of a masked array input is combined with the
+        input mask, including in the flags.
+        """
+        mask1 = np.zeros(self.data.shape, dtype=bool)
+        mask1[225:240, 80:90] = True  # partially mask id=2
+        mask2 = np.zeros(self.data.shape, dtype=bool)
+        mask2[190:210, 40:60] = True  # completely mask id=3
+
+        apstats0 = ApertureStats(self.data, self.aperture,
+                                 mask=mask1 | mask2, error=self.error)
+        apstats1 = ApertureStats(masked_cls(self.data, mask=mask1),
+                                 self.aperture, mask=mask2,
+                                 error=self.error)
+        assert apstats1.flags[1] & APERTURE_FLAGS.MASKED_PIXELS
+        tbl0 = apstats0.to_table()
+        tbl1 = apstats1.to_table()
+        for col in tbl0.colnames:
+            if col == 'sky_centroid':
+                continue
+            assert_allclose(tbl1[col], tbl0[col], equal_nan=True)
 
     def test_local_bkg(self):
         data = np.ones(self.data.shape) * 100.0
@@ -1022,11 +1054,18 @@ class TestMaskPathParity(BaseApertureStatsData):
     def test_data_mask_fallback(self):
         """
         Test that data inputs not supported by the fast batch driver
-        fall back to the mask-based code path.
+        fall back to the mask-based code path, and that masked array
+        inputs, which are split into plain data and a mask, do not.
         """
+        subdata = self.data.view(_NdarraySubclass)
+        apstats = ApertureStats(subdata, self.aperture)
+        assert apstats._fast_gather is None
+        ref = ApertureStats(self.data, self.aperture)
+        assert_allclose(apstats.mean, ref.mean, equal_nan=True)
+
         mdata = np.ma.MaskedArray(
             self.data, mask=np.zeros(self.data.shape, dtype=bool))
-        assert ApertureStats(mdata, self.aperture)._fast_gather is None
+        assert ApertureStats(mdata, self.aperture)._fast_gather is not None
 
     @pytest.mark.parametrize('sum_method', ['exact', 'center'])
     @pytest.mark.parametrize('with_units', [False, True])
