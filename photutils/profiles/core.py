@@ -19,7 +19,8 @@ from photutils.utils._deprecation import deprecated_positional_kwargs
 from photutils.utils._misc import deepcopy_instance, split_masked_array
 from photutils.utils._quantity_helpers import process_quantities
 from photutils.utils._stats import nanmax, nansum
-from photutils.utils._validation import validate_array, validate_choice
+from photutils.utils._validation import (mask_nonfinite, validate_array,
+                                         validate_choice)
 
 __all__ = ['ProfileBase']
 
@@ -161,22 +162,13 @@ class ProfileBase(metaclass=abc.ABCMeta):
         error values.
         """
         validate_array(mask, 'mask', shape=data.shape)
-        badmask = ~np.isfinite(data)
+        mask = mask_nonfinite(data, mask=mask)
         if error is not None:
-            badmask |= ~np.isfinite(error)
-        if mask is not None:
-            # Keep only nonfinite values not already masked by the user
-            badmask &= ~mask
-            combined_mask = mask | badmask  # all masked pixels
-        else:
-            combined_mask = badmask
+            mask = mask_nonfinite(error, mask=mask, name='error')
+        if mask is None:
+            mask = np.zeros(data.shape, dtype=bool)
 
-        if np.any(badmask):
-            msg = ('Input data contains nonfinite values (e.g., NaN '
-                   'or inf) that were automatically masked.')
-            warnings.warn(msg, AstropyUserWarning)
-
-        return combined_mask
+        return mask
 
     @property
     @abc.abstractmethod

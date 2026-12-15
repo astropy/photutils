@@ -567,6 +567,57 @@ def validate_mask(mask, *, name='mask'):
     return mask
 
 
+def mask_nonfinite(data, *, mask=None, name='data', warn=True):
+    """
+    Combine a mask with a mask of the nonfinite values of an array.
+
+    The input ``mask`` is not validated. Its type and shape should be
+    checked (e.g., with `validate_mask`) before calling this function.
+
+    Parameters
+    ----------
+    data : `~numpy.ndarray` or `~astropy.units.Quantity`
+        The input array. The mask of a `~numpy.ma.MaskedArray` is not
+        used.
+
+    mask : bool `~numpy.ndarray` or `None`, optional
+        A boolean mask with the same shape as ``data``, where a `True`
+        value indicates the corresponding element of ``data`` is
+        masked. It is not modified.
+
+    name : str, optional
+        The name of ``data`` used in the warning message.
+
+    warn : bool, optional
+        Whether to emit an `~astropy.utils.exceptions.AstropyUserWarning`
+        if ``data`` contains nonfinite values that ``mask`` does not
+        already mask.
+
+    Returns
+    -------
+    mask : bool `~numpy.ndarray` or `None`
+        The input ``mask`` combined with a mask of the nonfinite (NaN
+        or inf) values of ``data``. The input ``mask`` is returned
+        unchanged if ``data`` has no nonfinite values that it does not
+        already mask. `None` is returned if ``mask`` is `None` and all
+        ``data`` values are finite.
+    """
+    nonfinite = ~np.isfinite(np.asarray(data))
+    if mask is not None:
+        nonfinite &= ~mask
+    if not np.any(nonfinite):
+        return mask
+
+    if warn:
+        msg = (f'Input {name} contains nonfinite values (NaN or inf) '
+               'that were automatically masked.')
+        warnings.warn(msg, AstropyUserWarning)
+
+    if mask is None:
+        return nonfinite
+    return mask | nonfinite
+
+
 def validate_table_columns(columns, allowed_columns, *,
                            deprecated_names=None):
     """

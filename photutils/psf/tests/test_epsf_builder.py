@@ -417,7 +417,7 @@ class TestEPSFValidator:
         # Create star with all NaN data - need to provide explicit flux
         # since flux estimation would fail with all NaN data
         data = np.full((5, 5), np.nan)
-        match = 'Input data array contains invalid data that will be masked'
+        match = 'Input data contains nonfinite values'
         with pytest.warns(AstropyUserWarning, match=match):
             star = EPSFStar(data, cutout_center=(2, 2), flux=1.0)
 
@@ -1209,7 +1209,7 @@ class TestEPSFFitter:
         from the fit instead of raising a fitter error.
         """
         nddata, (xtrue, ytrue) = _insert_nan_near_star(epsf_test_data)
-        match = 'Input data array contains invalid data'
+        match = 'Input data contains nonfinite values'
         with pytest.warns(AstropyUserWarning, match=match):
             stars = extract_stars(nddata, epsf_test_data['init_stars'][:4],
                                   size=11)
@@ -2454,7 +2454,7 @@ class TestEPSFBuilder:
         fitter.
         """
         nddata, (xtrue, ytrue) = _insert_nan_near_star(epsf_test_data)
-        match = 'Input data array contains invalid data'
+        match = 'Input data contains nonfinite values'
         with pytest.warns(AstropyUserWarning, match=match):
             stars = extract_stars(nddata, epsf_test_data['init_stars'][:25],
                                   size=25)

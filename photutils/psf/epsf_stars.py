@@ -20,7 +20,8 @@ from photutils.psf.utils import (_XY_COLNAME_SUFFIXES,
                                  _update_colname_docstring)
 from photutils.utils._misc import deepcopy_instance
 from photutils.utils._overlap import overlap_slices
-from photutils.utils._validation import as_pair, validate_array, validate_mask
+from photutils.utils._validation import (as_pair, mask_nonfinite,
+                                         validate_array, validate_mask)
 from photutils.utils._wcs_helpers import (get_celestial_axis_indices,
                                           get_low_level_wcs,
                                           pixel_to_world_radians, validate_wcs,
@@ -43,8 +44,8 @@ class EPSFStar:
         A 2D array of the weights associated with the input ``data``.
         Pixels where ``weights`` is not positive are treated as
         masked. Nonfinite weights are set to zero, and a warning is
-        issued. Pixels where ``data`` is not finite are also masked, and
-        a warning is issued.
+        issued. Pixels where ``data`` is not finite are also masked,
+        and a warning is issued if any of them has a positive weight.
 
     cutout_center : tuple of two floats or `None`, optional
         The ``(x, y)`` position of the star's center with respect to the
@@ -125,14 +126,11 @@ class EPSFStar:
         # Create initial mask from weights
         self.mask = (self.weights <= 0.0)
 
-        # Mask out invalid image data and provide informative warning
+        # Mask the nonfinite data values. A warning is emitted only for
+        # those whose weight is positive.
         invalid_data = ~np.isfinite(self._data)
-        if np.any(invalid_data):
-            self.weights[invalid_data] = 0.0
-            self.mask[invalid_data] = True
-            msg = ('Input data array contains invalid data that will be '
-                   'masked.')
-            warnings.warn(msg, AstropyUserWarning)
+        self.mask = mask_nonfinite(self._data, mask=self.mask)
+        self.weights[invalid_data] = 0.0
 
         # Validate origin
         origin = np.asarray(origin)

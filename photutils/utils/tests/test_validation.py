@@ -11,10 +11,11 @@ from astropy.utils.exceptions import AstropyUserWarning
 from numpy.testing import assert_equal
 
 from photutils.utils._parameters import SigmaClipSentinelDefault
-from photutils.utils._validation import (as_pair, validate_array,
-                                         validate_bool, validate_callable,
-                                         validate_choice, validate_int,
-                                         validate_number, validate_sigma_clip,
+from photutils.utils._validation import (as_pair, mask_nonfinite,
+                                         validate_array, validate_bool,
+                                         validate_callable, validate_choice,
+                                         validate_int, validate_number,
+                                         validate_sigma_clip,
                                          validate_table_columns)
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
@@ -522,3 +523,72 @@ class TestValidateCallable:
         match = 'func must be a callable or None, got 3'
         with pytest.raises(TypeError, match=match):
             validate_callable(3, 'func', allow_none=True)
+
+
+class TestMaskNonfinite:
+    """
+    Tests for the ``mask_nonfinite`` helper function.
+    """
+
+    def setup_method(self):
+        self.data = np.arange(12, dtype=float).reshape(3, 4)
+
+    def test_finite_no_mask(self):
+        assert mask_nonfinite(self.data) is None
+
+    def test_finite_with_mask(self):
+        mask = np.zeros(self.data.shape, dtype=bool)
+        mask[0, 0] = True
+        result = mask_nonfinite(self.data, mask=mask)
+        assert result is mask
+
+    @pytest.mark.parametrize('value', [np.nan, np.inf, -np.inf])
+    def test_nonfinite_no_mask(self, value):
+        self.data[1, 2] = value
+        match = ('Input data contains nonfinite values \\(NaN or inf\\) '
+                 'that were automatically masked')
+        with pytest.warns(AstropyUserWarning, match=match):
+            result = mask_nonfinite(self.data)
+        expected = np.zeros(self.data.shape, dtype=bool)
+        expected[1, 2] = True
+        assert_equal(result, expected)
+
+    def test_nonfinite_with_mask(self):
+        self.data[1, 2] = np.nan
+        mask = np.zeros(self.data.shape, dtype=bool)
+        mask[0, 0] = True
+        mask_copy = mask.copy()
+        with pytest.warns(AstropyUserWarning, match='nonfinite values'):
+            result = mask_nonfinite(self.data, mask=mask)
+        expected = mask_copy.copy()
+        expected[1, 2] = True
+        assert_equal(result, expected)
+        assert_equal(mask, mask_copy)  # input mask is not mutated
+
+    def test_nonfinite_already_masked(self):
+        # Nonfinite values that are already masked do not warn
+        self.data[1, 2] = np.nan
+        mask = np.zeros(self.data.shape, dtype=bool)
+        mask[1, 2] = True
+        result = mask_nonfinite(self.data, mask=mask)
+        assert_equal(result, mask)
+
+    def test_no_warn(self):
+        self.data[1, 2] = np.nan
+        result = mask_nonfinite(self.data, warn=False)
+        assert result[1, 2]
+        assert np.count_nonzero(result) == 1
+
+    def test_name(self):
+        self.data[1, 2] = np.inf
+        match = 'Input error contains nonfinite values'
+        with pytest.warns(AstropyUserWarning, match=match):
+            mask_nonfinite(self.data, name='error')
+
+    def test_quantity(self):
+        data = self.data << u.Jy
+        data[0, 1] = np.nan * u.Jy
+        with pytest.warns(AstropyUserWarning, match='nonfinite values'):
+            result = mask_nonfinite(data)
+        assert result.dtype == bool
+        assert np.count_nonzero(result) == 1

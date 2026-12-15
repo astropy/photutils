@@ -31,7 +31,8 @@ from photutils.utils._deprecation import (deprecated,
                                           deprecated_renamed_argument)
 from photutils.utils._repr import make_repr
 from photutils.utils._stats import nanmedian, nanmin
-from photutils.utils._validation import (as_pair, validate_array, validate_int,
+from photutils.utils._validation import (as_pair, mask_nonfinite,
+                                         validate_array, validate_int,
                                          validate_mask, validate_number,
                                          validate_sigma_clip)
 
@@ -304,8 +305,7 @@ class Background2D:
         self._data = validate_array(data, 'data')
         self._data_dtype = self._data.dtype
         self._data_shape = self._data.shape
-        nonfinite_mask = ~np.isfinite(self._data)
-        if np.all(nonfinite_mask):
+        if not np.any(np.isfinite(self._data)):
             msg = ('Input data contains all nonfinite (NaN or infinity) '
                    'values. Cannot compute a background.')
             raise ValueError(msg)
@@ -384,8 +384,7 @@ class Background2D:
 
         # Perform the initial calculations to avoid storing large data
         # arrays and to keep the memory usage minimal
-        bkg_stats, bkgrms_stats, self._n_good = self._calculate_stats(
-            nonfinite_mask)
+        bkg_stats, bkgrms_stats, self._n_good = self._calculate_stats()
 
         # This is used to selectively filter the low-resolution maps
         self._min_bkg_stats = nanmin(bkg_stats)
@@ -498,27 +497,15 @@ class Background2D:
 
         return np.logical_or(self._mask, self.coverage_mask)
 
-    def _combine_all_masks(self, mask):
+    def _combine_all_masks(self):
         """
         Combine the input masks (mask and coverage_mask) with the mask
-        of invalid data values.
+        of nonfinite data values.
         """
-        input_mask = self._combine_input_masks()
-
-        msg = ('Input data contains nonfinite (NaN or infinity) values, '
-               'which were automatically masked.')
-
-        if input_mask is None:
-            if np.any(mask):
-                warnings.warn(msg, AstropyUserWarning)
-
-            total_mask = mask
-        else:
-            condition = np.logical_and(np.logical_not(input_mask), mask)
-            if np.any(condition):
-                warnings.warn(msg, AstropyUserWarning)
-
-            total_mask = np.logical_or(input_mask, mask)
+        total_mask = mask_nonfinite(self._data,
+                                    mask=self._combine_input_masks())
+        if total_mask is None:
+            total_mask = np.zeros(self._data.shape, dtype=bool)
 
         if np.all(total_mask):
             msg = 'All input pixels are masked. Cannot compute a background.'
@@ -898,16 +885,10 @@ class Background2D:
         n_good = np.vstack([result[2] for result in results])
         return bkg, bkgrms, n_good
 
-    def _calculate_stats(self, nonfinite_mask):
+    def _calculate_stats(self):
         """
         Calculate the background and background RMS statistics in each
         box.
-
-        Parameters
-        ----------
-        nonfinite_mask : 2D bool `~numpy.ndarray`
-            A mask of the nonfinite (NaN or infinity) values in the
-            input data.
 
         Returns
         -------
@@ -926,7 +907,7 @@ class Background2D:
 
         # Automatically mask nonfinite values that aren't already
         # masked and combine all masks
-        mask = self._combine_all_masks(nonfinite_mask)
+        mask = self._combine_all_masks()
 
         self._box_n_pixels = np.prod(self.box_size)
         n_boxes = self._data.shape // self.box_size

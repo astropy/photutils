@@ -705,6 +705,11 @@ API Changes
     ``Background2D`` (e.g., a float or a bool) now raises a
     ``TypeError``. Previously, it raised a ``ValueError``. [#2617]
 
+  - The warning that ``Background2D`` emits for nonfinite ``data``
+    values now reads "Input data contains nonfinite values (NaN or inf)
+    that were automatically masked.", the same wording as the other
+    tools. [#2619]
+
 - ``photutils.centroids``
 
   - ``centroid_com``, ``centroid_symmetry``, ``centroid_quadratic``,
@@ -722,6 +727,16 @@ API Changes
     ``centroid_quadratic`` and ``CentroidQuadratic``, or ``box_size``
     input of ``centroid_sources``, now raises a ``TypeError``.
     Previously, it raised a ``ValueError``. [#2617]
+
+  - The warning that the centroid functions emit for nonfinite ``data``
+    values now reads "Input data contains nonfinite values (NaN or inf)
+    that were automatically masked.", the same wording as the other
+    tools. [#2619]
+
+  - ``centroid_1dg`` and ``centroid_2dg`` now emit a separate
+    ``AstropyUserWarning`` that names ``error`` if any nonfinite
+    ``error`` value is not already masked. These values were already
+    masked without a warning. [#2619]
 
 - ``photutils.datasets``
 
@@ -1099,6 +1114,11 @@ API Changes
     Previously, zero raised a ``ZeroDivisionError`` and a negative
     value was accepted. [#2618]
 
+  - The warning that ``Ellipse`` emits for nonfinite ``image`` values
+    now reads "Input image contains nonfinite values (NaN or inf) that
+    were automatically masked.", the same wording as the other tools.
+    [#2619]
+
 - ``photutils.morphology``
 
   - A ``wcs`` input of ``data_properties`` that is not a
@@ -1109,6 +1129,10 @@ API Changes
   - ``data_properties`` and ``gini`` now raise a ``TypeError`` if
     ``mask`` is not a boolean array. Previously, a nonboolean mask was
     converted to a boolean array. [#2616]
+
+  - ``gini`` now emits an ``AstropyUserWarning`` if any nonfinite
+    ``data`` value is not already masked. These values were already
+    excluded without a warning. [#2619]
 
 - ``photutils.profiles``
 
@@ -1126,6 +1150,13 @@ API Changes
   - An ``axis_ratio`` input of ``EllipticalCurveOfGrowth`` that is not
     a real number now raises a ``TypeError``. Previously, ``True`` was
     accepted as an axis ratio of 1. [#2618]
+
+  - The warning that ``RadialProfile``, ``CurveOfGrowth``,
+    ``EnsquaredCurveOfGrowth``, and ``EllipticalCurveOfGrowth`` emit for
+    nonfinite ``data`` values now reads "Input data contains nonfinite
+    values (NaN or inf) that were automatically masked.", the same
+    wording as the other tools. Nonfinite ``error`` values now emit a
+    separate warning that names ``error``. [#2619]
 
 - ``photutils.psf``
 
@@ -1223,6 +1254,15 @@ API Changes
     ``recentering_boxsize`` and ``shape`` (``EPSFBuilder``),
     ``fit_boxsize`` (``EPSFFitter``), ``size`` (``extract_stars``),
     and ``model_shape`` (``make_psf_model_image``). [#2617]
+
+  - The warning that ``PSFPhotometry``, ``IterativePSFPhotometry``,
+    ``fit_2dgaussian``, ``fit_fwhm``, ``EPSFStar``, and
+    ``extract_stars`` emit for nonfinite ``data`` values now reads
+    "Input data contains nonfinite values (NaN or inf) that were
+    automatically masked.", the same wording as the other tools. [#2619]
+
+  - ``EPSFStar`` and ``extract_stars`` no longer warn about nonfinite
+    ``data`` values whose weight is already zero. [#2619]
 
 - ``photutils.psf_matching``
 
@@ -1351,6 +1391,13 @@ API Changes
     Previously, it raised a ``ValueError``. A nonpositive ``size`` of
     ``SegmentationImage.make_source_mask`` now raises a ``ValueError``.
     Previously, it raised an unrelated NumPy error. [#2617]
+
+  - The warning that ``detect_threshold`` emits for nonfinite ``data``
+    values now reads "Input data contains nonfinite values (NaN or inf)
+    that were automatically masked.", the same wording as the other
+    tools. With a ``SigmaClip`` instance, this warning replaces the
+    astropy sigma-clipping warning and is emitted only for the values
+    that are not already masked. [#2619]
 
 - ``photutils.utils``
 

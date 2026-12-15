@@ -1115,6 +1115,20 @@ class TestMaskPathParity(BaseApertureStatsData):
             assert_allclose(getattr(fast, prop), getattr(slow, prop),
                             rtol=1e-7, equal_nan=True, err_msg=prop)
 
+    def test_gini_nonfinite_no_warning(self):
+        """
+        Test that the mask-based gini path does not warn for nonfinite
+        data values or for a source that does not overlap the data.
+        """
+        data = self.data.copy()
+        data[168, 145] = np.nan
+        positions = [*self.positions, (-50.0, -50.0)]
+        fast = ApertureStats(data, CircularAperture(positions, r=5))
+        slow = ApertureStats(data, NoBatchCircularAperture(positions, r=5))
+        assert slow._fast_gather is None
+        assert np.isnan(slow.gini[-1])
+        assert_allclose(fast.gini, slow.gini, rtol=1e-7, equal_nan=True)
+
 
 class TestEdgeClippedCentroid:
     """

@@ -17,9 +17,9 @@ from photutils.utils._misc import split_masked_array
 from photutils.utils._parameters import SigmaClipSentinelDefault
 from photutils.utils._quantity_helpers import check_units, process_quantities
 from photutils.utils._stats import nanmean, nanstd
-from photutils.utils._validation import (validate_array, validate_int,
-                                         validate_mask, validate_number,
-                                         validate_sigma_clip)
+from photutils.utils._validation import (mask_nonfinite, validate_array,
+                                         validate_int, validate_mask,
+                                         validate_number, validate_sigma_clip)
 from photutils.utils.exceptions import NoDetectionsWarning
 
 __all__ = ['detect_sources', 'detect_threshold']
@@ -127,17 +127,20 @@ def detect_threshold(data, n_sigma, *, background=None, error=None, mask=None,
             # Masked and nonfinite values are excluded from the
             # statistics
             clipped_data = np.ma.getdata(data).astype(float)
-            masked = np.ma.getmaskarray(data)
-            nonfinite = ~np.isfinite(clipped_data)
-            if np.any(nonfinite & ~masked):
-                msg = ('Input data contains nonfinite values (NaN or '
-                       'inf), which were excluded from the background '
-                       'statistics.')
-                warnings.warn(msg, AstropyUserWarning)
-            clipped_data[nonfinite | masked] = np.nan
+            masked = mask_nonfinite(clipped_data,
+                                    mask=np.ma.getmaskarray(data))
+            clipped_data[masked] = np.nan
         else:
-            clipped_data = sigma_clip(data, masked=False,
-                                      return_bounds=False, copy=True)
+            # Warn about the unmasked nonfinite values here and suppress
+            # the equivalent astropy sigma-clipping warning, which is
+            # also emitted for masked nonfinite values
+            mask_nonfinite(np.ma.getdata(data), mask=np.ma.getmaskarray(data))
+            with warnings.catch_warnings():
+                warnings.filterwarnings(
+                    'ignore', message='Input data contains invalid values',
+                    category=AstropyUserWarning)
+                clipped_data = sigma_clip(data, masked=False,
+                                          return_bounds=False, copy=True)
 
     if background is None:
         background = nanmean(clipped_data)

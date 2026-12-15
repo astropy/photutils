@@ -183,7 +183,7 @@ def test_invalid_inputs():
         _ = psfphot(data)
 
     # data has unmasked nonfinite value
-    match = 'Input data contains unmasked nonfinite values'
+    match = 'Input data contains nonfinite values'
     psfphot2 = PSFPhotometry(model, (3, 3), aperture_radius=3)
     init_params = Table()
     init_params['x_init'] = [1, 2]
@@ -194,7 +194,7 @@ def test_invalid_inputs():
         _ = psfphot2(data, init_params=init_params)
 
     # mask is input, but data has unmasked nonfinite value
-    match = 'Input data contains unmasked nonfinite values'
+    match = 'Input data contains nonfinite values'
     data = np.ones((11, 11))
     data[5, 5] = np.nan
     mask = np.zeros(data.shape, dtype=bool)
@@ -651,7 +651,7 @@ def test_psf_photometry_mask(test_data):
     data = data.copy()
     data[55, 60:70] = np.nan
 
-    match = 'Input data contains unmasked nonfinite values'
+    match = 'Input data contains nonfinite values'
     with pytest.warns(AstropyUserWarning, match=match):
         phot1 = psfphot(data, error=error, mask=None)
     assert len(phot1) == len(sources)
@@ -661,7 +661,7 @@ def test_psf_photometry_mask(test_data):
     assert np.all(phot1 == phot2)
 
     # Unmasked NaN with mask not None
-    match = 'Input data contains unmasked nonfinite values'
+    match = 'Input data contains nonfinite values'
     mask = ~np.isfinite(data)
     mask[55, 65] = False
     with pytest.warns(AstropyUserWarning, match=match):

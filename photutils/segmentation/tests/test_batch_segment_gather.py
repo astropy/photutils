@@ -160,8 +160,10 @@ def test_sliced_catalog_equals_parent(scene):
 
 
 def _reference_gini(cat):
-    # The previous per-source gini implementation
-    return np.array([gini_func(arr) for arr in cat._data_values.values])
+    # The previous per-source gini implementation. The NaN of a
+    # completely masked source is masked so that gini does not warn.
+    return np.array([gini_func(arr, mask=~np.isfinite(arr))
+                     for arr in cat._data_values.values])
 
 
 def _reference_segment_area(cat):
@@ -208,6 +210,22 @@ def test_gini_edge_cases():
     assert expected[2] == 0.0
     assert 0 < expected[3] < 1
     assert_allclose(cat.gini, expected, rtol=1e-12, equal_nan=True)
+
+
+def test_gini_nonfinite_data_no_warning():
+    # SourceCatalog records nonfinite data values in its flags, so its
+    # gini does not warn (warnings are errors in the test suite)
+    data = np.zeros((10, 10))
+    data[2:7, 2:7] = 1.0
+    data[4, 4] = 10.0
+    data[3, 3] = np.nan
+    data[5, 5] = np.inf
+    segm_data = np.zeros(data.shape, dtype=int)
+    segm_data[2:7, 2:7] = 1
+    cat = SourceCatalog(data, SegmentationImage(segm_data))
+    expected = gini_func(data[segm_data == 1],
+                         mask=~np.isfinite(data[segm_data == 1]))
+    assert_allclose(cat.gini, [expected], rtol=1e-12)
 
 
 def test_segment_area_matches_reference(scene):
