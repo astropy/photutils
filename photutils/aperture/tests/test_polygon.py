@@ -20,7 +20,8 @@ from photutils.aperture.polygon import (PolygonAperture, SkyPolygonAperture,
                                         _validate_simple_polygon,
                                         _vertices_centroid)
 from photutils.aperture.rectangle import RectangularAperture
-from photutils.aperture.tests.test_aperture_common import BaseTestAperture
+from photutils.aperture.tests.test_aperture_common import (BaseTestAperture,
+                                                           BaseTestPlotOrigin)
 from photutils.utils._optional_deps import HAS_MATPLOTLIB, HAS_REGIONS
 from photutils.utils.tests.wcs_test_helpers import INVALID_WCS_PARAMS
 
@@ -68,7 +69,7 @@ def _concave_star():
     return np.column_stack([radius * np.cos(ang), radius * np.sin(ang)])
 
 
-class TestPolygonAperture(BaseTestAperture):
+class TestPolygonAperture(BaseTestAperture, BaseTestPlotOrigin):
     aperture = PolygonAperture(POSITIONS, SQUARE_OFFSETS)
 
     def test_index(self):

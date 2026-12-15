@@ -15,7 +15,7 @@ from photutils.utils._validation import (as_pair, mask_nonfinite,
                                          validate_array, validate_bool,
                                          validate_callable, validate_choice,
                                          validate_int, validate_number,
-                                         validate_sigma_clip,
+                                         validate_origin, validate_sigma_clip,
                                          validate_table_columns)
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
@@ -338,6 +338,46 @@ class TestValidateNumber:
         match = 'x must be a real number, got'
         with pytest.raises(TypeError, match=match):
             validate_number(value, 'x', maximum=1)
+
+
+class TestValidateOrigin:
+    """
+    Tests for the ``validate_origin`` helper function.
+    """
+
+    @pytest.mark.parametrize('origin', [
+        (0, 0), (3, -4), [1.5, 2.25], np.array([10, 20], dtype=np.uint8),
+        np.array([1.0, 2.0], dtype=np.float32)])
+    def test_valid(self, origin):
+        result = validate_origin(origin)
+        assert result.dtype == float
+        assert_equal(result, np.asarray(origin, dtype=float))
+
+    @pytest.mark.parametrize('origin', [
+        (1, 2) * u.pix, ('1', '2'), (1 + 1j, 2), (True, False), (True, 2),
+        [1.0, np.True_], np.array([True, False]), None,
+        np.ma.array([1.0, 2.0], mask=[True, False])])
+    def test_invalid_type(self, origin):
+        match = 'origin must contain real numbers, got'
+        with pytest.raises(TypeError, match=match):
+            validate_origin(origin)
+
+    def test_name(self):
+        match = 'xyorigin must contain exactly two values, got'
+        with pytest.raises(ValueError, match=match):
+            validate_origin((1, 2, 3), name='xyorigin')
+
+    @pytest.mark.parametrize('origin', [5, (1,), (1, 2, 3), np.ones((2, 2))])
+    def test_invalid_shape(self, origin):
+        match = 'origin must contain exactly two values, got'
+        with pytest.raises(ValueError, match=match):
+            validate_origin(origin)
+
+    @pytest.mark.parametrize('origin', [(np.nan, 0), (0, np.inf)])
+    def test_nonfinite(self, origin):
+        match = 'origin must contain only finite values, got'
+        with pytest.raises(ValueError, match=match):
+            validate_origin(origin)
 
 
 class TestValidateBool:

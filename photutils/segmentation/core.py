@@ -21,7 +21,8 @@ from photutils.utils._deprecation import (deprecated_getattr,
 from photutils.utils._misc import deepcopy_instance, get_cached_property_names
 from photutils.utils._optional_deps import HAS_RASTERIO, HAS_SHAPELY
 from photutils.utils._validation import (as_pair, validate_array, validate_int,
-                                         validate_mask, validate_number)
+                                         validate_mask, validate_number,
+                                         validate_origin)
 from photutils.utils.colormaps import make_random_cmap
 
 __all__ = ['Segment', 'SegmentationImage']
@@ -2232,8 +2233,9 @@ class SegmentationImage:
             The Shapely geometry to convert to a PathPatch.
 
         origin : array_like, optional
-            The ``(x, y)`` position of the origin of the displayed
-            image. It is subtracted from the scaled polygon vertices.
+            The ``(x, y)`` pixel position of the ``(0, 0)`` pixel of the
+            displayed image, in the pixel frame scaled by ``scale``. It
+            is subtracted from the scaled polygon vertices.
 
         scale : float, optional
             The scale factor applied to the polygon vertices. It must be
@@ -2296,9 +2298,19 @@ class SegmentationImage:
         Parameters
         ----------
         origin : array_like, optional
-            The ``(x, y)`` position of the origin of the displayed
-            image. This effectively translates the position of the
-            polygons.
+            The ``(x, y)`` pixel position of the ``(0, 0)`` pixel of the
+            displayed image, in the pixel frame of the segmentation
+            image scaled by ``scale``. The polygon vertices are scaled
+            and then shifted by ``-origin``, which is useful when the
+            displayed image is a cutout of a larger image. For a slice
+            ``data[y0:y1, x0:x1]`` of the segmentation image, use
+            ``(scale * x0, scale * y0)``. For a
+            `~photutils.utils.CutoutImage`, use its ``xyorigin``
+            attribute multiplied by ``scale``. For an
+            `~astropy.nddata.Cutout2D`, use its ``origin_original``
+            attribute minus its ``origin_cutout`` attribute, multiplied
+            by ``scale``. It must contain two finite real numbers, which
+            do not need to be integers.
 
         scale : float, optional
             The scale factor applied to the polygon vertices. It must be
@@ -2316,13 +2328,15 @@ class SegmentationImage:
         Raises
         ------
         ValueError
-            If ``scale`` is not a positive finite number.
+            If ``scale`` is not a positive finite number, or if
+            ``origin`` does not contain exactly two finite values.
 
         TypeError
-            If ``scale`` is not a real number.
+            If ``scale`` is not a real number, or if ``origin``
+            does not contain real numbers.
         """
         scale = validate_number(scale, 'scale')
-        origin = np.array(origin)
+        origin = validate_origin(origin)
         patch_kwargs = {'edgecolor': 'white', 'facecolor': 'none'}
         patch_kwargs.update(kwargs)
 
@@ -2343,9 +2357,19 @@ class SegmentationImage:
             The label number.
 
         origin : array_like, optional
-            The ``(x, y)`` position of the origin of the displayed
-            image. This effectively translates the position of the
-            polygon.
+            The ``(x, y)`` pixel position of the ``(0, 0)`` pixel of the
+            displayed image, in the pixel frame of the segmentation
+            image scaled by ``scale``. The polygon vertices are scaled
+            and then shifted by ``-origin``, which is useful when the
+            displayed image is a cutout of a larger image. For a slice
+            ``data[y0:y1, x0:x1]`` of the segmentation image, use
+            ``(scale * x0, scale * y0)``. For a
+            `~photutils.utils.CutoutImage`, use its ``xyorigin``
+            attribute multiplied by ``scale``. For an
+            `~astropy.nddata.Cutout2D`, use its ``origin_original``
+            attribute minus its ``origin_cutout`` attribute, multiplied
+            by ``scale``. It must contain two finite real numbers, which
+            do not need to be integers.
 
         scale : float, optional
             The scale factor applied to the polygon vertices. It must be
@@ -2365,12 +2389,13 @@ class SegmentationImage:
         Raises
         ------
         TypeError
-            If ``label`` is not a scalar, or if ``scale`` is not a real
-            number.
+            If ``label`` is not a scalar, if ``scale`` is not a real
+            number, or if ``origin`` does not contain real numbers.
 
         ValueError
-            If ``label`` is invalid, or if ``scale`` is not a positive
-            finite number.
+            If ``label`` is invalid, if ``scale`` is not a positive
+            finite number, or if ``origin`` does not contain exactly two
+            finite values.
         """
         if np.ndim(label) != 0:
             msg = 'label must be a scalar value'
@@ -2391,9 +2416,19 @@ class SegmentationImage:
             The label number(s).
 
         origin : array_like, optional
-            The ``(x, y)`` position of the origin of the displayed
-            image. This effectively translates the position of the
-            polygons.
+            The ``(x, y)`` pixel position of the ``(0, 0)`` pixel of the
+            displayed image, in the pixel frame of the segmentation
+            image scaled by ``scale``. The polygon vertices are scaled
+            and then shifted by ``-origin``, which is useful when the
+            displayed image is a cutout of a larger image. For a slice
+            ``data[y0:y1, x0:x1]`` of the segmentation image, use
+            ``(scale * x0, scale * y0)``. For a
+            `~photutils.utils.CutoutImage`, use its ``xyorigin``
+            attribute multiplied by ``scale``. For an
+            `~astropy.nddata.Cutout2D`, use its ``origin_original``
+            attribute minus its ``origin_cutout`` attribute, multiplied
+            by ``scale``. It must contain two finite real numbers, which
+            do not need to be integers.
 
         scale : float, optional
             The scale factor applied to the polygon vertices. It must be
@@ -2413,16 +2448,18 @@ class SegmentationImage:
         Raises
         ------
         ValueError
-            If any input ``labels`` are invalid, or if ``scale`` is not a
-            positive finite number.
+            If any input ``labels`` are invalid, if ``scale`` is not a
+            positive finite number, or if ``origin`` does not contain
+            exactly two finite values.
 
         TypeError
-            If ``scale`` is not a real number.
+            If ``scale`` is not a real number, or if ``origin``
+            does not contain real numbers.
         """
         scale = validate_number(scale, 'scale')
         labels = np.atleast_1d(labels)
         self.check_labels(labels)
-        origin = np.array(origin)
+        origin = validate_origin(origin)
         patch_kwargs = {'edgecolor': 'white', 'facecolor': 'none'}
         patch_kwargs.update(kwargs)
         patches = []
@@ -2451,8 +2488,19 @@ class SegmentationImage:
             current `~matplotlib.axes.Axes` instance is used.
 
         origin : array_like, optional
-            The ``(x, y)`` position of the origin of the displayed
-            image.
+            The ``(x, y)`` pixel position of the ``(0, 0)`` pixel of the
+            displayed image, in the pixel frame of the segmentation
+            image scaled by ``scale``. The polygon vertices are scaled
+            and then shifted by ``-origin``, which is useful when the
+            displayed image is a cutout of a larger image. For a slice
+            ``data[y0:y1, x0:x1]`` of the segmentation image, use
+            ``(scale * x0, scale * y0)``. For a
+            `~photutils.utils.CutoutImage`, use its ``xyorigin``
+            attribute multiplied by ``scale``. For an
+            `~astropy.nddata.Cutout2D`, use its ``origin_original``
+            attribute minus its ``origin_cutout`` attribute, multiplied
+            by ``scale``. It must contain two finite real numbers, which
+            do not need to be integers.
 
         scale : float, optional
             The scale factor applied to the polygon vertices. It must be
@@ -2476,11 +2524,13 @@ class SegmentationImage:
         Raises
         ------
         ValueError
-            If any input ``labels`` are invalid, or if ``scale`` is not a
-            positive finite number.
+            If any input ``labels`` are invalid, if ``scale`` is not a
+            positive finite number, or if ``origin`` does not contain
+            exactly two finite values.
 
         TypeError
-            If ``scale`` is not a real number.
+            If ``scale`` is not a real number, or if ``origin``
+            does not contain real numbers.
 
         Examples
         --------

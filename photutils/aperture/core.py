@@ -38,7 +38,7 @@ from photutils.utils._flags import define_flag_docstring
 from photutils.utils._misc import (deepcopy_instance,
                                    get_cached_property_names,
                                    split_masked_array)
-from photutils.utils._validation import validate_array
+from photutils.utils._validation import validate_array, validate_origin
 
 __all__ = ['Aperture', 'PixelAperture', 'SkyAperture']
 
@@ -1352,8 +1352,9 @@ class PixelAperture(Aperture):
         Parameters
         ----------
         origin : array_like, optional
-            The ``(x, y)`` position of the origin of the displayed
-            image.
+            The ``(x, y)`` pixel position of the ``(0, 0)`` pixel of the
+            displayed image. The aperture positions are shifted by
+            ``-origin``.
 
         **kwargs : dict, optional
             Any keyword arguments accepted by
@@ -1368,6 +1369,7 @@ class PixelAperture(Aperture):
             The matplotlib patch keywords, consisting of the default
             patch properties updated with ``kwargs``.
         """
+        origin = validate_origin(origin)
         xy_positions = deepcopy(self._positions)
         xy_positions[:, 0] -= origin[0]
         xy_positions[:, 1] -= origin[1]
@@ -1385,8 +1387,9 @@ class PixelAperture(Aperture):
         Parameters
         ----------
         origin : array_like, optional
-            The ``(x, y)`` position of the origin of the displayed
-            image.
+            The ``(x, y)`` pixel position of the ``(0, 0)`` pixel of the
+            displayed image. The aperture positions are shifted by
+            ``-origin``.
 
         **kwargs : dict, optional
             Any keyword arguments accepted by
@@ -1414,8 +1417,17 @@ class PixelAperture(Aperture):
             current `~matplotlib.axes.Axes` instance is used.
 
         origin : array_like, optional
-            The ``(x, y)`` position of the origin of the displayed
-            image.
+            The ``(x, y)`` pixel position of the ``(0, 0)`` pixel of the
+            displayed image, in the same pixel frame as the aperture
+            positions. The aperture positions are shifted by ``-origin``
+            before plotting, which is useful when the displayed image is
+            a cutout of a larger image. For a slice
+            ``data[y0:y1, x0:x1]``, use ``(x0, y0)``. For a
+            `~photutils.utils.CutoutImage`, use its ``xyorigin``
+            attribute. For an `~astropy.nddata.Cutout2D`, use its
+            ``origin_original`` attribute minus its ``origin_cutout``
+            attribute. It must contain two finite real numbers, which do
+            not need to be integers.
 
         **kwargs : dict, optional
             Any keyword arguments accepted by

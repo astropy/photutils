@@ -155,6 +155,64 @@ def validate_number(value, name, *, finite=True, allow_zero=False,
     return float(array)
 
 
+def validate_origin(origin, *, name='origin'):
+    """
+    Validate an ``(x, y)`` origin.
+
+    Parameters
+    ----------
+    origin : array_like
+        The ``(x, y)`` origin. It must contain exactly two finite real
+        numbers. Integers and floats are both valid. Bools are rejected,
+        even as one element of a sequence.
+
+    name : str, optional
+        The name of the value used in the error messages.
+
+    Returns
+    -------
+    result : (2,) `~numpy.ndarray` of float
+        The validated origin.
+
+    Raises
+    ------
+    TypeError
+        If ``origin`` is a `~astropy.units.Quantity` or a
+        `~numpy.ma.MaskedArray`, or if it does not contain only real
+        numbers.
+
+    ValueError
+        If ``origin`` does not contain exactly two values, or if a value
+        is not finite.
+    """
+    type_msg = f'{name} must contain real numbers, got {origin!r}'
+
+    # A Quantity or MaskedArray would otherwise lose its unit or mask in
+    # the array conversion below.
+    if isinstance(origin, (u.Quantity, np.ma.MaskedArray)):
+        raise TypeError(type_msg)
+
+    # A bool element of a sequence with a number (e.g., (True, 2)) is
+    # converted to a numeric array, so it is checked before conversion.
+    items = origin if isinstance(origin, (list, tuple)) else ()
+    if any(isinstance(item, (bool, np.bool_)) for item in items):
+        raise TypeError(type_msg)
+
+    array = np.asarray(origin)
+    if array.dtype.kind not in 'fiu':
+        raise TypeError(type_msg)
+
+    if array.shape != (2,):
+        msg = f'{name} must contain exactly two values, got {origin!r}'
+        raise ValueError(msg)
+
+    if not np.all(np.isfinite(array)):
+        msg = f'{name} must contain only finite values, got {origin!r}'
+        raise ValueError(msg)
+
+    return array.astype(float)
+
+
 def validate_bool(value, name):
     """
     Validate that a value is a bool.

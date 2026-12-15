@@ -655,15 +655,23 @@ class TestImagePSF:
         assert_equal(model.oversampling, (4, 4))
 
     def test_origin_inputs(self):
-        match = 'origin must be 1D and have 2-elements'
+        match = 'origin must contain exactly two values'
         with pytest.raises(ValueError, match=match):
             ImagePSF(np.ones((10, 10)), origin=(1, 2, 3))
         with pytest.raises(ValueError, match=match):
             ImagePSF(np.ones((10, 10)), origin=np.ones((2, 2)))
 
-        match = 'All elements of origin must be finite'
+        match = 'origin must contain only finite values'
         with pytest.raises(ValueError, match=match):
             ImagePSF(np.ones((10, 10)), origin=(np.nan, 1))
+
+        match = 'origin must contain real numbers'
+        with pytest.raises(TypeError, match=match):
+            ImagePSF(np.ones((10, 10)), origin=(1, 2) * u.pix)
+
+        model = ImagePSF(np.ones((10, 10)), origin=(4, 5))
+        assert model.origin.dtype == float
+        assert_equal(model.origin, (4.0, 5.0))
 
     @pytest.mark.parametrize('deepcopy', [False, True])
     def test_copy(self, deepcopy):

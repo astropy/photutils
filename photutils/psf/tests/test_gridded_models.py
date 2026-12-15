@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from itertools import product
 from pathlib import Path
 
+import astropy.units as u
 import numpy as np
 import pytest
 from astropy.modeling.fitting import TRFLSQFitter
@@ -1283,6 +1284,12 @@ class TestMakeCutoutModel:
     def test_invalid_xyorigin(self, psfmodel, xyorigin):
         match = 'xyorigin must'
         with pytest.raises(ValueError, match=match):
+            psfmodel.make_cutout_model(xyorigin)
+
+    @pytest.mark.parametrize('xyorigin', [(1, 2) * u.pix, ('1', '2')])
+    def test_xyorigin_type(self, psfmodel, xyorigin):
+        match = 'xyorigin must contain real numbers'
+        with pytest.raises(TypeError, match=match):
             psfmodel.make_cutout_model(xyorigin)
 
     def test_psf_photometry(self, psfmodel):

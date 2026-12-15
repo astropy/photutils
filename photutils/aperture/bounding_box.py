@@ -315,8 +315,17 @@ class BoundingBox:
             current `~matplotlib.axes.Axes` instance is used.
 
         origin : array_like, optional
-            The ``(x, y)`` position of the origin of the displayed
-            image.
+            The ``(x, y)`` pixel position of the ``(0, 0)`` pixel of the
+            displayed image, in the same pixel frame as the bounding
+            box. The bounding box is shifted by ``-origin`` before
+            plotting, which is useful when the displayed image is a
+            cutout of a larger image. For a slice
+            ``data[y0:y1, x0:x1]``, use ``(x0, y0)``. For a
+            `~photutils.utils.CutoutImage`, use its ``xyorigin``
+            attribute. For an `~astropy.nddata.Cutout2D`, use its
+            ``origin_original`` attribute minus its ``origin_cutout``
+            attribute. It must contain two finite real numbers, which do
+            not need to be integers.
 
         **kwargs : dict, optional
             Any keyword arguments accepted by `matplotlib.patches.Patch`.

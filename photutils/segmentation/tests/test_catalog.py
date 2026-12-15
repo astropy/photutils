@@ -1251,6 +1251,58 @@ class TestSourceCatalog:
         patch2 = obj.plot_kron_apertures(kron_params=(2.0, 1.2))
         assert isinstance(patch2, Patch)
 
+    @pytest.mark.skipif(not HAS_MATPLOTLIB, reason='matplotlib is required')
+    def test_plot_origin(self):
+        """
+        Test that the plot methods shift the apertures by -origin.
+        """
+        origin = (10.5, -3.0)
+        cat = self.cat[1]
+        patch = cat.plot_circular_apertures(5.0)
+        patch_shifted = cat.plot_circular_apertures(5.0, origin=origin)
+        assert_allclose(patch_shifted.center,
+                        np.array(patch.center) - origin)
+
+        patch = cat.plot_kron_apertures()
+        patch_shifted = cat.plot_kron_apertures(origin=origin)
+        assert_allclose(patch_shifted.center,
+                        np.array(patch.center) - origin)
+
+    @pytest.mark.skipif(not HAS_MATPLOTLIB, reason='matplotlib is required')
+    @pytest.mark.parametrize('method', ['plot_circular_apertures',
+                                        'plot_kron_apertures',
+                                        'plot_adaptive_apertures'])
+    def test_plot_returns_drawn_patches(self, method):
+        """
+        Test that the plot methods return the patches drawn on the axes.
+        """
+        # matplotlib is an optional dependency
+        from matplotlib import pyplot as plt
+
+        _, ax = plt.subplots()
+        args = (5.0,) if method == 'plot_circular_apertures' else ()
+        patches = getattr(self.cat, method)(*args, ax=ax)
+        assert len(patches) > 0
+        assert len(patches) == len(ax.patches)
+        for patch_ in patches:
+            assert patch_.axes is ax
+
+    @pytest.mark.parametrize('method', ['plot_circular_apertures',
+                                        'plot_kron_apertures',
+                                        'plot_adaptive_apertures'])
+    def test_plot_invalid_origin(self, method):
+        """
+        Test that the plot methods raise an error for an invalid origin.
+        """
+        func = getattr(self.cat, method)
+        args = (5.0,) if method == 'plot_circular_apertures' else ()
+        match = 'origin must contain exactly two values'
+        with pytest.raises(ValueError, match=match):
+            func(*args, origin=(1, 2, 3))
+        match = 'origin must contain real numbers'
+        with pytest.raises(TypeError, match=match):
+            func(*args, origin=(1, 2) * u.pix)
+
     def test_flux_radius_cache(self):
         """
         Test that flux_radius caches results and reuses them on repeated
