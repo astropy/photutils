@@ -3,6 +3,7 @@
 Tools for class __repr__ and __str__ strings.
 """
 
+import inspect
 import numbers
 
 import numpy as np
@@ -55,24 +56,29 @@ def array_placeholder(shape, unit=None):
     return Placeholder(f'<array; {text}>')
 
 
-def format_float(value, n_digits):
+def format_number(value, n_digits):
     """
-    Format a NumPy or Python float.
+    Format a NumPy or Python bool, integer, or float.
 
     Parameters
     ----------
-    value : float
+    value : bool, int, or float
         The value.
 
     n_digits : int or `None`
-        The number of significant digits. If `None`, the shortest text
-        that round-trips the value at its precision is used.
+        The number of significant digits for a float. If `None`, the
+        shortest text that round-trips the value at its precision is
+        used.
 
     Returns
     -------
     text : str
         The formatted value.
     """
+    if isinstance(value, (bool, np.bool_)):
+        return str(bool(value))
+    if isinstance(value, numbers.Integral):
+        return str(int(value))
     if n_digits is None:
         # The str of a NumPy float, unlike its repr, has no type name.
         return str(value)
@@ -144,6 +150,27 @@ def format_sequence(value, n_digits):
     return f'({", ".join(items)})'
 
 
+def format_object(value):
+    """
+    Format an object that is not a number, array, or sequence.
+
+    Parameters
+    ----------
+    value : object
+        The value.
+
+    Returns
+    -------
+    text : str
+        The formatted value.
+    """
+    if inspect.isroutine(value):
+        return value.__name__
+    if type(value).__repr__ is object.__repr__:
+        return f'<{type(value).__name__}>'
+    return repr(value)
+
+
 def format_value(value, *, n_digits=None):
     """
     Format a parameter value for a repr or str.
@@ -155,8 +182,10 @@ def format_value(value, *, n_digits=None):
     arrays are shown by their shape (e.g., ``<array; shape=(5, 5)>``).
     The elements of a tuple or list with at most 10 elements are
     formatted individually, and a longer tuple or list is shown by its
-    length (e.g., ``<list; len=20>``). Other values (e.g., strings) use
-    their repr.
+    length (e.g., ``<list; len=20>``). A function is shown by its name.
+    An object whose class does not define a repr is shown by its class
+    name in angle brackets (e.g., ``<TRFLSQFitter>``) instead of its
+    memory address. Other values (e.g., strings) use their repr.
 
     Parameters
     ----------
@@ -178,14 +207,9 @@ def format_value(value, *, n_digits=None):
     if isinstance(value, (tuple, list)):
         return format_sequence(value, n_digits)
 
-    if isinstance(value, (bool, np.bool_)):
-        return str(bool(value))
-    if isinstance(value, numbers.Integral):
-        return str(int(value))
-    if isinstance(value, numbers.Real):
-        return format_float(value, n_digits)
-
-    return repr(value)
+    if isinstance(value, (bool, np.bool_, numbers.Real)):
+        return format_number(value, n_digits)
+    return format_object(value)
 
 
 def format_params(instance, params, overrides, n_digits):

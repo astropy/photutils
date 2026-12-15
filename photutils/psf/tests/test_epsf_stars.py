@@ -973,6 +973,26 @@ class TestEPSFStars:
         stars[1]._excluded_from_fit = True
         assert stars_obj.n_good_stars == 2
 
+    def test_repr(self, simple_wcs):
+        """
+        Test the repr of a star, a linked star, and a list of stars.
+        """
+        star = EPSFStar(np.ones((5, 7)), flux=10.0, origin=(20, 30),
+                        id_label=3)
+        expected = ('<EPSFStar(id_label=3, center=[23.0, 32.0], '
+                    'flux=10.0, shape=(5, 7))>')
+        assert repr(star) == expected
+
+        linked_star1 = EPSFStar(np.ones((7, 7)), wcs_large=simple_wcs)
+        linked_star2 = EPSFStar(np.ones((9, 9)), wcs_large=simple_wcs)
+        linked = LinkedEPSFStar([linked_star1, linked_star2])
+        expected = '<LinkedEPSFStar(n_stars=2, n_good_stars=2)>'
+        assert repr(linked) == expected
+
+        stars = EPSFStars([star, linked])
+        expected = '<EPSFStars(n_stars=2, n_all_stars=3, n_good_stars=3)>'
+        assert repr(stars) == expected
+
     def test_shape_attribute(self):
         """
         Test accessing shape attribute through EPSFStars.

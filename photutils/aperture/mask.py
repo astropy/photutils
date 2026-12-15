@@ -11,6 +11,7 @@ import numpy as np
 
 from photutils.utils._deprecation import deprecated_positional_kwargs
 from photutils.utils._misc import deepcopy_instance
+from photutils.utils._repr import make_repr
 from photutils.utils._validation import validate_array, validate_mask
 
 __all__ = ['ApertureMask']
@@ -38,6 +39,9 @@ class ApertureMask:
                                    shape=bbox.shape,
                                    ref_name='the bounding box')
         self.bbox = bbox
+
+    def __repr__(self):
+        return make_repr(self, ('data', 'bbox'))
 
     def __deepcopy__(self, memo):
         # Other threads may add cached properties while the copy runs

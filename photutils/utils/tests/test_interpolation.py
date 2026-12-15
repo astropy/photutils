@@ -28,6 +28,17 @@ class TestShepardIDWInterpolator:
         self.y = np.sin(self.x)
         self.f = IDWInterp(self.x, self.y)
 
+    def test_repr(self):
+        """
+        Test the repr.
+        """
+        coords = np.zeros((20, 2))
+        f = IDWInterp(coords, np.arange(20.0), leafsize=5)
+        expected = ('ShepardIDWInterpolator(coordinates=<array; '
+                    'shape=(20, 2)>, values=<array; shape=(20,)>, '
+                    'weights=None, leafsize=5)')
+        assert repr(f) == expected
+
     @pytest.mark.parametrize('positions', [0.4, np.arange(2, 5) * 0.1])
     def test_idw_1d(self, positions):
         """

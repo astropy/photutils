@@ -12,6 +12,14 @@ from photutils.utils._repr import (Placeholder, array_placeholder,
                                    format_value, make_repr, make_str)
 
 
+class PlainClass:
+    pass
+
+
+def example_function():
+    pass
+
+
 class ExampleClass:
     def __init__(self, x, y, *, z=1):
         self.x = x
@@ -60,11 +68,16 @@ class TestFormatValue:
         (SigmaClip(sigma=2.0, maxiters=5),
          repr(SigmaClip(sigma=2.0, maxiters=5))),
         (Placeholder('<custom>'), '<custom>'),
+        (example_function, 'example_function'),
+        (np.median, 'median'),
+        (len, 'len'),
+        (PlainClass(), '<PlainClass>'),
     ])
     def test_format_value(self, value, expected):
         """
         Test that values use their repr except for NumPy and Python
-        numbers, arrays, quantities, and containers.
+        numbers, arrays, quantities, containers, functions, and objects
+        whose repr is the default ``object`` repr.
         """
         assert format_value(value) == expected
 

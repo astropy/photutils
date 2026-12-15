@@ -24,7 +24,10 @@ General
 - The ``repr`` and ``str`` of photutils classes now show NumPy numbers
   as plain numbers (e.g., ``5.0`` instead of ``np.float64(5.0)``),
   small 1D arrays as lists, and other arrays by their shape without
-  quotes (e.g., ``<array; shape=(5, 5)>``). [#2629]
+  quotes (e.g., ``<array; shape=(5, 5)>``). Functions are shown by
+  their name, and objects without their own ``repr`` (e.g., astropy
+  fitters) by their class name instead of their memory address.
+  [#2629]
 
 - The ``repr`` of ``Segment``, ``SegmentationImage``,
   ``SourceCatalog``, ``ApertureStats``, and ``STDPSFGrid`` is now a
@@ -39,6 +42,10 @@ General
   derived values instead of the constructor arguments. The ``str`` of
   ``CutoutImage`` now also shows the position, the input shape, and
   the mode. [#2629]
+
+- Added a ``repr`` to ``ApertureMask``, ``Ellipse``, ``EPSFBuilder``,
+  ``EPSFStar``, ``EPSFStars``, ``LinkedEPSFStar``, and
+  ``ShepardIDWInterpolator``. [#2629]
 
 New Features
 ^^^^^^^^^^^^

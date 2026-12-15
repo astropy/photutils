@@ -23,6 +23,7 @@ from photutils.isophote.sample import (EllipseSample, _copy_sigma_clip,
 from photutils.utils._deprecation import (deprecated,
                                           deprecated_positional_kwargs,
                                           deprecated_renamed_argument)
+from photutils.utils._repr import make_repr
 from photutils.utils._validation import mask_nonfinite, validate_number
 
 __all__ = ['Ellipse']
@@ -255,6 +256,10 @@ class Ellipse:
             _y0 = (image.shape[0] - 1) / 2
             self._geometry = EllipseGeometry._from_radians(
                 _x0, _y0, 10.0, 0.2, 0.0)
+
+    def __repr__(self):
+        return make_repr(self, ('image', 'geometry'),
+                         overrides={'geometry': self._geometry})
 
     @deprecated('3.2', alternative='EllipseGeometry.find_center',
                 until='4.0')

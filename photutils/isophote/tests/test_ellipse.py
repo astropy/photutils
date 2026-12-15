@@ -1499,3 +1499,15 @@ class TestMeasureIsophotes:
         match = 'sma must be finite and nonnegative'
         with pytest.raises(ValueError, match=match):
             ellipse.measure_isophotes([geometry])
+
+
+def test_repr():
+    """
+    Test that the repr shows the image shape and the geometry.
+    """
+    geometry = EllipseGeometry(15, 10, 5, 0.2, 30 * u.deg)
+    ellipse = Ellipse(np.zeros((20, 30)), geometry=geometry)
+    expected = ('Ellipse(image=<array; shape=(20, 30)>, '
+                'geometry=<EllipseGeometry(x_center=15, y_center=10, sma=5, '
+                'ellipticity=0.2, orientation=30.0 deg)>)')
+    assert repr(ellipse) == expected

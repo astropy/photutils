@@ -6,6 +6,7 @@ King 2000 (PASP 112, 1360) and Anderson 2016 (WFC3 ISR 2016-12).
 
 import copy
 import inspect
+import math
 import numbers
 import warnings
 from dataclasses import dataclass, field
@@ -26,6 +27,7 @@ from photutils.psf.utils import _interpolate_missing_data
 from photutils.utils._overlap import overlap_slices
 from photutils.utils._parameters import SigmaClipSentinelDefault
 from photutils.utils._progress_bars import add_progress_bar
+from photutils.utils._repr import make_repr
 from photutils.utils._round import round_half_away
 from photutils.utils._stats import nanmedian
 from photutils.utils._validation import (as_pair, validate_array,
@@ -2243,6 +2245,18 @@ class EPSFBuilder:
         self.progress_bar = progress_bar
 
         self._sigma_clip = validate_sigma_clip(sigma_clip)
+
+    def __repr__(self):
+        params = ('oversampling', 'shape', 'smoothing_kernel',
+                  'alias_passband', 'sigma_clip', 'recentering_func',
+                  'recentering_boxsize', 'recentering_maxiters',
+                  'center_accuracy', 'converged_fraction', 'fitter',
+                  'fit_shape', 'fitter_maxiters', 'constrain_fluxes',
+                  'maxiters', 'refinement_iters', 'wing_smoothing',
+                  'progress_bar')
+        overrides = {'sigma_clip': self._sigma_clip,
+                     'center_accuracy': math.sqrt(self.center_accuracy_sq)}
+        return make_repr(self, params, overrides=overrides)
 
     def __call__(self, stars):
         """
