@@ -67,8 +67,9 @@ class StarFinderBase(metaclass=abc.ABCMeta):
         mask : 2D bool array, optional
             A boolean mask with the same shape as ``data``, where a
             `True` value indicates the corresponding element of ``data``
-            is masked. Masked pixels are ignored when searching for
-            stars.
+            is masked. Masked pixels cannot be detected as stars, but
+            their data values are still used to convolve the data and
+            to measure the star properties.
 
         Returns
         -------
@@ -200,8 +201,9 @@ class StarFinderBase(metaclass=abc.ABCMeta):
         mask : 2D bool array, optional
             A boolean mask with the same shape as ``data``, where a
             `True` value indicates the corresponding element of ``data``
-            is masked. Masked pixels are ignored when searching for
-            stars.
+            is masked. Masked pixels cannot be detected as stars, but
+            their data values are still used to convolve the data and
+            to measure the star properties.
 
         Returns
         -------
