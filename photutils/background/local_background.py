@@ -235,13 +235,13 @@ class LocalBackground:
         >>> local_bkg = LocalBackground(5, 10)
         >>> aperture = local_bkg.to_aperture(50, 50)
         >>> aperture
-        <CircularAnnulus([[50., 50.]], r_in=5.0, r_out=10.0)>
+        CircularAnnulus([[50., 50.]], r_in=5.0, r_out=10.0)
 
         >>> # Multiple positions
         >>> aperture = local_bkg.to_aperture([30, 70], [40, 80])
         >>> aperture
-        <CircularAnnulus([[30., 40.],
-                          [70., 80.]], r_in=5.0, r_out=10.0)>
+        CircularAnnulus([[30., 40.],
+                         [70., 80.]], r_in=5.0, r_out=10.0)
         >>> print(len(aperture.positions))
         2
         """

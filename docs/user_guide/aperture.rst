@@ -166,8 +166,8 @@ method. The following example shows how to convert a
     >>> aperture = CircularAperture((12.3, 18.7), r=4.0)
     >>> sky_aperture = aperture.to_sky(wcs)
     >>> sky_aperture
-    <SkyCircularAperture(<SkyCoord (ICRS): (ra, dec) in deg
-        (197.89228076, -1.36685926)>, r=0.39999999972155825 arcsec)>
+    SkyCircularAperture(<SkyCoord (ICRS): (ra, dec) in deg
+        (197.89228076, -1.36685926)>, r=0.39999999972155825 arcsec)
 
 To convert a sky aperture to a pixel aperture, use the
 :meth:`~photutils.aperture.SkyAperture.to_pixel` method::
@@ -177,7 +177,7 @@ To convert a sky aperture to a pixel aperture, use the
     >>> aperture = SkyCircularAperture(position, r=0.4 * u.arcsec)
     >>> pix_aperture = aperture.to_pixel(wcs)
     >>> pix_aperture
-    <CircularAperture([12.29985329, 18.700118  ], r=4.000000002260265)>
+    CircularAperture([12.29985329, 18.700118  ], r=4.000000002260265)
 
 By default, a circular aperture converts to a circle whose radius is
 scaled by the mean pixel scale. A circle on the sky maps to an ellipse

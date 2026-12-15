@@ -43,6 +43,12 @@ General
   ``CutoutImage`` now also shows the position, the input shape, and
   the mode. [#2629]
 
+- The ``repr`` of the aperture classes is no longer enclosed in angle
+  brackets, because it shows the constructor arguments (e.g.,
+  ``CircularAperture([10., 20.], r=3.0)``). The ``str`` header is now
+  the class name in angle brackets instead of ``Aperture:``, and the
+  polygon vertex offsets are formatted like the positions. [#2629]
+
 - Added a ``repr`` to ``ApertureMask``, ``Ellipse``, ``EPSFBuilder``,
   ``EPSFStar``, ``EPSFStars``, ``LinkedEPSFStar``, and
   ``ShepardIDWInterpolator``. [#2629]

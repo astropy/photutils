@@ -67,7 +67,7 @@ Reading returns an equivalent object:
     >>> with asdf.open('aperture.asdf') as af:
     ...     aperture = af['aperture']
     >>> aperture
-    <CircularAperture([10., 20.], r=5.0)>
+    CircularAperture([10., 20.], r=5.0)
 
 The tree key is arbitrary, and a tree may hold any number of objects
 mixed with other ASDF-serializable data:

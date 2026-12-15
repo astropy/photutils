@@ -93,8 +93,22 @@ class TestPolygonAperture(BaseTestAperture, BaseTestPlotOrigin):
         assert aper != self.aperture
 
     def test_repr(self):
-        assert 'PolygonAperture' in repr(self.aperture)
-        assert 'PolygonAperture' in str(self.aperture)
+        """
+        Test that the vertex offsets are formatted like the positions,
+        with their rows aligned.
+        """
+        aper = PolygonAperture((10, 10), [(0, 0), (5, 0), (5, 5)])
+        expected = ('PolygonAperture([10., 10.], vertex_offsets=[[0., 0.],\n'
+                    '                                            [5., 0.],\n'
+                    '                                            [5., 5.]])')
+        assert repr(aper) == expected
+
+        expected = ('<photutils.aperture.polygon.PolygonAperture>\n'
+                    'positions: [10., 10.]\n'
+                    'vertex_offsets: [[0., 0.],\n'
+                    '                 [5., 0.],\n'
+                    '                 [5., 5.]]')
+        assert str(aper) == expected
 
     def test_perimeter(self):
         # Unit square (side 2) has perimeter 8.
@@ -133,6 +147,19 @@ class TestPolygonAperture(BaseTestAperture, BaseTestPlotOrigin):
 
 class TestSkyPolygonAperture(BaseTestAperture):
     aperture = SkyPolygonAperture(SKYCOORD, SQUARE_OFFSETS * UNIT)
+
+    def test_repr(self):
+        """
+        Test that the unit of the vertex offsets follows their values.
+        """
+        positions = SkyCoord(10, 20, unit='deg')
+        offsets = [(0, 0), (1, 0), (1, 1)] * u.arcsec
+        aper = SkyPolygonAperture(positions, offsets)
+        expected = ('SkyPolygonAperture(<SkyCoord (ICRS): (ra, dec) in deg\n'
+                    '    (10., 20.)>, vertex_offsets=[[0., 0.],\n'
+                    '                                 [1., 0.],\n'
+                    '                                 [1., 1.]] arcsec)')
+        assert repr(aper) == expected
 
     def test_index(self):
         aper = self.aperture[2]

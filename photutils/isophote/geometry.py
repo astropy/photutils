@@ -976,7 +976,7 @@ class EllipseGeometry:
         ...                            ellipticity=0.5,
         ...                            orientation=20.0 * u.deg)
         >>> geometry.to_aperture()
-        <EllipticalAperture([75., 75.], a=20.0, b=10.0, theta=20.0 deg)>
+        EllipticalAperture([75., 75.], a=20.0, b=10.0, theta=20.0 deg)
         """
         # This import is slow because it loads the aperture subpackage
         from photutils.aperture import EllipticalAperture

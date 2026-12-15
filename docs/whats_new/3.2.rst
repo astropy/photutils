@@ -1458,3 +1458,17 @@ The ``relabel`` keyword of
 :func:`~photutils.segmentation.deblend_sources` must now be a bool, as
 for `~photutils.segmentation.SourceFinder`. Previously, any value was
 used for its truth value, so ``relabel='no'`` relabeled the sources.
+
+Object Representations
+^^^^^^^^^^^^^^^^^^^^^^
+
+The ``repr`` and ``str`` of Photutils objects now follow one set of
+rules. A ``repr`` that lists the constructor arguments has no angle
+brackets (e.g., ``CircularAperture([10., 20.], r=3.0)``). A ``repr``
+that summarizes an object is enclosed in angle brackets (e.g.,
+``<SegmentationImage(shape=(300, 500), n_labels=91)>``) and fits on
+one line. The multiline ``str`` starts with the class name in angle
+brackets, followed by one ``name: value`` line per parameter. NumPy
+numbers are shown as plain numbers, and large arrays by their shape
+(e.g., ``<array; shape=(5, 5)>``). Code or doctests that match the
+previous output must be updated.

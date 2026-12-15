@@ -127,7 +127,7 @@ def region_to_aperture(region):
     >>> region = CirclePixelRegion(center=PixCoord(x=10, y=20), radius=5)
     >>> aperture = region_to_aperture(region)
     >>> aperture
-    <CircularAperture([10., 20.], r=5.0)>
+    CircularAperture([10., 20.], r=5.0)
     """
     # regions is an optional dependency
     from regions import (CircleAnnulusPixelRegion, CircleAnnulusSkyRegion,
