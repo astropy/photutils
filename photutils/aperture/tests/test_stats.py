@@ -755,21 +755,22 @@ class TestInputValidation(BaseApertureStatsData):
                              INVALID_WCS_PARAMS, indirect=['bad_wcs'])
     def test_invalid_wcs(self, bad_wcs, error, match):
         """
-        Test that an invalid WCS is deprecated and that the pixel-based
-        measurements are still made.
+        Test that an invalid WCS is deprecated and ignored for a pixel
+        aperture and is rejected for a sky aperture.
         """
         expected = ApertureStats(self.data, self.aperture).sum
         with pytest.warns(PhotutilsDeprecationWarning, match=match) as record:
             apstats = ApertureStats(self.data, self.aperture, wcs=bad_wcs)
         assert record[0].filename == __file__
         message = str(record[0].message)
-        assert f'will raise a {error.__name__} in version 4.0' in message
+        assert (f'deprecated in version 3.2 and will raise a '
+                f'{error.__name__} in version 4.0') in message
         assert_allclose(apstats.sum, expected)
+        assert set(apstats.sky_centroid) == {None}
 
-        # A sky aperture cannot be converted with an invalid WCS
+        # The WCS is needed to convert a sky aperture
         sky_aperture = self.aperture.to_sky(self.wcs)
-        with (pytest.warns(PhotutilsDeprecationWarning, match=match),
-              pytest.raises(error, match=match)):
+        with pytest.raises(error, match=match):
             ApertureStats(self.data, sky_aperture, wcs=bad_wcs)
 
         nddata = NDData(self.data, wcs=self.wcs)
@@ -778,12 +779,33 @@ class TestInputValidation(BaseApertureStatsData):
               pytest.warns(AstropyUserWarning, match=ignored_match)):
             ApertureStats(nddata, self.aperture, wcs=bad_wcs)
 
+        # The ignored wcs keyword is not needed for a sky aperture
+        with (pytest.warns(PhotutilsDeprecationWarning, match=match),
+              pytest.warns(AstropyUserWarning, match=ignored_match)):
+            apstats = ApertureStats(nddata, sky_aperture, wcs=bad_wcs)
+        assert_allclose(apstats.sum, expected, rtol=1e-6)
+
+    @pytest.mark.skipif(not HAS_REGIONS, reason='regions is required')
+    @pytest.mark.parametrize(('bad_wcs', 'error', 'match'),
+                             INVALID_WCS_PARAMS, indirect=['bad_wcs'])
+    def test_sky_region_invalid_wcs(self, bad_wcs, error, match):
+        """
+        Test that an invalid WCS is rejected for a sky region.
+        """
+        # regions is an optional dependency
+        from regions import CircleSkyRegion
+
+        region = CircleSkyRegion(SkyCoord(10.0, 30.0, unit='deg'),
+                                 radius=1.0 * u.arcsec)
+        with pytest.raises(error, match=match):
+            ApertureStats(self.data, region, wcs=bad_wcs)
+
     @pytest.mark.parametrize(('bad_wcs', 'error', 'match'),
                              INVALID_NDDATA_WCS_PARAMS, indirect=['bad_wcs'])
     def test_nddata_invalid_wcs(self, bad_wcs, error, match):
         """
-        Test that an invalid NDData WCS is deprecated and that the
-        pixel-based measurements are still made.
+        Test that an invalid NDData WCS is deprecated and ignored for a
+        pixel aperture and is rejected for a sky aperture.
         """
         expected = ApertureStats(self.data, self.aperture).sum
         nddata = NDData(self.data, wcs=bad_wcs)
@@ -791,11 +813,11 @@ class TestInputValidation(BaseApertureStatsData):
             apstats = ApertureStats(nddata, self.aperture)
         assert record[0].filename == __file__
         assert_allclose(apstats.sum, expected)
+        assert set(apstats.sky_centroid) == {None}
 
-        # A sky aperture cannot be converted with an invalid WCS
+        # The WCS is needed to convert a sky aperture
         sky_aperture = self.aperture.to_sky(self.wcs)
-        with (pytest.warns(PhotutilsDeprecationWarning, match=match),
-              pytest.raises(error, match=match)):
+        with pytest.raises(error, match=match):
             ApertureStats(nddata, sky_aperture)
 
     @pytest.mark.parametrize('dtype', [int, np.uint8, float])

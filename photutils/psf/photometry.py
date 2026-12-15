@@ -39,7 +39,7 @@ from photutils.utils._repr import make_repr
 from photutils.utils._validation import (as_pair, mask_nonfinite,
                                          validate_array, validate_callable,
                                          validate_int, validate_number)
-from photutils.utils._wcs_helpers import validate_wcs, warn_invalid_wcs
+from photutils.utils._wcs_helpers import ignore_invalid_wcs, validate_wcs
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 __all__ = ['PSFPhotometry']
@@ -1871,8 +1871,7 @@ class PSFPhotometry(_ModelImageMixin):
 
                 # An invalid NDData WCS is ignored. Remove in 4.0, and
                 # validate the wcs instead.
-                if wcs is not None and not warn_invalid_wcs(wcs):
-                    wcs = None
+                wcs = ignore_invalid_wcs(wcs)
             elif wcs is not None:
                 validate_wcs(wcs)
 

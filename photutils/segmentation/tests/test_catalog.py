@@ -732,16 +732,18 @@ class TestSourceCatalog:
                              INVALID_WCS_PARAMS, indirect=['bad_wcs'])
     def test_invalid_wcs(self, bad_wcs, error, match):
         """
-        Test that an invalid WCS is deprecated and that the pixel-based
-        properties are still measured.
+        Test that an invalid WCS is deprecated and ignored.
         """
         expected = SourceCatalog(self.data, self.segm).x_centroid
         with pytest.warns(PhotutilsDeprecationWarning, match=match) as record:
             cat = SourceCatalog(self.data, self.segm, wcs=bad_wcs)
         assert record[0].filename == __file__
         message = str(record[0].message)
-        assert f'will raise a {error.__name__} in version 4.0' in message
+        assert (f'deprecated in version 3.2 and will raise a '
+                f'{error.__name__} in version 4.0') in message
         assert_allclose(cat.x_centroid, expected)
+        assert cat.wcs is None
+        assert set(cat.sky_centroid) == {None}
 
     def test_nowcs(self):
         """

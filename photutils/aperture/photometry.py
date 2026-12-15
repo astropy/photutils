@@ -11,8 +11,8 @@ from astropy.nddata import NDData
 from astropy.table import QTable
 
 from photutils.aperture._common import (SCALAR_COLLAPSE_TYPES,
-                                        collapse_scalar_value, unpack_nddata,
-                                        validate_mask_method)
+                                        collapse_scalar_value, is_sky_aperture,
+                                        unpack_nddata, validate_mask_method)
 from photutils.aperture._segmentation import process_segmentation_inputs
 from photutils.aperture.core import (Aperture, SkyAperture, _aperture_metadata,
                                      _update_method_subpixels_docstring)
@@ -25,7 +25,7 @@ from photutils.utils._quantity_helpers import process_quantities
 from photutils.utils._repr import make_repr
 from photutils.utils._validation import (validate_array, validate_int,
                                          validate_mask, validate_table_columns)
-from photutils.utils._wcs_helpers import validate_wcs, warn_invalid_wcs
+from photutils.utils._wcs_helpers import ignore_invalid_wcs, validate_wcs
 
 __all__ = ['AperturePhotometry', 'aperture_photometry']
 
@@ -111,7 +111,8 @@ class AperturePhotometry:
         supports the `astropy shared interface for WCS
         <https://docs.astropy.org/en/stable/wcs/wcsapi.html>`_ (e.g.,
         `astropy.wcs.WCS`, `gwcs.wcs.WCS`). The WCS must be a
-        two-dimensional celestial WCS. If provided, the `sky_center`
+        two-dimensional celestial WCS. An invalid WCS is deprecated and
+        is ignored for a pixel aperture. If provided, the `sky_center`
         attribute and the ``'sky_center'`` column of `to_table` will
         contain the sky coordinates of the input aperture center(s).
         This keyword is required if the input ``apertures`` contains a
@@ -151,7 +152,8 @@ class AperturePhotometry:
     one that is input. The uncertainty is used as ``error`` only if it
     is a `~astropy.nddata.StdDevUncertainty`. Any other uncertainty
     type is ignored. Like the ``wcs`` keyword, a ``wcs`` attribute must
-    be a two-dimensional celestial WCS.
+    be a two-dimensional celestial WCS. An invalid ``wcs`` attribute is
+    deprecated and is ignored for a pixel aperture.
 
     The measured `flux`, `flux_err`, `area`, and `flags` attributes
     (as well as `id`, `x_center`, `y_center`, and `sky_center`) are
@@ -211,13 +213,16 @@ class AperturePhotometry:
                  method='exact', subpixels=5, segmentation_image=None,
                  labels=None, mask_method='none', n_threads=1):
 
-        # Remove in 4.0, and validate the wcs instead
-        if wcs is not None:
-            warn_invalid_wcs(wcs)
-
+        # Remove in 4.0, and validate the wcs instead. An invalid wcs
+        # is ignored unless it is needed to convert a sky aperture.
+        wcs_required = is_sky_aperture(apertures)
         if isinstance(data, NDData):
-            data, error, mask, wcs = unpack_nddata(data, error, mask, wcs,
-                                                   strict_wcs=False)
+            # The wcs keyword is ignored for NDData input.
+            ignore_invalid_wcs(wcs)
+            data, error, mask, wcs = unpack_nddata(
+                data, error, mask, wcs, wcs_required=wcs_required)
+        else:
+            wcs = ignore_invalid_wcs(wcs, required=wcs_required)
 
         (data, error), unit = process_quantities(
             (data, error), ('data', 'error'))
@@ -726,16 +731,20 @@ def aperture_photometry(data, apertures, error=None, mask=None,
     one that is input. The uncertainty is used as ``error`` only if it
     is a `~astropy.nddata.StdDevUncertainty`. Any other uncertainty
     type is ignored. Like the ``wcs`` keyword, a ``wcs`` attribute must
-    be a two-dimensional celestial WCS.
+    be a two-dimensional celestial WCS. An invalid ``wcs`` keyword is
+    then deprecated and is ignored.
     """
-    if wcs is not None:
-        validate_wcs(wcs)
-
     if isinstance(data, NDData):
+        # The wcs keyword is ignored for NDData input. Remove in 4.0,
+        # and validate the wcs keyword instead.
+        ignore_invalid_wcs(wcs)
         data, error, mask, wcs = unpack_nddata(data, error, mask, wcs)
         return aperture_photometry(data, apertures, error=error, mask=mask,
                                    method=method, subpixels=subpixels,
                                    wcs=wcs)
+
+    if wcs is not None:
+        validate_wcs(wcs)
 
     # The aperture-list handling, sky-to-pixel conversion, and
     # position-equality checking below duplicate the equivalent code in

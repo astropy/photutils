@@ -22,7 +22,7 @@ from astropy.utils.exceptions import AstropyUserWarning
 from photutils.aperture._segmentation import (SEG_METHOD_CODES,
                                               batch_segmentation_image)
 from photutils.utils._validation import validate_choice, validate_int
-from photutils.utils._wcs_helpers import validate_wcs, warn_invalid_wcs
+from photutils.utils._wcs_helpers import ignore_invalid_wcs
 
 __all__ = []
 
@@ -32,7 +32,7 @@ __all__ = []
 SCALAR_COLLAPSE_TYPES = (np.ndarray, SkyCoord, list, tuple)
 
 
-def unpack_nddata(data, error, mask, wcs, *, strict_wcs=True):
+def unpack_nddata(data, error, mask, wcs, *, wcs_required=True):
     """
     Extract the data, error, mask, and WCS from a
     `~astropy.nddata.NDData` object.
@@ -51,10 +51,11 @@ def unpack_nddata(data, error, mask, wcs, *, strict_wcs=True):
         The values input directly by the user. These are ignored and
         are used only to emit the warnings.
 
-    strict_wcs : bool, optional
-        Whether an NDData WCS that is not a two-dimensional celestial
-        WCS raises an error. If `False`, it emits a deprecation
-        warning instead.
+    wcs_required : bool, optional
+        Whether the NDData WCS is needed for the results. If `True`,
+        an NDData WCS that is not a two-dimensional celestial WCS
+        raises an error. If `False`, it emits a deprecation warning
+        and is ignored.
 
     Returns
     -------
@@ -70,7 +71,7 @@ def unpack_nddata(data, error, mask, wcs, *, strict_wcs=True):
         The NDData mask.
 
     wcs : WCS object or `None`
-        The NDData WCS.
+        The NDData WCS, or `None` if it is invalid and not required.
     """
     nddata_attr = {'error': error, 'mask': mask, 'wcs': wcs}
     for key, value in nddata_attr.items():
@@ -80,13 +81,8 @@ def unpack_nddata(data, error, mask, wcs, *, strict_wcs=True):
             warnings.warn(msg, AstropyUserWarning)
 
     mask = data.mask
-    wcs = data.wcs
-    if wcs is not None:
-        # Remove strict_wcs in 4.0, and always validate the wcs
-        if strict_wcs:
-            validate_wcs(wcs)
-        else:
-            warn_invalid_wcs(wcs, stacklevel=4)
+    # Remove wcs_required in 4.0, and always validate the wcs
+    wcs = ignore_invalid_wcs(data.wcs, required=wcs_required)
 
     error = None
     if isinstance(data.uncertainty, StdDevUncertainty):
@@ -101,6 +97,43 @@ def unpack_nddata(data, error, mask, wcs, *, strict_wcs=True):
         data = data.data
 
     return data, error, mask, wcs
+
+
+# Remove in 4.0
+def is_sky_aperture(apertures):
+    """
+    Determine whether an aperture or region is defined in sky
+    coordinates.
+
+    Parameters
+    ----------
+    apertures : `Aperture`, `~regions.Region`, or list
+        The aperture or region, or a list of them. For a list, the
+        first element is checked.
+
+    Returns
+    -------
+    result : bool
+        Whether the aperture or region is a
+        `~photutils.aperture.SkyAperture` or a `~regions.SkyRegion`.
+    """
+    # Imported here because photutils.aperture.core imports this
+    # module
+    from photutils.aperture.core import Aperture, SkyAperture
+
+    if isinstance(apertures, (list, tuple, np.ndarray)):
+        if len(apertures) == 0:
+            return False
+        apertures = apertures[0]
+    if isinstance(apertures, Aperture):
+        return isinstance(apertures, SkyAperture)
+
+    try:
+        # regions is an optional dependency
+        from regions import SkyRegion
+    except ImportError:
+        return False
+    return isinstance(apertures, SkyRegion)
 
 
 def collapse_scalar_value(value):

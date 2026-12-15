@@ -5,10 +5,12 @@ isotropic and principal-axis pixel scales, and ellipse conversions
 between the pixel and sky frames.
 """
 
+import os
 import sys
 import warnings
 
 import astropy.units as u
+import astropy.utils.decorators as astropy_decorators
 import numpy as np
 from astropy.coordinates import (Angle, BaseCoordinateFrame,
                                  frame_transform_graph)
@@ -251,51 +253,95 @@ def validate_wcs(wcs, *, high_level=True, name='wcs'):
 
 
 # Remove in 4.0
-def warn_invalid_wcs(wcs, *, high_level=True, name='wcs', stacklevel=3):
+def get_user_stacklevel():
     """
-    Warn that an input is not a two-dimensional celestial WCS.
+    Get the warning stack level of the first caller outside photutils.
 
-    The input is checked as in `validate_wcs`, but an invalid input
-    emits a deprecation warning instead of raising an error. This is
-    used for the inputs that were not validated before version 3.2,
-    where an invalid WCS was accepted as long as it was not used.
+    The frames of the photutils package, except those of its test
+    modules, and of the astropy decorators that photutils uses are
+    skipped. A warning is then attributed to the user code that called
+    photutils, whatever the depth of the internal calls and decorators.
+
+    Returns
+    -------
+    stacklevel : int
+        The stack level to pass to `warnings.warn` from the function
+        that calls this one.
+    """
+    package_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    package_prefix = package_dir + os.sep
+    tests_dir = f'{os.sep}tests{os.sep}'
+    decorators_file = astropy_decorators.__file__
+    stacklevel = 1
+    frame = sys._getframe(1)
+    while frame is not None:
+        filename = frame.f_code.co_filename
+        if filename != decorators_file and (
+                not filename.startswith(package_prefix)
+                or tests_dir in filename[len(package_dir):]):
+            break
+        frame = frame.f_back
+        stacklevel += 1
+    return stacklevel
+
+
+# Remove in 4.0
+def ignore_invalid_wcs(wcs, *, required=False, high_level=True, name='wcs'):
+    """
+    Validate a WCS input whose invalid values are deprecated.
+
+    Before version 3.2, an invalid WCS was accepted by some tools as
+    long as it was not used. Such an input is checked as in
+    `validate_wcs`, but an invalid input that is not required emits a
+    deprecation warning and is ignored instead of raising an error.
 
     Parameters
     ----------
-    wcs : object
+    wcs : object or `None`
         The input to validate.
+
+    required : bool, optional
+        Whether ``wcs`` is needed for the results (e.g., to convert a
+        sky aperture to pixels). If `True`, an invalid input raises an
+        error as in `validate_wcs`.
 
     high_level : bool, optional
         Whether ``wcs`` must support the high-level interface (e.g.,
         ``pixel_to_world``).
 
     name : str, optional
-        The name of the WCS input used in the warning message.
-
-    stacklevel : int, optional
-        The stack level of the warning. The default attributes the
-        warning to the caller of the function that calls this one.
+        The name of the WCS input used in the error and warning
+        messages.
 
     Returns
     -------
-    valid : bool
-        Whether ``wcs`` is a two-dimensional celestial WCS.
+    wcs : object or `None`
+        The input ``wcs``, or `None` if it is invalid and not required.
 
     Warns
     -----
     PhotutilsDeprecationWarning
-        If ``wcs`` is not a two-dimensional celestial WCS.
+        If ``wcs`` is not a two-dimensional celestial WCS and is not
+        required.
     """
+    if wcs is None:
+        return None
+    if required:
+        validate_wcs(wcs, high_level=high_level, name=name)
+        return wcs
+
     try:
         validate_wcs(wcs, high_level=high_level, name=name)
     except (TypeError, ValueError) as exc:
-        msg = (f'{str(exc).rstrip(".")}. An invalid {name} input is '
-               f'deprecated and will raise a {type(exc).__name__} in '
-               'version 4.0. Use a two-dimensional celestial WCS or None '
+        msg = (f'{str(exc).rstrip(".")}. An invalid {name} input was '
+               'deprecated in version 3.2 and will raise a '
+               f'{type(exc).__name__} in version 4.0. The {name} is '
+               'ignored. Use a two-dimensional celestial WCS or None '
                'instead.')
-        warnings.warn(msg, PhotutilsDeprecationWarning, stacklevel=stacklevel)
-        return False
-    return True
+        warnings.warn(msg, PhotutilsDeprecationWarning,
+                      stacklevel=get_user_stacklevel())
+        return None
+    return wcs
 
 
 def pixel_to_world_radians(wcs, x, y):

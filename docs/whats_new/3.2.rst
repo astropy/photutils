@@ -1371,7 +1371,8 @@ not a WCS raises a ``TypeError``, and a WCS that is not a
 two-dimensional celestial WCS raises a ``ValueError``. The ``wcs``
 attribute of an `~astropy.nddata.NDData` input to
 :func:`~photutils.aperture.aperture_photometry` is validated in the
-same way.
+same way. An invalid ``wcs`` keyword that is ignored because the data
+is an `~astropy.nddata.NDData` object is deprecated instead.
 
 The ``wcs`` input of `~photutils.aperture.ApertureStats`,
 `~photutils.aperture.AperturePhotometry`,
@@ -1379,12 +1380,17 @@ The ``wcs`` input of `~photutils.aperture.ApertureStats`,
 :func:`~photutils.morphology.data_properties`, and the ``wcs_large``
 input of `~photutils.psf.EPSFStar`, is needed only for the sky-based
 results. An invalid input is deprecated. It now emits a
-`~photutils.utils.exceptions.PhotutilsDeprecationWarning` and will
-raise an error in version 4.0. The same applies to the ``wcs``
-attribute of an `~astropy.nddata.NDData` input to
-`~photutils.aperture.ApertureStats`,
+`~photutils.utils.exceptions.PhotutilsDeprecationWarning` and is
+ignored, so the sky-based results are `None`. It will raise an error
+in version 4.0. The same applies to the ``wcs`` attribute of an
+`~astropy.nddata.NDData` input to `~photutils.aperture.ApertureStats`,
 `~photutils.aperture.AperturePhotometry`, and
-:func:`~photutils.psf.extract_stars`.
+:func:`~photutils.psf.extract_stars`. An invalid input still raises an
+error where the WCS is needed, i.e., for a sky aperture input to
+`~photutils.aperture.ApertureStats` or
+`~photutils.aperture.AperturePhotometry` and for an
+:func:`~photutils.psf.extract_stars` catalog that gives the star
+positions in sky coordinates.
 
 For an image taken from a spectral cube, input the celestial part of
 the WCS (e.g., the ``celestial`` attribute of an `astropy.wcs.WCS`

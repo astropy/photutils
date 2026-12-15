@@ -175,8 +175,8 @@ class TestSkyApertures:
                              INVALID_WCS_PARAMS, indirect=['bad_wcs'])
     def test_invalid_wcs(self, data, bad_wcs, error, match):
         """
-        Test that an invalid WCS is deprecated and that the fluxes are
-        still measured.
+        Test that an invalid WCS is deprecated and ignored for a pixel
+        aperture and is rejected for a sky aperture.
         """
         aper = CircularAperture((150, 25), 8)
         expected = AperturePhotometry(data, aper).flux
@@ -184,14 +184,16 @@ class TestSkyApertures:
             phot = AperturePhotometry(data, aper, wcs=bad_wcs)
         assert record[0].filename == __file__
         message = str(record[0].message)
-        assert f'will raise a {error.__name__} in version 4.0' in message
+        assert (f'deprecated in version 3.2 and will raise a '
+                f'{error.__name__} in version 4.0') in message
         assert_allclose(phot.flux, expected)
+        assert phot.sky_center is None
+        assert 'sky_center' not in phot.to_table().colnames
 
-        # A sky aperture cannot be converted with an invalid WCS
+        # The WCS is needed to convert a sky aperture
         wcs = make_wcs(data.shape)
         sky_aper = aper.to_sky(wcs)
-        with (pytest.warns(PhotutilsDeprecationWarning, match=match),
-              pytest.raises(error, match=match)):
+        with pytest.raises(error, match=match):
             AperturePhotometry(data, sky_aper, wcs=bad_wcs)
 
         ignored_match = "The 'wcs' keyword is ignored"
@@ -199,12 +201,34 @@ class TestSkyApertures:
               pytest.warns(AstropyUserWarning, match=ignored_match)):
             AperturePhotometry(NDData(data, wcs=wcs), aper, wcs=bad_wcs)
 
+        # The ignored wcs keyword is not needed for a sky aperture
+        with (pytest.warns(PhotutilsDeprecationWarning, match=match),
+              pytest.warns(AstropyUserWarning, match=ignored_match)):
+            phot = AperturePhotometry(NDData(data, wcs=wcs), sky_aper,
+                                      wcs=bad_wcs)
+        assert_allclose(phot.flux, expected, rtol=1e-6)
+
+    @pytest.mark.skipif(not HAS_REGIONS, reason='regions is required')
+    @pytest.mark.parametrize(('bad_wcs', 'error', 'match'),
+                             INVALID_WCS_PARAMS, indirect=['bad_wcs'])
+    def test_sky_region_invalid_wcs(self, data, bad_wcs, error, match):
+        """
+        Test that an invalid WCS is rejected for a sky region.
+        """
+        # regions is an optional dependency
+        from regions import CircleSkyRegion
+
+        region = CircleSkyRegion(SkyCoord(10.0, 30.0, unit='deg'),
+                                 radius=1.0 * u.arcsec)
+        with pytest.raises(error, match=match):
+            AperturePhotometry(data, region, wcs=bad_wcs)
+
     @pytest.mark.parametrize(('bad_wcs', 'error', 'match'),
                              INVALID_NDDATA_WCS_PARAMS, indirect=['bad_wcs'])
     def test_nddata_invalid_wcs(self, data, bad_wcs, error, match):
         """
-        Test that an invalid NDData WCS is deprecated and that the
-        fluxes are still measured.
+        Test that an invalid NDData WCS is deprecated and ignored for a
+        pixel aperture and is rejected for a sky aperture.
         """
         nddata = NDData(data, wcs=bad_wcs)
         aper = CircularAperture((150, 25), 8)
@@ -213,11 +237,11 @@ class TestSkyApertures:
             phot = AperturePhotometry(nddata, aper)
         assert record[0].filename == __file__
         assert_allclose(phot.flux, expected)
+        assert phot.sky_center is None
 
-        # A sky aperture cannot be converted with an invalid WCS
+        # The WCS is needed to convert a sky aperture
         sky_aper = aper.to_sky(make_wcs(data.shape))
-        with (pytest.warns(PhotutilsDeprecationWarning, match=match),
-              pytest.raises(error, match=match)):
+        with pytest.raises(error, match=match):
             AperturePhotometry(nddata, sky_aper)
 
 
