@@ -13,20 +13,20 @@ Photutils has the following strict requirements:
 
 * `SciPy <https://scipy.org/>`_ 1.15 or later
 
-* `Astropy`_ 7.0 or later
+* `Astropy`_ 7.1 or later
 
-* `packaging <https://packaging.pypa.io/>`_ 24.2 or later
+* `packaging <https://packaging.pypa.io/>`_ 25.0 or later
 
 Photutils also optionally depends on other packages for some features:
 
 * `Matplotlib <https://matplotlib.org/>`_ 3.10 or later: Used to power a
   variety of plotting features (e.g., plotting apertures).
 
-* `Regions <https://astropy-regions.readthedocs.io/>`_ 0.10 or
+* `Regions <https://astropy-regions.readthedocs.io/>`_ 0.11 or
   later: Required to perform aperture photometry using region objects
   and to convert source segments into region objects.
 
-* `GWCS <https://gwcs.readthedocs.io/en/stable/>`_ 0.22 or later:
+* `GWCS <https://gwcs.readthedocs.io/en/stable/>`_ 0.24 or later:
   Required in `~photutils.datasets.make_gwcs` to create a simple celestial
   GWCS object.
 
@@ -41,14 +41,14 @@ Photutils also optionally depends on other packages for some features:
   ASDF, which includes all PSF models and all sky apertures. See
   :ref:`asdf` for details.
 
-* `Bottleneck <https://github.com/pydata/bottleneck>`_ 1.4 or later:
+* `Bottleneck <https://github.com/pydata/bottleneck>`_ 1.5 or later:
   Improves the performance of sigma clipping and other functionality that
   may require computing statistics on arrays with NaN values.
 
-* `tqdm <https://tqdm.github.io/>`_ 4.67 or later: Required to display
+* `tqdm <https://tqdm.github.io/>`_ 4.68 or later: Required to display
   optional progress bars.
 
-* `Rasterio <https://rasterio.readthedocs.io/en/stable/>`_ 1.4 or
+* `Rasterio <https://rasterio.readthedocs.io/en/stable/>`_ 1.5 or
   later: Required to convert source segments into polygon objects.
 
 * `Shapely <https://shapely.readthedocs.io/en/stable/>`_ 2.1 or
