@@ -21,6 +21,16 @@ General
 - ``packaging`` 25.0 or later is now a declared required dependency.
   Photutils already used it. [#2539, #2625]
 
+- The tools that combine the mask of a ``numpy.ma.MaskedArray`` input
+  with the input ``mask`` now do the same for an
+  ``astropy.utils.masked.Masked`` input, including a masked
+  ``Quantity``. Previously, most of them ignored the mask of a
+  ``Masked`` input, ``fit_2dgaussian`` and ``fit_fwhm`` returned
+  failed fits, and ``Ellipse``, ``IterativePSFPhotometry``, and
+  ``EPSFStar`` raised an unrelated ``TypeError``. ``EPSFStar`` now
+  raises a ``TypeError`` that says masked arrays are not supported.
+  [#2628]
+
 - The ``repr`` and ``str`` of Photutils objects now show NumPy
   numbers as plain numbers (e.g., ``5.0`` instead of
   ``np.float64(5.0)``), 1D arrays with at most 10 elements as lists,
@@ -319,6 +329,14 @@ Bug Fixes
     pixels. The errors, areas, and flags did not, and a fully masked
     aperture raised a ``MaskError``. [#2541]
 
+  - Fixed the ``ApertureStats`` flags for ``numpy.ma.MaskedArray`` and
+    ``astropy.utils.masked.Masked`` input. The mask of a masked array
+    input is now combined with the input ``mask``, so the
+    ``'masked_pixels'`` flag is set for its masked pixels. Previously,
+    the other properties excluded the masked pixels, but the flags did
+    not. Masked array input now also uses the faster batch code path.
+    [#2628]
+
   - Fixed ``ApertureStats.sky_orientation`` so that it is NaN for a
     centroid outside the bounding box of a ``gwcs`` WCS, where
     ``sky_centroid`` is also NaN. [#2599]
@@ -351,6 +369,11 @@ Bug Fixes
     ``Quantity`` now raises a ``TypeError`` when the class is created.
     This includes ``None``, which previously filled the pixels with NaN
     (use ``np.nan`` instead). [#2620]
+
+  - Fixed the background and background RMS estimator classes for
+    integer masked array input without sigma clipping, which raised a
+    ``TypeError``. The data are now converted to ``float64`` before
+    the masked values are replaced by NaN. [#2628]
 
 - ``photutils.datasets``
 
@@ -606,6 +629,12 @@ Bug Fixes
     two rows of each cutout for an integer mask of zeros and ones). A
     nonboolean ``NDData`` mask now raises a ``TypeError``. [#2616]
 
+  - Fixed the ``make_residual_image`` method of ``PSFPhotometry`` and
+    ``IterativePSFPhotometry`` for ``astropy.utils.masked.Masked``
+    input, which raised a ``TypeError``. The residual image is made
+    from the data values, as for ``numpy.ma.MaskedArray`` input.
+    [#2628]
+
 - ``photutils.segmentation``
 
   - Fixed a race condition on free-threaded Python builds where
@@ -818,6 +847,12 @@ API Changes
     values now reads "Input data contains nonfinite values (NaN or inf)
     that were automatically masked.", the same wording as the other
     tools. [#2619]
+
+  - With ``masked=True``, the background and background RMS estimator
+    classes now return an array result for ``Quantity`` input as an
+    ``astropy.utils.masked.Masked`` ``Quantity``, and a scalar result
+    as a ``Quantity``. Previously, they returned a ``MaskedArray``
+    without the unit in both cases. [#2628]
 
 - ``photutils.centroids``
 
@@ -1529,6 +1564,11 @@ API Changes
     is raised. Previously, an invalid ``origin`` raised an unclear
     error or was silently accepted, and a ``Quantity`` ``origin`` lost
     its unit without an error. [#2627]
+
+  - ``SegmentationImage`` now raises a ``TypeError`` for an
+    ``astropy.utils.masked.Masked`` array, as it does for a
+    ``numpy.ma.MaskedArray``. Previously, the mask was ignored.
+    [#2628]
 
 - ``photutils.utils``
 

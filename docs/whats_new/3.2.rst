@@ -1418,6 +1418,27 @@ to a boolean array, while others raised an unrelated NumPy error.
 cutout pixels. To use an integer data-quality array as a mask, convert
 it explicitly (e.g., ``mask=(dq != 0)``).
 
+Masks of Astropy Masked Arrays
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The Photutils tools that combine the mask of a `~numpy.ma.MaskedArray`
+input with the ``mask`` keyword now do the same for an
+`~astropy.utils.masked.Masked` input, including a masked
+`~astropy.units.Quantity`. Previously, most of them silently ignored
+the mask of a `~astropy.utils.masked.Masked` input, so the masked
+pixels were included in the results.
+`~photutils.segmentation.SegmentationImage` and
+`~photutils.psf.EPSFStar` now raise a ``TypeError`` for an
+`~astropy.utils.masked.Masked` input, as they do for a
+`~numpy.ma.MaskedArray` input.
+
+With ``masked=True``, the background and background RMS estimator
+classes (e.g., `~photutils.background.MedianBackground`) now return an
+array result for `~astropy.units.Quantity` input as an
+`~astropy.utils.masked.Masked` `~astropy.units.Quantity`, and a scalar
+result as a `~astropy.units.Quantity`. Previously, they returned a
+`~numpy.ma.MaskedArray` without the unit in both cases.
+
 Nonfinite Values in find_peaks
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
