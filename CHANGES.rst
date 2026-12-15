@@ -26,6 +26,14 @@ General
   small 1D arrays as lists, and other arrays by their shape without
   quotes (e.g., ``<array; shape=(5, 5)>``). [#2629]
 
+- The ``repr`` of ``Segment``, ``SegmentationImage``,
+  ``SourceCatalog``, ``ApertureStats``, and ``STDPSFGrid`` is now a
+  single line (e.g., ``<SegmentationImage(shape=(300, 500),
+  n_labels=91)>``) instead of a copy of the multiline ``str``. The
+  ``str`` of ``SourceCatalog`` and ``ApertureStats`` now shows
+  ``n_labels`` and ``n_positions`` instead of ``Length``, which a
+  scalar instance does not have. [#2629]
+
 New Features
 ^^^^^^^^^^^^
 

@@ -63,6 +63,7 @@ from photutils.utils._moments import (centroid_from_moments,
                                       regularize_covariance,
                                       sky_orientation_from_covariance)
 from photutils.utils._quantity_helpers import process_quantities
+from photutils.utils._repr import make_repr, make_str
 from photutils.utils._validation import (validate_array, validate_int,
                                          validate_mask, validate_sigma_clip,
                                          validate_table_columns)
@@ -700,12 +701,11 @@ class ApertureStats:
             newcls.__dict__[key] = val
         return newcls
 
-    def __str__(self):
-        cls_name = f'<{self.__class__.__module__}.{self.__class__.__name__}>'
-        return f'{cls_name}\nLength: {self.n_positions}'
-
     def __repr__(self):
-        return self.__str__()
+        return make_repr(self, 'n_positions', brackets=True)
+
+    def __str__(self):
+        return make_str(self, 'n_positions')
 
     def __len__(self):
         if self.isscalar:

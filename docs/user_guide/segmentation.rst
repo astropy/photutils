@@ -461,6 +461,8 @@ labels::
 
     >>> segments = segment_map.segments
     >>> segments[0]
+    <Segment(label=1, area=47)>
+    >>> print(segments[0])
     <photutils.segmentation.core.Segment>
     label: 1
     slices: (slice(0, 5, None), slice(230, 242, None))
@@ -508,7 +510,7 @@ detected sources::
     >>> cat = SourceCatalog(data, segment_map, convolved_data=convolved_data)
     >>> print(cat)
     <photutils.segmentation.catalog.SourceCatalog>
-    Length: 93
+    n_labels: 93
     labels: [ 1  2  3  4  5 ... 89 90 91 92 93]
 
 The source properties can be accessed using

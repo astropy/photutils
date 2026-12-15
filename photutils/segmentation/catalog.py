@@ -68,6 +68,7 @@ from photutils.utils._moments import (PIXEL_VARIANCE, adaptive_moments_errors,
                                       regularize_covariance,
                                       sky_orientation_from_covariance)
 from photutils.utils._quantity_helpers import process_quantities
+from photutils.utils._repr import Placeholder, make_repr, make_str
 from photutils.utils._validation import (validate_array, validate_choice,
                                          validate_int, validate_number,
                                          validate_origin,
@@ -1186,14 +1187,13 @@ class SourceCatalog:
             newcls.__dict__[key] = val
         return newcls
 
-    def __str__(self):
-        cls_name = f'<{self.__class__.__module__}.{self.__class__.__name__}>'
-        with np.printoptions(threshold=25, edgeitems=5):
-            fmt = [f'Length: {self.n_labels}', f'labels: {self.labels}']
-        return f'{cls_name}\n' + '\n'.join(fmt)
-
     def __repr__(self):
-        return self.__str__()
+        return make_repr(self, 'n_labels', brackets=True)
+
+    def __str__(self):
+        labels = np.array2string(self.labels, threshold=25, edgeitems=5)
+        return make_str(self, ('n_labels', 'labels'),
+                        overrides={'labels': Placeholder(labels)})
 
     def __len__(self):
         if self.isscalar:
