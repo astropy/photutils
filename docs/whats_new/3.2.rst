@@ -1405,6 +1405,17 @@ to a boolean array, while others raised an unrelated NumPy error.
 cutout pixels. To use an integer data-quality array as a mask, convert
 it explicitly (e.g., ``mask=(dq != 0)``).
 
+Nonfinite Values in find_peaks
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+:func:`~photutils.detection.find_peaks` now masks infinite ``data``
+values and emits an `~astropy.utils.exceptions.AstropyUserWarning` if
+any nonfinite (NaN or inf) value is not already masked, like the other
+Photutils tools. Previously, it masked only NaN values, without a
+warning, so an infinite value could be returned as a peak. To avoid
+the warning, mask the nonfinite values (e.g.,
+``mask=~np.isfinite(data)``).
+
 Validation of Scalar Parameters
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

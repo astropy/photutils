@@ -311,7 +311,7 @@ Bug Fixes
   - ``find_peaks`` now masks infinite ``data`` values. Previously, only
     NaN values were masked, and an infinite value could be returned as
     a peak. An ``AstropyUserWarning`` is now emitted if any nonfinite
-    ``data`` value is not already masked. [#XXXX]
+    ``data`` value is not already masked. [#2622]
 
 - ``photutils.isophote``
 
