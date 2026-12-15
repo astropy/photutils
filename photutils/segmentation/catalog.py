@@ -5509,7 +5509,8 @@ class SourceCatalog:
 
         Note that the source area may be smaller than its `segment_area`
         if a mask is input to `SourceCatalog` or if the ``data`` within
-        the segment contains invalid values (NaN and inf).
+        the segment contains invalid values (NaN and inf). Otherwise,
+        `area` equals `segment_area`.
 
         The area is NaN for a completely masked source. If
         ``detection_catalog`` is input, then its area is returned,
@@ -5524,8 +5525,12 @@ class SourceCatalog:
     @use_detcat
     def equivalent_radius(self):
         """
-        The radius of a circle with the same `area` as the source
-        segment.
+        The radius of a circle with the same area as the unmasked
+        source, i.e., ``sqrt(area / pi)``.
+
+        Masked pixels and invalid ``data`` values (NaN and inf) are
+        excluded from `area`. The equivalent radius is NaN for a
+        completely masked source.
 
         If ``detection_catalog`` is input, then its equivalent radius
         is returned, which reflects the mask and ``data`` of the
