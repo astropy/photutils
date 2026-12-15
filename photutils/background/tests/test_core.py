@@ -332,6 +332,31 @@ class TestBackgroundEdgeCases:
         result = bkg.calc_background(data)
         assert np.isnan(result)
 
+    @pytest.mark.parametrize('estimator_class',
+                             BACKGROUND_CLASSES + BACKGROUND_RMS_CLASSES)
+    @pytest.mark.parametrize('masked_cls', [np.ma.MaskedArray, Masked])
+    @pytest.mark.parametrize('dtype', [np.bool_, np.int16, np.int64,
+                                       np.float32])
+    def test_masked_array_dtypes(self, estimator_class, masked_cls, dtype):
+        """
+        Test that masked array inputs of bool, integer, or float32 type
+        without sigma clipping give the same result, with the same
+        dtype, as a plain array with NaN at the masked values.
+        """
+        rng = np.random.default_rng(0)
+        values = rng.integers(0, 100, (20, 20)).astype(dtype)
+        mask = np.zeros(values.shape, dtype=bool)
+        mask[0, :5] = True
+        values[mask] = 1  # a value that every dtype can hold
+        plain = values.astype(np.result_type(dtype, 1.0))
+        plain[mask] = np.nan
+
+        estimator = estimator_class(sigma_clip=None)
+        expected = estimator(plain, axis=1)
+        result = estimator(masked_cls(values, mask=mask), axis=1)
+        assert result.dtype == expected.dtype
+        assert_allclose(result, expected)
+
     def test_sigma_clipping_effect(self):
         """
         Test that sigma clipping removes outliers for MeanBackground.

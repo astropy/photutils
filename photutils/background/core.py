@@ -156,8 +156,11 @@ def _prepare_data(sigma_clip, data, axis):
         else:
             data = sigma_clip(data, axis=axis, masked=False)
     elif isinstance(data, np.ma.MaskedArray):
-        # Convert to ndarray with masked values replaced by NaN
-        data = data.filled(np.nan)
+        # Convert to ndarray with masked values replaced by NaN. Integer
+        # and bool data are converted to float64 first, because NaN
+        # cannot be stored in them, while float32 data stay float32.
+        dtype = np.result_type(data.dtype, 1.0)
+        data = data.astype(dtype, copy=False).filled(np.nan)
 
     return data if unit is None else data << unit
 
