@@ -142,6 +142,13 @@ class IRAFStarFinder(StarFinderBase):
         kernel footprint. Note that large values may result in long run
         times.
 
+        A star is not detected if the convolved image has a brighter
+        pixel within ``min_separation`` of its peak, e.g., from a
+        brighter neighbor, even if the two stars are resolved. In
+        crowded fields, such as star clusters, the default can therefore
+        miss many resolved stars. Set ``min_separation=0`` to keep them,
+        at the cost of more detections of noise peaks.
+
         .. versionchanged:: 3.0
             The default ``min_separation`` changed from ``max(2,
             int(fwhm * 2.5 + 0.5))`` to ``2.5 * fwhm``. To recover the
