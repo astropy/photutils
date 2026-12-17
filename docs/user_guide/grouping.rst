@@ -53,29 +53,31 @@ within a sample image.
 
 The first step is to generate a simulated astronomical image that
 contains sources modeled as 2D Gaussians, which we will accomplish using
-the `~photutils.psf.make_psf_model_image` function::
+the `~photutils.simulation.make_random_image` function::
 
-    >>> from photutils.datasets import make_noise_image
-    >>> from photutils.psf import CircularGaussianPRF, make_psf_model_image
+    >>> from photutils.psf import CircularGaussianPRF
+    >>> from photutils.simulation import (Uniform, make_gaussian_noise,
+    ...                                   make_random_image)
     >>> shape = (256, 256)
     >>> fwhm = 4.7
     >>> psf_model = CircularGaussianPRF(fwhm=fwhm)
     >>> psf_shape = (11, 11)
     >>> n_sources = 100
     >>> flux = (500, 1000)
-    >>> border_size = (7, 7)
-    >>> data, stars = make_psf_model_image(shape, psf_model, n_sources,
-    ...                                    model_shape=psf_shape,
-    ...                                    flux=flux,
-    ...                                    border_size=border_size, seed=123)
-    >>> noise = make_noise_image(shape, mean=0, stddev=2, seed=123)
+    >>> border = (7, 7)
+    >>> data, stars = make_random_image(
+    ...     shape, psf_model, n_sources,
+    ...     params={'flux': Uniform(*flux)},
+    ...     model_shape=psf_shape, min_separation=1, border=border,
+    ...     rng=123)
+    >>> noise = make_gaussian_noise(shape, mean=0, sigma=2, rng=123)
     >>> data += noise
 
-The `~photutils.psf.make_psf_model_image` function provides two outputs:
-the image itself, which we call ``data``, and a table containing the
-positions and fluxes of the stars, which we call ``stars``. The x and y
-coordinates of the stars are located in the ``x_0`` and ``y_0`` columns
-of this table.
+The `~photutils.simulation.make_random_image` function provides two
+outputs: the image itself, which we call ``data``, and a table
+containing the positions and fluxes of the stars, which we call
+``stars``. The x and y coordinates of the stars are located in the ``x``
+and ``y`` columns of this table.
 
 Let's display the image:
 
@@ -88,8 +90,9 @@ Let's display the image:
 .. plot::
 
     import matplotlib.pyplot as plt
-    from photutils.datasets import make_noise_image
-    from photutils.psf import CircularGaussianPRF, make_psf_model_image
+    from photutils.psf import CircularGaussianPRF
+    from photutils.simulation import (Uniform, make_gaussian_noise,
+                                      make_random_image)
 
     shape = (256, 256)
     fwhm = 4.7
@@ -97,12 +100,12 @@ Let's display the image:
     psf_shape = (11, 11)
     n_sources = 100
     flux = (500, 1000)
-    border_size = (7, 7)
-    data, stars = make_psf_model_image(shape, psf_model, n_sources,
-                                       flux=flux,
-                                       model_shape=psf_shape,
-                                       border_size=border_size, seed=123)
-    noise = make_noise_image(shape, mean=0, stddev=2, seed=123)
+    border = (7, 7)
+    data, stars = make_random_image(
+        shape, psf_model, n_sources,
+        params={'flux': Uniform(*flux)}, model_shape=psf_shape,
+        min_separation=1, border=border, rng=123)
+    noise = make_gaussian_noise(shape, mean=0, sigma=2, rng=123)
     data += noise
 
     fig, ax = plt.subplots(figsize=(8, 8))
@@ -127,8 +130,8 @@ positions from our simulated data, you would typically use a source
 detection tool to find the star positions in an actual image::
 
     >>> import numpy as np
-    >>> x = np.array(stars['x_0'])
-    >>> y = np.array(stars['y_0'])
+    >>> x = np.array(stars['x'])
+    >>> y = np.array(stars['y'])
     >>> group_ids = grouper(x, y)
     >>> print(group_ids[:20])  # first 20 group IDs
     [ 1  2  3  4  5  6  7  8  9 10 11  4  6  3 12 13 14 15 16 17]
@@ -183,7 +186,7 @@ To find the positions of the stars in group 3, you can use the
 
     >>> x_group3, y_group3 = groups.get_group_sources(3)
     >>> print(x_group3, y_group3)
-    [60.32708921 58.73063714] [147.24184586 158.0612346 ]
+    [59.82708921 58.23063714] [146.74184586 157.5612346 ]
 
 The `~photutils.psf.SourceGroups` object also provides useful properties
 and methods to analyze the grouping results::
@@ -210,7 +213,7 @@ and methods to analyze the grouping results::
     >>> # Get the centroid of group 5
     >>> xy_center = groups.group_centers[5]
     >>> print(f'Group 5 center: {xy_center}')
-    Group 5 center: (48.35899721341876, 73.85258893310564)
+    Group 5 center: (47.85899721341876, 73.35258893310564)
 
 To visualize the results, we can use the
 `~photutils.psf.SourceGroups.plot` method, which draws color-coded
@@ -227,29 +230,29 @@ circles around each star to show which stars have been grouped together:
 
     import matplotlib.pyplot as plt
     import numpy as np
-    from photutils.datasets import make_noise_image
-    from photutils.psf import (CircularGaussianPRF, SourceGrouper,
-                               make_psf_model_image)
+    from photutils.psf import CircularGaussianPRF, SourceGrouper
+    from photutils.simulation import (Uniform, make_gaussian_noise,
+                                      make_random_image)
 
     shape = (256, 256)
     psf_shape = (11, 11)
-    border_size = (7, 7)
+    border = (7, 7)
     flux = (500, 1000)
     fwhm = 4.7
     psf_model = CircularGaussianPRF(fwhm=fwhm)
     n_sources = 100
-    data, stars = make_psf_model_image(shape, psf_model, n_sources,
-                                       flux=flux,
-                                       model_shape=psf_shape,
-                                       border_size=border_size, seed=123)
-    noise = make_noise_image(shape, mean=0, stddev=2, seed=123)
+    data, stars = make_random_image(
+        shape, psf_model, n_sources,
+        params={'flux': Uniform(*flux)}, model_shape=psf_shape,
+        min_separation=1, border=border, rng=123)
+    noise = make_gaussian_noise(shape, mean=0, sigma=2, rng=123)
     data += noise
 
     min_separation = 2.5 * fwhm
     grouper = SourceGrouper(min_separation)
 
-    x = np.array(stars['x_0'])
-    y = np.array(stars['y_0'])
+    x = np.array(stars['x'])
+    y = np.array(stars['y'])
     groups = grouper(x, y, return_groups_object=True)
 
     fig, ax = plt.subplots(figsize=(8, 8))
@@ -271,29 +274,29 @@ keyword:
 
     import matplotlib.pyplot as plt
     import numpy as np
-    from photutils.datasets import make_noise_image
-    from photutils.psf import (CircularGaussianPRF, SourceGrouper,
-                               make_psf_model_image)
+    from photutils.psf import CircularGaussianPRF, SourceGrouper
+    from photutils.simulation import (Uniform, make_gaussian_noise,
+                                      make_random_image)
 
     shape = (256, 256)
     psf_shape = (11, 11)
-    border_size = (7, 7)
+    border = (7, 7)
     flux = (500, 1000)
     fwhm = 4.7
     psf_model = CircularGaussianPRF(fwhm=fwhm)
     n_sources = 100
-    data, stars = make_psf_model_image(shape, psf_model, n_sources,
-                                       flux=flux,
-                                       model_shape=psf_shape,
-                                       border_size=border_size, seed=123)
-    noise = make_noise_image(shape, mean=0, stddev=2, seed=123)
+    data, stars = make_random_image(
+        shape, psf_model, n_sources,
+        params={'flux': Uniform(*flux)}, model_shape=psf_shape,
+        min_separation=1, border=border, rng=123)
+    noise = make_gaussian_noise(shape, mean=0, sigma=2, rng=123)
     data += noise
 
     min_separation = 2.5 * fwhm
     grouper = SourceGrouper(min_separation)
 
-    x = np.array(stars['x_0'])
-    y = np.array(stars['y_0'])
+    x = np.array(stars['x'])
+    y = np.array(stars['y'])
     groups = grouper(x, y, return_groups_object=True)
 
     fig, ax = plt.subplots(figsize=(8, 8))

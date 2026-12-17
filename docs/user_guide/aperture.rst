@@ -161,23 +161,23 @@ method. The following example shows how to convert a
 :class:`~photutils.aperture.SkyCircularAperture` using a sample
 :class:`~astropy.wcs.WCS` object::
 
-    >>> from photutils.datasets import make_wcs
+    >>> from photutils.simulation import make_wcs
     >>> wcs = make_wcs((100, 100))
     >>> aperture = CircularAperture((12.3, 18.7), r=4.0)
     >>> sky_aperture = aperture.to_sky(wcs)
     >>> sky_aperture
     SkyCircularAperture(<SkyCoord (ICRS): (ra, dec) in deg
-        (197.89228076, -1.36685926)>, r=0.39999999972155825 arcsec)
+        (0.00103333, -0.00085556)>, r=0.3999999998509059 arcsec)
 
 To convert a sky aperture to a pixel aperture, use the
 :meth:`~photutils.aperture.SkyAperture.to_pixel` method::
 
-    >>> position = SkyCoord(197.89228076, -1.36685926, unit='deg',
+    >>> position = SkyCoord(0.00103333, -0.00085556, unit='deg',
     ...                     frame='icrs')
     >>> aperture = SkyCircularAperture(position, r=0.4 * u.arcsec)
     >>> pix_aperture = aperture.to_pixel(wcs)
     >>> pix_aperture
-    CircularAperture([12.29985329, 18.700118  ], r=4.000000002260265)
+    CircularAperture([12.30012   , 18.69983999], r=4.00000000246949)
 
 By default, a circular aperture converts to a circle whose radius is
 scaled by the mean pixel scale. A circle on the sky maps to an ellipse
@@ -191,12 +191,12 @@ semiaxes of 4 and 2 pixels::
     >>> from astropy.wcs import WCS
     >>> wcs2 = WCS(naxis=2)
     >>> wcs2.wcs.ctype = ['RA---TAN', 'DEC--TAN']
-    >>> wcs2.wcs.crval = [197.89228076, -1.36685926]
+    >>> wcs2.wcs.crval = [0.00103333, -0.00085556]
     >>> wcs2.wcs.crpix = [50.0, 50.0]
     >>> wcs2.wcs.cdelt = [-0.1 / 3600, 0.2 / 3600]
     >>> ellipse = aperture.to_pixel(wcs2, as_ellipse=True)
     >>> print(ellipse.a, ellipse.b)
-    3.999999998537498 2.0000000002783653
+    3.999999998236726 2.0000000002747504
 
 .. note::
 
@@ -1064,25 +1064,34 @@ background as the sigma-clipped median value::
 
     >>> from astropy.stats import sigma_clipped_stats
     >>> from photutils.aperture import ApertureStats, CircularAperture
-    >>> from photutils.datasets import make_4gaussians_image
+    >>> from astropy.table import QTable
+    >>> from photutils.psf import GaussianPRF
+    >>> from photutils.simulation import make_gaussian_noise, make_image
 
-    >>> data = make_4gaussians_image()
+    >>> sources = QTable({'x': [25, 90, 150, 160],
+    ...                   'y': [40, 60, 25, 70],
+    ...                   'flux': [5600, 50000, 8500, 12000],
+    ...                   'x_fwhm': [12, 19, 7, 36],
+    ...                   'y_fwhm': [6, 11, 7, 6],
+    ...                   'theta': [20, 60, 0, 145]})
+    >>> data = make_image((100, 200), GaussianPRF(), sources)
+    >>> data += 5.0 + make_gaussian_noise(data.shape, sigma=5.0, rng=0)
     >>> _, median, _ = sigma_clipped_stats(data, sigma=3.0)
     >>> data -= median  # subtract background from the data
     >>> aper = CircularAperture((149.97, 24.97), r=10)
     >>> aperstats = ApertureStats(data, aper)
     >>> print(aperstats.x_centroid)
-    150.00123266400735
+    150.0012778712917
     >>> print(aperstats.y_centroid)
-    24.997448121496937
+    24.997502818214464
     >>> print(aperstats.centroid)
-    [150.00123266  24.99744812]
+    [150.00127787  24.99750282]
 
     >>> print(aperstats.mean, aperstats.median, aperstats.std)
-    27.269534935470567 11.751403764475224 36.56854575397058
+    27.338082959652752 11.71657388002234 36.89061910656806
 
     >>> print(aperstats.sum)
-    8487.061886925028
+    8508.368027832214
 
 Similar to `~photutils.aperture.AperturePhotometry`, the input aperture
 can have multiple positions (but the same shape and size at each
@@ -1093,9 +1102,9 @@ results as arrays::
     >>> aper2 = CircularAperture([(24.9, 40.0), (89.9, 60.0), (149.97, 24.97)], r=10)
     >>> aperstats2 = ApertureStats(data, aper2)
     >>> print(aperstats2.x_centroid)
-    [ 25.08290339  89.90853538 150.00123266]
+    [ 25.08212529  89.9090281  150.00127787]
     >>> print(aperstats2.sum)
-    [ 5210.72822517 34965.55786075  8487.06188693]
+    [ 5200.41113947 34923.61866465  8508.36802783]
     >>> columns = ('id', 'x_centroid', 'y_centroid', 'mean', 'median', 'std',
     ...            'var', 'sum')
     >>> stats_table = aperstats2.to_table(columns=columns)
@@ -1104,9 +1113,9 @@ results as arrays::
     >>> stats_table.pprint(max_width=-1)
      id x_centroid y_centroid    mean     median     std       var       sum
     --- ---------- ---------- --------- --------- --------- --------- ---------
-      1  25.082903  40.012769 16.694416  10.14227 19.059729 363.27325 5210.7282
-      2  89.908535  59.983205 111.65126 110.91821 50.389982 2539.1503 34965.558
-      3  150.00123  24.997448 27.269535 11.751404 36.568546 1337.2585 8487.0619
+      1  25.082125  40.012587 16.661479  10.54175 18.620247  346.7136 5200.4111
+      2  89.909028  59.983144 111.51971 110.74261 50.671741 2567.6253 34923.619
+      3  150.00128  24.997503 27.338083 11.716574 36.890619 1360.9178  8508.368
 
 Each row of the table corresponds to a single aperture position (i.e., a
 single source).
@@ -1148,12 +1157,15 @@ are shown below.
 
 We begin by generating a more realistic example dataset::
 
-    >>> from photutils.datasets import make_100gaussians_image
-    >>> data = make_100gaussians_image()
+    >>> from photutils.psf import CircularGaussianPRF
+    >>> from photutils.simulation import make_galaxy_image, make_gaussian_noise
+    >>> psf_model = CircularGaussianPRF(fwhm=2.5)
+    >>> data, _ = make_galaxy_image((300, 500), psf_model, 100, rng=0)
+    >>> data += 5.0 + make_gaussian_noise(data.shape, sigma=2.0, rng=1)
     >>> error = 0.1 * np.ones(data.shape)  # simple background-only error
 
-This artificial image has a known constant background level of 5. In the
-following examples, we'll leave this global background in the image so
+This artificial image of galaxies has a known constant background level
+of 5. In the following examples, we'll leave this global background in the image so
 that it can be estimated from the local background around each source.
 
 We perform aperture photometry for three sources using circular
@@ -1162,7 +1174,7 @@ from circular annuli with an inner radius of 10 pixels and an outer
 radius of 15 pixels. First, define the source and background apertures::
 
     >>> from photutils.aperture import CircularAnnulus, CircularAperture
-    >>> positions = [(145.1, 168.3), (84.5, 224.1), (48.3, 200.3)]
+    >>> positions = [(160.4, 177.7), (229.5, 224.0), (206.8, 213.9)]
     >>> aperture = CircularAperture(positions, r=5)
     >>> annulus_aperture = CircularAnnulus(positions, r_in=10, r_out=15)
 
@@ -1174,18 +1186,21 @@ annuli (red) overlaid on a cutout containing the three sources:
     import matplotlib.pyplot as plt
     from astropy.visualization import simple_norm
     from photutils.aperture import CircularAnnulus, CircularAperture
-    from photutils.datasets import make_100gaussians_image
+    from photutils.psf import CircularGaussianPRF
+    from photutils.simulation import make_galaxy_image, make_gaussian_noise
 
-    data = make_100gaussians_image()
-    positions = [(145.1, 168.3), (84.5, 224.1), (48.3, 200.3)]
+    psf_model = CircularGaussianPRF(fwhm=2.5)
+    data, _ = make_galaxy_image((300, 500), psf_model, 100, rng=0)
+    data += 5.0 + make_gaussian_noise(data.shape, sigma=2.0, rng=1)
+    positions = [(160.4, 177.7), (229.5, 224.0), (206.8, 213.9)]
     aperture = CircularAperture(positions, r=5)
     annulus_aperture = CircularAnnulus(positions, r_in=10, r_out=15)
 
     norm = simple_norm(data, 'sqrt', percent=99)
     fig, ax = plt.subplots()
     ax.imshow(data, norm=norm, origin='lower')
-    ax.set_xlim(0, 170)
-    ax.set_ylim(130, 250)
+    ax.set_xlim(110, 280)
+    ax.set_ylim(140, 260)
 
     ap_patches = aperture.plot(edgecolor='white', facecolor=(1, 1, 1, 0.25),
                                fill=True, lw=2, label='Photometry aperture')
@@ -1209,7 +1224,7 @@ position::
     >>> aperstats = ApertureStats(data, annulus_aperture)
     >>> bkg_mean = aperstats.mean
     >>> print(bkg_mean)
-    [4.99411764 5.1349344  4.86894665]
+    [5.07156701 5.02261293 4.93438436]
 
 Next, we use :class:`~photutils.aperture.AperturePhotometry` to measure
 the source fluxes in the circular apertures::
@@ -1223,9 +1238,9 @@ the source fluxes in the circular apertures::
      id x_center y_center    flux    flux_err     area   flags
                                                   pix2
     --- -------- -------- --------- ---------- --------- -----
-      1    145.1    168.3 1128.1245  0.8552501 78.539816     0
-      2     84.5    224.1   735.739 0.85778957 78.539816     0
-      3     48.3    200.3 1299.6341 0.85681906 78.539816     0
+      1    160.4    177.7  2704.552 0.85801892 78.539816     0
+      2    229.5      224 3700.8367  0.8576023 78.539816     0
+      3    206.8    213.9 1021.3415 0.85401301 78.539816     0
 
 The total background within each source aperture is the mean background
 per pixel multiplied by the aperture area. Rather than the analytical
@@ -1240,7 +1255,7 @@ accounting for the overlap method and any masked pixels::
     >>> aperture_area = phot_table['area'].value
     >>> total_bkg = bkg_mean * aperture_area
     >>> print(total_bkg)
-    [392.23708187 403.29680431 382.40617607]
+    [398.31994147 394.47509735 387.54564112]
 
 Subtracting this background estimate from the measured aperture sums
 gives the background-subtracted photometry::
@@ -1258,9 +1273,9 @@ background-subtracted photometry to the output table::
      id x_center y_center    flux    flux_err     area   flags total_bkg flux_bkgsub
                                                   pix2
     --- -------- -------- --------- ---------- --------- ----- --------- -----------
-      1    145.1    168.3 1128.1245  0.8552501 78.539816     0 392.23708   735.88739
-      2     84.5    224.1   735.739 0.85778957 78.539816     0  403.2968   332.44219
-      3     48.3    200.3 1299.6341 0.85681906 78.539816     0 382.40618   917.22792
+      1    160.4    177.7  2704.552 0.85801892 78.539816     0 398.31994   2306.2321
+      2    229.5      224 3700.8367  0.8576023 78.539816     0  394.4751   3306.3616
+      3    206.8    213.9 1021.3415 0.85401301 78.539816     0 387.54564   633.79587
 
 
 Sigma-Clipped Median within a Circular Annulus
@@ -1278,7 +1293,7 @@ photometry and the local background::
     >>> total_bkg = bkg_stats.median * aper_stats.sum_aper_area.value
     >>> apersum_bkgsub = aper_stats.sum - total_bkg
     >>> print(apersum_bkgsub)
-    [743.77088731 338.59823118 920.07553956]
+    [2286.24997228 3300.54979595  638.96022147]
 
 If you want to compute additional source properties
 on the background-subtracted data (not just
@@ -1290,7 +1305,7 @@ internally when computing all source properties::
     >>> aper_stats_bkgsub = ApertureStats(data, aperture,
     ...                                   local_bkg=bkg_stats.median)
     >>> print(aper_stats_bkgsub.sum)
-    [743.77088731 338.59823118 920.07553956]
+    [2286.24997228 3300.54979595  638.96022147]
 
 The resulting aperture sums are identical to those computed above.
 
@@ -1310,9 +1325,12 @@ defines where the mask should be applied to an image.
 We begin by creating a circular annulus aperture::
 
     >>> from photutils.aperture import CircularAnnulus
-    >>> from photutils.datasets import make_100gaussians_image
-    >>> data = make_100gaussians_image()
-    >>> positions = [(145.1, 168.3), (84.5, 224.1), (48.3, 200.3)]
+    >>> from photutils.psf import CircularGaussianPRF
+    >>> from photutils.simulation import make_galaxy_image, make_gaussian_noise
+    >>> psf_model = CircularGaussianPRF(fwhm=2.5)
+    >>> data, _ = make_galaxy_image((300, 500), psf_model, 100, rng=0)
+    >>> data += 5.0 + make_gaussian_noise(data.shape, sigma=2.0, rng=1)
+    >>> positions = [(160.4, 177.7), (229.5, 224.0), (206.8, 213.9)]
     >>> aperture = CircularAnnulus(positions, r_in=10, r_out=15)
 
 Next, we create the corresponding
@@ -1334,10 +1352,13 @@ The following figure shows the first aperture mask:
 
     import matplotlib.pyplot as plt
     from photutils.aperture import CircularAnnulus, CircularAperture
-    from photutils.datasets import make_100gaussians_image
+    from photutils.psf import CircularGaussianPRF
+    from photutils.simulation import make_galaxy_image, make_gaussian_noise
 
-    data = make_100gaussians_image()
-    positions = [(145.1, 168.3), (84.5, 224.1), (48.3, 200.3)]
+    psf_model = CircularGaussianPRF(fwhm=2.5)
+    data, _ = make_galaxy_image((300, 500), psf_model, 100, rng=0)
+    data += 5.0 + make_gaussian_noise(data.shape, sigma=2.0, rng=1)
+    positions = [(160.4, 177.7), (229.5, 224.0), (206.8, 213.9)]
     aperture = CircularAperture(positions, r=5)
     annulus_aperture = CircularAnnulus(positions, r_in=10, r_out=15)
     masks = annulus_aperture.to_mask(method='exact')
@@ -1357,10 +1378,13 @@ result:
 
     import matplotlib.pyplot as plt
     from photutils.aperture import CircularAnnulus, CircularAperture
-    from photutils.datasets import make_100gaussians_image
+    from photutils.psf import CircularGaussianPRF
+    from photutils.simulation import make_galaxy_image, make_gaussian_noise
 
-    data = make_100gaussians_image()
-    positions = [(145.1, 168.3), (84.5, 224.1), (48.3, 200.3)]
+    psf_model = CircularGaussianPRF(fwhm=2.5)
+    data, _ = make_galaxy_image((300, 500), psf_model, 100, rng=0)
+    data += 5.0 + make_gaussian_noise(data.shape, sigma=2.0, rng=1)
+    positions = [(160.4, 177.7), (229.5, 224.0), (206.8, 213.9)]
     aperture = CircularAperture(positions, r=5)
     annulus_aperture = CircularAnnulus(positions, r_in=10, r_out=15)
     masks2 = annulus_aperture.to_mask(method='center')
@@ -1386,10 +1410,13 @@ method:
 
     import matplotlib.pyplot as plt
     from photutils.aperture import CircularAnnulus, CircularAperture
-    from photutils.datasets import make_100gaussians_image
+    from photutils.psf import CircularGaussianPRF
+    from photutils.simulation import make_galaxy_image, make_gaussian_noise
 
-    data = make_100gaussians_image()
-    positions = [(145.1, 168.3), (84.5, 224.1), (48.3, 200.3)]
+    psf_model = CircularGaussianPRF(fwhm=2.5)
+    data, _ = make_galaxy_image((300, 500), psf_model, 100, rng=0)
+    data += 5.0 + make_gaussian_noise(data.shape, sigma=2.0, rng=1)
+    positions = [(160.4, 177.7), (229.5, 224.0), (206.8, 213.9)]
     aperture = CircularAperture(positions, r=5)
     annulus_aperture = CircularAnnulus(positions, r_in=10, r_out=15)
     masks = annulus_aperture.to_mask(method='exact')

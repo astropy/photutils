@@ -50,18 +50,36 @@ Let's extract a single object from a synthetic dataset and find its
 centroid with each of these methods. First, let's create the data::
 
     >>> import numpy as np
-    >>> from photutils.datasets import make_4gaussians_image
     >>> from photutils.centroids import (centroid_1dg, centroid_2dg,
     ...                                  centroid_com, centroid_quadratic,
     ...                                  centroid_symmetry)
-    >>> data = make_4gaussians_image()
+    >>> from astropy.table import QTable
+    >>> from photutils.psf import GaussianPRF
+    >>> from photutils.simulation import make_gaussian_noise, make_image
+    >>> sources = QTable({'x': [25, 90, 150, 160],
+    ...                   'y': [40, 60, 25, 70],
+    ...                   'flux': [5600, 50000, 8500, 12000],
+    ...                   'x_fwhm': [12, 19, 7, 36],
+    ...                   'y_fwhm': [6, 11, 7, 6],
+    ...                   'theta': [20, 60, 0, 145]})
+    >>> data = make_image((100, 200), GaussianPRF(), sources)
+    >>> data += 5.0 + make_gaussian_noise(data.shape, sigma=5.0, rng=0)
 
 .. plot::
 
     import matplotlib.pyplot as plt
-    from photutils.datasets import make_4gaussians_image
+    from astropy.table import QTable
+    from photutils.psf import GaussianPRF
+    from photutils.simulation import make_gaussian_noise, make_image
 
-    data = make_4gaussians_image()
+    sources = QTable({'x': [25, 90, 150, 160],
+                      'y': [40, 60, 25, 70],
+                      'flux': [5600, 50000, 8500, 12000],
+                      'x_fwhm': [12, 19, 7, 36],
+                      'y_fwhm': [6, 11, 7, 6],
+                      'theta': [20, 60, 0, 145]})
+    data = make_image((100, 200), GaussianPRF(), sources)
+    data += 5.0 + make_gaussian_noise(data.shape, sigma=5.0, rng=0)
     fig, ax = plt.subplots(figsize=(8, 4))
     ax.imshow(data, origin='lower')
     fig.tight_layout()
@@ -82,31 +100,31 @@ centroiding functions::
 
     >>> x1, y1 = centroid_com(data)
     >>> print(np.array((x1, y1)))
-    [19.9796724  20.00992593]
+    [19.97994238 20.01074288]
 
 ::
 
     >>> x2, y2 = centroid_quadratic(data)
     >>> print(np.array((x2, y2)))
-    [19.94009505 20.06884997]
+    [19.94066262 20.06793699]
 
 ::
 
     >>> x3, y3 = centroid_symmetry(data)
     >>> print(np.array((x3, y3)))
-    [19.98462513 20.0077986 ]
+    [19.98483511 20.00783862]
 
 ::
 
     >>> x4, y4 = centroid_1dg(data)
     >>> print(np.array((x4, y4)))
-    [19.96553246 20.04952841]
+    [19.96581216 20.04949564]
 
 ::
 
     >>> x5, y5 = centroid_2dg(data)
     >>> print(np.array((x5, y5)))
-    [19.9851944  20.01490157]
+    [19.98541947 20.01475561]
 
 The measured centroids are all very close to the object's true centroid
 at position ``(20, 20)`` in the cutout image. The small offsets from
@@ -126,9 +144,18 @@ near the centroids:
     from photutils.centroids import (centroid_1dg, centroid_2dg,
                                      centroid_com, centroid_quadratic,
                                      centroid_symmetry)
-    from photutils.datasets import make_4gaussians_image
+    from astropy.table import QTable
+    from photutils.psf import GaussianPRF
+    from photutils.simulation import make_gaussian_noise, make_image
 
-    data = make_4gaussians_image()
+    sources = QTable({'x': [25, 90, 150, 160],
+                      'y': [40, 60, 25, 70],
+                      'flux': [5600, 50000, 8500, 12000],
+                      'x_fwhm': [12, 19, 7, 36],
+                      'y_fwhm': [6, 11, 7, 6],
+                      'theta': [20, 60, 0, 145]})
+    data = make_image((100, 200), GaussianPRF(), sources)
+    data += 5.0 + make_gaussian_noise(data.shape, sigma=5.0, rng=0)
     data -= np.median(data[0:30, 0:125])
     data = data[40:80, 70:110]
     xycen1 = centroid_com(data)
@@ -185,17 +212,26 @@ are then calculated within their cutout images::
 
     >>> import numpy as np
     >>> from photutils.centroids import centroid_2dg, centroid_sources
-    >>> from photutils.datasets import make_4gaussians_image
-    >>> data = make_4gaussians_image()
+    >>> from astropy.table import QTable
+    >>> from photutils.psf import GaussianPRF
+    >>> from photutils.simulation import make_gaussian_noise, make_image
+    >>> sources = QTable({'x': [25, 90, 150, 160],
+    ...                   'y': [40, 60, 25, 70],
+    ...                   'flux': [5600, 50000, 8500, 12000],
+    ...                   'x_fwhm': [12, 19, 7, 36],
+    ...                   'y_fwhm': [6, 11, 7, 6],
+    ...                   'theta': [20, 60, 0, 145]})
+    >>> data = make_image((100, 200), GaussianPRF(), sources)
+    >>> data += 5.0 + make_gaussian_noise(data.shape, sigma=5.0, rng=0)
     >>> data -= np.median(data[0:30, 0:125])
     >>> x_init = (25, 91, 151, 160)
     >>> y_init = (40, 61, 24, 71)
     >>> x, y = centroid_sources(data, x_init, y_init, box_size=25,
     ...                         centroid_func=centroid_2dg)
     >>> print(x)
-    [ 24.96807828  89.98684636 149.96545721 160.18810915]
+    [ 24.96767571  89.98709671 149.96565851 160.19425525]
     >>> print(y)
-    [40.03657613 60.01836631 24.96777946 69.80208702]
+    [40.03647261 60.01823502 24.96806329 69.79515149]
 
 The measured centroids are all very close to the true centroids of the
 simulated objects in the image, which have ``(x, y)`` values of ``(25,
@@ -208,9 +244,18 @@ Let's plot the results:
     import matplotlib.pyplot as plt
     import numpy as np
     from photutils.centroids import centroid_2dg, centroid_sources
-    from photutils.datasets import make_4gaussians_image
+    from astropy.table import QTable
+    from photutils.psf import GaussianPRF
+    from photutils.simulation import make_gaussian_noise, make_image
 
-    data = make_4gaussians_image()
+    sources = QTable({'x': [25, 90, 150, 160],
+                      'y': [40, 60, 25, 70],
+                      'flux': [5600, 50000, 8500, 12000],
+                      'x_fwhm': [12, 19, 7, 36],
+                      'y_fwhm': [6, 11, 7, 6],
+                      'theta': [20, 60, 0, 145]})
+    data = make_image((100, 200), GaussianPRF(), sources)
+    data += 5.0 + make_gaussian_noise(data.shape, sigma=5.0, rng=0)
     data -= np.median(data[0:30, 0:125])
     x_init = (25, 91, 151, 160)
     y_init = (40, 61, 24, 71)

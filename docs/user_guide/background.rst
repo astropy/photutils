@@ -46,12 +46,15 @@ background noise estimation. However, for most astronomical scenes these
 methods will also be biased by the presence of astronomical sources in
 the image.
 
-As an example, we load a synthetic image composed of 100 sources with
+As an example, we make a synthetic image composed of 100 galaxies with
 a Gaussian-distributed background whose mean is 5 and standard
 deviation is 2::
 
-    >>> from photutils.datasets import make_100gaussians_image
-    >>> data = make_100gaussians_image()
+    >>> from photutils.psf import CircularGaussianPRF
+    >>> from photutils.simulation import make_galaxy_image, make_gaussian_noise
+    >>> psf_model = CircularGaussianPRF(fwhm=2.5)
+    >>> data, _ = make_galaxy_image((300, 500), psf_model, 100, rng=10)
+    >>> data += 5.0 + make_gaussian_noise(data.shape, sigma=2.0, rng=1)
 
 Let's plot the image:
 
@@ -67,9 +70,12 @@ Let's plot the image:
 
     import matplotlib.pyplot as plt
     from astropy.visualization import simple_norm
-    from photutils.datasets import make_100gaussians_image
+    from photutils.psf import CircularGaussianPRF
+    from photutils.simulation import make_galaxy_image, make_gaussian_noise
 
-    data = make_100gaussians_image()
+    psf_model = CircularGaussianPRF(fwhm=2.5)
+    data, _ = make_galaxy_image((300, 500), psf_model, 100, rng=10)
+    data += 5.0 + make_gaussian_noise(data.shape, sigma=2.0, rng=1)
     norm = simple_norm(data, 'sqrt', percent=99.5)
     fig, ax = plt.subplots()
     ax.imshow(data, norm=norm, origin='lower')
@@ -81,9 +87,9 @@ background level of 5::
     >>> import numpy as np
     >>> from astropy.stats import biweight_location
     >>> print(np.median(data))
-    5.222396450477202
+    5.091274849499219
     >>> print(biweight_location(data))
-    5.187556942771537
+    5.067881866285447
 
 Similarly, using the median absolute deviation to estimate the
 background noise level gives a value that is larger than the true
@@ -91,7 +97,7 @@ value of 2::
 
     >>> from astropy.stats import mad_std
     >>> print(mad_std(data))
-    2.1497096320053166
+    2.0502756853895523
 
 
 Sigma Clipping Sources
@@ -121,13 +127,13 @@ noise levels::
     >>> from astropy.stats import sigma_clipped_stats
     >>> mean, median, std = sigma_clipped_stats(data, sigma=3.0)
     >>> print(np.array((mean, median, std)))
-    [5.19968673 5.15244174 2.09423739]
+    [5.06706484 5.05411966 2.00156997]
 
 However, sigma clipping removes only the source pixels that are
 significantly brighter than the noise. The fainter outer regions of the
 sources cannot be distinguished from the noise in individual pixels, so
 they are not clipped and still bias the background estimate high (here,
-the median is 5.15 instead of the true value of 5). Masking the
+the median is 5.05 instead of the true value of 5). Masking the
 sources, described next, reduces this bias.
 
 
@@ -162,10 +168,10 @@ method with a circular dilation footprint to create the source mask::
     >>> mask = segment_img.make_source_mask(footprint=footprint)
     >>> mean, median, std = sigma_clipped_stats(data, sigma=3.0, mask=mask)
     >>> print(np.array((mean, median, std)))
-    [5.00257401 4.99641799 1.97009566]
+    [4.99862294 5.00063163 1.96351318]
 
 Even with a single pass, we are within 0.1% of the true background value
-and 1.5% of the true background RMS.
+and 2% of the true background RMS.
 
 
 .. _morans_i_mask:
@@ -195,7 +201,7 @@ of the background noise::
     >>> mask = make_morans_i_mask(data)
     >>> mean, median, std = sigma_clipped_stats(data, sigma=3.0, mask=mask)
     >>> print(np.array((mean, median, std)))  # doctest: +FLOAT_CMP
-    [4.99907664 4.99223855 1.96678834]
+    [4.99714521 5.00008391 1.96394154]
 
 The results are comparable to those from the segmentation-based mask
 above, but neither an iteration nor a detection threshold in data units
@@ -231,9 +237,12 @@ data, the Moran's I map, and the source mask:
     import matplotlib.pyplot as plt
     from astropy.visualization import simple_norm
     from photutils.background import make_morans_i_map, make_morans_i_mask
-    from photutils.datasets import make_100gaussians_image
+    from photutils.psf import CircularGaussianPRF
+    from photutils.simulation import make_galaxy_image, make_gaussian_noise
 
-    data = make_100gaussians_image()
+    psf_model = CircularGaussianPRF(fwhm=2.5)
+    data, _ = make_galaxy_image((300, 500), psf_model, 100, rng=10)
+    data += 5.0 + make_gaussian_noise(data.shape, sigma=2.0, rng=1)
     stat = make_morans_i_map(data)
     mask = make_morans_i_mask(data)
 
@@ -268,7 +277,7 @@ given percentage of the pixels with a value of the statistic, those
 with the largest values, is flagged. A fixed percentage or a smaller
 ``patch_size`` can be used when the typical background value cannot be
 estimated. The final masked fraction differs somewhat from ``percent``
-because of the steps described next (e.g., ``percent=35`` masks 31% of
+because of the steps described next (e.g., ``percent=35`` masks 29% of
 this image).
 
 Holes in the flagged regions are then filled, and a binary opening
@@ -410,9 +419,12 @@ Let's plot the image:
     import matplotlib.pyplot as plt
     import numpy as np
     from astropy.visualization import simple_norm
-    from photutils.datasets import make_100gaussians_image
+    from photutils.psf import CircularGaussianPRF
+    from photutils.simulation import make_galaxy_image, make_gaussian_noise
 
-    data = make_100gaussians_image()
+    psf_model = CircularGaussianPRF(fwhm=2.5)
+    data, _ = make_galaxy_image((300, 500), psf_model, 100, rng=10)
+    data += 5.0 + make_gaussian_noise(data.shape, sigma=2.0, rng=1)
     ny, nx = data.shape
     y, x = np.mgrid[:ny, :nx]
     gradient = x * y / 5000.0
@@ -444,9 +456,12 @@ Let's plot the source mask:
     import matplotlib.pyplot as plt
     import numpy as np
     from photutils.background import make_morans_i_mask
-    from photutils.datasets import make_100gaussians_image
+    from photutils.psf import CircularGaussianPRF
+    from photutils.simulation import make_galaxy_image, make_gaussian_noise
 
-    data = make_100gaussians_image()
+    psf_model = CircularGaussianPRF(fwhm=2.5)
+    data, _ = make_galaxy_image((300, 500), psf_model, 100, rng=10)
+    data += 5.0 + make_gaussian_noise(data.shape, sigma=2.0, rng=1)
     ny, nx = data.shape
     y, x = np.mgrid[:ny, :nx]
     gradient = x * y / 5000.0
@@ -488,9 +503,9 @@ and background RMS images can be accessed with the ``background_median``
 and ``background_rms_median`` properties, respectively::
 
     >>> print(bkg.background_median)  # doctest: +FLOAT_CMP
-    10.548921536796389
+    10.605445779503345
     >>> print(round(bkg.background_rms_median, 2))
-    1.97
+    1.96
 
 For comparison, the true background of the example image has a median
 of 10.56, and the true noise is 2. The background RMS image can be
@@ -511,9 +526,12 @@ Let's plot the background image:
     from astropy.stats import SigmaClip
     from photutils.background import (Background2D, MedianBackground,
                                       make_morans_i_mask)
-    from photutils.datasets import make_100gaussians_image
+    from photutils.psf import CircularGaussianPRF
+    from photutils.simulation import make_galaxy_image, make_gaussian_noise
 
-    data = make_100gaussians_image()
+    psf_model = CircularGaussianPRF(fwhm=2.5)
+    data, _ = make_galaxy_image((300, 500), psf_model, 100, rng=10)
+    data += 5.0 + make_gaussian_noise(data.shape, sigma=2.0, rng=1)
     ny, nx = data.shape
     y, x = np.mgrid[:ny, :nx]
     gradient = x * y / 5000.0
@@ -545,9 +563,12 @@ and the background-subtracted image:
     from astropy.visualization import simple_norm
     from photutils.background import (Background2D, MedianBackground,
                                       make_morans_i_mask)
-    from photutils.datasets import make_100gaussians_image
+    from photutils.psf import CircularGaussianPRF
+    from photutils.simulation import make_galaxy_image, make_gaussian_noise
 
-    data = make_100gaussians_image()
+    psf_model = CircularGaussianPRF(fwhm=2.5)
+    data, _ = make_galaxy_image((300, 500), psf_model, 100, rng=10)
+    data += 5.0 + make_gaussian_noise(data.shape, sigma=2.0, rng=1)
     ny, nx = data.shape
     y, x = np.mgrid[:ny, :nx]
     gradient = x * y / 5000.0
@@ -567,9 +588,9 @@ and the background-subtracted image:
 The background is extrapolated beyond the centers of the outermost
 boxes, so it is less accurate near the edges of the image. In this
 example, the background within 5 pixels of the top and right edges,
-where it increases toward the edge, is underestimated by about 0.4
+where it increases toward the edge, is underestimated by about 0.6
 and 0.2, respectively. Within 5 pixels of the bottom and left edges,
-where it decreases toward the edge, it is overestimated by about 0.5
+where it decreases toward the edge, it is overestimated by about 0.4
 and 0.3, respectively. A few boxes farther in, the mean error is about
 0.1 or less.
 
@@ -599,25 +620,25 @@ sources for the estimates made with and without the source mask::
     >>> background = 5.0 + gradient
     >>> bias = bkg_nomask.background[mask] - background[mask]
     >>> print(round(np.mean(bias), 3))
-    0.421
+    0.199
     >>> bias = bkg.background[mask] - background[mask]
     >>> print(round(np.mean(bias), 3))
-    0.026
+    -0.027
 
 Without the source mask, the background under the sources is
-overestimated by about 0.42, which is about 21% of the background noise.
-With the source mask, the bias is about 0.03, which is about 1% of the
+overestimated by about 0.20, which is about 10% of the background noise.
+With the source mask, the bias is about -0.03, which is about 1% of the
 background noise. The RMS error of the background over the whole image
-also decreases, from about 0.37 to about 0.25.
+also decreases, from about 0.25 to about 0.24.
 
 A box is excluded from the low-resolution background map if more than
 ``exclude_percentile`` percent of its pixels are masked (10 by
 default), including the pixels removed by sigma clipping. The
 background in an excluded box is interpolated from the neighboring
 boxes. The Moran's I mask covers each source out to approximately half
-the patch size beyond where it is detected, so in this example about
-half of the 10x10 boxes have more than 10% of their pixels in the
-source mask. Setting ``exclude_percentile=50`` keeps the boxes in which
+the patch size beyond where it is detected, so in this example more
+than a third of the 10x10 boxes have more than 10% of their pixels in
+the source mask. Setting ``exclude_percentile=50`` keeps the boxes in which
 at least half of the pixels remain, which still leaves at least 50
 pixels for the statistics of each box. A larger value admits boxes with
 fewer pixels, whose estimates are noisier, so ``exclude_percentile``
@@ -663,10 +684,13 @@ plot it:
     import matplotlib.pyplot as plt
     import numpy as np
     from astropy.visualization import simple_norm
-    from photutils.datasets import make_100gaussians_image
+    from photutils.psf import CircularGaussianPRF
+    from photutils.simulation import make_galaxy_image, make_gaussian_noise
     from scipy.ndimage import rotate
 
-    data = make_100gaussians_image()
+    psf_model = CircularGaussianPRF(fwhm=2.5)
+    data, _ = make_galaxy_image((300, 500), psf_model, 100, rng=10)
+    data += 5.0 + make_gaussian_noise(data.shape, sigma=2.0, rng=1)
     ny, nx = data.shape
     y, x = np.mgrid[:ny, :nx]
     gradient = x * y / 5000.0
@@ -716,10 +740,13 @@ coverage are set to ``fill_value``:
     import matplotlib.pyplot as plt
     import numpy as np
     from photutils.background import Background2D, make_morans_i_mask
-    from photutils.datasets import make_100gaussians_image
+    from photutils.psf import CircularGaussianPRF
+    from photutils.simulation import make_galaxy_image, make_gaussian_noise
     from scipy.ndimage import rotate
 
-    data = make_100gaussians_image()
+    psf_model = CircularGaussianPRF(fwhm=2.5)
+    data, _ = make_galaxy_image((300, 500), psf_model, 100, rng=10)
+    data += 5.0 + make_gaussian_noise(data.shape, sigma=2.0, rng=1)
     ny, nx = data.shape
     y, x = np.mgrid[:ny, :nx]
     gradient = x * y / 5000.0
@@ -749,10 +776,13 @@ Finally, let's subtract the background from the image and plot it:
     import numpy as np
     from astropy.visualization import simple_norm
     from photutils.background import Background2D, make_morans_i_mask
-    from photutils.datasets import make_100gaussians_image
+    from photutils.psf import CircularGaussianPRF
+    from photutils.simulation import make_galaxy_image, make_gaussian_noise
     from scipy.ndimage import rotate
 
-    data = make_100gaussians_image()
+    psf_model = CircularGaussianPRF(fwhm=2.5)
+    data, _ = make_galaxy_image((300, 500), psf_model, 100, rng=10)
+    data += 5.0 + make_gaussian_noise(data.shape, sigma=2.0, rng=1)
     ny, nx = data.shape
     y, x = np.mgrid[:ny, :nx]
     gradient = x * y / 5000.0
@@ -802,10 +832,13 @@ masked pixels for ``exclude_percentile``.
     import numpy as np
     from astropy.visualization import simple_norm
     from photutils.background import Background2D, make_morans_i_mask
-    from photutils.datasets import make_100gaussians_image
+    from photutils.psf import CircularGaussianPRF
+    from photutils.simulation import make_galaxy_image, make_gaussian_noise
     from scipy.ndimage import rotate
 
-    data = make_100gaussians_image()
+    psf_model = CircularGaussianPRF(fwhm=2.5)
+    data, _ = make_galaxy_image((300, 500), psf_model, 100, rng=10)
+    data += 5.0 + make_gaussian_noise(data.shape, sigma=2.0, rng=1)
     ny, nx = data.shape
     y, x = np.mgrid[:ny, :nx]
     gradient = x * y / 5000.0
@@ -893,7 +926,7 @@ With a good source mask, the choice of estimator matters little for
 the bias. For the image with the gradient above, the median, MMM, and
 SourceExtractor estimators all give a small bias under the sources
 (less than 0.03). Their RMS errors of the background range from about
-0.25 for the median to about 0.30 for MMM, because the mode estimators
+0.24 for the median to about 0.30 for MMM, because the mode estimators
 are noisier than the median.
 
 After the background level has been determined in each of the boxes,
