@@ -95,6 +95,15 @@ def test_make_model_params_nsources():
     assert len(params) < 100
 
 
+def test_make_model_params_no_sources():
+    """
+    Test that zero sources gives an empty table with all of the columns.
+    """
+    params = make_model_params((200, 500), 0, flux=(100, 500))
+    assert len(params) == 0
+    assert params.colnames == ['id', 'x_0', 'y_0', 'flux']
+
+
 def test_make_model_params_border_size():
     """
     Test case when the border size is too large for the given shape.
