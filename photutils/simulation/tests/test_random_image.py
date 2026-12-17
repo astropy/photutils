@@ -11,7 +11,7 @@ from astropy.table import Table
 from numpy.testing import assert_allclose, assert_equal
 
 from photutils.psf import AiryDiskPRF, CircularGaussianPRF, ImagePSF
-from photutils.simulation import (Normal, Uniform, make_image,
+from photutils.simulation import (Normal, SersicSource, Uniform, make_image,
                                   make_random_image, make_sources)
 from photutils.utils._overlap import overlap_slices
 
@@ -399,6 +399,17 @@ def test_make_random_image_bounds(model, name, model_shape):
             make_random_image((51, 51), model, 5,
                               params={name: dist},
                               model_shape=model_shape, rng=0)
+
+
+def test_make_random_image_flat_sersic():
+    """
+    Test that an ellipticity of 1, which has no finite profile, raises
+    an error.
+    """
+    match = "The values of 'ellip' must be within the bounds"
+    with pytest.raises(ValueError, match=match):
+        make_random_image(60, SersicSource(), 2, params={'ellip': 1},
+                          border=5, rng=0)
 
 
 def test_make_random_image_upper_bound():

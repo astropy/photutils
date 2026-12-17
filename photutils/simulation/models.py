@@ -15,6 +15,11 @@ __all__ = ['SersicSource']
 # lower bound of the strictly-positive model parameters.
 _FLOAT_TINY = float(np.finfo(np.float32).tiny)
 
+# The upper bound of the ellipticity, because the profile is infinitely
+# thin for an ellipticity of 1. It is smaller than 1 also for float32
+# values.
+_MAX_ELLIP = float(1 - np.finfo(np.float32).eps)
+
 
 class SersicSource(Fittable2DModel):
     r"""
@@ -56,7 +61,8 @@ class SersicSource(Fittable2DModel):
 
     ellip : float, optional
         The ellipticity, defined as ``1 - b / a`` where ``a`` and ``b``
-        are the semimajor and semiminor axes.
+        are the semimajor and semiminor axes. It must be nonnegative and
+        smaller than 1.
 
     theta : float or `~astropy.units.Quantity`, optional
         The counterclockwise rotation angle of the semimajor axis from
@@ -135,7 +141,7 @@ class SersicSource(Fittable2DModel):
         description='Sersic index')
     ellip = Parameter(
         default=0,
-        bounds=(0, 1),
+        bounds=(0, _MAX_ELLIP),
         fixed=True,
         description='Ellipticity, 1 - b / a')
     theta = Parameter(
@@ -208,8 +214,34 @@ class SersicSource(Fittable2DModel):
         """
         if not isinstance(theta, u.Quantity):
             theta = np.deg2rad(theta)
+        # The output units are those of flux
+        radius = r_eff.value if isinstance(r_eff, u.Quantity) else r_eff
         b_n = gammaincinv(2 * n, 0.5)
         amplitude = flux / (2 * np.pi * n * gamma(2 * n) * np.exp(b_n)
-                            * b_n**(-2 * n) * r_eff**2 * (1 - ellip))
+                            * b_n**(-2 * n) * radius**2 * (1 - ellip))
         return Sersic2D.evaluate(x, y, amplitude, r_eff, n, x_0, y_0, ellip,
                                  theta)
+
+    @property
+    def input_units(self):
+        """
+        The input units of the model.
+        """
+        x_unit = self.x_0.input_unit
+        y_unit = self.y_0.input_unit
+        if x_unit is None and y_unit is None:
+            return None
+
+        return {self.inputs[0]: x_unit, self.inputs[1]: y_unit}
+
+    def _parameter_units_for_data_units(self, inputs_unit, outputs_unit):
+        # The elliptical radius requires x and y to have the same unit.
+        if inputs_unit[self.inputs[0]] != inputs_unit[self.inputs[1]]:
+            msg = "Units of 'x' and 'y' inputs should match"
+            raise u.UnitsError(msg)
+
+        return {'x_0': inputs_unit[self.inputs[0]],
+                'y_0': inputs_unit[self.inputs[0]],
+                'r_eff': inputs_unit[self.inputs[0]],
+                'theta': u.deg,
+                'flux': outputs_unit[self.outputs[0]]}

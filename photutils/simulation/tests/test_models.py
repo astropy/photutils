@@ -6,6 +6,7 @@ Tests for the models module.
 import astropy.units as u
 import numpy as np
 import pytest
+from astropy.modeling.fitting import TRFLSQFitter
 from astropy.modeling.models import Sersic2D
 from numpy.testing import assert_allclose
 from scipy.integrate import quad
@@ -89,3 +90,35 @@ def test_sersic_units():
     assert result.unit == u.nJy
     expected = SersicSource(flux=10, r_eff=2, n=2)(x, 0 * x)
     assert_allclose(result.value, expected)
+
+    # The output has the units of flux also if the positions have units
+    model = SersicSource(flux=10 * u.nJy, x_0=0 * u.arcsec, y_0=0 * u.arcsec,
+                         r_eff=2 * u.arcsec, n=2)
+    result = model(x * u.arcsec, 0 * x * u.arcsec)
+    assert result.unit == u.nJy
+    assert_allclose(result.value, expected)
+
+
+@pytest.mark.parametrize('xy_unit', [None, u.arcsec])
+def test_sersic_fit_units(xy_unit):
+    """
+    Test fitting data with units.
+    """
+    scale = 1 if xy_unit is None else xy_unit
+    yy, xx = np.mgrid[:31, :31] * scale
+    kwargs = {'r_eff': 4 * scale, 'ellip': 0.3, 'theta': 30}
+    model = SersicSource(flux=100 * u.nJy, x_0=15.2 * scale,
+                         y_0=14.7 * scale, **kwargs)
+    init = SersicSource(flux=80 * u.nJy, x_0=15 * scale, y_0=15 * scale,
+                        **kwargs)
+    fit = TRFLSQFitter()(init, xx, yy, model(xx, yy))
+    assert fit.flux.unit == u.nJy
+    assert_allclose(fit.parameters, model.parameters, rtol=1e-6)
+
+
+def test_sersic_fit_mixed_units():
+    model = SersicSource(flux=1 * u.nJy)
+    match = "Units of 'x' and 'y' inputs should match"
+    with pytest.raises(u.UnitsError, match=match):
+        model._parameter_units_for_data_units({'x': u.arcsec, 'y': u.pix},
+                                              {'z': u.nJy})
