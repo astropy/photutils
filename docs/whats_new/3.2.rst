@@ -31,8 +31,11 @@ mask can be made before the background is known and then input to
 `~photutils.background.Background2D`::
 
     >>> from photutils.background import Background2D, make_morans_i_mask
-    >>> from photutils.datasets import make_100gaussians_image
-    >>> data = make_100gaussians_image()
+    >>> from photutils.psf import CircularGaussianPRF
+    >>> from photutils.simulation import make_galaxy_image, make_gaussian_noise
+    >>> psf_model = CircularGaussianPRF(fwhm=2.5)
+    >>> data, _ = make_galaxy_image((300, 500), psf_model, 100, rng=0)
+    >>> data += 5.0 + make_gaussian_noise(data.shape, sigma=2.0, rng=1)
     >>> mask = make_morans_i_mask(data)
     >>> bkg = Background2D(data, (50, 50), mask=mask, filter_size=(3, 3),
     ...                    exclude_percentile=50.0)
@@ -252,7 +255,7 @@ WCS must be a two-dimensional celestial WCS. For an image ``data`` with
 errors ``error``, a PSF model ``psf_model``, a fit shape ``fit_shape``,
 and a star finder ``finder``::
 
-    >>> from photutils.datasets import make_wcs
+    >>> from photutils.simulation import make_wcs
     >>> wcs = make_wcs(data.shape)
     >>> psfphot = PSFPhotometry(psf_model, fit_shape, finder=finder,
     ...                         aperture_radius=4)
@@ -320,14 +323,15 @@ celestial poles and across the longitude wraparound. The function
 accepts any two-dimensional celestial WCS that supports the Astropy
 shared WCS interface, including ``gwcs`` objects::
 
+    >>> import astropy.units as u
     >>> import numpy as np
-    >>> from photutils.datasets import make_wcs
+    >>> from photutils.simulation import make_wcs
     >>> from photutils.utils import pixel_to_sky_covariance
-    >>> wcs = make_wcs((100, 100))  # 0.1 arcsec pixels
+    >>> wcs = make_wcs((100, 100), position_angle=60 * u.deg)
     >>> covariance = np.array([[0.01, 0.01], [0.01, 0.04]])
     >>> sky_cov = pixel_to_sky_covariance(wcs, 50.0, 50.0, covariance)
     >>> np.sqrt(np.diagonal(sky_cov))
-    <Quantity [0.01544012, 0.01617413] arcsec>
+    <Quantity [0.01544013, 0.01617413] arcsec>
 
 
 Pill Apertures for Trailed Sources
@@ -598,6 +602,239 @@ A plain number is still interpreted in the units of the data.
 Previously, the units of a `~astropy.units.Quantity` ``fill_value``
 were ignored, so ``fill_value=5000 * u.mJy`` with data in Jy filled the
 uncovered pixels with 5000 Jy. See :ref:`background` for details.
+
+
+.. _whatsnew-3.2-simulation:
+
+New photutils.simulation Subpackage
+===================================
+
+A new :ref:`photutils.simulation <simulation>` subpackage provides
+tools for making simulated images. It replaces the
+``photutils.datasets`` tools and ``photutils.psf.make_psf_model_image``,
+and the optional arguments of its functions are keyword-only. The new
+functions also have these changes, which could not be made to the
+deprecated functions without breaking existing code. See
+:ref:`whatsnew-3.2-simulation-migration` for how to update your code.
+
+- ``make_model_image`` is replaced by
+  :func:`~photutils.simulation.make_image`. By default, it evaluates the
+  model at the center of each pixel, so the model must give the flux in
+  a pixel, as an ePSF model or a ``*PRF`` model does. The new
+  ``oversample`` keyword integrates other models over the pixels, and
+  the new ``psf_model`` keyword convolves the sources with a PSF model
+  (see below). They replace the ``discretize_method`` and
+  ``discretize_oversample`` keywords. The ``bbox_factor`` keyword, which
+  had no effect for the Photutils PSF models, is removed. Use
+  ``model_shape`` to set the size of the rendered sources.
+
+- ``make_noise_image`` is replaced by
+  :func:`~photutils.simulation.make_gaussian_noise`, which makes only
+  Gaussian noise, requires ``sigma`` (the standard deviation, which
+  was ``stddev``), and has a default ``mean`` of 0. For Poisson noise,
+  use
+  :func:`~photutils.simulation.apply_poisson_noise` on an image of
+  expected counts, such as the sum of the source and background
+  images.
+
+- :func:`~photutils.simulation.apply_poisson_noise` returns an
+  ``int64`` array for integer input, so that large counts no longer
+  wrap around. It raises a ``TypeError`` for masked arrays and
+  `~astropy.units.Quantity` objects.
+
+- :func:`~photutils.simulation.make_sources` and
+  :func:`~photutils.simulation.make_random_image` keep the source
+  centers at least ``border`` pixels (which was ``border_size``) from
+  the image edges on both sides of each axis. The source positions for a
+  given seed are half a pixel smaller than those of the deprecated
+  functions.
+
+- ``make_psf_model_image`` is replaced by
+  :func:`~photutils.simulation.make_random_image`, which works with any
+  2D model, not only PSF models. It draws random source parameters with
+  :func:`~photutils.simulation.make_sources`, renders them with
+  :func:`~photutils.simulation.make_image`, and returns both the image
+  and the table of parameters. It takes the random parameters as a
+  ``params`` dictionary and raises a ``ValueError`` for a key that is
+  not a parameter of the model, so a misspelled parameter name is no
+  longer ignored. It also raises a ``ValueError`` for random values
+  outside of the bounds of the model parameter (e.g., a negative width).
+  If ``model_shape`` is not given, the size of each source is set by its
+  own parameters, so sources with random widths are no longer truncated.
+
+- ``make_model_params`` is replaced by
+  :func:`~photutils.simulation.make_sources`. It takes the model
+  parameters as a ``params`` dictionary instead of keyword arguments
+  with ``(lower, upper)`` ranges, so a parameter name can never clash
+  with a keyword of the function. Each value is a number, which is used
+  for every source, or a distribution to draw from (see below).
+
+- :func:`~photutils.simulation.make_sources` makes random source
+  positions only if the image ``shape`` is given, as
+  ``make_sources(n_sources, shape=shape)``. Without ``shape``, it makes
+  only the parameters in ``params``, for example to use with positions
+  from a catalog.
+
+- :func:`~photutils.simulation.make_sources` and
+  :func:`~photutils.simulation.make_random_image` always make
+  ``n_sources`` sources. They raise a ``ValueError`` if the sources
+  cannot be placed with the given ``min_separation``, instead of making
+  fewer sources and issuing a warning.
+
+- The ``seed`` keyword is renamed to ``rng``, the name recommended by
+  `SPEC 7 <https://scientific-python.org/specs/spec-0007/>`__ of the
+  Scientific Python project. It takes an integer or a
+  `numpy.random.Generator`. Its default for
+  :func:`~photutils.simulation.make_sources` and
+  :func:`~photutils.simulation.make_random_image` is `None`, so the
+  sources are different in every call. Their default ``min_separation``
+  is 0, so sources can overlap by chance. Input ``rng=0`` and
+  ``min_separation=1`` to keep the defaults of the deprecated functions.
+
+- The tables made by the new functions have the source positions in
+  ``x`` and ``y`` columns instead of ``x_0`` and ``y_0``, so the same
+  table can be used with any model.
+  :func:`~photutils.simulation.make_sources` therefore has no ``x_name``
+  and ``y_name`` keywords. :func:`~photutils.simulation.make_image` also
+  accepts columns with the names of the model position parameters, so
+  existing tables with ``x_0`` and ``y_0`` columns still work. A table
+  cannot have both.
+
+- :func:`~photutils.simulation.make_image` takes the default ``x_name``
+  and ``y_name`` from the attributes of the model with those names, if
+  it has them (e.g., a model from
+  :func:`~photutils.psf.make_psf_model`). Otherwise, they are ``x_0``
+  and ``y_0`` or ``x_mean`` and ``y_mean``. If the model has no ``flux``
+  parameter, a ``flux`` column is used for the parameter named by the
+  ``flux_name`` attribute of the model.
+
+- :func:`~photutils.simulation.make_image` skips sources whose bounding
+  box does not have a positive size (e.g., because of a negative width)
+  and issues a warning. It no longer truncates sources whose bounding
+  box is not centered on the source position (e.g., an
+  `~photutils.psf.ImagePSF` with an ``origin`` that is not its center).
+  It raises a ``ValueError`` if the source positions have units, if a
+  ``local_bkg`` column has units and the table is not a
+  `~astropy.table.QTable`, or if a model parameter column has units that
+  cannot be converted to those of the model parameter.
+
+- ``params_table_to_models`` is replaced by
+  :func:`~photutils.simulation.make_source_models`. It takes the model
+  first, ``make_source_models(model, sources)``, in the same order as
+  :func:`~photutils.simulation.make_image`. It raises a ``ValueError``
+  if a model parameter column has masked values, if it has units and the
+  table is not a `~astropy.table.QTable`, or if its units cannot be
+  converted to those of the model parameter. Previously, the masked
+  values became 0, the units were dropped, and units that cannot be
+  converted were accepted. It uses a ``flux`` column in the same way as
+  :func:`~photutils.simulation.make_image`.
+
+- ``make_random_models_table`` has no ``photutils.simulation`` version.
+  Use :func:`~photutils.simulation.make_sources` instead, which can also
+  draw the source positions and keep them apart.
+
+- ``make_4gaussians_image`` and ``make_100gaussians_image`` have no
+  ``photutils.simulation`` versions. For an image of many sources, use
+  :func:`~photutils.simulation.make_galaxy_image` (see below). For an
+  image of a few sources with known parameters, use
+  :func:`~photutils.simulation.make_image` with a table of the source
+  parameters.
+
+- :func:`~photutils.simulation.make_wcs` and
+  :func:`~photutils.simulation.make_gwcs` have new ``skycoord``,
+  ``pixel_scale``, and ``position_angle`` keywords to set the reference
+  position, pixel scale, and position angle of the +y axis (north
+  through east). The default reference position is (RA, Dec) = (0, 0)
+  degrees and the default position angle is 0 degrees (north along +y
+  and east along -x), while the deprecated functions use (197.8925,
+  -1.36555556) degrees and 60 degrees. The reference position is at the
+  exact center of the image, while the deprecated functions place it
+  half a pixel lower along each axis. The ``galactic`` keyword is
+  replaced by the frame of ``skycoord``, so a Galactic ``skycoord``
+  gives a Galactic WCS.
+
+For example, this makes a Galactic WCS with 0.05 arcsec pixels::
+
+    >>> import astropy.units as u
+    >>> from astropy.coordinates import SkyCoord
+    >>> from photutils.simulation import make_wcs
+    >>> skycoord = SkyCoord(30.0, -40.0, unit='deg', frame='galactic')
+    >>> wcs = make_wcs((100, 100), skycoord=skycoord,
+    ...                pixel_scale=0.05 * u.arcsec)
+    >>> print(wcs.wcs.ctype)
+    ['GLON-TAN', 'GLAT-TAN']
+
+The new :class:`~photutils.simulation.Uniform`,
+:class:`~photutils.simulation.LogUniform`,
+:class:`~photutils.simulation.PowerLaw`,
+:class:`~photutils.simulation.Normal`, and
+:class:`~photutils.simulation.LogNormal` classes give the distribution
+of each random parameter in ``params``. For example, the sources made
+here have log-uniform fluxes, normally distributed widths truncated at 1
+pixel, and uniform orientations::
+
+    >>> from photutils.simulation import (LogUniform, Normal, Uniform,
+    ...                                   make_sources)
+    >>> params = {'flux': LogUniform(10, 1e5),
+    ...           'fwhm': Normal(3.0, 0.5, lower=1.0),
+    ...           'theta': Uniform(0, 180)}
+    >>> sources = make_sources(100, shape=(500, 500), params=params,
+    ...                        rng=0)
+
+Any distribution with a ``sample(shape, rng)`` method, including the
+`scipy.stats` distributions (e.g., `scipy.stats.Normal`), can also be
+used, as can the frozen `scipy.stats` distributions that have an
+``rvs(size, random_state)`` method instead. All values are drawn from
+the random number generator set by ``rng``.
+
+The source positions are uniformly distributed by default. The new
+``density`` keyword of :func:`~photutils.simulation.make_sources` and
+:func:`~photutils.simulation.make_random_image` sets the relative
+density of the sources instead, for example to make a star cluster. It
+can be a 2D array, a 2D astropy model, or a function of the x and y
+pixel positions::
+
+    >>> from astropy.modeling.models import Gaussian2D
+    >>> cluster = Gaussian2D(x_mean=250, y_mean=250, x_stddev=30,
+    ...                      y_stddev=20)
+    >>> sources = make_sources(150, shape=(500, 500), params=params,
+    ...                        density=cluster, rng=0)
+
+The new :class:`~photutils.simulation.SersicSource` model is a Sersic
+profile with a given total flux. With the new ``psf_model`` keyword,
+:func:`~photutils.simulation.make_image` convolves galaxies with a PSF
+model, such as an ePSF or a ``*PRF`` model. Stars and galaxies can
+therefore have the same PSF::
+
+    >>> from astropy.table import QTable
+    >>> from photutils.psf import CircularGaussianPRF
+    >>> from photutils.simulation import SersicSource, make_image
+    >>> psf_model = CircularGaussianPRF(fwhm=2.5)
+    >>> stars = QTable({'x': [20, 70], 'y': [30, 15], 'flux': [500, 800]})
+    >>> galaxies = QTable({'x': [40], 'y': [25], 'flux': [5000],
+    ...                    'r_eff': [4], 'n': [4], 'ellip': [0.5],
+    ...                    'theta': [30]})
+    >>> data = make_image((51, 81), psf_model, stars)
+    >>> data += make_image((51, 81), SersicSource(), galaxies,
+    ...                    psf_model=psf_model)
+
+The new :func:`~photutils.simulation.make_galaxy_image` makes an image
+of galaxies with fluxes, sizes, and shapes that are typical of a deep
+extragalactic field: power-law fluxes, sizes that grow with flux, and
+random ellipticities and orientations. The galaxies are convolved with
+the input PSF model. It returns the image, with no background or noise,
+and a table of the galaxies. The background and noise can then be added,
+e.g., Gaussian noise::
+
+    >>> from photutils.simulation import (make_galaxy_image,
+    ...                                   make_gaussian_noise)
+    >>> data, sources = make_galaxy_image((300, 500), psf_model, 300, rng=0)
+    >>> data += make_gaussian_noise(data.shape, sigma=2.0, rng=1)
+
+:func:`~photutils.simulation.make_galaxy_sources` makes only the table
+of galaxies, which can be edited before the galaxies are rendered. It
+has keywords to set the distribution of the fluxes and the positions of
+the galaxies.
 
 
 Dependency Version Updates
@@ -1139,6 +1376,143 @@ removed in version 4.0::
     # New
     tbl = find_peaks(data, threshold, border=10)
     segment_map.remove_border_labels(border=10)
+
+
+Datasets Subpackage
+^^^^^^^^^^^^^^^^^^^
+
+The ``photutils.datasets`` subpackage is deprecated and will be removed
+in version 4.0. For the functions that make simulated data, use
+their replacements in :ref:`photutils.simulation <simulation>`
+instead. The ``load_*`` functions and ``get_path`` have no replacement
+and keep their existing deprecation. The
+``photutils.psf.make_psf_model_image`` function is also deprecated and
+will be removed in version 4.0.
+
+.. _whatsnew-3.2-simulation-migration:
+
+Migrating from Datasets to Simulation
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Replace the deprecated functions as follows:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 50 50
+
+   * - Deprecated function
+     - Replacement in ``photutils.simulation``
+   * - ``make_model_image``
+     - :func:`~photutils.simulation.make_image`
+   * - ``make_model_params``
+     - :func:`~photutils.simulation.make_sources`
+   * - ``make_random_models_table``
+     - :func:`~photutils.simulation.make_sources` without ``shape``
+   * - ``params_table_to_models``
+     - :func:`~photutils.simulation.make_source_models`
+   * - ``make_noise_image``
+     - :func:`~photutils.simulation.make_gaussian_noise`
+       or :func:`~photutils.simulation.apply_poisson_noise`
+   * - ``apply_poisson_noise``
+     - :func:`~photutils.simulation.apply_poisson_noise`
+   * - ``make_wcs``, ``make_gwcs``
+     - :func:`~photutils.simulation.make_wcs`,
+       :func:`~photutils.simulation.make_gwcs`
+   * - ``make_100gaussians_image``
+     - :func:`~photutils.simulation.make_galaxy_image`
+   * - ``make_4gaussians_image``
+     - :func:`~photutils.simulation.make_image` with a table of
+       source parameters
+   * - ``photutils.psf.make_psf_model_image``
+     - :func:`~photutils.simulation.make_random_image`
+   * - ``load_*``, ``get_path``
+     - No replacement
+
+The optional arguments of the new functions are keyword-only, so they
+must be passed by name. Replace the inputs that changed as follows:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 50 50
+
+   * - Deprecated input
+     - Replacement
+   * - ``seed=0``
+     - ``rng=0``
+   * - No ``seed`` in ``make_model_params`` and
+       ``make_psf_model_image``
+     - ``rng=0``, because the default is now `None`
+   * - No ``min_separation`` in ``make_model_params``
+       and ``make_psf_model_image``
+     - ``min_separation=1``, because the default is now 0
+   * - ``make_model_params(shape, n_sources)``
+     - ``make_sources(n_sources, shape=shape)``
+   * - ``flux=(100, 500)`` in ``make_model_params`` and
+       ``make_psf_model_image``
+     - ``params={'flux': Uniform(100, 500)}``
+   * - ``border_size``
+     - ``border``
+   * - ``params_table``
+     - ``sources``
+   * - ``x_0`` and ``y_0`` columns of the output tables
+     - ``x`` and ``y`` columns
+   * - ``x_name`` and ``y_name`` in ``make_model_params``
+     - Removed. The columns are always ``x`` and ``y``.
+   * - ``param_ranges={'flux': [100, 500]}`` in
+       ``make_random_models_table``
+     - ``params={'flux': Uniform(100, 500)}``
+   * - ``psf_model`` in ``make_psf_model_image``
+     - ``model``
+   * - ``stddev`` in ``make_noise_image``
+     - ``sigma`` in ``make_gaussian_noise``
+   * - ``make_noise_image(shape,``
+       ``distribution='poisson', mean=5)``
+     - ``apply_poisson_noise(np.full(shape, 5.0))``
+   * - ``discretize_method`` and
+       ``discretize_oversample`` in ``make_model_image``
+     - ``oversample``, or a ``*PRF`` or ePSF model
+   * - ``bbox_factor`` in ``make_model_image``
+     - Removed. Use ``model_shape``.
+   * - ``galactic=True`` in ``make_wcs`` and
+       ``make_gwcs``
+     - ``skycoord`` with a Galactic position
+   * - ``params_table_to_models(params_table, model)``
+     - ``make_source_models(model, sources)``
+
+Some results also differ from those of the deprecated functions. With
+the same inputs, the random source positions are half a pixel smaller,
+and the default WCS has a different reference position, position angle,
+and reference pixel. See :ref:`whatsnew-3.2-simulation` for the details
+of these and other changes.
+
+For example, this makes images of Gaussian and Poisson noise::
+
+    # Old (deprecated)
+    from photutils.datasets import make_noise_image
+    noise = make_noise_image((100, 100), mean=5, stddev=2, seed=123)
+    counts = make_noise_image((100, 100), distribution='poisson', mean=5,
+                              seed=123)
+
+    # New
+    import numpy as np
+    from photutils.simulation import apply_poisson_noise, make_gaussian_noise
+    noise = make_gaussian_noise((100, 100), mean=5, sigma=2, rng=123)
+    counts = apply_poisson_noise(np.full((100, 100), 5.0), rng=123)
+
+This makes an image of sources with random positions and fluxes::
+
+    # Old (deprecated)
+    from photutils.psf import make_psf_model_image
+    data, params = make_psf_model_image((100, 100), psf_model, 10,
+                                        flux=(100, 500), min_separation=5,
+                                        seed=123)
+
+    # New
+    from photutils.simulation import Uniform, make_random_image
+    data, sources = make_random_image(
+        (100, 100), psf_model, 10,
+        params={'flux': Uniform(100, 500)},
+        min_separation=5, rng=123)
 
 
 .. _whatsnew-3.2-breaking-changes:

@@ -292,6 +292,185 @@ New Features
     apertures, including the Kron radius, are those of the catalog.
     [#2615]
 
+- ``photutils.simulation``
+
+  - Added a new ``photutils.simulation`` subpackage for making simulated
+    images. It replaces the ``photutils.datasets`` tools and
+    ``photutils.psf.make_psf_model_image``, and the optional arguments
+    of its functions are keyword-only. [#2634]
+
+  - ``make_model_image`` is replaced by ``make_image`` in
+    ``photutils.simulation``. By default, it evaluates the model at the
+    center of each pixel, so the model must give the flux in a pixel
+    (e.g., an ePSF or a ``*PRF`` model). It has a new ``oversample``
+    keyword to integrate other models over the pixels, which replaces
+    the ``discretize_method`` and ``discretize_oversample`` keywords. It
+    has no ``bbox_factor`` keyword, which had no effect for the
+    Photutils PSF models. Use ``model_shape`` to set the size of the
+    rendered sources. [#2634]
+
+  - Added a ``psf_model`` keyword to ``make_image`` to convolve extended
+    sources, such as galaxies, with a PSF model that is integrated over
+    the pixels. [#2634]
+
+  - Added a ``SersicSource`` model to ``photutils.simulation``, a Sersic
+    profile with a given total flux. [#2634]
+
+  - ``make_noise_image`` is replaced by ``make_gaussian_noise`` in
+    ``photutils.simulation``. It makes only Gaussian noise, requires
+    ``sigma`` (the standard deviation, which was ``stddev``), and has a
+    default ``mean`` of 0. For Poisson noise, use
+    ``apply_poisson_noise`` on an image of expected counts. [#2634]
+
+  - The ``photutils.simulation`` version of ``apply_poisson_noise``
+    returns an ``int64`` array for integer input, so that large counts
+    no longer wrap around. It raises a ``TypeError`` for masked arrays
+    and ``Quantity`` objects. [#2634]
+
+  - The ``make_sources`` and ``make_random_image`` source positions have
+    a border of the same width on both sides of each axis. The width is
+    set by the ``border`` keyword, which was ``border_size``. The
+    positions for a given seed differ by half a pixel from those of the
+    deprecated functions. [#2634]
+
+  - ``make_psf_model_image`` is replaced by ``make_random_image`` in
+    ``photutils.simulation``. It works with any 2D model, not only PSF
+    models. It takes the model parameters as a ``params`` dictionary,
+    and it takes optional ``x_name`` and ``y_name`` keywords for models
+    whose position parameters cannot be determined. It raises a
+    ``ValueError`` for a ``params`` key that is not a parameter of the
+    model or that names one of its position parameters, and for values
+    outside of the bounds of the model parameter (e.g., a negative
+    width). The deprecated version ignores such keywords and does not
+    check the bounds. The new version also raises a ``ValueError`` if
+    two keys are for the same model parameter. If ``model_shape`` is not
+    given, the size of each source is set by its own parameters, so
+    sources with random widths are no longer truncated. [#2634]
+
+  - The ``seed`` keyword of the ``photutils.datasets`` functions and
+    ``make_psf_model_image`` is named ``rng`` in the
+    ``photutils.simulation`` functions, as recommended by SPEC 7 of the
+    Scientific Python project. [#2634]
+
+  - The default ``rng`` of ``make_sources`` and ``make_random_image`` is
+    `None`, so the sources are different in every call unless ``rng`` is
+    given. The deprecated ``photutils.datasets.make_model_params`` and
+    ``photutils.psf.make_psf_model_image`` have a default ``seed`` of 0.
+    [#2634]
+
+  - The default ``min_separation`` of ``make_sources`` and
+    ``make_random_image`` is 0, so sources can overlap by chance. The
+    default of the deprecated functions is 1 pixel. [#2634]
+
+  - The source positions are in ``x`` and ``y`` columns in the tables
+    made by the ``photutils.simulation`` functions, so the same table
+    can be used with any model. ``make_sources`` has no ``x_name`` and
+    ``y_name`` keywords. ``make_image`` and ``make_source_models`` also
+    accept columns with the names of the model position parameters
+    (e.g., ``x_0`` and ``y_0``) and raise a ``ValueError`` if a table
+    has both. [#2634]
+
+  - ``make_image`` takes the default ``x_name`` and ``y_name`` from the
+    attributes of the model with those names, if it has them. Otherwise,
+    they are ``x_0`` and ``y_0`` or ``x_mean`` and ``y_mean``. It also
+    uses a ``flux`` column for the parameter named by the ``flux_name``
+    attribute of the model if the model has no ``flux`` parameter. It
+    raises a ``ValueError`` if the source positions have units or if
+    ``x_name`` and ``y_name`` are the same. [#2634]
+
+  - ``make_image`` raises a ``ValueError`` if a ``local_bkg`` column has
+    units and the table is not a ``QTable``, or if a model parameter
+    column has units that cannot be converted to those of the model
+    parameter. Previously, the ``local_bkg`` units were dropped, and the
+    units that cannot be converted were accepted and set the units of
+    the image. A source with a masked ``local_bkg`` value is rendered
+    without a local background. [#2634]
+
+  - ``params_table_to_models`` is replaced by ``make_source_models`` in
+    ``photutils.simulation``. It takes the model first,
+    ``make_source_models(model, sources)``, in the same order as
+    ``make_image``. It also uses a ``flux`` column for the parameter
+    named by the ``flux_name`` attribute of the model. It raises a
+    ``ValueError`` if a model parameter column has masked values, if it
+    has units and the table is not a ``QTable``, or if its units cannot
+    be converted to those of the model parameter. Previously, the masked
+    values became 0, the units were dropped, and units that cannot be
+    converted were accepted. [#2634]
+
+  - ``make_image`` skips sources whose bounding box does not have a
+    positive size (e.g., because of a negative width) and issues a
+    warning. It no longer truncates sources whose bounding box is not
+    centered on the source position (e.g., an ``ImagePSF`` with an
+    ``origin`` that is not its center). [#2634]
+
+  - ``make_model_params`` is replaced by ``make_sources`` in
+    ``photutils.simulation``. It takes the model parameters as a
+    ``params`` dictionary instead of keyword arguments with ``(lower,
+    upper)`` ranges, so a parameter name can never clash with a keyword
+    of the function. Each value is a number, which is used for every
+    source, or a distribution to draw from, such as ``Uniform(lower,
+    upper)``. [#2634]
+
+  - ``make_sources`` makes random source positions only if the image
+    ``shape`` is given, and ``shape`` is now an optional keyword
+    argument after ``n_sources``, i.e., ``make_sources(n_sources,
+    shape=shape)``. Without ``shape``, it makes only the parameters in
+    ``params``, for example to use with positions from a catalog.
+    [#2634]
+
+  - Added ``Uniform``, ``LogUniform``, ``PowerLaw``, ``Normal`` (with
+    optional truncation), and ``LogNormal`` distribution classes for
+    drawing random source parameters with ``make_sources`` and
+    ``make_random_image``. Any distribution with a ``sample`` method,
+    such as the ``scipy.stats`` distributions, or an ``rvs`` method,
+    such as the frozen ``scipy.stats`` distributions, can also be used.
+    [#2634]
+
+  - ``make_sources`` and ``make_random_image`` have a new ``density``
+    keyword to place the sources with a given relative density instead
+    of uniformly, e.g., for a star cluster. It can be a 2D array, a 2D
+    astropy model, or a function of x and y. [#2634]
+
+  - ``make_sources`` and ``make_random_image`` always make ``n_sources``
+    sources. They raise a ``ValueError`` if the sources cannot be placed
+    with the given ``min_separation``. The deprecated functions make
+    fewer sources and issue a warning, even for some cases where all of
+    them could be placed. [#2634]
+
+  - Added ``make_galaxy_image`` to ``photutils.simulation`` to make an
+    image of Sersic galaxies with power-law fluxes, sizes that grow with
+    flux, and random ellipticities and orientations, convolved with an
+    input PSF model. It returns the image, with no background or noise,
+    and a table of the galaxies. [#2634]
+
+  - Added ``make_galaxy_sources`` to ``photutils.simulation`` to make
+    the table of galaxies used by ``make_galaxy_image``, with keywords
+    to set the distribution of the fluxes and the positions. [#2634]
+
+  - ``make_random_models_table`` has no ``photutils.simulation``
+    version. Use ``make_sources`` instead, which can also draw the
+    source positions and keep them apart. [#2634]
+
+  - ``make_4gaussians_image`` and ``make_100gaussians_image`` have no
+    ``photutils.simulation`` versions. Use ``make_galaxy_image`` for an
+    image of many sources, or ``make_image`` with a table of source
+    parameters for an image of a few sources with known parameters.
+    [#2634]
+
+  - The ``photutils.simulation`` versions of ``make_wcs`` and
+    ``make_gwcs`` have new ``skycoord``, ``pixel_scale``, and
+    ``position_angle`` keywords to set the reference position, pixel
+    scale (an angle or an angle per pixel), and position angle of the +y
+    axis (north through east). The default reference position is (RA,
+    Dec) = (0, 0) degrees and the default position angle is 0 degrees
+    (north along +y and east along -x), while the ``photutils.datasets``
+    versions use (197.8925, -1.36555556) degrees and 60 degrees. The
+    reference position is at the exact center of the image, while the
+    ``photutils.datasets`` versions place it half a pixel lower along
+    each axis. The ``galactic`` keyword is replaced by the frame of
+    ``skycoord``, so a Galactic ``skycoord`` gives a Galactic WCS.
+    [#2634]
+
 - ``photutils.utils``
 
   - Added a ``pixel_to_sky_covariance`` function to convert the
@@ -635,6 +814,12 @@ Bug Fixes
     from the data values, as for ``numpy.ma.MaskedArray`` input.
     [#2628]
 
+  - Fixed the ``make_model_image`` and ``make_residual_image`` methods
+    of ``PSFPhotometry`` and ``IterativePSFPhotometry``, which truncated
+    the sources if ``psf_shape`` was not input and the bounding box of
+    the PSF model was not centered on the source position (e.g., an
+    ``ImagePSF`` with an ``origin`` that is not its center). [#2634]
+
 - ``photutils.segmentation``
 
   - Fixed a race condition on free-threaded Python builds where
@@ -899,6 +1084,21 @@ API Changes
   - A non-integer ``shape``, ``border_size``, or ``model_shape`` input
     of ``make_model_params`` and ``make_model_image`` now raises a
     ``TypeError``. Previously, it raised a ``ValueError``. [#2617]
+
+  - The ``photutils.datasets`` subpackage is deprecated and will be
+    removed in version 4.0. For the functions that make simulated data,
+    use their replacements in ``photutils.simulation`` instead.
+    ``make_model_image`` is replaced by ``make_image``,
+    ``make_model_params`` and ``make_random_models_table`` by
+    ``make_sources``, ``params_table_to_models`` by
+    ``make_source_models``, ``make_noise_image`` by
+    ``make_gaussian_noise`` and ``apply_poisson_noise``,
+    ``make_100gaussians_image`` by ``make_galaxy_image``, and
+    ``make_4gaussians_image`` by ``make_image`` with a table of source
+    parameters. The other functions keep their names. Their optional
+    arguments are keyword-only. The ``load_*`` functions and
+    ``get_path`` have no replacement and keep their existing
+    deprecation. [#2634]
 
 - ``photutils.detection``
 
@@ -1437,6 +1637,10 @@ API Changes
     of the window classes based on it) that is not a real number now
     raises a ``TypeError``. Previously, ``True`` was accepted as 1.
     [#2618]
+
+  - ``make_psf_model_image`` is deprecated and will be removed in
+    version 4.0. Use ``photutils.simulation.make_random_image`` instead.
+    [#2634]
 
 - ``photutils.segmentation``
 
