@@ -1094,6 +1094,27 @@ the source was detected::
       9             2  5.5218 89.8621 542.5141
      10             2 71.8326 90.5721 686.2071
 
+The ``mode`` keyword sets which sources are fit in each iteration:
+
+* ``mode='new'`` (the default) fits only the newly detected sources, in
+  the residual image. It is faster, and it works well if the sources are
+  mostly isolated. It is also the safer choice if the PSF model is not
+  accurate.
+
+* ``mode='all'`` fits all of the sources detected so far again, in
+  the original image. It requires a ``grouper``. It is slower, but it
+  is recommended for accurate photometry of blended sources, e.g., in
+  crowded fields. With ``mode='new'``, a source that was fit before its
+  neighbor was detected can be assigned some of the neighbor's flux, and
+  it is not fit again.
+
+The two modes detect a similar number of sources. Use ``mode='all'``
+only with an accurate PSF model. Otherwise, the residuals of bright
+sources can be detected as new sources. With ``mode='all'``, these false
+detections are fit at the same time as the bright source and can take a
+large part of its flux. Check the residual image for residuals around
+bright sources.
+
 
 Estimating the FWHM of Sources
 ------------------------------

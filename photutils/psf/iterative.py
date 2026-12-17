@@ -139,11 +139,14 @@ class IterativePSFPhotometry(_ModelImageMixin):
 
     mode : {'new', 'all'}, optional
         For the 'new' mode, `PSFPhotometry` is run in each iteration
-        only on the new sources detected in the residual image. For the
-        'all' mode, `PSFPhotometry` is run in each iteration on all the
-        detected sources (from all previous iterations) on the original,
-        unsubtracted, data. For the 'all' mode, a source ``grouper``
-        must be input. See the Notes section for more details.
+        only on the new sources detected in the residual image. For
+        the 'all' mode, `PSFPhotometry` is run in each iteration on
+        all the detected sources (from all previous iterations) on the
+        original, unsubtracted, data. For the 'all' mode, a source
+        ``grouper`` must be input. The 'all' mode is recommended for
+        accurate photometry of blended sources if the PSF model is
+        accurate. The 'new' mode is faster and is less affected by false
+        detections. See the Notes section for more details.
 
     aperture_radius : float, optional
         The radius of the circular aperture used to estimate the
@@ -280,6 +283,33 @@ class IterativePSFPhotometry(_ModelImageMixin):
     mode) to combine close sources to be fit simultaneously, improving
     the fit. Again, the process is repeated until no new sources are
     detected or a maximum number of iterations is reached.
+
+    The 'all' mode is recommended if accurate fluxes and positions of
+    blended sources are needed, e.g., in crowded fields, and the PSF
+    model is accurate. In the 'new' mode, a source is fit only once, in
+    the iteration in which it is detected. If a neighbor is not detected
+    until a later iteration, the source is fit without it, so the source
+    can be assigned some of the neighbor's flux. The 'all' mode corrects
+    this by fitting both sources again, at the same time if they are in
+    the same group.
+
+    The 'new' mode is recommended if the PSF model is not accurate, if
+    the sources are mostly isolated, or if speed is more important. If
+    the PSF model does not match the data, the residuals of bright
+    sources can be detected as new sources. In the 'all' mode, these
+    false detections are fit at the same time as the bright source and
+    can take a large part of its flux, even if it is isolated. The 'new'
+    mode does not have this problem because it does not fit the bright
+    source again. For the 'all' mode, check the residual image for
+    residuals around bright sources and the results for false
+    detections.
+
+    The two modes detect a similar number of sources. The 'all' mode is
+    slower because it fits all of the sources again in each iteration
+    and its groups are larger. The difference increases with the size of
+    the groups. A ``grouper`` is optional for the 'new' mode, but it
+    also improves the fits of blended sources that are detected in the
+    same iteration.
 
     In the 'all' mode, sources whose fitted parameters are nonfinite in
     one iteration are excluded from subsequent iterations. Such sources
