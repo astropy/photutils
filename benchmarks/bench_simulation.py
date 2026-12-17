@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
 """
-Benchmarks for the photutils.datasets subpackage.
+Benchmarks for the photutils.simulation subpackage.
 
-The benchmarks cover the scaling of ``make_model_image`` with the
-number of sources, the model discretization methods, the scaling of
-``make_model_params`` with the number of sources, the noise
+The benchmarks cover the scaling of ``make_image`` with the number of
+sources, the scaling of ``make_sources`` with the number of sources, the
+random-position generation with a minimum separation, the noise
 functions, the WCS factories, and the example-image functions.
 
-Run ``python benchmarks/bench_datasets.py --help`` to see the
+Run ``python benchmarks/bench_simulation.py --help`` to see the
 available options.
 """
 
@@ -20,10 +20,10 @@ from astropy.modeling.models import Gaussian2D
 from bench_helpers import (add_memory_argument, print_environment,
                            set_memory_mode, time_best)
 
-from photutils.datasets import (apply_poisson_noise, make_4gaussians_image,
-                                make_100gaussians_image, make_gwcs,
-                                make_model_image, make_model_params,
-                                make_noise_image, make_wcs)
+from photutils.simulation import (Uniform, apply_poisson_noise,
+                                  make_gaussian_noise, make_gwcs, make_image,
+                                  make_sources, make_wcs)
+from photutils.simulation._positions import make_random_xycoords
 from photutils.utils._optional_deps import HAS_GWCS
 
 MODEL_SHAPE = (25, 25)
@@ -46,14 +46,16 @@ def make_source_params(shape, n_sources):
     params : `~astropy.table.QTable`
         The table of model parameters.
     """
-    return make_model_params(shape, n_sources, x_name='x_mean',
-                             y_name='y_mean', min_separation=1,
-                             border_size=10, amplitude=(50, 200),
-                             x_stddev=(1, 3), y_stddev=(1, 3),
-                             theta=(0, np.pi), seed=0)
+    return make_sources(
+        n_sources, shape=shape,
+        params={'amplitude': Uniform(50, 200),
+                'x_stddev': Uniform(1, 3),
+                'y_stddev': Uniform(1, 3),
+                'theta': Uniform(0, np.pi)},
+        min_separation=1, border=10, rng=0)
 
 
-def run_model_image(shape, params, n_iter, **kwargs):
+def run_image(shape, params, n_iter, **kwargs):
     """
     Render a model image repeatedly.
 
@@ -69,79 +71,46 @@ def run_model_image(shape, params, n_iter, **kwargs):
         The number of calls.
 
     **kwargs : dict, optional
-        Additional keyword arguments passed to ``make_model_image``
-        (e.g., ``discretize_method``).
+        Additional keyword arguments passed to ``make_image``
+        (e.g., ``params_map``).
     """
     model = Gaussian2D()
     for _ in range(n_iter):
-        make_model_image(shape, model, params, model_shape=MODEL_SHAPE,
-                         x_name='x_mean', y_name='y_mean', **kwargs)
+        make_image(shape, model, params, model_shape=MODEL_SHAPE,
+                   **kwargs)
 
 
-def bench_model_image(*, size=500, n_sources_list=(100, 400, 1600),
-                      n_iter=3, repeats=3):
+def bench_image(*, size=500, n_sources_list=(100, 400, 1600),
+                n_iter=3, repeats=3):
     """
-    Benchmark make_model_image versus the number of sources.
+    Benchmark make_image versus the number of sources.
 
     Parameters
     ----------
     size : int, optional
-        The image size; the image is ``(size, size)``.
+        The image size. The image is ``(size, size)``.
 
     n_sources_list : tuple of int, optional
         The numbers of sources to render.
 
     n_iter : int, optional
-        The number of calls per timing; the per-call time is reported.
+        The number of calls per timing. The per-call time is reported.
 
     repeats : int, optional
         The number of repeats for each timing (best time is kept).
     """
     shape = (size, size)
-    print(f'\n== make_model_image ({size}x{size} image, '
+    print(f'\n== make_image ({size}x{size} image, '
           f'{MODEL_SHAPE[0]}x{MODEL_SHAPE[1]} model shape, '
           'per-call time) ==')
     print(f'{"n_sources":>12}{"time":>12}{"per-source":>14}')
     for n_sources in n_sources_list:
         params = make_source_params(shape, n_sources)
-        bench = partial(run_model_image, shape, params, n_iter)
+        bench = partial(run_image, shape, params, n_iter)
         t_call = time_best(bench, repeats=repeats) / n_iter
         t_src = t_call / len(params)
         print(f'{n_sources:>12}{f"{t_call * 1e3:.2f}ms":>12}'
               f'{f"{t_src * 1e6:.1f}us":>14}')
-
-
-def bench_discretize(*, size=300, n_sources=200, n_iter=3, repeats=3):
-    """
-    Benchmark make_model_image for each discretization method.
-
-    The 'integrate' method is omitted because it is extremely slow.
-
-    Parameters
-    ----------
-    size : int, optional
-        The image size; the image is ``(size, size)``.
-
-    n_sources : int, optional
-        The number of sources to render.
-
-    n_iter : int, optional
-        The number of calls per timing; the per-call time is reported.
-
-    repeats : int, optional
-        The number of repeats for each timing (best time is kept).
-    """
-    shape = (size, size)
-    params = make_source_params(shape, n_sources)
-
-    print(f'\n== discretization methods ({size}x{size} image, '
-          f'{len(params)} sources, per-call time) ==')
-    print(f'{"method":>14}{"time":>12}')
-    for method in ('center', 'interp', 'oversample'):
-        bench = partial(run_model_image, shape, params, n_iter,
-                        discretize_method=method)
-        t_call = time_best(bench, repeats=repeats) / n_iter
-        print(f'{method:>14}{f"{t_call * 1e3:.2f}ms":>12}')
 
 
 def run_model_params(shape, n_sources, min_separation, n_iter):
@@ -163,14 +132,15 @@ def run_model_params(shape, n_sources, min_separation, n_iter):
         The number of calls.
     """
     for _ in range(n_iter):
-        make_model_params(shape, n_sources, min_separation=min_separation,
-                          flux=(100, 500), seed=0)
+        make_sources(n_sources, shape=shape,
+                     params={'flux': Uniform(100, 500)},
+                     min_separation=min_separation, rng=0)
 
 
 def bench_model_params(*, size=500, n_sources_list=(100, 400, 1600),
                        n_iter=10, repeats=3):
     """
-    Benchmark make_model_params versus the number of sources.
+    Benchmark make_sources versus the number of sources.
 
     The timing includes the minimum-separation (KDTree) filtering of
     the random coordinates.
@@ -178,19 +148,19 @@ def bench_model_params(*, size=500, n_sources_list=(100, 400, 1600),
     Parameters
     ----------
     size : int, optional
-        The image size; the image is ``(size, size)``.
+        The image size. The image is ``(size, size)``.
 
     n_sources_list : tuple of int, optional
         The numbers of sources to generate.
 
     n_iter : int, optional
-        The number of calls per timing; the per-call time is reported.
+        The number of calls per timing. The per-call time is reported.
 
     repeats : int, optional
         The number of repeats for each timing (best time is kept).
     """
     shape = (size, size)
-    print(f'\n== make_model_params ({size}x{size} image, per-call '
+    print(f'\n== make_sources ({size}x{size} image, per-call '
           'time) ==')
     print(f'{"n_sources":>12}{"min_sep=1":>14}{"min_sep=5":>14}')
     for n_sources in n_sources_list:
@@ -229,10 +199,10 @@ def bench_noise(*, size=1000, n_iter=10, repeats=3):
     Parameters
     ----------
     size : int, optional
-        The image size; the image is ``(size, size)``.
+        The image size. The image is ``(size, size)``.
 
     n_iter : int, optional
-        The number of calls per timing; the per-call time is reported.
+        The number of calls per timing. The per-call time is reported.
 
     repeats : int, optional
         The number of repeats for each timing (best time is kept).
@@ -240,14 +210,10 @@ def bench_noise(*, size=1000, n_iter=10, repeats=3):
     shape = (size, size)
     data = np.full(shape, 100.0)
     variants = (
-        ('make_noise_image (gaussian)',
-         partial(make_noise_image, shape, distribution='gaussian',
-                 mean=0.0, stddev=2.0, seed=0)),
-        ('make_noise_image (poisson)',
-         partial(make_noise_image, shape, distribution='poisson',
-                 mean=5.0, seed=0)),
+        ('make_gaussian_noise',
+         partial(make_gaussian_noise, shape, sigma=2.0, rng=0)),
         ('apply_poisson_noise',
-         partial(apply_poisson_noise, data, seed=0)),
+         partial(apply_poisson_noise, data, rng=0)),
     )
 
     print(f'\n== noise functions ({size}x{size} image, per-call '
@@ -269,10 +235,10 @@ def bench_wcs(*, size=1000, n_iter=100, repeats=3):
     Parameters
     ----------
     size : int, optional
-        The image size; the image is ``(size, size)``.
+        The image size. The image is ``(size, size)``.
 
     n_iter : int, optional
-        The number of calls per timing; the per-call time is reported.
+        The number of calls per timing. The per-call time is reported.
 
     repeats : int, optional
         The number of repeats for each timing (best time is kept).
@@ -292,29 +258,40 @@ def bench_wcs(*, size=1000, n_iter=100, repeats=3):
         print('make_gwcs skipped (gwcs is not installed)')
 
 
-def bench_examples(*, n_iter=3, repeats=3):
+def bench_random_coords(*, size=1000, n_coords_list=(1_000, 10_000),
+                        min_separations=(0.0, 5.0), repeats=3):
     """
-    Benchmark the example-image functions.
+    Benchmark make_random_xycoords with and without a minimum
+    separation.
 
     Parameters
     ----------
-    n_iter : int, optional
-        The number of calls per timing; the per-call time is reported.
+    size : int, optional
+        The coordinate range. The coordinates span ``(0, size)`` in x
+        and y.
+
+    n_coords_list : tuple of int, optional
+        The numbers of coordinates to generate.
+
+    min_separations : tuple of float, optional
+        The minimum separations to apply.
 
     repeats : int, optional
         The number of repeats for each timing (best time is kept).
     """
-    variants = (
-        ('make_4gaussians_image', make_4gaussians_image),
-        ('make_100gaussians_image', make_100gaussians_image),
-    )
-
-    print('\n== example images (per-call time) ==')
-    print(f'{"function":>26}{"time":>12}')
-    for label, func in variants:
-        bench = partial(run_noise, func, n_iter)
-        t_call = time_best(bench, repeats=repeats) / n_iter
-        print(f'{label:>26}{f"{t_call * 1e3:.2f}ms":>12}')
+    print('\n== make_random_xycoords (per-call time) ==')
+    header = f'{"n_coords":>12}'
+    header += ''.join(f'{f"min_sep={ms:g}":>16}' for ms in min_separations)
+    print(header)
+    for n_coords in n_coords_list:
+        cells = [f'{n_coords:>12}']
+        for min_separation in min_separations:
+            bench = partial(make_random_xycoords, n_coords, (0, size),
+                            (0, size), min_separation=min_separation,
+                            rng=0)
+            t_call = time_best(bench, repeats=repeats)
+            cells.append(f'{f"{t_call * 1e3:.2f}ms":>16}')
+        print(''.join(cells))
 
 
 def parse_int_list(text):
@@ -340,10 +317,10 @@ def parse_int_list(text):
 
 def main():
     """
-    Run the photutils.datasets benchmarks.
+    Run the photutils.simulation benchmarks.
     """
     parser = argparse.ArgumentParser(
-        description='Benchmarks for the photutils.datasets subpackage.')
+        description='Benchmarks for the photutils.simulation subpackage.')
     parser.add_argument('--size', type=int, default=500,
                         help='image size for the model-image and '
                              'model-params benchmarks '
@@ -357,12 +334,11 @@ def main():
                         help='number of calls per timing '
                              '(default: %(default)s)')
     parser.add_argument('--repeats', type=int, default=3,
-                        help='number of repeats per timing; the best '
-                             'time is reported (default: %(default)s)')
+                        help='number of repeats per timing (the best '
+                             'time is reported, default: %(default)s)')
     parser.add_argument('--which', default='all',
-                        choices=['all', 'model-image', 'discretize',
-                                 'model-params', 'noise', 'wcs',
-                                 'examples'],
+                        choices=['all', 'model-image', 'model-params',
+                                 'random-coords', 'noise', 'wcs'],
                         help='which benchmark to run '
                              '(default: %(default)s)')
     add_memory_argument(parser)
@@ -372,22 +348,20 @@ def main():
     print_environment()
 
     if args.which in ('all', 'model-image'):
-        bench_model_image(size=args.size,
-                          n_sources_list=args.n_sources_list,
-                          n_iter=args.n_iter, repeats=args.repeats)
-    if args.which in ('all', 'discretize'):
-        bench_discretize(n_iter=args.n_iter, repeats=args.repeats)
+        bench_image(size=args.size,
+                    n_sources_list=args.n_sources_list,
+                    n_iter=args.n_iter, repeats=args.repeats)
     if args.which in ('all', 'model-params'):
         bench_model_params(size=args.size,
                            n_sources_list=args.n_sources_list,
                            n_iter=args.n_iter * 3,
                            repeats=args.repeats)
+    if args.which in ('all', 'random-coords'):
+        bench_random_coords(repeats=args.repeats)
     if args.which in ('all', 'noise'):
         bench_noise(n_iter=args.n_iter * 3, repeats=args.repeats)
     if args.which in ('all', 'wcs'):
         bench_wcs(n_iter=args.n_iter * 30, repeats=args.repeats)
-    if args.which in ('all', 'examples'):
-        bench_examples(n_iter=args.n_iter, repeats=args.repeats)
 
 
 if __name__ == '__main__':

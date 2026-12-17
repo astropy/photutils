@@ -241,7 +241,7 @@ Benchmarks for the `photutils.psf` subpackage:
   of stars
 - the Gaussian fitting helpers (`fit_2dgaussian` and `fit_fwhm`) on a
   single-source cutout and at many positions
-- `make_psf_model_image` versus the number of sources and the model
+- `make_random_image` versus the number of sources and the model
   cutout size
 
 ```bash
@@ -283,24 +283,21 @@ python benchmarks/bench_psf_matching.py
 python benchmarks/bench_psf_matching.py --which size-scaling --sizes 101,201,401
 ```
 
-## Datasets (`bench_datasets.py`)
+## Simulation (`bench_simulation.py`)
 
-Benchmarks for the `photutils.datasets` subpackage:
+Benchmarks for the `photutils.simulation` subpackage:
 
-- the scaling of `make_model_image` with the number of sources
-- `make_model_image` for each discretization method (`center`,
-  `interp`, and `oversample`)
-- the scaling of `make_model_params` with the number of sources,
+- the scaling of `make_image` with the number of sources
+- the scaling of `make_sources` with the number of sources,
   including the minimum-separation (KDTree) filtering
-- the noise functions (`make_noise_image` for each distribution and
-  `apply_poisson_noise`)
+- the private `make_random_xycoords` position generator with and
+  without a minimum separation
+- the noise functions (`make_gaussian_noise` and `apply_poisson_noise`)
 - the WCS factories (`make_wcs` and `make_gwcs`)
-- the example-image functions (`make_4gaussians_image` and
-  `make_100gaussians_image`)
 
 ```bash
-python benchmarks/bench_datasets.py
-python benchmarks/bench_datasets.py --which model-image --n-sources-list 500,2000
+python benchmarks/bench_simulation.py
+python benchmarks/bench_simulation.py --which model-image --n-sources-list 500,2000
 ```
 
 ## Detection (`bench_detection.py`)
@@ -536,7 +533,6 @@ Benchmarks for the `photutils.utils` subpackage:
 - `calc_total_error` versus image size, with scalar and 2D gains
 - the NaN-ignoring statistics functions on float64 (bottleneck) and
   float32 (NumPy) arrays
-- `make_random_xycoords` with and without a minimum separation
 
 Examples:
 

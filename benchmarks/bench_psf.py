@@ -10,7 +10,7 @@ IterativePSFPhotometry, the ImagePSF and GriddedPSFModel analytic
 Jacobians versus the finite-difference approximation, SourceGrouper
 scaling, ePSF building
 (extract_stars and EPSFBuilder), the Gaussian fitting helpers
-(fit_2dgaussian and fit_fwhm), and make_psf_model_image.
+(fit_2dgaussian and fit_fwhm), and make_random_image.
 
 Run ``python benchmarks/bench_psf.py --help`` to see the available
 options.
@@ -32,8 +32,8 @@ from photutils.psf import (AiryDiskPSF, CircularGaussianPRF,
                            EPSFBuilder, GaussianPRF, GaussianPSF,
                            GriddedPSFModel, ImagePSF, IterativePSFPhotometry,
                            MoffatPSF, PSFPhotometry, SourceGrouper,
-                           extract_stars, fit_2dgaussian, fit_fwhm,
-                           make_psf_model_image)
+                           extract_stars, fit_2dgaussian, fit_fwhm)
+from photutils.simulation import Uniform, make_random_image
 
 # The FWHM (pixels) used for all of the PSF models
 FWHM = 2.8
@@ -214,13 +214,13 @@ def make_scene(psf_model, shape, n_sources, *, flux_range=(100, 1000),
         The image.
 
     params : `~astropy.table.Table`
-        The true source parameters (``x_0``, ``y_0``, and ``flux``).
+        The true source parameters (``x``, ``y``, and ``flux``).
     """
-    data, params = make_psf_model_image(shape, psf_model, n_sources,
-                                        model_shape=MODEL_SHAPE,
-                                        min_separation=min_separation,
-                                        border_size=15, seed=seed,
-                                        flux=flux_range)
+    data, params = make_random_image(
+        shape, psf_model, n_sources,
+        params={'flux': Uniform(*flux_range)},
+        model_shape=MODEL_SHAPE, min_separation=min_separation, border=15,
+        rng=seed)
     rng = np.random.default_rng(seed)
     data = data + rng.normal(0.0, noise_std, shape)
     return data, params
@@ -346,7 +346,7 @@ def bench_photometry(*, size=2048, n_sources_list=(100, 400, 1600),
         data, params = make_scene(psf_model, (size, size), n_sources,
                                   seed=seed)
         error = np.full(data.shape, 0.1)
-        init_params = params['x_0', 'y_0', 'flux']
+        init_params = params['x', 'y', 'flux']
         cells = ''
         for _, kwargs, use_error in variants:
             phot = PSFPhotometry(psf_model, fit_shape=(5, 5),
@@ -436,7 +436,7 @@ def bench_model_types(*, size=512, n_sources=100, repeats=3, seed=0):
     for name, psf_model in make_psf_models():
         data, params = make_scene(psf_model, (size, size), n_sources,
                                   seed=seed)
-        init_params = params['x_0', 'y_0', 'flux']
+        init_params = params['x', 'y', 'flux']
         phot = PSFPhotometry(psf_model, fit_shape=(5, 5),
                              group_warning_threshold=10**9)
         bench = partial(run_photometry, phot, data, init_params)
@@ -493,7 +493,7 @@ def bench_jacobian(*, size=512, n_sources=100, fit_shapes=(5, 11),
     for family, analytic_model, numeric_model in families:
         data, params = make_scene(analytic_model, (size, size), n_sources,
                                   seed=seed)
-        init_params = params['x_0', 'y_0', 'flux']
+        init_params = params['x', 'y', 'flux']
         times = {}
         variants = [('analytic (fit_deriv)', analytic_model),
                     ('finite difference', numeric_model)]
@@ -616,7 +616,7 @@ def bench_epsf(*, size=2048, n_stars_list=(25, 100), oversampling=4,
                                   min_separation=25, noise_std=0.01,
                                   seed=seed)
         nddata = NDData(data)
-        catalog = Table({'x': params['x_0'], 'y': params['y_0']})
+        catalog = Table({'x': params['x'], 'y': params['y']})
 
         bench = partial(extract_stars, nddata, catalog, size=25)
         t_extract = time_best(bench, repeats=repeats)
@@ -669,7 +669,7 @@ def bench_fit_helpers(*, size=1024, n_sources=100, n_iter=5, repeats=3,
     data, params = make_scene(psf_model, (size, size), n_sources,
                               flux_range=(500, 1000), min_separation=25,
                               noise_std=0.01, seed=seed)
-    xypos = np.column_stack([params['x_0'], params['y_0']])
+    xypos = np.column_stack([params['x'], params['y']])
 
     variants = [
         ('fit_fwhm', partial(fit_fwhm)),
@@ -698,7 +698,7 @@ def bench_fit_helpers(*, size=1024, n_sources=100, n_iter=5, repeats=3,
 def bench_simulation(*, size=2048, n_sources_list=(100, 400, 1600),
                      model_sizes=(15, 25, 45), repeats=3, seed=0):
     """
-    Benchmark make_psf_model_image versus the number of sources.
+    Benchmark make_random_image versus the number of sources.
 
     Parameters
     ----------
@@ -719,7 +719,7 @@ def bench_simulation(*, size=2048, n_sources_list=(100, 400, 1600),
     """
     psf_model = CircularGaussianPRF(fwhm=FWHM)
 
-    print(f'\n== make_psf_model_image ({size}x{size} image, per-call '
+    print(f'\n== make_random_image ({size}x{size} image, per-call '
           'time) ==')
     header = f'{"n_sources":>12}'
     for model_size in model_sizes:
@@ -728,10 +728,10 @@ def bench_simulation(*, size=2048, n_sources_list=(100, 400, 1600),
     for n_sources in n_sources_list:
         cells = ''
         for model_size in model_sizes:
-            bench = partial(make_psf_model_image, (size, size), psf_model,
+            bench = partial(make_random_image, (size, size), psf_model,
                             n_sources, model_shape=(model_size, model_size),
-                            min_separation=10, seed=seed,
-                            flux=(100, 1000))
+                            min_separation=10, rng=seed,
+                            params={'flux': Uniform(100, 1000)})
             t_call = time_best(bench, repeats=repeats)
             cells += f'{f"{t_call:.3f}s":>14}'
         print(f'{n_sources:>12}{cells}')
