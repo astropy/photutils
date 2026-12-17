@@ -7,10 +7,10 @@ import warnings
 
 import numpy as np
 from astropy.utils.exceptions import AstropyUserWarning
-from scipy.spatial import KDTree
+from scipy.spatial import cKDTree
 
 
-def apply_separation(xycoords, min_separation):
+def apply_separation(xycoords, min_separation, *, max_coords=None):
     """
     Apply a minimum separation to a set of (x, y) coordinates.
 
@@ -26,39 +26,35 @@ def apply_separation(xycoords, min_separation):
     min_separation : float
         The minimum separation in pixels between coordinates.
 
+    max_coords : int or `None`, optional
+        The maximum number of coordinates to return. If `None`, all of
+        the kept coordinates are returned.
+
     Returns
     -------
     xycoords : `~numpy.ndarray`
         The (x, y) coordinates with shape ``(M, 2)``, where ``M <= N``,
         after removing the points within the minimum separation of a
-        kept point.
+        kept point. If ``max_coords`` is given, only the first
+        ``max_coords`` of these coordinates are returned.
     """
-    tree = KDTree(xycoords)
-    pairs = tree.query_pairs(min_separation, output_type='ndarray')
+    # An unbalanced tree is much faster to build and gives the same
+    # neighbors
+    tree = cKDTree(xycoords, balanced_tree=False, compact_nodes=False)
+    keep = np.ones(len(xycoords), dtype=bool)
+    kept = []
 
-    if len(pairs) == 0:
-        return xycoords
-
-    n = xycoords.shape[0]
-    keep = np.ones(n, dtype=bool)
-
-    # Group pairs by first index for vectorized neighbor removal. Each
-    # pair has i < j (guaranteed by KDTree). Process groups in ascending
-    # first-index order (greedy independent set algorithm). For each
-    # kept point, discard all its higher-index neighbors.
-    sorted_idx = pairs[:, 0].argsort(kind='stable')
-    pairs_sorted = pairs[sorted_idx]
-    unique_i, group_start = np.unique(pairs_sorted[:, 0],
-                                      return_index=True)
-    group_end = np.append(group_start[1:], len(pairs_sorted))
-
-    for k in range(len(unique_i)):
-        i = unique_i[k]
+    # Find the neighbors of only the kept coordinates. An array of all
+    # the close pairs can need a lot of memory if min_separation is large
+    # compared with the spacing of the coordinates.
+    for i in range(len(xycoords)):
+        if len(kept) == max_coords:
+            break
         if keep[i]:
-            js = pairs_sorted[group_start[k]:group_end[k], 1]
-            keep[js] = False
+            kept.append(i)
+            keep[tree.query_ball_point(xycoords[i], min_separation)] = False
 
-    return xycoords[keep]
+    return xycoords[kept]
 
 
 def make_random_xycoords(size, x_range, y_range, *, min_separation=0.0,

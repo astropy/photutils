@@ -432,8 +432,8 @@ class ImageDepth:
                 xycoords = self._make_coords(all_xycoords,
                                              n_apertures * 10, rng=rng)
                 min_separation = self.aper_radius * 2.0
-                xycoords = apply_separation(xycoords, min_separation)
-                xycoords = xycoords[0:self.n_apertures]
+                xycoords = apply_separation(xycoords, min_separation,
+                                            max_coords=self.n_apertures)
 
             apers = CircularAperture(xycoords, r=self.aper_radius)
             apertures.append(apers)
