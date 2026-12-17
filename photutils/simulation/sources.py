@@ -674,6 +674,59 @@ def _make_column_map(model, colnames, column_map, *, position_names=None,
     return result
 
 
+def _validate_column_units(model, sources, column_map, *, other_names=()):
+    """
+    Validate the units of the table columns used for the sources.
+
+    Parameters
+    ----------
+    model : `astropy.modeling.Model`
+        The source model.
+
+    sources : `~astropy.table.Table`
+        The table of sources.
+
+    column_map : dict
+        A dictionary that maps the names of the model parameters that
+        are set by the table to column names.
+
+    other_names : iterable of str, optional
+        The names of other columns used for the sources, which are not
+        model parameters.
+
+    Raises
+    ------
+    ValueError
+        If a column has units and ``sources`` is not a
+        `~astropy.table.QTable`, if a column has units that cannot be
+        converted to those of its model parameter, or if a column has no
+        units and its model parameter has units.
+    """
+    # The rows of a plain Table do not keep the units of its columns
+    for colname in (*column_map.values(), *other_names):
+        column = sources[colname]
+        if (getattr(column, 'unit', None) is not None
+                and not isinstance(column, u.Quantity)):
+            msg = 'sources must be a QTable when its columns have units'
+            raise ValueError(msg)
+
+    for param_name, colname in column_map.items():
+        param_unit = getattr(model, param_name).unit
+        if param_unit is None:
+            continue
+        column_unit = getattr(sources[colname], 'unit', None)
+        if column_unit is None:
+            msg = (f'sources column {colname!r} must have units because the '
+                   f'{param_name!r} parameter of model has units')
+            raise ValueError(msg)
+        if not column_unit.is_equivalent(param_unit):
+            msg = (f'sources column {colname!r} has units of '
+                   f'{column_unit}, which cannot be converted to the '
+                   f'units ({param_unit}) of the {param_name!r} parameter '
+                   'of model')
+            raise ValueError(msg)
+
+
 def _validate_params(params, reserved, n_sources):
     """
     Validate the ``params`` input of `make_sources`.
@@ -889,23 +942,11 @@ def make_source_models(model, sources, *, x_name=None, y_name=None,
         msg = 'No matching model parameter names found in sources'
         raise ValueError(msg)
 
-    for param_name, colname in column_map.items():
-        column = sources[colname]
-        if np.any(getattr(column, 'mask', False)):
+    for colname in column_map.values():
+        if np.any(getattr(sources[colname], 'mask', False)):
             msg = f'sources column {colname!r} has masked values'
             raise ValueError(msg)
-        column_unit = getattr(column, 'unit', None)
-        if column_unit is not None and not isinstance(column, u.Quantity):
-            msg = 'sources must be a QTable when its columns have units'
-            raise ValueError(msg)
-        param_unit = getattr(model, param_name).unit
-        if (column_unit is not None and param_unit is not None
-                and not column_unit.is_equivalent(param_unit)):
-            msg = (f'sources column {colname!r} has units of '
-                   f'{column_unit}, which cannot be converted to the '
-                   f'units ({param_unit}) of the {param_name!r} parameter '
-                   'of model')
-            raise ValueError(msg)
+    _validate_column_units(model, sources, column_map)
 
     if 'name' in colnames:
         column_map['name'] = 'name'
@@ -913,13 +954,7 @@ def make_source_models(model, sources, *, x_name=None, y_name=None,
     for row in sources:
         new_model = model.copy()
         for param_name, colname in column_map.items():
-            try:
-                setattr(new_model, param_name, row[colname])
-            except u.UnitsError as exc:
-                msg = (f'sources column {colname!r} must have units '
-                       f'because the {param_name!r} parameter of model has '
-                       'units')
-                raise ValueError(msg) from exc
+            setattr(new_model, param_name, row[colname])
         models.append(new_model)
 
     return models

@@ -17,6 +17,7 @@ from photutils.simulation._render import PSFConvolver, integrate_pixels
 from photutils.simulation.models import SersicSource
 from photutils.simulation.sources import (_get_flux_name, _get_position_names,
                                           _make_column_map,
+                                          _validate_column_units,
                                           make_galaxy_sources, make_sources)
 from photutils.utils._misc import split_masked_array
 from photutils.utils._overlap import overlap_slices
@@ -320,7 +321,14 @@ def make_image(shape, model, sources, *, psf_model=None, oversample=None,
     x_name, y_name = _get_position_names(model, x_name, y_name)
     column_map = _make_column_map(model, sources.colnames, column_map,
                                   position_names=(x_name, y_name))
-    _validate_columns(model, sources, x_name, y_name, column_map)
+    for name in (x_name, y_name):
+        colname = column_map[name]
+        _validate_position_unit(sources[colname], colname)
+        _validate_position_unit(getattr(model, name), name)
+    has_local_bkg = 'local_bkg' in sources.colnames
+    _validate_column_units(
+        model, sources, column_map,
+        other_names=('local_bkg',) if has_local_bkg else ())
 
     if model_shape is not None:
         model_shape = as_pair('model_shape', model_shape, minimum=1)
@@ -341,7 +349,6 @@ def make_image(shape, model, sources, *, psf_model=None, oversample=None,
             raise ValueError(msg) from exc
         bbox_moves = _bbox_moves_with_source(model, x_name, y_name)
 
-    has_local_bkg = 'local_bkg' in sources.colnames
     convolver = None
     if psf_model is not None:
         if has_local_bkg:
@@ -370,12 +377,7 @@ def make_image(shape, model, sources, *, psf_model=None, oversample=None,
     # sources that do not overlap the image).
     for key, param in column_map.items():
         unit = getattr(sources[param], 'unit', None)
-        try:
-            setattr(model, key, 1 if unit is None else 1 * unit)
-        except u.UnitsError as exc:
-            msg = (f'sources column {param!r} must have units because '
-                   f'the {key!r} parameter of model has units')
-            raise ValueError(msg) from exc
+        setattr(model, key, 1 if unit is None else 1 * unit)
     # Only the units of the result are used. Setting the parameters to
     # 1 can give invalid values for some models (e.g., an ellipticity of
     # 1), so floating-point warnings are ignored here.
@@ -408,10 +410,6 @@ def make_image(shape, model, sources, *, psf_model=None, oversample=None,
         for key, value in params.items():
             setattr(model, key, value)
 
-        # This assumes that if the user also uses sources to
-        # override the (x/y)_name mapping that the x_name and y_name
-        # values are correct (i.e., the mapping keys include x_name and
-        # y_name). There is no good way to check/enforce this.
         x0 = getattr(model, x_name).value
         y0 = getattr(model, y_name).value
 
@@ -901,58 +899,6 @@ def make_galaxy_image(shape, psf_model, n_sources, *, rng=None):
     data = make_image(shape, SersicSource(), sources, psf_model=psf_model)
 
     return data, sources
-
-
-def _validate_columns(model, sources, x_name, y_name, column_map):
-    """
-    Validate the units of the table columns used to render the sources.
-
-    Parameters
-    ----------
-    model : `astropy.modeling.Model`
-        The source model.
-
-    sources : `~astropy.table.Table`
-        The table of sources.
-
-    x_name, y_name : str
-        The names of the model position parameters.
-
-    column_map : dict
-        A dictionary that maps the names of the model parameters that
-        are set by the table to column names.
-
-    Raises
-    ------
-    ValueError
-        If a column has invalid units.
-    """
-    for name in (x_name, y_name):
-        colname = column_map[name]
-        _validate_position_unit(sources[colname], colname)
-        _validate_position_unit(getattr(model, name), name)
-
-    # The rows of a plain Table do not keep the units of its columns
-    colnames = set(column_map.values())
-    if 'local_bkg' in sources.colnames:
-        colnames.add('local_bkg')
-    for colname in colnames:
-        column = sources[colname]
-        if (getattr(column, 'unit', None) is not None
-                and not isinstance(column, u.Quantity)):
-            msg = 'sources must be a QTable when its columns have units'
-            raise ValueError(msg)
-
-    for key, colname in column_map.items():
-        column_unit = getattr(sources[colname], 'unit', None)
-        param_unit = getattr(model, key).unit
-        if (column_unit is not None and param_unit is not None
-                and not column_unit.is_equivalent(param_unit)):
-            msg = (f'sources column {colname!r} has units of '
-                   f'{column_unit}, which cannot be converted to the '
-                   f'units ({param_unit}) of the {key!r} parameter of '
-                   'model')
-            raise ValueError(msg)
 
 
 def _make_psf_convolver(model, psf_model, shape, oversample):
