@@ -37,7 +37,7 @@ from photutils.segmentation.flags import SEGMENTATION_FLAGS
 from photutils.segmentation.tests._batch_scene import make_batch_scene
 from photutils.segmentation.utils import make_2dgaussian_kernel
 from photutils.simulation import make_gaussian_noise, make_gwcs, make_wcs
-from photutils.simulation._example_images import make_100gaussians_image
+from photutils.tests.helpers import make_100gaussians_image
 from photutils.utils._optional_deps import HAS_GWCS, HAS_MATPLOTLIB
 from photutils.utils._wcs_helpers import compute_pixel_to_sky_jacobians
 from photutils.utils.cutouts import CutoutImage
@@ -2026,14 +2026,14 @@ class TestSourceCatalog:
 
         cutouts = cat.make_cutouts(shape, mode='trim')
         assert cutouts[0].data.shape != shape
-        assert_equal(cutouts[0].xyorigin, np.array((186, 0)))
+        assert_equal(cutouts[0].xyorigin, np.array((0, 0)))
         assert (cutouts[0].bbox_original
-                == BoundingBox(ixmin=186, ixmax=286, iymin=0, iymax=52))
+                == BoundingBox(ixmin=0, ixmax=67, iymin=0, iymax=55))
 
         cutouts = cat.make_cutouts(shape, mode='partial')
-        assert_equal(cutouts[0].xyorigin, np.array((186, -48)))
+        assert_equal(cutouts[0].xyorigin, np.array((-33, -45)))
         assert (cutouts[0].bbox_original
-                == BoundingBox(ixmin=186, ixmax=286, iymin=0, iymax=52))
+                == BoundingBox(ixmin=0, ixmax=67, iymin=0, iymax=55))
 
         assert len(cutouts) == len(cat)
         assert isinstance(cutouts[1], CutoutImage)
@@ -3124,16 +3124,16 @@ def test_kron_params():
     cat = SourceCatalog(data, segm, convolved_data=convolved_data,
                         kron_params=kron_params)
     assert cat.kron_radius.value.min() == minrad
-    assert_allclose(cat.kron_flux.min(), 264.775307)
+    assert_allclose(cat.kron_flux.min(), 367.234861)
     rh = cat.flux_radius(0.5)
-    assert_allclose(rh.value.min(), 1.293722, rtol=1e-6)
+    assert_allclose(rh.value.min(), 1.616257, rtol=1e-6)
 
     # The measured Kron radius is not clipped to the minimum
     measured = cat.kron_radius_measured
     assert measured.unit == u.pix
-    assert_allclose(measured.value.min(), 0.677399, rtol=1e-6)
+    assert_allclose(measured.value.min(), 0.634105, rtol=1e-6)
     clipped = measured.value < minrad
-    assert np.count_nonzero(clipped) == 48
+    assert np.count_nonzero(clipped) == 53
     assert_equal(cat.kron_radius.value[clipped], minrad)
     assert_equal(cat.kron_radius[~clipped], measured[~clipped])
 
@@ -3142,18 +3142,18 @@ def test_kron_params():
     cat = SourceCatalog(data, segm, convolved_data=convolved_data,
                         kron_params=kron_params)
     assert cat.kron_radius.value.min() == minrad
-    assert_allclose(cat.kron_flux.min(), 264.775307)
+    assert_allclose(cat.kron_flux.min(), 367.234861)
     rh = cat.flux_radius(0.5)
-    assert_allclose(rh.value.min(), 1.312618, rtol=1e-6)
+    assert_allclose(rh.value.min(), 1.638748, rtol=1e-6)
 
     minrad = 0.2
     kron_params = (2.5, minrad, 0.0)
     cat = SourceCatalog(data, segm, convolved_data=convolved_data,
                         kron_params=kron_params)
-    assert_allclose(cat.kron_radius.value.min(), 0.677399, rtol=1e-6)
-    assert_allclose(cat.kron_flux.min(), 264.775307)
+    assert_allclose(cat.kron_radius.value.min(), 0.634105, rtol=1e-6)
+    assert_allclose(cat.kron_flux.min(), 367.234861)
     rh = cat.flux_radius(0.5)
-    assert_allclose(rh.value.min(), 1.232554)
+    assert_allclose(rh.value.min(), 1.619101, rtol=1e-6)
 
     # The measured Kron radius does not depend on the minimum values
     for kron_params in ((2.5, 1.4, 0.0), (2.5, 1.4, 7.0)):
@@ -3165,10 +3165,13 @@ def test_kron_params():
     cat = SourceCatalog(data, segm, convolved_data=convolved_data,
                         kron_params=kron_params)
     assert cat.kron_radius.value.min() == 0.0
-    assert_allclose(cat.kron_flux.min(), 264.775307)
+    assert_allclose(cat.kron_flux.min(), 367.234861)
     rh = cat.flux_radius(0.5)
-    assert_allclose(rh.value.min(), 1.288211, rtol=1e-6)
-    assert isinstance(cat.kron_aperture[0], CircularAperture)
+    assert_allclose(rh.value.min(), 1.591110, rtol=1e-6)
+    # The sources with a Kron radius of 0 have a circular aperture
+    is_circular = [isinstance(aper, CircularAperture)
+                   for aper in cat.kron_aperture]
+    assert_equal(is_circular, cat.kron_radius.value == 0)
 
 
 def test_centroid_win(centroid_win_data):

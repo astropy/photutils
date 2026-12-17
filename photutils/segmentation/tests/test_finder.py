@@ -14,7 +14,7 @@ from numpy.testing import assert_equal
 from photutils.segmentation.finder import SourceFinder
 from photutils.segmentation.flags import SEGMENTATION_FLAGS
 from photutils.segmentation.utils import make_2dgaussian_kernel
-from photutils.simulation._example_images import make_100gaussians_image
+from photutils.tests.helpers import make_100gaussians_image
 from photutils.utils.exceptions import (NoDetectionsWarning,
                                         PhotutilsDeprecationWarning)
 
@@ -32,10 +32,10 @@ class TestSourceFinder:
         """
         finder = SourceFinder(n_pixels=self.n_pixels)
         segm1 = finder(self.convolved_data, self.threshold)
-        assert segm1.n_labels == 94
+        assert segm1.n_labels == 95
 
         segm2 = finder(self.convolved_data << u.uJy, self.threshold * u.uJy)
-        assert segm2.n_labels == 94
+        assert segm2.n_labels == 95
         assert np.all(segm1.data == segm2.data)
 
     @pytest.mark.parametrize('masked_cls', [np.ma.MaskedArray, Masked])
@@ -49,7 +49,7 @@ class TestSourceFinder:
         data_ma = masked_cls(self.convolved_data, mask=mask)
         segm1 = finder(data_ma, self.threshold)
         segm2 = finder(self.convolved_data, self.threshold, mask=mask)
-        assert segm1.n_labels < 94
+        assert segm1.n_labels < 95
         assert_equal(segm1.data, segm2.data)
 
     @pytest.mark.parametrize('dtype', [int, float])
@@ -82,7 +82,7 @@ class TestSourceFinder:
         """
         finder = SourceFinder(n_pixels=self.n_pixels, deblend=False)
         segm = finder(self.convolved_data, self.threshold)
-        assert segm.n_labels == 87
+        assert segm.n_labels == 88
 
     def test_no_sources(self):
         """

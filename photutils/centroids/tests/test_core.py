@@ -21,7 +21,7 @@ from photutils.centroids.gaussian import centroid_1dg, centroid_2dg
 from photutils.centroids.tests.helpers import make_gaussian_source
 from photutils.psf import CircularGaussianPRF
 from photutils.simulation import make_gaussian_noise
-from photutils.simulation._example_images import make_4gaussians_image
+from photutils.tests.helpers import make_4gaussians_image
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 

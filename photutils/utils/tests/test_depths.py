@@ -14,7 +14,7 @@ from astropy.utils.masked import Masked
 from numpy.testing import assert_allclose
 
 from photutils.segmentation import SourceFinder, make_2dgaussian_kernel
-from photutils.simulation._example_images import make_100gaussians_image
+from photutils.tests.helpers import make_100gaussians_image
 from photutils.utils.depths import ImageDepth
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
@@ -47,9 +47,9 @@ class TestImageDepth:
                            zeropoint=23.9, progress_bar=False)
 
         if overlap:
-            exp_limits = (72.65695364143787, 19.246807037943814)
+            exp_limits = (63.669986321720316, 19.39016310859004)
         else:
-            exp_limits = (71.07332848526178, 19.27073336332396)
+            exp_limits = (64.06130320667039, 19.383510576695755)
 
         data = self.data
         fluxlim = exp_limits[0]
@@ -94,7 +94,7 @@ class TestImageDepth:
                            mask_pad=5, overlap=True, rng=123, zeropoint=23.9,
                            progress_bar=False)
         limits = depth(self.data, mask=None)
-        assert_allclose(limits, (79.348118, 19.151158))
+        assert_allclose(limits, (79.611336, 19.147563))
 
     @pytest.mark.parametrize('dtype', [int, float])
     def test_non_bool_mask(self, dtype):

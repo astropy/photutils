@@ -39,7 +39,7 @@ from photutils.aperture.tests.conftest import NoBatchCircularAperture
 from photutils.segmentation import (SEGMENTATION_FLAGS, SegmentationImage,
                                     SourceCatalog)
 from photutils.simulation import make_gwcs, make_wcs
-from photutils.simulation._example_images import make_100gaussians_image
+from photutils.tests.helpers import make_100gaussians_image
 from photutils.utils._optional_deps import HAS_GWCS, HAS_REGIONS
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 from photutils.utils.tests.wcs_test_helpers import (INVALID_NDDATA_WCS_PARAMS,

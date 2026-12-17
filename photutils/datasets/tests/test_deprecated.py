@@ -15,7 +15,6 @@ from numpy.testing import assert_allclose, assert_array_equal
 
 import photutils.datasets
 import photutils.simulation
-from photutils.simulation._example_images import make_4gaussians_image
 from photutils.utils._optional_deps import HAS_GWCS
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
@@ -77,10 +76,6 @@ def test_deprecated_warns(name):
 
 
 def test_deprecated_same_results():
-    old = photutils.datasets.make_4gaussians_image()
-    new = make_4gaussians_image()
-    assert_array_equal(old, new)
-
     old = photutils.datasets.make_noise_image((5, 5), mean=0, stddev=1,
                                               seed=0)
     new = photutils.simulation.make_gaussian_noise((5, 5), mean=0, sigma=1,

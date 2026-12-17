@@ -27,7 +27,7 @@ from photutils.aperture._batch_photometry import (SHAPE_CIRCLE,
 from photutils.aperture._batch_stats import batch_aperture_gather
 from photutils.aperture.circle import CircularAperture
 from photutils.aperture.stats import ApertureStats
-from photutils.simulation._example_images import make_100gaussians_image
+from photutils.tests.helpers import make_100gaussians_image
 
 N_THREADS = 8
 N_CALLS_PER_THREAD = 4
