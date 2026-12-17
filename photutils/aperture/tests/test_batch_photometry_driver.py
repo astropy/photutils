@@ -316,8 +316,13 @@ def test_wide_bounding_box(method, use_exact):
     n_inside = np.count_nonzero(inside)
     assert result.sum_counts[0] == n_inside
     assert_array_equal(result.sum_values[:n_inside], data[slc_lg][inside])
+    # The two paths compute the overlap fractions in separately
+    # compiled modules, and compilers can fuse their multiply-adds
+    # differently. The pixel coordinates reach about 2200, where one
+    # ulp is about 5e-13, so small edge fractions can differ by a few
+    # times 1e-12. A pixel-order error would differ by far more.
     assert_allclose(result.sum_fracs[:n_inside], weights[inside],
-                    rtol=1e-13)
+                    rtol=1e-13, atol=1e-10)
     assert_allclose(result.sums[0], np.sum(data[slc_lg] * weights),
                     rtol=1e-13)
     assert_allclose(result.sum_vars[0],
