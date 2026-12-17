@@ -115,9 +115,13 @@ def make_gaussian_noise(shape, *, sigma, mean=0.0, rng=None):
         The (ny, nx) shape of the output image. If a single integer is
         provided, it is used for both dimensions.
 
-    sigma : float
-        The standard deviation of the Gaussian distribution. This
-        keyword is required.
+    sigma : float or 2D array_like
+        The standard deviation of the Gaussian distribution. A number is
+        used for every pixel. A 2D array with the same shape as the
+        image gives the standard deviation of each pixel, for noise that
+        varies across the image. The values must be finite and
+        nonnegative, and the array cannot be a masked array or a
+        `~astropy.units.Quantity`. This keyword is required.
 
     mean : float, optional
         The mean of the Gaussian distribution. A nonzero mean adds a
@@ -142,13 +146,16 @@ def make_gaussian_noise(shape, *, sigma, mean=0.0, rng=None):
     Raises
     ------
     TypeError
-        If ``shape`` is not an integer or a pair of integers or if
-        ``sigma`` or ``mean`` is not a real number.
+        If ``shape`` is not an integer or a pair of integers, if
+        ``sigma`` is not a real number or an array of real numbers, if
+        ``sigma`` is a masked array or a `~astropy.units.Quantity`, or
+        if ``mean`` is not a real number.
 
     ValueError
         If ``shape`` does not have one or two elements, if a ``shape``
-        value is smaller than 1, if ``sigma`` is negative or not finite,
-        or if ``mean`` is not finite.
+        value is smaller than 1, if ``sigma`` has any negative or
+        nonfinite values, if ``sigma`` is an array that does not have
+        the shape of the image, or if ``mean`` is not finite.
 
     See Also
     --------
@@ -175,7 +182,20 @@ def make_gaussian_noise(shape, *, sigma, mean=0.0, rng=None):
         ax2.set_title(r'$\mu=10$, $\sigma=2$')
     """
     shape = tuple(int(n) for n in as_pair('shape', shape, minimum=1))
-    sigma = validate_number(sigma, 'sigma', allow_zero=True)
+    if np.ndim(sigma) == 0:
+        sigma = validate_number(sigma, 'sigma', allow_zero=True)
+    else:
+        sigma = validate_plain_array(sigma, 'sigma')
+        if sigma.shape != shape:
+            msg = ('sigma must be a number or a 2D array with the input '
+                   f'shape {shape}, but it has shape {sigma.shape}')
+            raise ValueError(msg)
+        if sigma.dtype.kind not in 'fiu':
+            msg = 'sigma must be an array of real numbers'
+            raise TypeError(msg)
+        if not np.all(np.isfinite(sigma)) or np.any(sigma < 0):
+            msg = 'sigma must contain only finite nonnegative values'
+            raise ValueError(msg)
     mean = validate_real(mean, 'mean')
 
     rng = np.random.default_rng(rng)

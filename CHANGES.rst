@@ -320,7 +320,8 @@ New Features
   - ``make_noise_image`` is replaced by ``make_gaussian_noise`` in
     ``photutils.simulation``. It makes only Gaussian noise, requires
     ``sigma`` (the standard deviation, which was ``stddev``), and has a
-    default ``mean`` of 0. For Poisson noise, use
+    default ``mean`` of 0. ``sigma`` can be a 2D array, for noise that
+    varies across the image. For Poisson noise, use
     ``apply_poisson_noise`` on an image of expected counts. [#2634]
 
   - The ``photutils.simulation`` version of ``apply_poisson_noise``

@@ -632,11 +632,11 @@ deprecated functions without breaking existing code. See
 - ``make_noise_image`` is replaced by
   :func:`~photutils.simulation.make_gaussian_noise`, which makes only
   Gaussian noise, requires ``sigma`` (the standard deviation, which
-  was ``stddev``), and has a default ``mean`` of 0. For Poisson noise,
-  use
+  was ``stddev``), and has a default ``mean`` of 0. ``sigma`` can be a
+  2D array that gives the standard deviation of each pixel, for noise
+  that varies across the image. For Poisson noise, use
   :func:`~photutils.simulation.apply_poisson_noise` on an image of
-  expected counts, such as the sum of the source and background
-  images.
+  expected counts, such as the sum of the source and background images.
 
 - :func:`~photutils.simulation.apply_poisson_noise` returns an
   ``int64`` array for integer input, so that large counts no longer

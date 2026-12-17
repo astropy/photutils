@@ -498,13 +498,48 @@ then divide by the gain::
     >>> noisy = apply_poisson_noise(expected * gain, rng=0) / gain
 
 **Noise that varies across the image.** To make Gaussian noise with a
-different standard deviation in each pixel, multiply noise that has a
-standard deviation of 1 by an error array. Here the right half of the
-image is noisier than the left half::
+different standard deviation in each pixel, input a 2D array as
+``sigma``. For example, the noise in a mosaic is lower where more
+exposures overlap. Here we combine four exposures that each cover part
+of the mosaic. The noise of the mean of ``n`` exposures is the noise of
+one exposure divided by the square root of ``n``::
 
-    >>> error = np.full((512, 512), 2.0)
-    >>> error[:, 256:] = 4.0
-    >>> noise = error * make_gaussian_noise(error.shape, sigma=1, rng=0)
+    >>> n_exposures = np.zeros((300, 300))
+    >>> for y0 in (0, 100):
+    ...     for x0 in (0, 100):
+    ...         n_exposures[y0:y0 + 200, x0:x0 + 200] += 1
+    >>> error = 4.0 / np.sqrt(n_exposures)
+    >>> noise = make_gaussian_noise(error.shape, sigma=error, rng=0)
+    >>> corner, center = noise[:100, :100], noise[100:200, 100:200]
+    >>> print(f'{np.std(corner):.1f}, {np.std(center):.1f}')
+    4.0, 2.0
+
+The noise in the corners, which have one exposure, is twice the noise in
+the center, which has four. If this noise is added to an image of
+sources, then ``error`` is also the error array to input to the
+photometry tools, such as `~photutils.psf.PSFPhotometry`.
+
+.. plot::
+
+    import matplotlib.pyplot as plt
+    import numpy as np
+    from photutils.simulation import make_gaussian_noise
+
+    n_exposures = np.zeros((300, 300))
+    for y0 in (0, 100):
+        for x0 in (0, 100):
+            n_exposures[y0:y0 + 200, x0:x0 + 200] += 1
+    error = 4.0 / np.sqrt(n_exposures)
+    noise = make_gaussian_noise(error.shape, sigma=error, rng=0)
+
+    fig, (ax1, ax2) = plt.subplots(ncols=2, figsize=(9.5, 4.5),
+                                   layout='constrained')
+    im1 = ax1.imshow(error, vmin=0, origin='lower')
+    im2 = ax2.imshow(noise, vmin=-10, vmax=10, origin='lower')
+    fig.colorbar(im1, ax=ax1, shrink=0.8)
+    fig.colorbar(im2, ax=ax2, shrink=0.8)
+    ax1.set_title('Standard deviation (sigma)')
+    ax2.set_title('Noise')
 
 **Correlated noise.** The noise in neighboring pixels is correlated in
 images that were resampled or combined, e.g., by drizzling. To make

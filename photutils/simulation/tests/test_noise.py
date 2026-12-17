@@ -140,6 +140,61 @@ def test_make_gaussian_noise():
     assert np.all(image == 7.0)
 
 
+def test_make_gaussian_noise_sigma_array():
+    """
+    Test a 2D sigma that gives each pixel its own standard deviation.
+    """
+    shape = (200, 300)
+    sigma = np.full(shape, 2.0)
+    sigma[:, 100:200] = 5.0
+    sigma[:, 200:] = 0.0
+    image = make_gaussian_noise(shape, sigma=sigma, mean=3.0, rng=0)
+    assert image.shape == shape
+    assert image.dtype == np.float64
+    assert_allclose(image[:, :100].std(), 2.0, rtol=0.02)
+    assert_allclose(image[:, 100:200].std(), 5.0, rtol=0.02)
+    assert np.all(image[:, 200:] == 3.0)
+
+    # The noise is the same as that of scaled unit noise
+    noise = make_gaussian_noise(shape, sigma=sigma, rng=0)
+    unit_noise = make_gaussian_noise(shape, sigma=1.0, rng=0)
+    assert_allclose(noise, sigma * unit_noise)
+
+    # A constant array is the same as a scalar
+    image1 = make_gaussian_noise(shape, sigma=np.full(shape, 2), rng=0)
+    image2 = make_gaussian_noise(shape, sigma=2, rng=0)
+    assert_allclose(image1, image2)
+
+
+def test_make_gaussian_noise_sigma_array_inputs():
+    """
+    Test invalid sigma arrays.
+    """
+    shape = (2, 3)
+    match = r'sigma must be a number or a 2D array with the input shape'
+    for sigma in ([1.0, 2.0, 3.0], np.ones((3, 2)), np.ones((1, 1)),
+                  np.ones((1, 2, 3))):
+        with pytest.raises(ValueError, match=match):
+            make_gaussian_noise(shape, sigma=sigma)
+
+    match = 'sigma must contain only finite nonnegative values'
+    for value in (-1.0, np.nan, np.inf):
+        sigma = np.ones(shape)
+        sigma[0, 1] = value
+        with pytest.raises(ValueError, match=match):
+            make_gaussian_noise(shape, sigma=sigma)
+
+    match = 'sigma must be an array of real numbers'
+    for dtype in (bool, complex, str):
+        with pytest.raises(TypeError, match=match):
+            make_gaussian_noise(shape, sigma=np.ones(shape, dtype=dtype))
+
+    match = 'sigma must not be a masked array or a Quantity'
+    for convert in (np.ma.array, Masked, u.Quantity):
+        with pytest.raises(TypeError, match=match):
+            make_gaussian_noise(shape, sigma=convert(np.ones(shape)))
+
+
 def test_make_gaussian_noise_inputs():
     """
     Test invalid inputs to make_gaussian_noise.

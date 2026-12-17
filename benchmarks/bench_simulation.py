@@ -212,6 +212,9 @@ def bench_noise(*, size=1000, n_iter=10, repeats=3):
     variants = (
         ('make_gaussian_noise',
          partial(make_gaussian_noise, shape, sigma=2.0, rng=0)),
+        ('make_gaussian_noise 2D sigma',
+         partial(make_gaussian_noise, shape, sigma=np.full(shape, 2.0),
+                 rng=0)),
         ('apply_poisson_noise',
          partial(apply_poisson_noise, data, rng=0)),
     )
