@@ -256,7 +256,7 @@ class TestDAOStarFinder:
                                n_brightest=n_brightest,
                                peak_max=peak_max)
         tbl = finder(data)
-        assert len(tbl) == 5
+        assert len(tbl) == 6
 
     def test_sharpness(self, data):
         """

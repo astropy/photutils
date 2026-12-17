@@ -5,12 +5,13 @@ Tests for the _moments module.
 
 import warnings
 
+import astropy.units as u
 import numpy as np
 import pytest
 from astropy.wcs import WCS
 from numpy.testing import assert_allclose, assert_equal
 
-from photutils.datasets import make_gwcs
+from photutils.simulation import make_gwcs
 from photutils.utils._moments import (PIXEL_VARIANCE, PSD_RTOL,
                                       centroid_from_moments,
                                       covariance_determinant,
@@ -1092,7 +1093,7 @@ class TestPixelToSkyCovariance:
         pixel of its edge, gives the same matrix as without a bounding
         box.
         """
-        wcs = make_gwcs((100, 100))
+        wcs = make_gwcs((100, 100), position_angle=60 * u.deg)
         xycen = np.array([[50.0, 50.0], [9.6, 50.0], [9.4, 50.0],
                           [50.0, 95.0], [np.nan, 50.0]])
         pix_cov = np.tile([[4.0, 1.0], [1.0, 2.0]], (len(xycen), 1, 1))
@@ -1111,7 +1112,7 @@ class TestPixelToSkyCovariance:
         Test that every matrix is NaN when all of the positions are
         outside the bounding box of a gwcs.
         """
-        wcs = make_gwcs((100, 100))
+        wcs = make_gwcs((100, 100), position_angle=60 * u.deg)
         wcs.bounding_box = ((9.5, 89.5), (9.5, 89.5))
         pix_cov = np.tile([[4.0, 1.0], [1.0, 2.0]], (2, 1, 1))
         xycen = np.array([[0.0, 0.0], [95.0, 95.0]])

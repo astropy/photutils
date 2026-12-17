@@ -11,10 +11,10 @@ from astropy.modeling.models import Gaussian2D
 from astropy.utils.masked import Masked
 from numpy.testing import assert_equal
 
-from photutils.datasets import make_100gaussians_image
 from photutils.segmentation.finder import SourceFinder
 from photutils.segmentation.flags import SEGMENTATION_FLAGS
 from photutils.segmentation.utils import make_2dgaussian_kernel
+from photutils.simulation._example_images import make_100gaussians_image
 from photutils.utils.exceptions import (NoDetectionsWarning,
                                         PhotutilsDeprecationWarning)
 

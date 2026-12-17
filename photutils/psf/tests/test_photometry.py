@@ -25,12 +25,13 @@ from astropy.wcs.wcsapi import SlicedLowLevelWCS
 from numpy.testing import assert_allclose, assert_equal
 
 from photutils.background import LocalBackground, MMMBackground
-from photutils.datasets import make_gwcs, make_model_image, make_noise_image
 from photutils.detection import DAOStarFinder
 from photutils.psf import (CircularGaussianPRF, GaussianPRF, ImagePSF,
                            IterativePSFPhotometry, PSFPhotometry,
-                           SourceGrouper, make_psf_model, make_psf_model_image)
+                           SourceGrouper, make_psf_model)
 from photutils.psf.flags import decode_psf_flags
+from photutils.simulation import (Uniform, make_gaussian_noise, make_gwcs,
+                                  make_image, make_random_image)
 from photutils.utils import pixel_to_sky_covariance
 from photutils.utils._optional_deps import HAS_GWCS
 from photutils.utils._overlap import overlap_slices
@@ -63,12 +64,12 @@ def fixture_test_data():
     model_shape = (9, 9)
     n_sources = 10
     shape = (101, 101)
-    data, true_params = make_psf_model_image(shape, psf_model, n_sources,
-                                             model_shape=model_shape,
-                                             flux=(500, 700),
-                                             min_separation=10, seed=0)
+    data, true_params = make_random_image(
+        shape, psf_model, n_sources,
+        params={'flux': Uniform(500, 700)},
+        model_shape=model_shape, min_separation=10, rng=0)
     sigma = 0.9
-    noise = make_noise_image(data.shape, mean=0, stddev=sigma, seed=0)
+    noise = make_gaussian_noise(data.shape, mean=0, sigma=sigma, rng=0)
     data += noise
     error = np.full(data.shape, sigma)
 
@@ -646,7 +647,7 @@ def test_psf_photometry_mask(test_data):
     photm = psfphot(data, error=error, mask=np.ma.nomask)
     assert np.all(phot == photm)
 
-    # Masked near source at ~(63, 49)
+    # Masked near source at ~(63, 48)
     data_orig = data.copy()
     data = data.copy()
     data[55, 60:70] = np.nan
@@ -1015,11 +1016,11 @@ def test_parameter_near_bound_flag_grouped():
     for grouped sources, matching single-source behavior.
     """
     model = CircularGaussianPRF(fwhm=2.7)
-    data, params = make_psf_model_image(
-        (50, 50), model, 2, model_shape=(9, 9), flux=(500, 500),
-        min_separation=15, seed=0)
+    data, params = make_random_image(
+        (50, 50), model, 2, params={'flux': Uniform(500, 500)},
+        model_shape=(9, 9), min_separation=15, rng=0)
     # Offset the initial positions so the fit runs into the bound
-    init = Table({'x': params['x_0'] + 2.0, 'y': params['y_0'],
+    init = Table({'x': params['x'] + 2.0, 'y': params['y'],
                   'flux': [500.0, 500.0],
                   'group_id': [1, 1]})
     psfphot = PSFPhotometry(model, (5, 5), xy_bounds=0.5)
@@ -1040,7 +1041,7 @@ def test_grouped_fit_fixed_positions(flux_init):
     model.y_0.fixed = True
     sources = Table({'x_0': [20.0, 26.0, 60.0], 'y_0': [20.0, 22.0, 60.0],
                      'flux': [500.0, 700.0, 600.0]})
-    data = make_model_image((80, 80), model, sources, model_shape=(21, 21))
+    data = make_image((80, 80), model, sources, model_shape=(21, 21))
     init = Table({'x': sources['x_0'], 'y': sources['y_0'],
                   'flux': flux_init})
     psfphot = PSFPhotometry(model, (7, 7), grouper=SourceGrouper(10))
@@ -1062,8 +1063,8 @@ def test_grouped_fit_analytic_jacobian():
     model = CircularGaussianPRF(fwhm=3.0)
     sources = Table({'x_0': [20.3, 24.1], 'y_0': [20.6, 22.4],
                      'flux': [500.0, 300.0]})
-    data = make_model_image((45, 45), model, sources, model_shape=(21, 21))
-    data += make_noise_image(data.shape, mean=0.0, stddev=0.5, seed=0)
+    data = make_image((45, 45), model, sources, model_shape=(21, 21))
+    data += make_gaussian_noise(data.shape, mean=0.0, sigma=0.5, rng=0)
     error = np.full(data.shape, 0.5)
     init = Table({'x': [20.0, 24.0], 'y': [21.0, 22.0],
                   'flux': [450.0, 330.0], 'group_id': [1, 1]})
@@ -1105,7 +1106,7 @@ def test_exact_fit_metrics_not_negative_zero(sign):
     model.y_0.fixed = True
     sources = Table({'x_0': [20.0, 60.0], 'y_0': [20.0, 60.0],
                      'flux': [sign * 300.0, sign * 1600.0]})
-    data = make_model_image((80, 80), model, sources, model_shape=(21, 21))
+    data = make_image((80, 80), model, sources, model_shape=(21, 21))
     init = Table({'x': sources['x_0'], 'y': sources['y_0'],
                   'flux': sources['flux']})
     phot = PSFPhotometry(model, (7, 7))(data, init_params=init)
@@ -1120,11 +1121,11 @@ def test_int_data_with_local_bkg():
     local_bkg column.
     """
     model = CircularGaussianPRF(fwhm=2.7)
-    data, params = make_psf_model_image(
-        (50, 50), model, 3, model_shape=(9, 9), flux=(500, 700),
-        min_separation=10, seed=0)
+    data, params = make_random_image(
+        (50, 50), model, 3, params={'flux': Uniform(500, 700)},
+        model_shape=(9, 9), min_separation=10, rng=0)
     data = (data * 100).astype(int)
-    init = Table({'x': params['x_0'], 'y': params['y_0'],
+    init = Table({'x': params['x'], 'y': params['y'],
                   'local_bkg': [10.5, 10.5, 10.5]})
     psfphot = PSFPhotometry(model, (5, 5), aperture_radius=4)
     phot = psfphot(data, init_params=init)
@@ -1187,10 +1188,10 @@ def test_grouper_not_mutated_by_group_id():
     not disable the grouper for subsequent calls.
     """
     model = CircularGaussianPRF(fwhm=2.7)
-    data, true_params = make_psf_model_image(
-        (80, 80), model, 10, model_shape=(9, 9), flux=(500, 700),
-        min_separation=3, seed=0)
-    init = Table({'x': true_params['x_0'], 'y': true_params['y_0']})
+    data, true_params = make_random_image(
+        (80, 80), model, 10, params={'flux': Uniform(500, 700)},
+        model_shape=(9, 9), min_separation=3, rng=0)
+    init = Table({'x': true_params['x'], 'y': true_params['y']})
     grouper = SourceGrouper(min_separation=10)
     psfphot = PSFPhotometry(model, (5, 5), grouper=grouper,
                             aperture_radius=4)
@@ -1212,10 +1213,10 @@ def test_large_group_warning():
     fit_shape = (5, 5)
     n_sources = 50
     shape = (301, 301)
-    data, true_params = make_psf_model_image(shape, psf_model, n_sources,
-                                             model_shape=model_shape,
-                                             flux=(500, 700),
-                                             min_separation=10, seed=0)
+    data, true_params = make_random_image(
+        shape, psf_model, n_sources,
+        params={'flux': Uniform(500, 700)},
+        model_shape=model_shape, min_separation=10, rng=0)
     match = 'Some groups have more than'
     psfphot = PSFPhotometry(psf_model, fit_shape, grouper=grouper)
     with pytest.warns(AstropyUserWarning, match=match):
@@ -1351,7 +1352,7 @@ def fixture_blended_pair():
                          'flux': (500.0, 700.0)})
     data = _make_sources_image(psf_model, init_params['x'], init_params['y'],
                                init_params['flux'], shape=shape)
-    data += make_noise_image(shape, mean=0, stddev=sigma, seed=0)
+    data += make_gaussian_noise(shape, mean=0, sigma=sigma, rng=0)
     error = np.full(shape, sigma)
 
     return psf_model, data, error, init_params
@@ -1478,7 +1479,7 @@ def test_local_bkg_init_flux():
     model = CircularGaussianPRF(fwhm=3)
     sources = Table({'x_0': [30.0, 2.0], 'y_0': [30.0, 30.0],
                      'flux': [1000.0, 1000.0]})
-    data = make_model_image((61, 61), model, sources, model_shape=(31, 31))
+    data = make_image((61, 61), model, sources, model_shape=(31, 31))
     data += 5.0
     init = Table({'x': sources['x_0'], 'y': sources['y_0'],
                   'local_bkg': [5.0, 5.0]})
@@ -1547,7 +1548,7 @@ def test_local_bkg_masked(test_data, column_type):
     values, so the values under the mask are never used.
     """
     data, error, true_params = test_data
-    xy = {'x': true_params['x_0'], 'y': true_params['y_0']}
+    xy = {'x': true_params['x'], 'y': true_params['y']}
     local_bkg = np.ones(len(true_params))
     local_bkg_mask = np.zeros(len(true_params), dtype=bool)
     local_bkg_mask[[0, 3]] = True
@@ -1613,7 +1614,7 @@ def test_local_bkg_nonfinite_measured(test_data):
     # Create a mask that will cause LocalBackground to return NaN for
     # some sources (mask out a large region around a source)
     mask = np.ones(data.shape, dtype=bool)
-    mask[44:54, 58:68] = False  # around source at ~(63, 49)
+    mask[44:54, 58:68] = False  # around source at ~(63, 48)
     mask[70:, :20] = False  # two sources
 
     bkgstat = MMMBackground()
@@ -1721,15 +1722,15 @@ def test_xy_bounds(test_data):
     psf_model = CircularGaussianPRF(flux=1, fwhm=2.7)
     fit_shape = (5, 5)
     init_params = QTable()
-    init_params['x'] = [65]
-    init_params['y'] = [51]
+    init_params['x'] = [64.5]
+    init_params['y'] = [50.5]
     xy_bounds = (1, 1)
     psfphot = PSFPhotometry(psf_model, fit_shape, finder=None,
                             aperture_radius=4, xy_bounds=xy_bounds)
     phot = psfphot(data, error=error, init_params=init_params)
     assert len(phot) == len(init_params)
-    assert_allclose(phot['x_fit'], 64.0)  # at lower bound
-    assert_allclose(phot['y_fit'], 50.0)  # at lower bound
+    assert_allclose(phot['x_fit'], 63.5)  # at lower bound
+    assert_allclose(phot['y_fit'], 49.5)  # at lower bound
 
     psfphot2 = PSFPhotometry(psf_model, fit_shape, finder=None,
                              aperture_radius=4, xy_bounds=1)
@@ -1742,27 +1743,27 @@ def test_xy_bounds(test_data):
     psfphot = PSFPhotometry(psf_model, fit_shape, finder=None,
                             aperture_radius=4, xy_bounds=xy_bounds)
     phot = psfphot(data, error=error, init_params=init_params)
-    assert phot['x_fit'] < 64.0
-    assert_allclose(phot['y_fit'], 50.0)  # at lower bound
+    assert phot['x_fit'] < 63.5
+    assert_allclose(phot['y_fit'], 49.5)  # at lower bound
 
     # Start closer to the source in y because the fit converges slowly
-    # from y=51 while x_0 is held at its bound.
+    # from y=50.5 while x_0 is held at its bound.
     xy_bounds = (1, None)
     psfphot = PSFPhotometry(psf_model, fit_shape, finder=None,
                             aperture_radius=4, xy_bounds=xy_bounds)
-    init_params['y'] = [50]
+    init_params['y'] = [49.5]
     phot = psfphot(data, error=error, init_params=init_params)
-    assert_allclose(phot['x_fit'], 64.0)  # at lower bound
-    assert phot['y_fit'] < 50.0
+    assert_allclose(phot['x_fit'], 63.5)  # at lower bound
+    assert phot['y_fit'] < 49.5
 
     xy_bounds = (None, None)
     psfphot = PSFPhotometry(psf_model, fit_shape, finder=None,
                             aperture_radius=4, xy_bounds=xy_bounds)
-    init_params['x'] = [63]
-    init_params['y'] = [49]
+    init_params['x'] = [62.5]
+    init_params['y'] = [48.5]
     phot = psfphot(data, error=error, init_params=init_params)
-    assert phot['x_fit'] < 63.3
-    assert phot['y_fit'] < 48.7
+    assert phot['x_fit'] < 62.8
+    assert phot['y_fit'] < 48.2
     assert phot['flags'] == 0
 
     # Test invalid inputs
@@ -1846,7 +1847,7 @@ def test_negative_xy():
     sources['sigma'] = 3.1
     shape = (31, 31)
     psf_model = CircularGaussianPRF(flux=1, fwhm=3.1)
-    data = make_model_image(shape, psf_model, sources)
+    data = make_image(shape, psf_model, sources)
     fit_shape = (11, 11)
     psfphot = PSFPhotometry(psf_model, fit_shape, aperture_radius=10)
     phot = psfphot(data, init_params=sources)
@@ -1891,7 +1892,7 @@ def test_out_of_bounds_centroids():
 
     shape = (51, 51)
     psf_model = CircularGaussianPRF(flux=1, fwhm=3.1)
-    data = make_model_image(shape, psf_model, sources)
+    data = make_image(shape, psf_model, sources)
     fit_shape = (11, 11)
     psfphot = PSFPhotometry(psf_model, fit_shape, aperture_radius=10)
 
@@ -1982,7 +1983,7 @@ def test_finder_column_names(x_col, y_col):
     sources['y_0'] = 25.0
     shape = (31, 31)
     psf_model = CircularGaussianPRF(flux=1.0, fwhm=3.1)
-    data = make_model_image(shape, psf_model, sources)
+    data = make_image(shape, psf_model, sources)
 
     fit_shape = (9, 9)
     psfphot = PSFPhotometry(psf_model, fit_shape, finder=finder,
@@ -2238,7 +2239,7 @@ def test_flag2_boundaries():
     init_params['x_0'] = [-0.4, 20.4, -1.0, 21.0, 5.0, 5.0, 15.0, 15.0]
     init_params['y_0'] = [10.0, 10.0, 20.0, 20.0, -0.4, 34.4, -1.0, 35.0]
     init_params['flux'] = 500
-    data = make_model_image(shape, psf_model, init_params)
+    data = make_image(shape, psf_model, init_params)
 
     fit_shape = (5, 5)
     psfphot = PSFPhotometry(psf_model, fit_shape)
@@ -2387,8 +2388,8 @@ def test_flag16_degenerate_covariance(fitter):
     """
     psf_model = CircularGaussianPRF(fwhm=3.0)
     sources = QTable({'x_0': [12.0], 'y_0': [12.0], 'flux': [1000.0]})
-    data = make_model_image((25, 25), psf_model, sources)
-    data += make_noise_image(data.shape, mean=0.0, stddev=1.0, seed=0)
+    data = make_image((25, 25), psf_model, sources)
+    data += make_gaussian_noise(data.shape, mean=0.0, sigma=1.0, rng=0)
     init_params = QTable({'x_0': [12.0, 12.0], 'y_0': [12.0, 12.0],
                           'flux': [500.0, 500.0], 'group_id': [1, 1]})
 
@@ -2556,7 +2557,7 @@ def test_flag4096_position_outside_fit_region_fit():
     sources['x_0'] = [20.0]
     sources['y_0'] = [12.0]
     sources['flux'] = [1.0e5]
-    data = make_model_image(shape, psf_model, sources)
+    data = make_image(shape, psf_model, sources)
 
     # The fit region spans x edges 13.5 to 18.5
     init_params = QTable()
@@ -2635,13 +2636,13 @@ def test_invalid_sources(test_data, units):
     init_params = sources.copy()
 
     # One item in group is invalid
-    init_params['x_0'][0] = 1000
-    init_params['y_0'][0] = 1000
-    init_params['x_0'][5] = 1000
+    init_params['x'][0] = 1000
+    init_params['y'][0] = 1000
+    init_params['x'][5] = 1000
 
     # Entire group is invalid
-    init_params['x_0'][-2] = 1000
-    init_params['x_0'][-1] = 1000
+    init_params['x'][-2] = 1000
+    init_params['x'][-1] = 1000
 
     if units:
         init_params['flux'] *= unit
@@ -2687,10 +2688,10 @@ def test_results_to_params_exclude_n_pixels():
     the init/model parameter tables.
     """
     model = CircularGaussianPRF(fwhm=2.7)
-    data, params = make_psf_model_image(
-        (60, 60), model, 5, model_shape=(9, 9), flux=(500, 700),
-        min_separation=10, seed=0)
-    init = Table({'x': params['x_0'], 'y': params['y_0']})
+    data, params = make_random_image(
+        (60, 60), model, 5, params={'flux': Uniform(500, 700)},
+        model_shape=(9, 9), min_separation=10, rng=0)
+    init = Table({'x': params['x'], 'y': params['y']})
     psfphot = PSFPhotometry(model, (5, 5), aperture_radius=4)
     psfphot(data, init_params=init)
     init_tbl = psfphot.results_to_init_params()
@@ -2706,15 +2707,15 @@ def test_results_to_params_keep_ids():
     sources are removed with reset_ids=False.
     """
     model = CircularGaussianPRF(fwhm=2.7)
-    data, params = make_psf_model_image(
-        (60, 60), model, 5, model_shape=(9, 9), flux=(500, 700),
-        min_separation=10, seed=0)
-    init = Table({'x': params['x_0'], 'y': params['y_0']})
+    data, params = make_random_image(
+        (60, 60), model, 5, params={'flux': Uniform(500, 700)},
+        model_shape=(9, 9), min_separation=10, rng=0)
+    init = Table({'x': params['x'], 'y': params['y']})
 
     # Mask the third source so that it cannot be fit
     mask = np.zeros(data.shape, dtype=bool)
-    xcen = round(params['x_0'][2])
-    ycen = round(params['y_0'][2])
+    xcen = round(params['x'][2])
+    ycen = round(params['y'][2])
     mask[ycen - 4:ycen + 5, xcen - 4:xcen + 5] = True
 
     psfphot = PSFPhotometry(model, (5, 5), aperture_radius=4)
@@ -2778,12 +2779,12 @@ def test_reduced_chi2_zero_dof():
     the number of fit pixels equals the number of fit parameters.
     """
     model = CircularGaussianPRF(fwhm=2.7)
-    data, params = make_psf_model_image(
-        (50, 50), model, 1, model_shape=(9, 9), flux=(500, 700),
-        min_separation=10, seed=0)
+    data, params = make_random_image(
+        (50, 50), model, 1, params={'flux': Uniform(500, 700)},
+        model_shape=(9, 9), min_separation=10, rng=0)
     error = np.ones(data.shape)
-    xcen = int(params['x_0'][0])
-    ycen = int(params['y_0'][0])
+    xcen = int(params['x'][0])
+    ycen = int(params['y'][0])
 
     # Unmask exactly 3 pixels, matching the number of fit parameters
     mask = np.ones(data.shape, dtype=bool)
@@ -2791,7 +2792,7 @@ def test_reduced_chi2_zero_dof():
     mask[ycen, xcen + 1] = False
     mask[ycen + 1, xcen] = False
 
-    init = Table({'x': params['x_0'], 'y': params['y_0'],
+    init = Table({'x': params['x'], 'y': params['y'],
                   'flux': [600.0]})
     psfphot = PSFPhotometry(model, (3, 3))
     phot = psfphot(data, error=error, mask=mask, init_params=init)
@@ -2819,11 +2820,11 @@ def test_row_index_not_leaked_on_failure():
     _row_index column into the stored init_params table.
     """
     model = CircularGaussianPRF(fwhm=2.7)
-    data, params = make_psf_model_image(
-        (50, 50), model, 3, model_shape=(9, 9), flux=(500, 700),
-        min_separation=10, seed=0)
+    data, params = make_random_image(
+        (50, 50), model, 3, params={'flux': Uniform(500, 700)},
+        model_shape=(9, 9), min_separation=10, rng=0)
     error = np.full(data.shape, -1.0)
-    init = Table({'x': params['x_0'], 'y': params['y_0'],
+    init = Table({'x': params['x'], 'y': params['y'],
                   'flux': [500.0, 500.0, 500.0]})
     psfphot = PSFPhotometry(model, (5, 5))
     match = 'Error array contains nonpositive'
@@ -3156,9 +3157,9 @@ def test_levmar_fitter_with_fvec_residuals():
     """
     shape = (25, 25)
     psf_model = CircularGaussianPRF(flux=100, fwhm=2.5)
-    data, _ = make_psf_model_image(shape, psf_model, n_sources=1,
-                                   model_shape=(7, 7),
-                                   flux=(100, 100), seed=0)
+    data, _ = make_random_image(
+        shape, psf_model, params={'flux': Uniform(100, 100)},
+        n_sources=1, model_shape=(7, 7), rng=0)
 
     psf_model = CircularGaussianPRF(flux=1, fwhm=2.5)
 
@@ -3166,8 +3167,8 @@ def test_levmar_fitter_with_fvec_residuals():
     fitter = LevMarLSQFitter()
 
     init_params = Table()
-    init_params['x_init'] = [12.0]
-    init_params['y_init'] = [12.0]
+    init_params['x_init'] = [15.0]
+    init_params['y_init'] = [18.0]
     init_params['flux_init'] = [100.0]
 
     psfphot = PSFPhotometry(psf_model, fit_shape=(7, 7), fitter=fitter)
@@ -3227,11 +3228,11 @@ def test_init_params_id_order(test_data, reorder, with_groups,
             group_ids = [1, 2, 1, 2, 2, 3, 2, 3, 4, 4]
         init_params['group_id'] = group_ids
     init_params['local_bkg'] = rng.normal(size=n_sources)
-    init_params['x_0'][0] = 1000
-    init_params['y_0'][0] = 1000
-    init_params['x_0'][5] = 1000
-    init_params['x_0'][-2] = 1000
-    init_params['x_0'][-1] = 1000
+    init_params['x'][0] = 1000
+    init_params['y'][0] = 1000
+    init_params['x'][5] = 1000
+    init_params['x'][-2] = 1000
+    init_params['x'][-1] = 1000
 
     psf_model = CircularGaussianPRF(flux=1, fwhm=2.7)
     fit_shape = (5, 5)
@@ -3275,13 +3276,13 @@ def test_reduced_chi2_metric():
     model_shape = (9, 9)
     n_sources = 3
     shape = (51, 51)
-    data, true_params = make_psf_model_image(shape, psf_model, n_sources,
-                                             model_shape=model_shape,
-                                             flux=(500, 700),
-                                             min_separation=10, seed=0)
+    data, true_params = make_random_image(
+        shape, psf_model, n_sources,
+        params={'flux': Uniform(500, 700)},
+        model_shape=model_shape, min_separation=10, rng=0)
 
     sigma = 0.9
-    noise = make_noise_image(data.shape, mean=0, stddev=sigma, seed=0)
+    noise = make_gaussian_noise(data.shape, mean=0, sigma=sigma, rng=0)
     data += noise
     error = np.full(data.shape, sigma)
 
@@ -3457,11 +3458,11 @@ def test_masked_array(test_data, masked_cls):
                             aperture_radius=4)
 
     # Mask the left column and top row of the fit box of the source at
-    # ~(63, 49), but not its peak
+    # ~(63, 48), but not its peak
     mask1 = np.zeros(data.shape, dtype=bool)
     mask1[:, :62] = True
     mask2 = np.zeros(data.shape, dtype=bool)
-    mask2[51, 62:66] = True
+    mask2[50, 62:66] = True
     data_ma = masked_cls(data, mask=mask1)
 
     phot0 = psfphot(data, error=error, mask=mask1)
@@ -3505,8 +3506,8 @@ def _init_params_with_groups_and_invalid_sources(sources):
     far outside the image, and a nonfinite flux).
     """
     init_params = QTable()
-    init_params['x_init'] = [*sources['x_0'], np.nan, 500.0, 40.0]
-    init_params['y_init'] = [*sources['y_0'], 40.0, 500.0, 40.0]
+    init_params['x_init'] = [*sources['x'], np.nan, 500.0, 40.0]
+    init_params['y_init'] = [*sources['y'], 40.0, 500.0, 40.0]
     init_params['flux_init'] = [*sources['flux'], 500.0, 500.0, np.nan]
     group_id = np.arange(1, len(init_params) + 1)
     group_id[1] = group_id[0]
@@ -3589,8 +3590,8 @@ def test_n_threads_progress_bar(test_data):
     data, error, sources = test_data
     psf_model = CircularGaussianPRF(flux=1, fwhm=2.7)
     init_params = QTable()
-    init_params['x_init'] = sources['x_0'][:2]
-    init_params['y_init'] = sources['y_0'][:2]
+    init_params['x_init'] = sources['x'][:2]
+    init_params['y_init'] = sources['y'][:2]
     psfphot1 = PSFPhotometry(psf_model, (5, 5), aperture_radius=4)
     psfphot2 = PSFPhotometry(psf_model, (5, 5), aperture_radius=4,
                              n_threads=8, progress_bar=True)
@@ -3610,7 +3611,7 @@ def test_n_threads_fit_error(test_data):
     psf_model = CircularGaussianPRF(flux=1, fwhm=2.7)
     init_params = _init_params_with_groups_and_invalid_sources(sources)
     error = error.copy()
-    error[int(sources['y_0'][3]), int(sources['x_0'][3])] = 0.0
+    error[int(sources['y'][3]), int(sources['x'][3])] = 0.0
     psfphot = PSFPhotometry(psf_model, (5, 5), aperture_radius=4,
                             n_threads=2)
     match = 'Error array contains nonpositive or nonfinite values'
@@ -3654,8 +3655,8 @@ def test_n_threads_gil_fallback_single_group(test_data, monkeypatch):
     data, error, sources = test_data
     psf_model = CircularGaussianPRF(flux=1, fwhm=2.7)
     init_params = QTable()
-    init_params['x_init'] = sources['x_0'][:1]
-    init_params['y_init'] = sources['y_0'][:1]
+    init_params['x_init'] = sources['x'][:1]
+    init_params['y_init'] = sources['y'][:1]
     monkeypatch.setattr('photutils.psf.photometry._gil_enabled',
                         lambda: True)
     psfphot = PSFPhotometry(psf_model, (5, 5), aperture_radius=4,
@@ -3674,8 +3675,8 @@ def test_n_threads_build_detection(test_data):
     data, error, sources = test_data
     psf_model = CircularGaussianPRF(flux=1, fwhm=2.7)
     init_params = QTable()
-    init_params['x_init'] = sources['x_0'][:4]
-    init_params['y_init'] = sources['y_0'][:4]
+    init_params['x_init'] = sources['x'][:4]
+    init_params['y_init'] = sources['y'][:4]
     psfphot = PSFPhotometry(psf_model, (5, 5), aperture_radius=4,
                             n_threads=2)
     gil_enabled = getattr(sys, '_is_gil_enabled', lambda: True)()
@@ -3704,8 +3705,8 @@ def test_fitter_non_dict_fit_info(test_data):
     data, error, sources = test_data
     psf_model = CircularGaussianPRF(flux=1, fwhm=2.7)
     init_params = QTable()
-    init_params['x_init'] = sources['x_0'][:3]
-    init_params['y_init'] = sources['y_0'][:3]
+    init_params['x_init'] = sources['x'][:3]
+    init_params['y_init'] = sources['y'][:3]
     psfphot = PSFPhotometry(psf_model, (5, 5), aperture_radius=4,
                             fitter=MappingFitInfoFitter())
     phot = psfphot(data, error=error, init_params=init_params)
@@ -3804,14 +3805,13 @@ def test_parameter_near_bound_flag_model_bounds():
     without the xy_bounds keyword.
     """
     model = CircularGaussianPRF(fwhm=2.7)
-    data, params = make_psf_model_image((35, 35), model, 1,
-                                        model_shape=(9, 9),
-                                        flux=(500, 500),
-                                        min_separation=10, seed=0)
-    xpos = params['x_0'][0]
+    data, params = make_random_image(
+        (35, 35), model, 1, params={'flux': Uniform(500, 500)},
+        model_shape=(9, 9), min_separation=10, rng=0)
+    xpos = params['x'][0]
     fit_model = CircularGaussianPRF(fwhm=2.7)
     fit_model.x_0.bounds = (xpos - 0.6, xpos - 0.3)
-    init = Table({'x': [xpos - 0.5], 'y': params['y_0'],
+    init = Table({'x': [xpos - 0.5], 'y': params['y'],
                   'flux': [500.0]})
     psfphot = PSFPhotometry(fit_model, (5, 5))
     phot = psfphot(data, init_params=init)
@@ -3827,12 +3827,11 @@ def test_parameter_near_bound_flag_flux_bounds_units():
     """
     unit = u.Jy
     model = CircularGaussianPRF(fwhm=2.7)
-    data, params = make_psf_model_image((35, 35), model, 1,
-                                        model_shape=(9, 9),
-                                        flux=(500, 500),
-                                        min_separation=10, seed=0)
+    data, params = make_random_image(
+        (35, 35), model, 1, params={'flux': Uniform(500, 500)},
+        model_shape=(9, 9), min_separation=10, rng=0)
     data <<= unit
-    init = Table({'x': params['x_0'], 'y': params['y_0'],
+    init = Table({'x': params['x'], 'y': params['y'],
                   'flux': [650.0 * unit]})
 
     # Bounds that pin the fitted flux at the lower bound
@@ -3859,14 +3858,13 @@ def test_error_weights_message_has_source_context():
     fit region location.
     """
     model = CircularGaussianPRF(fwhm=2.7)
-    data, params = make_psf_model_image((35, 35), model, 1,
-                                        model_shape=(9, 9),
-                                        flux=(500, 500),
-                                        min_separation=10, seed=0)
-    init = Table({'x': params['x_0'], 'y': params['y_0'],
+    data, params = make_random_image(
+        (35, 35), model, 1, params={'flux': Uniform(500, 500)},
+        model_shape=(9, 9), min_separation=10, rng=0)
+    init = Table({'x': params['x'], 'y': params['y'],
                   'flux': [500.0]})
     error = np.ones(data.shape)
-    error[int(params['y_0'][0]), int(params['x_0'][0])] = 0.0
+    error[int(params['y'][0]), int(params['x'][0])] = 0.0
     psfphot = PSFPhotometry(model, (5, 5))
     match = 'centered near'
     with pytest.raises(ValueError, match=match):
@@ -3888,8 +3886,8 @@ def test_read_only_inputs(dtype, grouped):
     params = Table({'x_0': [20.3, 25.1, 50.7], 'y_0': [20.6, 23.2, 40.2],
                     'flux': [500.0, 300.0, 800.0]})
     shape = (61, 71)
-    data = make_model_image(shape, psf_model, params, model_shape=(11, 11))
-    data += make_noise_image(shape, mean=0, stddev=0.5, seed=0)
+    data = make_image(shape, psf_model, params, model_shape=(11, 11))
+    data += make_gaussian_noise(shape, mean=0, sigma=0.5, rng=0)
     data = data.astype(dtype)
     error = np.full(shape, 0.5, dtype=dtype)
     mask = np.zeros(shape, dtype=bool)
@@ -3945,15 +3943,15 @@ class TestXYCovariance:
 
     @staticmethod
     def make_data(psf_model):
-        data, true_params = make_psf_model_image((101, 101), psf_model, 10,
-                                                 model_shape=(15, 15),
-                                                 flux=(500, 700),
-                                                 min_separation=15, seed=0)
+        data, true_params = make_random_image(
+            (101, 101), psf_model, 10,
+            params={'flux': Uniform(500, 700)},
+            model_shape=(15, 15), min_separation=15, rng=0)
         sigma = 0.9
-        data += make_noise_image(data.shape, mean=0, stddev=sigma, seed=0)
+        data += make_gaussian_noise(data.shape, mean=0, sigma=sigma, rng=0)
         error = np.full(data.shape, sigma)
-        init_params = Table({'x': true_params['x_0'],
-                             'y': true_params['y_0']})
+        init_params = Table({'x': true_params['x'],
+                             'y': true_params['y']})
         return data, error, init_params
 
     @pytest.mark.parametrize(('psf_model', 'corr_range'), [
@@ -3987,15 +3985,15 @@ class TestXYCovariance:
         the results table, which is sorted by ``id``.
         """
         psf_model = GaussianPRF(flux=1, x_fwhm=2.0, y_fwhm=4.0, theta=30.0)
-        data, true_params = make_psf_model_image((101, 101), psf_model, 25,
-                                                 model_shape=(15, 15),
-                                                 flux=(500, 700),
-                                                 min_separation=5, seed=0)
+        data, true_params = make_random_image(
+            (101, 101), psf_model, 25,
+            params={'flux': Uniform(500, 700)},
+            model_shape=(15, 15), min_separation=5, rng=0)
         sigma = 0.9
-        data += make_noise_image(data.shape, mean=0, stddev=sigma, seed=0)
+        data += make_gaussian_noise(data.shape, mean=0, sigma=sigma, rng=0)
         error = np.full(data.shape, sigma)
-        init_params = Table({'x': true_params['x_0'],
-                             'y': true_params['y_0']})
+        init_params = Table({'x': true_params['x'],
+                             'y': true_params['y']})
         psfphot = PSFPhotometry(psf_model, (7, 7), aperture_radius=4,
                                 grouper=SourceGrouper(min_separation=12))
         phot0 = psfphot(data, error=error, init_params=init_params)
@@ -4064,7 +4062,7 @@ class TestXYCovariance:
         data, error, sources = test_data
         psf_model = CircularGaussianPRF(flux=1, fwhm=2.7)
         getattr(psf_model, fixed_param).fixed = True
-        init_params = Table({'x': sources['x_0'], 'y': sources['y_0']})
+        init_params = Table({'x': sources['x'], 'y': sources['y']})
         psfphot = PSFPhotometry(psf_model, (5, 5), aperture_radius=4)
         phot = psfphot(data, error=error, init_params=init_params)
         assert np.all(np.isfinite(phot['flux_err']))
@@ -4089,8 +4087,8 @@ class TestXYCovariance:
     def test_invalid_source(self, test_data):
         data, error, sources = test_data
         psf_model = CircularGaussianPRF(flux=1, fwhm=2.7)
-        init_params = Table({'x': [*sources['x_0'], -50.0],
-                             'y': [*sources['y_0'], -50.0],
+        init_params = Table({'x': [*sources['x'], -50.0],
+                             'y': [*sources['y'], -50.0],
                              'flux': [600.0] * (len(sources) + 1)})
         psfphot = PSFPhotometry(psf_model, (5, 5))
         phot = psfphot(data, error=error, init_params=init_params)
@@ -4101,7 +4099,7 @@ class TestXYCovariance:
     def test_not_in_init_params(self, test_data):
         data, error, sources = test_data
         psf_model = CircularGaussianPRF(flux=1, fwhm=2.7)
-        init_params = Table({'x': sources['x_0'], 'y': sources['y_0']})
+        init_params = Table({'x': sources['x'], 'y': sources['y']})
         psfphot = PSFPhotometry(psf_model, (5, 5), aperture_radius=4)
         psfphot(data, error=error, init_params=init_params)
         colname = 'position_err_covariance_xy'
@@ -4137,15 +4135,15 @@ class TestSkyColumns:
     @staticmethod
     def make_data():
         psf_model = GaussianPRF(flux=1, x_fwhm=2.0, y_fwhm=4.0, theta=30.0)
-        data, true_params = make_psf_model_image((101, 101), psf_model, 10,
-                                                 model_shape=(15, 15),
-                                                 flux=(500, 700),
-                                                 min_separation=15, seed=0)
+        data, true_params = make_random_image(
+            (101, 101), psf_model, 10,
+            params={'flux': Uniform(500, 700)},
+            model_shape=(15, 15), min_separation=15, rng=0)
         sigma = 0.9
-        data += make_noise_image(data.shape, mean=0, stddev=sigma, seed=0)
+        data += make_gaussian_noise(data.shape, mean=0, sigma=sigma, rng=0)
         error = np.full(data.shape, sigma)
-        init_params = Table({'x': true_params['x_0'],
-                             'y': true_params['y_0']})
+        init_params = Table({'x': true_params['x'],
+                             'y': true_params['y']})
         return psf_model, data, error, init_params
 
     @staticmethod
@@ -4233,7 +4231,7 @@ class TestSkyColumns:
     def test_gwcs(self):
         psf_model, data, error, init_params = self.make_data()
         psfphot = PSFPhotometry(psf_model, (7, 7), aperture_radius=4)
-        wcs = make_gwcs(data.shape)
+        wcs = make_gwcs(data.shape, position_angle=60 * u.deg)
         phot = psfphot(data, error=error, init_params=init_params, wcs=wcs)
         self.check_sky_columns(phot, wcs)
         assert np.all(np.isfinite(phot['sky_position_lon_err']))
@@ -4394,8 +4392,8 @@ class TestSkyColumns:
         data, error, sources = test_data
         wcs = make_rotated_wcs()
         psf_model = CircularGaussianPRF(flux=1, fwhm=2.7)
-        init_params = Table({'x': [*sources['x_0'], -50.0],
-                             'y': [*sources['y_0'], -50.0],
+        init_params = Table({'x': [*sources['x'], -50.0],
+                             'y': [*sources['y'], -50.0],
                              'flux': [600.0] * (len(sources) + 1)})
         psfphot = PSFPhotometry(psf_model, (5, 5))
         phot = psfphot(data, error=error, init_params=init_params, wcs=wcs)
@@ -4461,3 +4459,23 @@ class TestSkyColumns:
         for colname in self.sky_colnames[1:]:
             assert tbl[colname].unit == phot[colname].unit
             assert_allclose(tbl[colname], phot[colname])
+
+
+def test_make_model_image_offset_bbox():
+    """
+    Test that the model image does not truncate the sources if psf_shape
+    is not input and the model bounding box is not centered on the
+    source position.
+    """
+    yy, xx = np.mgrid[:21, :21]
+    psf = CircularGaussianPRF(x_0=10, y_0=10, fwhm=3)(xx, yy)
+    psf_model = ImagePSF(psf, origin=(2, 2))
+    sources = QTable({'x_0': [30.0], 'y_0': [32.0], 'flux': [100.0]})
+    data = make_image((81, 81), psf_model, sources, model_shape=61)
+    init_params = QTable({'x': [30.0], 'y': [32.0]})
+    psfphot = PSFPhotometry(psf_model, (25, 25), aperture_radius=15)
+    phot = psfphot(data, init_params=init_params)
+    assert_allclose(phot['flux_fit'], 100.0, rtol=1e-4)
+    assert_allclose(psfphot.make_model_image(data.shape).sum(), 100.0,
+                    rtol=1e-4)
+    assert_allclose(psfphot.make_residual_image(data), 0.0, atol=1e-3)

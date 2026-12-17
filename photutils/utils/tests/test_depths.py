@@ -13,8 +13,8 @@ from astropy.utils.exceptions import AstropyUserWarning
 from astropy.utils.masked import Masked
 from numpy.testing import assert_allclose
 
-from photutils.datasets import make_100gaussians_image
 from photutils.segmentation import SourceFinder, make_2dgaussian_kernel
+from photutils.simulation._example_images import make_100gaussians_image
 from photutils.utils.depths import ImageDepth
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 

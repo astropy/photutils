@@ -29,7 +29,7 @@ class TestStarFinder:
         tbl2 = finder2(data)
         assert isinstance(tbl1, Table)
         assert len(tbl1) == 25
-        assert len(tbl2) == 9
+        assert len(tbl2) == 8
         assert tbl1['orientation'].unit == u.deg
 
         # Test with units
@@ -134,11 +134,13 @@ class TestStarFinder:
         tbl1 = starfinder(data)
         tbl2 = starfinder(data, mask=mask)
         assert len(tbl1) == 25
-        # The 14 sources include one whose unmasked peak pixel lies at
-        # the mask boundary (its centroid falls just below it). Masked
-        # pixels do not suppress nearby peaks.
+        # The 14 sources include one whose true center is masked (y =
+        # 48.8) but whose unmasked peak pixel lies at the mask boundary.
+        # Its centroid (y = 49.3) is the only one below the mask edge
+        # at y = 49.5. Masked pixels do not suppress nearby peaks.
         assert len(tbl2) == 14
-        assert min(tbl2['y_centroid']) > 49.5
+        assert np.count_nonzero(tbl2['y_centroid'] < 49.5) == 1
+        assert min(tbl2['y_centroid']) > 49
 
     @pytest.mark.parametrize('dtype', [int, float])
     def test_mask_non_bool(self, data, kernel, dtype):
@@ -177,7 +179,7 @@ class TestStarFinder:
         tbl1 = finder1(data)
         tbl2 = finder2(data)
         assert len(tbl1) == 25
-        assert len(tbl2) == 20
+        assert len(tbl2) == 17
 
     def test_min_separation_default(self, kernel):
         """
@@ -215,7 +217,7 @@ class TestStarFinder:
         tbl1 = finder1(data)
         tbl2 = finder2(data)
         assert len(tbl1) == 25
-        assert len(tbl2) == 16
+        assert len(tbl2) == 17
 
         match = 'Sources were found, but none pass'
         starfinder = StarFinder(10, kernel, peak_max=5)

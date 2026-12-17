@@ -27,8 +27,6 @@ from photutils.aperture import (BoundingBox, CircularAperture,
                                 EllipticalAperture, aperture_photometry)
 from photutils.background import Background2D, MedianBackground
 from photutils.centroids import centroid_quadratic
-from photutils.datasets import (make_100gaussians_image, make_gwcs,
-                                make_noise_image, make_wcs)
 from photutils.segmentation import catalog as catalog_module
 from photutils.segmentation.catalog import SourceCatalog
 from photutils.segmentation.core import SegmentationImage
@@ -38,6 +36,8 @@ from photutils.segmentation.finder import SourceFinder
 from photutils.segmentation.flags import SEGMENTATION_FLAGS
 from photutils.segmentation.tests._batch_scene import make_batch_scene
 from photutils.segmentation.utils import make_2dgaussian_kernel
+from photutils.simulation import make_gaussian_noise, make_gwcs, make_wcs
+from photutils.simulation._example_images import make_100gaussians_image
 from photutils.utils._optional_deps import HAS_GWCS, HAS_MATPLOTLIB
 from photutils.utils._wcs_helpers import compute_pixel_to_sky_jacobians
 from photutils.utils.cutouts import CutoutImage
@@ -99,7 +99,7 @@ def centroid_win_data():
     m = g1 + g2
     yy, xx = np.mgrid[0:21, 0:21]
     data = m(xx, yy)
-    noise = make_noise_image(data.shape, mean=0, stddev=65.0, seed=123)
+    noise = make_gaussian_noise(data.shape, mean=0, sigma=65.0, rng=123)
     data += noise
 
     kernel = make_2dgaussian_kernel(3.0, size=5)
@@ -134,13 +134,13 @@ class TestSourceCatalog:
                      + g5(xx, yy) + g6(xx, yy) + g7(xx, yy))
         threshold = 27.0
         self.segm = detect_sources(self.data, threshold, n_pixels=5)
-        self.error = make_noise_image(self.data.shape, mean=0, stddev=2.0,
-                                      seed=123)
+        self.error = make_gaussian_noise(self.data.shape, mean=0, sigma=2.0,
+                                         rng=123)
         self.background = np.ones(self.data.shape) * 5.1
         self.mask = np.zeros(self.data.shape, dtype=bool)
         self.mask[0:30, 0:30] = True
 
-        self.wcs = make_wcs(self.data.shape)
+        self.wcs = make_wcs(self.data.shape, position_angle=60 * u.deg)
         # Set up the WCS once, before any test threads copy it. Before
         # astropy 8.1 (astropy PR 19862), copying a WCS rewrites its
         # undefined parameters in place, which corrupts concurrent copies
@@ -702,7 +702,7 @@ class TestSourceCatalog:
         """
         Test wcs.
         """
-        mywcs = make_wcs(self.data.shape)
+        mywcs = make_wcs(self.data.shape, position_angle=60 * u.deg)
         cat = SourceCatalog(self.data, self.segm, wcs=mywcs)
         obj = cat[0]
         assert obj.sky_centroid is not None
@@ -718,7 +718,7 @@ class TestSourceCatalog:
         """
         Test gwcs.
         """
-        mywcs = make_gwcs(self.data.shape)
+        mywcs = make_gwcs(self.data.shape, position_angle=60 * u.deg)
         cat = SourceCatalog(self.data, self.segm, wcs=mywcs)
         obj = cat[1]
         assert obj.sky_centroid is not None
@@ -3200,7 +3200,7 @@ def test_centroid_win_migrate():
     m = g1 + g2
     yy, xx = np.mgrid[0:256, 0:256]
     data = m(xx, yy)
-    noise = make_noise_image(data.shape, mean=0, stddev=65.0, seed=123)
+    noise = make_gaussian_noise(data.shape, mean=0, sigma=65.0, rng=123)
     data += noise
     segm = detect_sources(data, 98.0, n_pixels=5)
     cat = SourceCatalog(data, segm)
@@ -3475,7 +3475,7 @@ def test_sky_centroid_quad_with_wcs(single_source_catalog):
     provided.
     """
     data, segm, _cat = single_source_catalog
-    wcs = make_wcs(data.shape)
+    wcs = make_wcs(data.shape, position_angle=60 * u.deg)
     cat = SourceCatalog(data, segm, wcs=wcs)
     sky_quad = cat.sky_centroid_quad
     assert sky_quad is not None
@@ -4188,7 +4188,7 @@ def test_centroid_win_err():
     m = g1 + g2
     yy, xx = np.mgrid[0:21, 0:21]
     data = m(xx, yy)
-    noise = make_noise_image(data.shape, mean=0, stddev=65.0, seed=123)
+    noise = make_gaussian_noise(data.shape, mean=0, sigma=65.0, rng=123)
     data += noise
 
     error = np.full(data.shape, 65.0)
@@ -4271,7 +4271,7 @@ def test_centroid_win_err_sliced():
     m = g1 + g2
     yy, xx = np.mgrid[0:21, 0:21]
     data = m(xx, yy)
-    noise = make_noise_image(data.shape, mean=0, stddev=65.0, seed=123)
+    noise = make_gaussian_noise(data.shape, mean=0, sigma=65.0, rng=123)
     data += noise
 
     error = np.full(data.shape, 65.0)
@@ -4383,8 +4383,7 @@ def test_centroid_win_err_covariance_fallback():
     g2 = Gaussian2D(3596, 13.81, 8.29, 1.44, 1.27, 0.628319)
     yy, xx = np.mgrid[0:21, 0:21]
     data = (g1 + g2)(xx, yy)
-    data += make_noise_image(data.shape, mean=0, stddev=65.0,
-                             seed=123)
+    data += make_gaussian_noise(data.shape, mean=0, sigma=65.0, rng=123)
     error = np.full(data.shape, 65.0)
     kernel = make_2dgaussian_kernel(3.0, size=5)
     convolved_data = convolve(data, kernel)
@@ -5123,9 +5122,9 @@ def test_sky_centroid_err_matches_pixel_to_sky_covariance(prefix, wcs_type):
     """
     data = make_100gaussians_image()
     if wcs_type == 'fits':
-        wcs = make_wcs(data.shape)
+        wcs = make_wcs(data.shape, position_angle=60 * u.deg)
     else:
-        wcs = make_gwcs(data.shape)
+        wcs = make_gwcs(data.shape, position_angle=60 * u.deg)
         ny, nx = data.shape
         wcs.bounding_box = ((9.5, nx - 10.5), (9.5, ny - 10.5))
     error = np.full(data.shape, 2.0)
@@ -5175,7 +5174,7 @@ def gwcs_bounding_box_catalog():
     image, so that some sources have centroids outside of it.
     """
     data = make_100gaussians_image()
-    wcs = make_gwcs(data.shape)
+    wcs = make_gwcs(data.shape, position_angle=60 * u.deg)
     ny, nx = data.shape
     wcs.bounding_box = ((9.5, nx - 10.5), (9.5, ny - 10.5))
     error = np.full(data.shape, 2.0)
@@ -5709,7 +5708,7 @@ def many_source_inputs():
     """
     data = make_100gaussians_image() - 5.0  # subtract the background
     segm = detect_sources(data, 9.0, n_pixels=5)
-    error = make_noise_image(data.shape, mean=0, stddev=2.0, seed=0)
+    error = make_gaussian_noise(data.shape, mean=0, sigma=2.0, rng=0)
     error = np.abs(error) + 1.0
     mask = np.zeros(data.shape, dtype=bool)
     mask[0:40, 0:60] = True
@@ -5756,7 +5755,7 @@ class TestNThreads:
                   'aperture_mask_method': aperture_mask_method,
                   'kron_params': (2.5, 1.4, 5.0),
                   'background': np.full(data.shape, 0.1),
-                  'wcs': make_wcs(data.shape)}
+                  'wcs': make_wcs(data.shape, position_angle=60 * u.deg)}
         if with_error:
             kwargs['error'] = error
         cat1 = SourceCatalog(data, segm, **kwargs)
@@ -6212,7 +6211,7 @@ def test_circular_photometry_centroid_isolation(centroid_choice_inputs,
     result.
     """
     data, error, segm = centroid_choice_inputs
-    wcs = make_wcs(data.shape)
+    wcs = make_wcs(data.shape, position_angle=60 * u.deg)
     ref = SourceCatalog(data, segm, error=error, wcs=wcs)
     cat = SourceCatalog(data, segm, error=error, wcs=wcs)
     cat.circular_photometry(2.0, centroid=centroid)

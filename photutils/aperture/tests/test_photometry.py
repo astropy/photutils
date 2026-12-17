@@ -23,7 +23,7 @@ from photutils.aperture.rectangle import (RectangularAnnulus,
                                           SkyRectangularAnnulus,
                                           SkyRectangularAperture)
 from photutils.aperture.tests.conftest import NoBatchCircularAperture
-from photutils.datasets import make_wcs
+from photutils.simulation import make_wcs
 from photutils.utils._optional_deps import HAS_MATPLOTLIB, HAS_REGIONS
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 from photutils.utils.tests.wcs_test_helpers import (INVALID_NDDATA_WCS_PARAMS,
@@ -516,7 +516,7 @@ class TestWcsInput:
     """
 
     def test_input_wcs(self, data):
-        wcs = make_wcs(data.shape)
+        wcs = make_wcs(data.shape, position_angle=60 * u.deg)
 
         # Hard wired positions in make_4gaussian_image
         xypos = np.transpose(([160.0, 25.0, 150.0, 90.0],
@@ -542,7 +542,7 @@ class TestWcsInput:
         aper = CircularAperture((160.0, 70.0), 3.0)
         with pytest.raises(error, match=match):
             aperture_photometry(data, aper, wcs=bad_wcs)
-        wcs = make_wcs(data.shape)
+        wcs = make_wcs(data.shape, position_angle=60 * u.deg)
         sky_aper = aper.to_sky(wcs)
         with pytest.raises(error, match=match):
             aperture_photometry(data, sky_aper, wcs=bad_wcs)
@@ -570,12 +570,12 @@ class TestWcsInput:
         with pytest.raises(error, match=match):
             aperture_photometry(nddata, aper)
 
-        sky_aper = aper.to_sky(make_wcs(data.shape))
+        sky_aper = aper.to_sky(make_wcs(data.shape, position_angle=60 * u.deg))
         with pytest.raises(error, match=match):
             aperture_photometry(nddata, sky_aper)
 
     def test_wcs_based(self, data):
-        wcs = make_wcs(data.shape)
+        wcs = make_wcs(data.shape, position_angle=60 * u.deg)
 
         # Hard wired positions in make_4gaussian_image
         pos_orig_pixel = u.Quantity(([160.0, 25.0, 150.0, 90.0],
@@ -692,7 +692,7 @@ class TestWcsInput:
         Regression test to check that scalar SkyCoords are added to the
         table as a length-1 SkyCoord array.
         """
-        wcs = make_wcs(data.shape)
+        wcs = make_wcs(data.shape, position_angle=60 * u.deg)
         skycoord = wcs.pixel_to_world(90, 60)
         aper = SkyCircularAperture(skycoord, r=0.1 * u.arcsec)
         tbl = aperture_photometry(data, aper, wcs=wcs)
@@ -797,7 +797,7 @@ class TestUnitsAndMasking:
         else:
             unit = None
 
-        wcs = make_wcs(data.shape)
+        wcs = make_wcs(data.shape, position_angle=60 * u.deg)
         skycoord = wcs.pixel_to_world(10, 10)
         aper = SkyCircularAperture(skycoord, r=0.7 * u.arcsec)
 
@@ -1020,7 +1020,7 @@ class TestInputValidation:
     def test_invalid_inputs(self):
         data = np.ones((11, 11))
         aper = CircularAperture((5, 5), r=3)
-        wcs = make_wcs(data.shape)
+        wcs = make_wcs(data.shape, position_angle=60 * u.deg)
         sky_aper = aper.to_sky(wcs=wcs)
 
         match = 'A WCS transform must be defined'
@@ -1125,7 +1125,7 @@ class TestApertureMetadata:
                     assert (tbl.meta[f'aperture{i}_{param}']
                             == getattr(aper, param))
 
-        wcs = make_wcs(data.shape)
+        wcs = make_wcs(data.shape, position_angle=60 * u.deg)
         skycoord = wcs.pixel_to_world(10, 10)
         unit = u.arcsec
         saper = SkyEllipticalAnnulus(skycoord, a_in=0.1 * unit,

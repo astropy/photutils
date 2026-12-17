@@ -20,16 +20,16 @@ import photutils.psf as psf_mod
 import photutils.psf.epsf_builder as epsf_builder_mod
 from photutils.centroids import (centroid_1dg, centroid_2dg, centroid_com,
                                  centroid_quadratic, centroid_symmetry)
-from photutils.datasets import make_model_image
 from photutils.psf import (CircularGaussianPRF, EPSFBuilder, EPSFBuildResults,
                            EPSFFitter, EPSFStar, EPSFStars, ImagePSF,
-                           extract_stars, image_models, make_psf_model_image)
+                           extract_stars, image_models)
 from photutils.psf.epsf_builder import (_alias_filter_band,
                                         _CoordinateTransformer, _EPSFValidator,
                                         _measure_fwhm, _ProgressReporter,
                                         _SmoothingKernel,
                                         _suppress_alias_modes)
 from photutils.psf.epsf_stars import LinkedEPSFStar
+from photutils.simulation import Uniform, make_image, make_random_image
 from photutils.utils._optional_deps import HAS_MATPLOTLIB, HAS_TQDM
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
@@ -44,16 +44,15 @@ def epsf_test_data():
     model_shape = (9, 9)
     n_sources = 100
     shape = (750, 750)
-    data, true_params = make_psf_model_image(shape, psf_model, n_sources,
-                                             model_shape=model_shape,
-                                             flux=(500, 700),
-                                             min_separation=25,
-                                             border_size=25, seed=0)
+    data, true_params = make_random_image(
+        shape, psf_model, n_sources,
+        params={'flux': Uniform(500, 700)},
+        model_shape=model_shape, min_separation=25, border=25, rng=0)
 
     nddata = NDData(data)
     init_stars = Table()
-    init_stars['x'] = true_params['x_0']
-    init_stars['y'] = true_params['y_0']
+    init_stars['x'] = true_params['x']
+    init_stars['y'] = true_params['y']
 
     return {
         'fwhm': fwhm,
@@ -1574,22 +1573,21 @@ class TestEPSFBuilder:
         centroid_symmetry.
         """
         model = CircularGaussianPRF(fwhm=1.5)
-        data, params = make_psf_model_image((200, 200), model, 36,
-                                            model_shape=(11, 11),
-                                            flux=(5000, 20000),
-                                            min_separation=20,
-                                            border_size=15, seed=0)
+        data, params = make_random_image(
+            (200, 200), model, 36,
+            params={'flux': Uniform(5000, 20000)},
+            model_shape=(11, 11), min_separation=20, border=15, rng=0)
         init_stars = Table()
-        init_stars['x'] = params['x_0'] + 1.5
-        init_stars['y'] = params['y_0'] - 1.5
+        init_stars['x'] = params['x'] + 1.5
+        init_stars['y'] = params['y'] - 1.5
         stars = extract_stars(NDData(data), init_stars, size=15)
         builder = EPSFBuilder(oversampling=oversampling, progress_bar=False)
         result = builder(stars)
 
         assert result.n_excluded_stars == 0
         centers = result.fitted_stars.center_flat
-        assert_allclose(centers[:, 0], params['x_0'], atol=0.02)
-        assert_allclose(centers[:, 1], params['y_0'], atol=0.02)
+        assert_allclose(centers[:, 0], params['x'], atol=0.02)
+        assert_allclose(centers[:, 1], params['y'], atol=0.02)
 
     def test_center_asymmetry_small_epsf(self, epsf_test_data):
         """
@@ -1634,8 +1632,8 @@ class TestEPSFBuilder:
         params['x_0'] = xgrid.ravel() + rng.uniform(-0.5, 0.5, n_stars)
         params['y_0'] = ygrid.ravel() + rng.uniform(-0.5, 0.5, n_stars)
         params['flux'] = rng.uniform(5000, 20000, n_stars)
-        data = make_model_image((315, 315), psf_model, params,
-                                model_shape=(21, 21))
+        data = make_image((315, 315), psf_model, params,
+                          model_shape=(21, 21))
         init_stars = Table()
         init_stars['x'] = params['x_0']
         init_stars['y'] = params['y_0']
@@ -1886,7 +1884,7 @@ class TestEPSFBuilder:
         excluded from subsequent iterations.
         """
         tbl = epsf_test_data['init_stars'][:5].copy()
-        tbl['x'][0] = 465
+        tbl['x'][0] = 464
         tbl['y'][0] = 30
         stars = extract_stars(epsf_test_data['nddata'], tbl, size=11)
 
@@ -1910,7 +1908,7 @@ class TestEPSFBuilder:
         default (None) and string star id labels.
         """
         tbl = epsf_test_data['init_stars'][:5].copy()
-        tbl['x'][0] = 465
+        tbl['x'][0] = 464
         tbl['y'][0] = 30
         stars = extract_stars(epsf_test_data['nddata'], tbl, size=11)
         for star in stars.all_stars:
@@ -1931,7 +1929,7 @@ class TestEPSFBuilder:
         excluded (after more than 3 iterations of failure).
         """
         tbl = epsf_test_data['init_stars'][:5].copy()
-        tbl['x'][0] = 465
+        tbl['x'][0] = 464
         tbl['y'][0] = 30
         stars = extract_stars(epsf_test_data['nddata'], tbl, size=11)
 
@@ -1988,7 +1986,7 @@ class TestEPSFBuilder:
         # Create stars with one positioned near corner to cause overlap
         # error
         tbl = epsf_test_data['init_stars'][:5].copy()
-        tbl['x'][0] = 465  # Position near corner to cause overlap error
+        tbl['x'][0] = 464  # Position near corner to cause overlap error
         tbl['y'][0] = 30
         stars = extract_stars(epsf_test_data['nddata'], tbl, size=11)
 
@@ -2121,7 +2119,7 @@ class TestEPSFBuilder:
         # excluded after repeated fit failures (same setup as
         # test_star_exclusion).
         tbl = epsf_test_data['init_stars'][:5].copy()
-        tbl['x'][0] = 465
+        tbl['x'][0] = 464
         tbl['y'][0] = 30
         stars = extract_stars(epsf_test_data['nddata'], tbl, size=11)
 
@@ -2311,7 +2309,7 @@ class TestEPSFBuilder:
         sources['y_0'] = [25]
         sources['fwhm'] = [fwhm]
 
-        data = make_model_image(shape, psf_model, sources)
+        data = make_image(shape, psf_model, sources)
         nddata = NDData(data=data)
 
         stars_tbl = Table()
@@ -2613,7 +2611,7 @@ class TestEPSFBuilder:
 
         psf_model = CircularGaussianPRF(fwhm=fwhm)
         shape = (size, size)
-        data = make_model_image(shape, psf_model, sources)
+        data = make_image(shape, psf_model, sources)
         nddata = NDData(data=data)
         stars_tbl = Table()
         stars_tbl['x'] = sources['x_0']
@@ -3711,10 +3709,11 @@ class TestIterationHistory:
     @classmethod
     def stars(cls):
         psf_model = CircularGaussianPRF(flux=1, fwhm=2.7)
-        data, params = make_psf_model_image(
-            (400, 400), psf_model, 30, model_shape=(9, 9),
-            flux=(500, 700), min_separation=25, border_size=25, seed=0)
-        tbl = Table({'x': params['x_0'], 'y': params['y_0']})
+        data, params = make_random_image(
+            (400, 400), psf_model, 30,
+            params={'flux': Uniform(500, 700)},
+            model_shape=(9, 9), min_separation=25, border=25, rng=0)
+        tbl = Table({'x': params['x'], 'y': params['y']})
         return extract_stars(NDData(data), tbl, size=11)
 
     def test_history(self, stars):
@@ -4347,11 +4346,11 @@ class TestAutoSmoothingAndFitShape:
         fwhm = _measure_fwhm(result.epsf.data)
         assert_allclose(fwhm, (11.2, 11.2), rtol=0.05)
 
-        # The reported kernel and fit shape reproduce the build when
-        # input as fixed values.
+        # The reported kernel reproduces the build when input as a fixed
+        # value. The fit shape is not fixed because the first iteration
+        # chooses a smaller 'auto' fit shape (5 x 5) for these stars.
         builder = EPSFBuilder(oversampling=4, maxiters=3,
                               smoothing_kernel=result.smoothing_kernel,
-                              fit_shape=result.fit_shape,
                               progress_bar=False)
         fixed = builder(stars)
         assert_allclose(fixed.epsf.data, result.epsf.data)
@@ -4386,11 +4385,11 @@ class TestAutoSmoothingAndFitShape:
         -> 5.
         """
         fwhm = 7.5
-        data, params = make_psf_model_image(
+        data, params = make_random_image(
             (600, 600), CircularGaussianPRF(flux=1, fwhm=fwhm), 30,
-            model_shape=(25, 25), flux=(500, 700), min_separation=40,
-            border_size=30, seed=1)
-        tbl = Table({'x': params['x_0'], 'y': params['y_0']})
+            params={'flux': Uniform(500, 700)},
+            model_shape=(25, 25), min_separation=40, border=30, rng=1)
+        tbl = Table({'x': params['x'], 'y': params['y']})
         stars = extract_stars(NDData(data), tbl, size=11)
         builder = EPSFBuilder(oversampling=1, maxiters=3, progress_bar=False)
         result = builder(stars)

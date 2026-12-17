@@ -14,7 +14,7 @@ from photutils.aperture.circle import (CircularAnnulus, CircularAperture,
                                        SkyCircularAnnulus, SkyCircularAperture)
 from photutils.aperture.tests.test_aperture_common import (
     BaseTestAnnulusMutation, BaseTestAperture, BaseTestPixelAperture)
-from photutils.datasets import make_wcs
+from photutils.simulation import make_wcs
 
 POSITIONS = [(10, 20), (30, 40), (50, 60), (70, 80)]
 RA, DEC = np.transpose(POSITIONS)
@@ -82,7 +82,7 @@ class TestSkyCircularAperture(BaseTestAperture):
         Test that a position the projection cannot reach is reported
         by its sky coordinate rather than as a NaN pixel position.
         """
-        wcs = make_wcs((100, 100))
+        wcs = make_wcs((100, 100), position_angle=60 * u.deg)
         center = wcs.pixel_to_world(50, 50)
         antipode = SkyCoord(center.ra + 180 * u.deg, -center.dec)
         aperture = SkyCircularAperture(antipode, r=3.0 * UNIT)

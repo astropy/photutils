@@ -15,8 +15,8 @@ from astropy.table import QTable
 from numpy.testing import assert_allclose, assert_equal
 from scipy.interpolate import RectBivariateSpline
 
-from photutils.datasets import make_model_image
 from photutils.psf import CircularGaussianPSF, ImagePSF
+from photutils.simulation import make_image
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 
@@ -420,12 +420,12 @@ class TestImagePSF:
         model = ImagePSF(self._gaussian_image())
         params = QTable({'x_0': [20.0, 30.5], 'y_0': [20.0, 15.25],
                          'flux': [5.0, 3.0] * u.Jy})
-        image = make_model_image((40, 45), model, params,
-                                 model_shape=(9, 9))
+        image = make_image((40, 45), model, params,
+                           model_shape=(9, 9))
         plain = QTable({'x_0': params['x_0'], 'y_0': params['y_0'],
                         'flux': params['flux'].value})
-        expected = make_model_image((40, 45), model, plain,
-                                    model_shape=(9, 9))
+        expected = make_image((40, 45), model, plain,
+                              model_shape=(9, 9))
         assert image.unit == u.Jy
         assert_equal(image.value, expected)
 

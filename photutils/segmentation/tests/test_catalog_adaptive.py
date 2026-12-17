@@ -13,8 +13,6 @@ from numpy.testing import assert_allclose, assert_array_equal
 
 from photutils.aperture import EllipticalAperture
 from photutils.aperture._segmentation import SEG_METHOD_CODES
-from photutils.datasets import make_100gaussians_image, make_gwcs, make_wcs
-from photutils.datasets.examples import _DATASETS_DATA_DIR
 from photutils.segmentation import SourceCatalog, detect_sources
 from photutils.segmentation._batch_catalog import (
     batch_adaptive_flux, batch_adaptive_masked_fraction,
@@ -27,6 +25,9 @@ from photutils.segmentation.tests._batch_scene import (make_batch_scene,
                                                        make_catalog,
                                                        make_gaussian_image)
 from photutils.segmentation.utils import make_2dgaussian_kernel
+from photutils.simulation import make_gwcs, make_wcs
+from photutils.simulation._example_images import (DATA_DIR,
+                                                  make_100gaussians_image)
 from photutils.utils._moments import adaptive_moments_errors
 from photutils.utils._optional_deps import HAS_GWCS, HAS_MATPLOTLIB
 
@@ -195,7 +196,7 @@ def test_catalog_adaptive_accuracy():
     segm = detect_sources(convolve(data, kernel), 6.0, n_pixels=10)
     cat = SourceCatalog(data, segm)
 
-    truth = QTable.read(_DATASETS_DATA_DIR / '100gaussians_params.ecsv',
+    truth = QTable.read(DATA_DIR / '100gaussians_params.ecsv',
                         format='ascii.ecsv')
     tx = np.array(truth['x_mean'])
     ty = np.array(truth['y_mean'])
@@ -295,12 +296,13 @@ def _check_sky_centroid_adaptive(wcs):
 
 
 def test_sky_centroid_adaptive():
-    _check_sky_centroid_adaptive(make_wcs((61, 81)))
+    _check_sky_centroid_adaptive(make_wcs((61, 81), position_angle=60 * u.deg))
 
 
 @pytest.mark.skipif(not HAS_GWCS, reason='gwcs is required')
 def test_sky_centroid_adaptive_gwcs():
-    _check_sky_centroid_adaptive(make_gwcs((61, 81)))
+    wcs = make_gwcs((61, 81), position_angle=60 * u.deg)
+    _check_sky_centroid_adaptive(wcs)
 
 
 def test_sky_centroid_adaptive_no_wcs(scene):
@@ -354,12 +356,14 @@ def _check_sky_orientation_adaptive(wcs):
 
 
 def test_sky_orientation_adaptive():
-    _check_sky_orientation_adaptive(make_wcs((61, 81)))
+    wcs = make_wcs((61, 81), position_angle=60 * u.deg)
+    _check_sky_orientation_adaptive(wcs)
 
 
 @pytest.mark.skipif(not HAS_GWCS, reason='gwcs is required')
 def test_sky_orientation_adaptive_gwcs():
-    _check_sky_orientation_adaptive(make_gwcs((61, 81)))
+    wcs = make_gwcs((61, 81), position_angle=60 * u.deg)
+    _check_sky_orientation_adaptive(wcs)
 
 
 def test_sky_orientation_adaptive_no_wcs(scene):
@@ -890,12 +894,14 @@ def _check_sky_centroid_adaptive_err(wcs, scene):
 
 
 def test_sky_centroid_adaptive_err(scene):
-    _check_sky_centroid_adaptive_err(make_wcs(scene['data'].shape), scene)
+    wcs = make_wcs(scene['data'].shape, position_angle=60 * u.deg)
+    _check_sky_centroid_adaptive_err(wcs, scene)
 
 
 @pytest.mark.skipif(not HAS_GWCS, reason='gwcs is required')
 def test_sky_centroid_adaptive_err_gwcs(scene):
-    _check_sky_centroid_adaptive_err(make_gwcs(scene['data'].shape), scene)
+    wcs = make_gwcs(scene['data'].shape, position_angle=60 * u.deg)
+    _check_sky_centroid_adaptive_err(wcs, scene)
 
 
 def test_sky_centroid_adaptive_err_no_wcs(scene):

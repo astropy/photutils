@@ -19,8 +19,9 @@ from photutils.centroids.core import (CentroidQuadratic, centroid_com,
                                       centroid_symmetry)
 from photutils.centroids.gaussian import centroid_1dg, centroid_2dg
 from photutils.centroids.tests.helpers import make_gaussian_source
-from photutils.datasets import make_4gaussians_image, make_noise_image
 from photutils.psf import CircularGaussianPRF
+from photutils.simulation import make_gaussian_noise
+from photutils.simulation._example_images import make_4gaussians_image
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 
@@ -756,7 +757,7 @@ def test_centroid_quadratic_nan():
     Test centroid_quadratic with NaN values.
     """
     data = make_gaussian_source((100, 100), 42.1, 47.8, 52.4, 4.7, 4.7, 0)
-    error = make_noise_image(data.shape, mean=0., stddev=2.4, seed=123)
+    error = make_gaussian_noise(data.shape, mean=0., sigma=2.4, rng=123)
     data += error
 
     data[50, 50] = np.nan
