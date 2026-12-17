@@ -11,4 +11,5 @@ an instrument simulator that models a specific telescope and detector.
 
 from .distributions import *  # noqa: F403
 from .noise import *  # noqa: F403
+from .sources import *  # noqa: F403
 from .wcs import *  # noqa: F403
