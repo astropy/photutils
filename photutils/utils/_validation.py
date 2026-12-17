@@ -436,14 +436,14 @@ def as_pair(name, value, *, minimum=None, upper_bound=None,
     --------
     >>> from photutils.utils._validation import as_pair
 
-    >>> as_pair('myparam', 4)
-    array([4, 4])
+    >>> print(as_pair('myparam', 4))
+    [4 4]
 
-    >>> as_pair('myparam', (3, 4))
-    array([3, 4])
+    >>> print(as_pair('myparam', (3, 4)))
+    [3 4]
 
-    >>> as_pair('myparam', 0, minimum=0)
-    array([0, 0])
+    >>> print(as_pair('myparam', 0, minimum=0))
+    [0 0]
     """
     type_msg = (f'{name} must be an integer or a pair of integers, '
                 f'got {value!r}')
