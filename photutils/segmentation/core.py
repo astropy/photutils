@@ -1780,8 +1780,9 @@ class SegmentationImage:
         self.check_labels(labels)
         self.reassign_labels(labels, new_label=0, relabel=relabel)
 
-    @deprecated_positional_kwargs(since='3.0', until='4.0')
-    def remove_border_labels(self, border_width, partial_overlap=True,
+    @deprecated_renamed_argument('border_width', 'border', '3.2', until='4.0')
+    @deprecated_positional_kwargs(since='3.0', until='4.0', stacklevel=3)
+    def remove_border_labels(self, border, partial_overlap=True,
                              relabel=False):
         """
         Remove labeled segments near the array border.
@@ -1790,10 +1791,10 @@ class SegmentationImage:
 
         Parameters
         ----------
-        border_width : int
-            The width of the border region in pixels. It must be
-            positive and smaller than half the array size in any
-            dimension.
+        border : int
+            The size of the border region in pixels on each side of the
+            array. It must be positive and smaller than half the array
+            size in any dimension.
 
         partial_overlap : bool, optional
             If this is set to `True` (the default), a segment that
@@ -1817,7 +1818,7 @@ class SegmentationImage:
         ...                  [7, 7, 0, 5, 5, 5],
         ...                  [7, 7, 0, 0, 5, 5]])
         >>> segm = SegmentationImage(data)
-        >>> segm.remove_border_labels(border_width=1)
+        >>> segm.remove_border_labels(border=1)
         >>> segm.data
         array([[0, 0, 0, 0, 0, 0],
                [0, 0, 0, 0, 0, 0],
@@ -1833,8 +1834,7 @@ class SegmentationImage:
         ...                  [7, 7, 0, 5, 5, 5],
         ...                  [7, 7, 0, 0, 5, 5]])
         >>> segm = SegmentationImage(data)
-        >>> segm.remove_border_labels(border_width=1,
-        ...                           partial_overlap=False)
+        >>> segm.remove_border_labels(border=1, partial_overlap=False)
         >>> segm.data
         array([[0, 0, 0, 0, 0, 0],
                [0, 0, 0, 0, 0, 0],
@@ -1843,17 +1843,17 @@ class SegmentationImage:
                [7, 7, 0, 5, 5, 5],
                [7, 7, 0, 0, 5, 5]])
         """
-        border_width = validate_int(border_width, 'border_width')
-        if border_width >= min(self.shape) / 2:
-            msg = ('border_width must be smaller than half the array size '
+        border = validate_int(border, 'border')
+        if border >= min(self.shape) / 2:
+            msg = ('border must be smaller than half the array size '
                    'in any dimension')
             raise ValueError(msg)
 
         border_mask = np.zeros(self.shape, dtype=bool)
         for i in range(border_mask.ndim):
             border_mask = border_mask.swapaxes(0, i)
-            border_mask[:border_width] = True
-            border_mask[-border_width:] = True
+            border_mask[:border] = True
+            border_mask[-border:] = True
             border_mask = border_mask.swapaxes(0, i)
 
         self.remove_masked_labels(border_mask,

@@ -941,6 +941,9 @@ API Changes
     Previously, it raised an unrelated error (e.g., a
     ``RuntimeError`` from ``scipy.ndimage.maximum_filter``). [#2618]
 
+  - The ``border_width`` keyword of ``find_peaks`` is deprecated and
+    renamed to ``border``. [#2633]
+
 - ``photutils.isophote``
 
   - The ``maxgerr`` and ``going_inwards`` keywords of
@@ -1576,6 +1579,10 @@ API Changes
   - The ``seed`` keyword of the ``SegmentationImage`` ``make_cmap``
     and ``reset_cmap`` methods is deprecated and renamed to ``rng``,
     as recommended by SPEC 7. [#2632]
+
+  - The ``border_width`` keyword of
+    ``SegmentationImage.remove_border_labels`` is deprecated and renamed
+    to ``border``. [#2633]
 
 - ``photutils.utils``
 

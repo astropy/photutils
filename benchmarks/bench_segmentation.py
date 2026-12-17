@@ -297,7 +297,7 @@ def bench_segmentation_image(*, n_sources=1000, repeats=3, seed=0):
 
     def _run_remove_border():
         segm = SegmentationImage(segm_data.copy())
-        segm.remove_border_labels(border_width=10)
+        segm.remove_border_labels(border=10)
 
     def _run_source_mask_square():
         SegmentationImage(segm_data).make_source_mask(size=11)

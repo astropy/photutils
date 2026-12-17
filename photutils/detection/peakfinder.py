@@ -381,9 +381,10 @@ def _fast_circular_peaks(data, radius):
     return peak_mask
 
 
-@deprecated_renamed_argument('npeaks', 'n_peaks', '3.0', until='4.0')
+@deprecated_renamed_argument(['npeaks', 'border_width'], ['n_peaks', 'border'],
+                             ['3.0', '3.2'], until='4.0')
 def find_peaks(data, threshold, *, box_size=3, footprint=None, mask=None,
-               border_width=None, n_peaks=np.inf, min_separation=None,
+               border=None, n_peaks=np.inf, min_separation=None,
                centroid_func=None, error=None, wcs=None):
     """
     Find local peaks in an image that are above a specified threshold
@@ -470,13 +471,12 @@ def find_peaks(data, threshold, *, box_size=3, footprint=None, mask=None,
             than a nearby true peak prevented that peak from being
             detected.
 
-    border_width : int, array_like of int, or None, optional
-        The width in pixels to exclude around the border of the
-        ``data``. If ``border_width`` is a scalar then ``border_width``
-        will be applied to all sides. If ``border_width`` has two
-        elements, they must be in ``(ny, nx)`` order. If `None`, then no
-        border is excluded. The border width values must be nonnegative
-        integers.
+    border : int, array_like of int, or None, optional
+        The size in pixels of the border to exclude around the edges of
+        the ``data``. If ``border`` is a scalar, then it is applied to
+        all sides. If ``border`` has two elements, they must be in
+        ``(ny, nx)`` order. If `None`, then no border is excluded. The
+        border values must be nonnegative integers.
 
     n_peaks : int or `numpy.inf`, optional
         The maximum number of peaks to return. It must be a positive
@@ -639,9 +639,8 @@ def find_peaks(data, threshold, *, box_size=3, footprint=None, mask=None,
     if not np.isscalar(threshold):
         threshold = validate_array(threshold, 'threshold', shape=data.shape)
 
-    if border_width is not None:
-        border_width = as_pair('border_width', border_width,
-                               minimum=0, upper_bound=data.shape)
+    if border is not None:
+        border = as_pair('border', border, minimum=0, upper_bound=data.shape)
 
     # Combine the input mask with a mask of nonfinite pixels. Masked
     # pixels are replaced by the minimum unmasked data value before
@@ -676,8 +675,8 @@ def find_peaks(data, threshold, *, box_size=3, footprint=None, mask=None,
         peak_goodmask = np.logical_and(peak_goodmask, ~mask)
 
     # Exclude peaks that are too close to the border
-    if border_width is not None:
-        ny, nx = border_width
+    if border is not None:
+        ny, nx = border
         if ny > 0:
             peak_goodmask[:ny, :] = False
             peak_goodmask[-ny:, :] = False

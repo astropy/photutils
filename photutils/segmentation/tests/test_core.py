@@ -1022,40 +1022,60 @@ class TestSegmentationImage:
                              [0, 0, 0, 0, 0, 0],
                              [0, 0, 0, 0, 0, 0]])
         segm = SegmentationImage(self.data.copy())
-        segm.remove_border_labels(border_width=1)
+        segm.remove_border_labels(border=1)
         assert_allclose(segm.data, ref_data)
 
-    def test_remove_border_labels_border_width(self):
+    def test_remove_border_labels_large_border(self):
         """
-        Test remove border labels border width.
+        Test that remove_border_labels raises for a border that covers
+        the array.
         """
         segm = SegmentationImage(self.data.copy())
-        match = 'border_width must be smaller than half the array size'
+        match = 'border must be smaller than half the array size'
         with pytest.raises(ValueError, match=match):
-            segm.remove_border_labels(border_width=3)
+            segm.remove_border_labels(border=3)
 
-    @pytest.mark.parametrize('border_width', [0, -1])
-    def test_remove_border_labels_nonpositive_border_width(self,
-                                                           border_width):
+    @pytest.mark.parametrize('border', [0, -1])
+    def test_remove_border_labels_nonpositive_border(self, border):
         """
-        Test that remove_border_labels raises for nonpositive border
-        widths instead of removing every label.
+        Test that remove_border_labels raises for a nonpositive
+        border instead of removing every label.
         """
         segm = SegmentationImage(self.data.copy())
-        match = 'border_width must be a positive integer'
+        match = 'border must be a positive integer'
         with pytest.raises(ValueError, match=match):
-            segm.remove_border_labels(border_width=border_width)
+            segm.remove_border_labels(border=border)
 
-    @pytest.mark.parametrize('border_width', [1.0, 1.5, np.nan, True])
-    def test_remove_border_labels_border_width_type(self, border_width):
+    @pytest.mark.parametrize('border', [1.0, 1.5, np.nan, True])
+    def test_remove_border_labels_border_type(self, border):
         """
-        Test that remove_border_labels raises for a non-integer border
-        width.
+        Test that remove_border_labels raises for a non-integer
+        border.
         """
         segm = SegmentationImage(self.data.copy())
-        match = 'border_width must be an integer'
+        match = 'border must be an integer'
         with pytest.raises(TypeError, match=match):
-            segm.remove_border_labels(border_width=border_width)
+            segm.remove_border_labels(border=border)
+
+    def test_remove_border_labels_border_width_deprecated(self):
+        """
+        Test that the deprecated ``border_width`` keyword raises a
+        deprecation warning.
+        """
+        expected = SegmentationImage(self.data.copy())
+        expected.remove_border_labels(border=1, partial_overlap=False)
+        segm = SegmentationImage(self.data.copy())
+        match = "'border_width' was deprecated in version 3.2"
+        with pytest.warns(PhotutilsDeprecationWarning, match=match) as record:
+            segm.remove_border_labels(border_width=1, partial_overlap=False)
+        assert len(record) == 1
+        assert record[0].filename == __file__
+        assert_equal(segm.data, expected.data)
+
+        # The first argument can still be positional
+        segm = SegmentationImage(self.data.copy())
+        segm.remove_border_labels(1, partial_overlap=False)
+        assert_equal(segm.data, expected.data)
 
     def test_remove_border_labels_no_remaining_segments(self):
         """
@@ -1064,7 +1084,7 @@ class TestSegmentationImage:
         alt_data = self.data.copy()
         alt_data[alt_data == 3] = 0
         segm = SegmentationImage(alt_data)
-        segm.remove_border_labels(border_width=1, relabel=True)
+        segm.remove_border_labels(border=1, relabel=True)
         assert segm.n_labels == 0
 
     def test_remove_masked_labels(self):

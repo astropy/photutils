@@ -1123,6 +1123,24 @@ gives the same results in every call, as ``seed`` did::
     >>> cmap = make_random_cmap(n_colors=10, rng=0)
 
 
+Border Keywords
+^^^^^^^^^^^^^^^
+
+The ``border_width`` keyword of `~photutils.detection.find_peaks` and
+:meth:`~photutils.segmentation.SegmentationImage.remove_border_labels`
+is renamed to ``border``, because it also sets the height of the border
+along the top and bottom edges. The old name is deprecated and will be
+removed in version 4.0::
+
+    # Old (deprecated)
+    tbl = find_peaks(data, threshold, border_width=10)
+    segment_map.remove_border_labels(border_width=10)
+
+    # New
+    tbl = find_peaks(data, threshold, border=10)
+    segment_map.remove_border_labels(border=10)
+
+
 .. _whatsnew-3.2-breaking-changes:
 
 Breaking Changes
