@@ -1419,6 +1419,9 @@ API Changes
     changed. The ``origin`` attribute is now always a float array.
     [#2627]
 
+  - The ``seed`` keyword of ``SourceGroups.plot`` is deprecated and
+    renamed to ``rng``, as recommended by SPEC 7. [#2632]
+
 - ``photutils.psf_matching``
 
   - A non-integer ``order`` input of ``resize_psf`` now raises a
@@ -1570,6 +1573,10 @@ API Changes
     ``numpy.ma.MaskedArray``. Previously, the mask was ignored.
     [#2628]
 
+  - The ``seed`` keyword of the ``SegmentationImage`` ``make_cmap``
+    and ``reset_cmap`` methods is deprecated and renamed to ``rng``,
+    as recommended by SPEC 7. [#2632]
+
 - ``photutils.utils``
 
   - ``NoDetectionsWarning`` is now a subclass of
@@ -1603,6 +1610,10 @@ API Changes
   - A ``sigma_clip`` input of ``ImageDepth`` that is a callable but
     not an astropy ``SigmaClip`` instance is deprecated and will raise
     a ``TypeError`` in version 4.0. [#2618]
+
+  - The ``seed`` keyword of ``make_random_cmap`` and ``ImageDepth``
+    and the ``seed`` attribute of ``ImageDepth`` are deprecated and
+    renamed to ``rng``, as recommended by SPEC 7. [#2632]
 
 
 3.1.1 (2026-10-16)

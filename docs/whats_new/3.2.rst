@@ -1104,6 +1104,25 @@ Previously, it raised an unrelated ``TypeError`` (e.g., ``'float'
 object is not callable``).
 
 
+Random Number Generator Keywords
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The ``seed`` keyword is renamed to ``rng``, the name recommended by
+`SPEC 7 <https://scientific-python.org/specs/spec-0007/>`__ of the
+Scientific Python project, in `~photutils.utils.make_random_cmap`,
+`~photutils.utils.ImageDepth`,
+`~photutils.segmentation.SegmentationImage.make_cmap`,
+`~photutils.segmentation.SegmentationImage.reset_cmap`, and
+`~photutils.psf.SourceGroups.plot`. The ``seed`` attribute of
+`~photutils.utils.ImageDepth` is renamed to ``rng`` as well. The old
+names are deprecated and will be removed in version 4.0. The ``rng``
+keyword takes an integer or a `numpy.random.Generator`. An integer
+gives the same results in every call, as ``seed`` did::
+
+    >>> from photutils.utils import make_random_cmap
+    >>> cmap = make_random_cmap(n_colors=10, rng=0)
+
+
 .. _whatsnew-3.2-breaking-changes:
 
 Breaking Changes
