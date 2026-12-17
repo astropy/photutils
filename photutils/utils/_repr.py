@@ -238,7 +238,13 @@ def format_object(value):
         return value.__name__
     if isinstance(value, np.ufunc):
         return value.__name__
-    if type(value).__repr__ is object.__repr__:
+    # The repr of a NumPy random generator or bit generator includes
+    # its memory address, and the repr of a SeedSequence spans several
+    # lines.
+    if (type(value).__repr__ is object.__repr__
+            or isinstance(value, (np.random.Generator,
+                                  np.random.BitGenerator,
+                                  np.random.SeedSequence))):
         return f'<{type(value).__name__}>'
     if isinstance(value, (np.str_, np.bytes_)):
         value = value.item()
@@ -261,7 +267,9 @@ def format_value(value, *, n_digits=None):
     function and arguments (e.g., ``partial(median, axis=0)``). An
     object whose class does not define a repr is shown by its class name
     in angle brackets (e.g., ``<TRFLSQFitter>``) instead of its memory
-    address. Other values (e.g., strings) use their repr.
+    address. So are a NumPy random generator, bit generator, and
+    `~numpy.random.SeedSequence` (e.g., ``<Generator>``). Other values
+    (e.g., strings) use their repr.
 
     Parameters
     ----------
