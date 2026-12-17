@@ -190,22 +190,31 @@ class AperturePhotometry:
     Examples
     --------
     >>> import numpy as np
-    >>> from photutils.datasets import make_4gaussians_image
+    >>> from astropy.table import QTable
+    >>> from photutils.psf import GaussianPRF
+    >>> from photutils.simulation import make_gaussian_noise, make_image
     >>> from photutils.aperture import AperturePhotometry, CircularAperture
-    >>> data = make_4gaussians_image()
+    >>> sources = QTable({'x': [25, 90, 150, 160],
+    ...                   'y': [40, 60, 25, 70],
+    ...                   'flux': [5600, 50000, 8500, 12000],
+    ...                   'x_fwhm': [12, 19, 7, 36],
+    ...                   'y_fwhm': [6, 11, 7, 6],
+    ...                   'theta': [20, 60, 0, 145]})
+    >>> data = make_image((100, 200), GaussianPRF(), sources)
+    >>> data += make_gaussian_noise(data.shape, sigma=5.0, rng=0)
     >>> error = 0.1 * np.ones(data.shape)  # simple background-only error
     >>> aper = CircularAperture([(25, 40), (90, 60), (150, 25)], r=8)
     >>> phot = AperturePhotometry(data, aper, error=error)
     >>> print(phot.flux)
-    [ 5853.59627292 28440.27461471  9286.70920641]
+    [ 4829.15088243 27430.42681903  8306.35752045]
     >>> print(phot.flux_err)
     [1.38553058 1.38553058 1.38553058]
     >>> print(phot.to_table(columns=['id', 'flux', 'flux_err']))
-     id        flux             flux_err
-    --- ------------------ ------------------
-      1  5853.596272924398 1.3855305772442865
-      2 28440.274614708058 1.3855305772442865
-      3  9286.709206410273 1.3855305772442865
+     id        flux            flux_err
+    --- ----------------- ------------------
+      1 4829.150882434329 1.3855305772442865
+      2 27430.42681902543 1.3855305772442865
+      3  8306.35752045137 1.3855305772442865
     """
 
     _repr_params = ('method', 'subpixels', 'mask_method', 'n_threads')

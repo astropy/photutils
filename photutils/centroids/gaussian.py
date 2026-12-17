@@ -73,25 +73,31 @@ def centroid_1dg(data, error=None, mask=None):
     Examples
     --------
     >>> import numpy as np
-    >>> from photutils.datasets import make_4gaussians_image
+    >>> from photutils.psf import GaussianPRF
+    >>> from photutils.simulation import make_gaussian_noise
     >>> from photutils.centroids import centroid_1dg
-    >>> data = make_4gaussians_image()
-    >>> data -= np.median(data[0:30, 0:125])
-    >>> data = data[40:80, 70:110]
+    >>> yy, xx = np.mgrid[:40, :40]
+    >>> model = GaussianPRF(flux=50000, x_0=20, y_0=20, x_fwhm=19,
+    ...                     y_fwhm=11, theta=60)
+    >>> data = model(xx, yy)
+    >>> data += make_gaussian_noise(data.shape, sigma=5.0, rng=0)
     >>> x1, y1 = centroid_1dg(data)
     >>> print(np.array((x1, y1)))
-    [19.96553246 20.04952841]
+    [19.95719057 20.01366785]
 
     .. plot::
 
         import matplotlib.pyplot as plt
         import numpy as np
         from photutils.centroids import centroid_1dg
-        from photutils.datasets import make_4gaussians_image
+        from photutils.psf import GaussianPRF
+        from photutils.simulation import make_gaussian_noise
 
-        data = make_4gaussians_image()
-        data -= np.median(data[0:30, 0:125])
-        data = data[40:80, 70:110]
+        yy, xx = np.mgrid[:40, :40]
+        model = GaussianPRF(flux=50000, x_0=20, y_0=20, x_fwhm=19,
+                            y_fwhm=11, theta=60)
+        data = model(xx, yy)
+        data += make_gaussian_noise(data.shape, sigma=5.0, rng=0)
         xycen = centroid_1dg(data)
         fig, ax = plt.subplots(figsize=(8, 8))
         ax.imshow(data, origin='lower')
@@ -189,25 +195,31 @@ def centroid_2dg(data, error=None, mask=None):
     Examples
     --------
     >>> import numpy as np
-    >>> from photutils.datasets import make_4gaussians_image
+    >>> from photutils.psf import GaussianPRF
+    >>> from photutils.simulation import make_gaussian_noise
     >>> from photutils.centroids import centroid_2dg
-    >>> data = make_4gaussians_image()
-    >>> data -= np.median(data[0:30, 0:125])
-    >>> data = data[40:80, 70:110]
+    >>> yy, xx = np.mgrid[:40, :40]
+    >>> model = GaussianPRF(flux=50000, x_0=20, y_0=20, x_fwhm=19,
+    ...                     y_fwhm=11, theta=60)
+    >>> data = model(xx, yy)
+    >>> data += make_gaussian_noise(data.shape, sigma=5.0, rng=0)
     >>> x1, y1 = centroid_2dg(data)
     >>> print(np.array((x1, y1)))
-    [19.9851944  20.01490157]
+    [19.98866449 20.00843352]
 
     .. plot::
 
         import matplotlib.pyplot as plt
         import numpy as np
         from photutils.centroids import centroid_2dg
-        from photutils.datasets import make_4gaussians_image
+        from photutils.psf import GaussianPRF
+        from photutils.simulation import make_gaussian_noise
 
-        data = make_4gaussians_image()
-        data -= np.median(data[0:30, 0:125])
-        data = data[40:80, 70:110]
+        yy, xx = np.mgrid[:40, :40]
+        model = GaussianPRF(flux=50000, x_0=20, y_0=20, x_fwhm=19,
+                            y_fwhm=11, theta=60)
+        data = model(xx, yy)
+        data += make_gaussian_noise(data.shape, sigma=5.0, rng=0)
         xycen = centroid_2dg(data)
         fig, ax = plt.subplots(figsize=(8, 8))
         ax.imshow(data, origin='lower')

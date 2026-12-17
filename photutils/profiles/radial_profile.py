@@ -109,7 +109,7 @@ class RadialProfile(ProfileBase):
     >>> import numpy as np
     >>> from astropy.modeling.models import Gaussian2D
     >>> from photutils.centroids import centroid_2dg
-    >>> from photutils.datasets import make_noise_image
+    >>> from photutils.simulation import make_gaussian_noise
     >>> from photutils.profiles import RadialProfile
 
     Create an artificial single source. Note that this image does not
@@ -119,7 +119,8 @@ class RadialProfile(ProfileBase):
     >>> yy, xx = np.mgrid[0:100, 0:100]
     >>> data = gmodel(xx, yy)
     >>> bkg_sig = 2.1
-    >>> noise = make_noise_image(data.shape, mean=0., stddev=bkg_sig, seed=0)
+    >>> noise = make_gaussian_noise(data.shape, mean=0., sigma=bkg_sig,
+    ...                             rng=0)
     >>> data += noise
     >>> error = np.zeros_like(data) + bkg_sig
 
@@ -155,7 +156,7 @@ class RadialProfile(ProfileBase):
         import numpy as np
         from astropy.modeling.models import Gaussian2D
         from photutils.centroids import centroid_2dg
-        from photutils.datasets import make_noise_image
+        from photutils.simulation import make_gaussian_noise
         from photutils.profiles import RadialProfile
 
         # Create an artificial single source
@@ -163,7 +164,8 @@ class RadialProfile(ProfileBase):
         yy, xx = np.mgrid[0:100, 0:100]
         data = gmodel(xx, yy)
         bkg_sig = 2.1
-        noise = make_noise_image(data.shape, mean=0., stddev=bkg_sig, seed=0)
+        noise = make_gaussian_noise(data.shape, mean=0., sigma=bkg_sig,
+                                    rng=0)
         data += noise
         error = np.zeros_like(data) + bkg_sig
 
@@ -188,7 +190,7 @@ class RadialProfile(ProfileBase):
         import numpy as np
         from astropy.modeling.models import Gaussian2D
         from photutils.centroids import centroid_2dg
-        from photutils.datasets import make_noise_image
+        from photutils.simulation import make_gaussian_noise
         from photutils.profiles import RadialProfile
 
         # Create an artificial single source
@@ -196,7 +198,8 @@ class RadialProfile(ProfileBase):
         yy, xx = np.mgrid[0:100, 0:100]
         data = gmodel(xx, yy)
         bkg_sig = 2.1
-        noise = make_noise_image(data.shape, mean=0., stddev=bkg_sig, seed=0)
+        noise = make_gaussian_noise(data.shape, mean=0., sigma=bkg_sig,
+                                    rng=0)
         data += noise
         error = np.zeros_like(data) + bkg_sig
 
@@ -222,7 +225,7 @@ class RadialProfile(ProfileBase):
         from astropy.modeling.models import Gaussian2D
         from astropy.visualization import simple_norm
         from photutils.centroids import centroid_2dg
-        from photutils.datasets import make_noise_image
+        from photutils.simulation import make_gaussian_noise
         from photutils.profiles import RadialProfile
 
         # Create an artificial single source
@@ -230,7 +233,8 @@ class RadialProfile(ProfileBase):
         yy, xx = np.mgrid[0:100, 0:100]
         data = gmodel(xx, yy)
         bkg_sig = 2.1
-        noise = make_noise_image(data.shape, mean=0., stddev=bkg_sig, seed=0)
+        noise = make_gaussian_noise(data.shape, mean=0., sigma=bkg_sig,
+                                    rng=0)
         data += noise
         error = np.zeros_like(data) + bkg_sig
 
@@ -268,7 +272,7 @@ class RadialProfile(ProfileBase):
         import numpy as np
         from astropy.modeling.models import Gaussian2D
         from photutils.centroids import centroid_2dg
-        from photutils.datasets import make_noise_image
+        from photutils.simulation import make_gaussian_noise
         from photutils.profiles import RadialProfile
 
         # Create an artificial single source
@@ -276,7 +280,8 @@ class RadialProfile(ProfileBase):
         yy, xx = np.mgrid[0:100, 0:100]
         data = gmodel(xx, yy)
         bkg_sig = 2.1
-        noise = make_noise_image(data.shape, mean=0., stddev=bkg_sig, seed=0)
+        noise = make_gaussian_noise(data.shape, mean=0., sigma=bkg_sig,
+                                    rng=0)
         data += noise
         error = np.zeros_like(data) + bkg_sig
 

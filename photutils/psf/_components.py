@@ -20,7 +20,7 @@ from astropy.table import QTable, Table, hstack, join
 from astropy.utils.exceptions import AstropyUserWarning
 
 from photutils.aperture import AperturePhotometry, CircularAperture
-from photutils.datasets import make_model_image as _make_model_image
+from photutils.simulation import make_image
 from photutils.utils._deprecation import (DeprecatedColumnQTable,
                                           deprecated_renamed_argument)
 from photutils.utils._flags import update_flag_docstring
@@ -1800,6 +1800,12 @@ def _make_model_image_docstring(func):
         ValueError
             If no results are available because the instance has not
             been run or no sources were found.
+
+        See Also
+        --------
+        photutils.simulation.make_image :
+            Make an image from a PSF model and a table of source
+            positions and fluxes, without photometry results.
         """
     return func
 
@@ -1905,10 +1911,10 @@ optional
             x_name = 'x_0'
             y_name = 'y_0'
 
-        return _make_model_image(shape, psf_model, model_params,
-                                 model_shape=psf_shape,
-                                 x_name=x_name, y_name=y_name,
-                                 progress_bar=progress_bar)
+        return make_image(shape, psf_model, model_params,
+                          model_shape=psf_shape,
+                          x_name=x_name, y_name=y_name,
+                          progress_bar=progress_bar)
 
     @_make_residual_image_docstring
     def make_residual_image(self, data, *, psf_shape=None,

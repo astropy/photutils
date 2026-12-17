@@ -1573,10 +1573,20 @@ class SourceCatalog:
 
         Examples
         --------
-        >>> from photutils.datasets import make_4gaussians_image
+        >>> from astropy.table import QTable
+        >>> from photutils.psf import GaussianPRF
+        >>> from photutils.simulation import make_gaussian_noise, make_image
         >>> from photutils.segmentation import (SourceCatalog,
         ...                                     detect_sources)
-        >>> data = make_4gaussians_image().astype('float32')
+        >>> sources = QTable({'x': [25, 90, 150, 160],
+        ...                   'y': [40, 60, 25, 70],
+        ...                   'flux': [5600, 50000, 8500, 12000],
+        ...                   'x_fwhm': [12, 19, 7, 36],
+        ...                   'y_fwhm': [6, 11, 7, 6],
+        ...                   'theta': [20, 60, 0, 145]})
+        >>> data = make_image((100, 200), GaussianPRF(), sources)
+        >>> data += make_gaussian_noise(data.shape, sigma=5.0, rng=0)
+        >>> data = data.astype('float32')
         >>> segment_img = detect_sources(data, 50.0, n_pixels=10)
         >>> cat = SourceCatalog(data, segment_img)
         >>> tbl = cat.to_table()

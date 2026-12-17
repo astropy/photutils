@@ -438,27 +438,36 @@ class ApertureStats:
 
     Examples
     --------
-    >>> from photutils.datasets import make_4gaussians_image
+    >>> from astropy.table import QTable
+    >>> from photutils.psf import GaussianPRF
+    >>> from photutils.simulation import make_gaussian_noise, make_image
     >>> from photutils.aperture import CircularAperture, ApertureStats
 
-    >>> data = make_4gaussians_image()
+    >>> sources = QTable({'x': [25, 90, 150, 160],
+    ...                   'y': [40, 60, 25, 70],
+    ...                   'flux': [5600, 50000, 8500, 12000],
+    ...                   'x_fwhm': [12, 19, 7, 36],
+    ...                   'y_fwhm': [6, 11, 7, 6],
+    ...                   'theta': [20, 60, 0, 145]})
+    >>> data = make_image((100, 200), GaussianPRF(), sources)
+    >>> data += make_gaussian_noise(data.shape, sigma=5.0, rng=0)
     >>> aper = CircularAperture((150, 25), 8)
     >>> aperstats = ApertureStats(data, aper)
     >>> print(aperstats.x_centroid)
-    149.99080259251238
+    149.98975895584113
     >>> print(aperstats.y_centroid)
-    24.97484633000507
+    24.971992124354305
     >>> print(aperstats.centroid)
-    [149.99080259  24.97484633]
+    [149.98975896  24.97199212]
 
     >>> print(aperstats.mean, aperstats.median)
-    47.76300955780609 31.913789514433084
+    42.89561249056738 26.789736756640565
 
     >>> print(aperstats.std)
-    39.193655383492974
+    39.60634506173324
 
     >>> print(aperstats.sum)
-    9286.709206410273
+    8306.35752045137
 
     >>> print(aperstats.sum_aper_area)
     201.0619298297468 pix2
@@ -467,9 +476,9 @@ class ApertureStats:
     >>> aper2 = CircularAperture(((150, 25), (90, 60)), 10)
     >>> aperstats2 = ApertureStats(data, aper2)
     >>> print(aperstats2.x_centroid)
-    [149.98470724  89.97893946]
+    [149.98204553  89.97798648]
     >>> print(aperstats2.sum)
-    [10177.62548482 36653.97704059]
+    [ 8626.12477818 35039.2287265 ]
     """
 
     # Properties computed using the ``sum_method`` aperture-mask

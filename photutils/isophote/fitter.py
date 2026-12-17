@@ -158,13 +158,13 @@ class _EllipseFitter:
         >>> import astropy.units as u
         >>> import numpy as np
         >>> from astropy.modeling.models import Gaussian2D
-        >>> from photutils.datasets import make_noise_image
         >>> from photutils.isophote import Ellipse, EllipseGeometry
+        >>> from photutils.simulation import make_gaussian_noise
         >>> model = Gaussian2D(100.0, 75, 75, 20, 12,
         ...                    theta=np.deg2rad(40))
         >>> y, x = np.mgrid[0:150, 0:150]
-        >>> data = model(x, y) + make_noise_image((150, 150), mean=0.0,
-        ...                                       stddev=2.0, seed=0)
+        >>> data = model(x, y) + make_gaussian_noise((150, 150), mean=0.0,
+        ...                                          sigma=2.0, rng=0)
         >>> geometry = EllipseGeometry(x_center=75, y_center=75, sma=20,
         ...                            ellipticity=0.5,
         ...                            orientation=30 * u.deg)
