@@ -163,9 +163,9 @@ class StarFinderBase(metaclass=abc.ABCMeta):
             else:
                 yborder = kernel.y_radius
                 xborder = kernel.x_radius
-            border_width = (yborder, xborder)
+            border = (yborder, xborder)
         else:
-            border_width = None
+            border = None
 
         # The convolved data can have nonfinite values from the input
         # data. They are masked here so that find_peaks does not warn
@@ -178,7 +178,7 @@ class StarFinderBase(metaclass=abc.ABCMeta):
         with warnings.catch_warnings():
             warnings.filterwarnings('ignore', category=NoDetectionsWarning)
             tbl = find_peaks(convolved_data, threshold, mask=mask,
-                             border_width=border_width, **find_peaks_kwargs)
+                             border=border, **find_peaks_kwargs)
 
         if tbl is None:
             return None

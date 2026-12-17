@@ -16,7 +16,8 @@ from photutils.centroids import centroid_com
 from photutils.datasets import make_gwcs, make_wcs
 from photutils.detection import find_peaks, peakfinder
 from photutils.utils._optional_deps import HAS_GWCS
-from photutils.utils.exceptions import NoDetectionsWarning
+from photutils.utils.exceptions import (NoDetectionsWarning,
+                                        PhotutilsDeprecationWarning)
 from photutils.utils.tests.wcs_test_helpers import INVALID_WCS_PARAMS
 
 NONFINITE_MATCH = 'Input data contains nonfinite values'
@@ -229,42 +230,56 @@ class TestFindPeaks:
         with pytest.raises(ValueError, match=match):
             find_peaks(data, np.zeros(shape))
 
-    def test_border_width(self, data):
+    def test_border(self, data):
         """
         Test border exclusion.
         """
         tbl0 = find_peaks(data, 0.1, box_size=3)
-        tbl1 = find_peaks(data, 0.1, box_size=3, border_width=0)
-        tbl2 = find_peaks(data, 0.1, box_size=3, border_width=(0, 0))
+        tbl1 = find_peaks(data, 0.1, box_size=3, border=0)
+        tbl2 = find_peaks(data, 0.1, box_size=3, border=(0, 0))
         assert len(tbl0) == len(tbl1)
         assert len(tbl1) == len(tbl2)
 
-        tbl3 = find_peaks(data, 0.1, box_size=3, border_width=25)
-        tbl4 = find_peaks(data, 0.1, box_size=3, border_width=(25, 25))
+        tbl3 = find_peaks(data, 0.1, box_size=3, border=25)
+        tbl4 = find_peaks(data, 0.1, box_size=3, border=(25, 25))
         assert len(tbl3) == len(tbl4)
         assert len(tbl3) < len(tbl0)
 
-        tbl0 = find_peaks(data, 0.1, box_size=3, border_width=(34, 0))
-        tbl1 = find_peaks(data, 0.1, box_size=3, border_width=(0, 36))
+        tbl0 = find_peaks(data, 0.1, box_size=3, border=(34, 0))
+        tbl1 = find_peaks(data, 0.1, box_size=3, border=(0, 36))
         assert np.min(tbl0['y_peak']) >= 34
         assert np.min(tbl1['x_peak']) >= 36
 
-        match = 'border_width must be >= 0'
+        match = 'border must be >= 0'
         with pytest.raises(ValueError, match=match):
-            find_peaks(data, 0.1, box_size=3, border_width=-1)
-        match = 'border_width must be an integer or a pair of integers'
+            find_peaks(data, 0.1, box_size=3, border=-1)
+        match = 'border must be an integer or a pair of integers'
         with pytest.raises(TypeError, match=match):
-            find_peaks(data, 0.1, box_size=3, border_width=3.1)
+            find_peaks(data, 0.1, box_size=3, border=3.1)
 
-    def test_border_width_excludes_all(self, data):
+    def test_border_excludes_all(self, data):
         """
-        Test that a border_width encompassing the entire image returns
+        Test that a border encompassing the entire image returns
         None with a NoDetectionsWarning.
         """
         match = 'No local peaks were found'
         with pytest.warns(NoDetectionsWarning, match=match):
-            tbl = find_peaks(data, 0.1, box_size=3, border_width=100)
+            tbl = find_peaks(data, 0.1, box_size=3, border=100)
         assert tbl is None
+
+    def test_border_width_deprecated(self, data):
+        """
+        Test that the deprecated ``border_width`` keyword raises a
+        deprecation warning.
+        """
+        expected = find_peaks(data, 0.1, box_size=3, border=(34, 5))
+        match = "'border_width' was deprecated in version 3.2"
+        with pytest.warns(PhotutilsDeprecationWarning, match=match) as record:
+            tbl = find_peaks(data, 0.1, box_size=3, border_width=(34, 5))
+        assert len(record) == 1
+        assert record[0].filename == __file__
+        assert_equal(tbl['x_peak'], expected['x_peak'])
+        assert_equal(tbl['y_peak'], expected['y_peak'])
 
     @pytest.mark.parametrize('box_size', [5.0, 5.5, True, np.True_])
     def test_box_size_noninteger(self, data, box_size):
@@ -641,7 +656,7 @@ class TestFindPeaks:
         data = np.zeros((30, 30))
         data[10:15, 10:21] = 9.0
 
-        tbl = find_peaks(data, 1.0, min_separation=3, border_width=12)
+        tbl = find_peaks(data, 1.0, min_separation=3, border=12)
         assert_array_equal(tbl['x_peak'], [14])
         assert_array_equal(tbl['y_peak'], [13])
 

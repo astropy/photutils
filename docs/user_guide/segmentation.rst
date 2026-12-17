@@ -313,7 +313,7 @@ Here's a simple example of removing border labels and relabeling the
 result::
 
     >>> segment_map3 = segment_map.copy()
-    >>> segment_map3.remove_border_labels(border_width=10, relabel=True)
+    >>> segment_map3.remove_border_labels(border=10, relabel=True)
     >>> print(segment_map3)
     <photutils.segmentation.SegmentationImage>
     shape: (300, 500)
