@@ -14,9 +14,11 @@ from photutils.utils._validation import validate_int
 __all__ = ['make_random_cmap']
 
 
-@deprecated_renamed_argument('ncolors', 'n_colors', '3.0', until='4.0')
-@deprecated_positional_kwargs(since='3.0', until='4.0')
-def make_random_cmap(n_colors=256, seed=None):
+@deprecated_renamed_argument(['ncolors', 'seed'], ['n_colors', 'rng'],
+                             ['3.0', '3.2'], until='4.0')
+@deprecated_positional_kwargs(since='3.0', until='4.0',
+                              stacklevel=3)
+def make_random_cmap(n_colors=256, rng=None):
     """
     Make a matplotlib colormap consisting of (random) muted colors.
 
@@ -28,11 +30,19 @@ def make_random_cmap(n_colors=256, seed=None):
         The number of colors in the colormap. The default is 256. Must
         be at least 1.
 
-    seed : int, optional
-        A seed to initialize the `numpy.random.BitGenerator`. If `None`,
-        then fresh, unpredictable entropy will be pulled from the OS.
-        Separate function calls with the same ``seed`` will generate the
-        same colormap.
+    rng : `None`, int, or `numpy.random.Generator`, optional
+        The random number generator, or the seed used to create one.
+        An int (e.g., ``rng=0``) seeds a new `numpy.random.Generator`,
+        so the same int always gives the same results. If `None`,
+        the generator is seeded with fresh entropy from the
+        operating system, so the results differ every time. A
+        `numpy.random.Generator` is used as is, so repeated calls
+        continue its random stream. Any other input accepted by
+        `numpy.random.default_rng` (e.g., a sequence of ints or a
+        `numpy.random.SeedSequence`) is also allowed.
+
+        .. deprecated:: 3.2
+            The ``seed`` keyword is deprecated. Use ``rng`` instead.
 
     Returns
     -------
@@ -44,7 +54,7 @@ def make_random_cmap(n_colors=256, seed=None):
     # matplotlib is an optional dependency
     from matplotlib import colors
 
-    rng = np.random.default_rng(seed)
+    rng = np.random.default_rng(rng)
     hue = rng.uniform(low=0.0, high=1.0, size=n_colors)
     sat = rng.uniform(low=0.2, high=0.7, size=n_colors)
     val = rng.uniform(low=0.5, high=1.0, size=n_colors)

@@ -221,7 +221,7 @@ circles around each star to show which stars have been grouped together:
     >>> import matplotlib.pyplot as plt
     >>> fig, ax = plt.subplots(figsize=(8, 8))
     >>> ax.imshow(data, origin='lower')
-    >>> groups.plot(radius=fwhm, ax=ax, lw=2, seed=123)
+    >>> groups.plot(radius=fwhm, ax=ax, lw=2, rng=0)
 
 .. plot::
 
@@ -254,7 +254,7 @@ circles around each star to show which stars have been grouped together:
 
     fig, ax = plt.subplots(figsize=(8, 8))
     ax.imshow(data, origin='lower')
-    groups.plot(radius=fwhm, ax=ax, lw=2, seed=123)
+    groups.plot(radius=fwhm, ax=ax, lw=2, rng=0)
 
 You can also label each group with its ID by setting the ``label_groups``
 keyword:
@@ -264,7 +264,7 @@ keyword:
     >>> import matplotlib.pyplot as plt
     >>> fig, ax = plt.subplots(figsize=(8, 8))
     >>> ax.imshow(data, origin='lower')
-    >>> groups.plot(radius=fwhm, ax=ax, lw=2, seed=123,
+    >>> groups.plot(radius=fwhm, ax=ax, lw=2, rng=0,
     ...             label_groups=True, label_offset=(6, 6))
 
 .. plot::
@@ -298,5 +298,5 @@ keyword:
 
     fig, ax = plt.subplots(figsize=(8, 8))
     ax.imshow(data, origin='lower')
-    groups.plot(radius=fwhm, ax=ax, lw=2, seed=123, label_groups=True,
+    groups.plot(radius=fwhm, ax=ax, lw=2, rng=0, label_groups=True,
                 label_offset=(6, 6))

@@ -18,7 +18,8 @@ from photutils.aperture import BoundingBox
 from photutils.aperture.region_converters import _shapely_polygon_to_region
 from photutils.segmentation._label_stats import label_stats
 from photutils.utils._deprecation import (deprecated_getattr,
-                                          deprecated_positional_kwargs)
+                                          deprecated_positional_kwargs,
+                                          deprecated_renamed_argument)
 from photutils.utils._misc import deepcopy_instance, get_cached_property_names
 from photutils.utils._optional_deps import HAS_RASTERIO, HAS_SHAPELY
 from photutils.utils._repr import Placeholder, make_repr, make_str
@@ -1137,7 +1138,7 @@ class SegmentationImage:
             raise ValueError(msg)
 
     def _make_cmap(self, n_colors, *, background_color='#000000ff',
-                   seed=None):
+                   rng=None):
         """
         Define a matplotlib colormap consisting of (random) muted
         colors.
@@ -1158,11 +1159,16 @@ class SegmentationImage:
             when plotting the segmentation image. The default color is
             black with alpha=1.0 ('#000000ff').
 
-        seed : int, optional
-            A seed to initialize the `numpy.random.BitGenerator`. If
-            `None`, then fresh, unpredictable entropy will be pulled
-            from the OS. Separate function calls with the same ``seed``
-            will generate the same colormap.
+        rng : `None`, int, or `numpy.random.Generator`, optional
+            The random number generator, or the seed used to
+            create one. An int (e.g., ``rng=0``) seeds a new
+            `numpy.random.Generator`, so the same int always gives the
+            same results. If `None`, the generator is seeded with fresh
+            entropy from the operating system, so the results differ
+            every time. A `numpy.random.Generator` is used as is, so
+            repeated calls continue its random stream. Any other input
+            accepted by `numpy.random.default_rng` (e.g., a sequence of
+            ints or a `numpy.random.SeedSequence`) is also allowed.
 
         Returns
         -------
@@ -1176,15 +1182,17 @@ class SegmentationImage:
         # matplotlib is an optional dependency
         from matplotlib import colors
 
-        cmap = make_random_cmap(n_colors=n_colors, seed=seed)
+        cmap = make_random_cmap(n_colors=n_colors, rng=rng)
 
         if background_color is not None:
             cmap.colors[0] = colors.to_rgba(background_color)
 
         return cmap
 
-    @deprecated_positional_kwargs(since='3.0', until='4.0')
-    def make_cmap(self, background_color='#000000ff', seed=None):
+    @deprecated_renamed_argument('seed', 'rng', '3.2', until='4.0')
+    @deprecated_positional_kwargs(since='3.0', until='4.0',
+                                  stacklevel=3)
+    def make_cmap(self, background_color='#000000ff', rng=None):
         """
         Define a matplotlib colormap consisting of (random) muted
         colors.
@@ -1203,11 +1211,20 @@ class SegmentationImage:
             black with alpha=1.0 ('#000000ff'). If `None`, the first
             color of the random colormap is kept.
 
-        seed : int, optional
-            A seed to initialize the `numpy.random.BitGenerator`. If
-            `None`, then fresh, unpredictable entropy will be pulled
-            from the OS. Separate function calls with the same ``seed``
-            will generate the same colormap.
+        rng : `None`, int, or `numpy.random.Generator`, optional
+            The random number generator, or the seed used to
+            create one. An int (e.g., ``rng=0``) seeds a new
+            `numpy.random.Generator`, so the same int always gives the
+            same results. If `None`, the generator is seeded with fresh
+            entropy from the operating system, so the results differ
+            every time. A `numpy.random.Generator` is used as is, so
+            repeated calls continue its random stream. Any other input
+            accepted by `numpy.random.default_rng` (e.g., a sequence of
+            ints or a `numpy.random.SeedSequence`) is also allowed.
+
+            .. deprecated:: 3.2
+                The ``seed`` keyword is deprecated. Use ``rng``
+                instead.
 
         Returns
         -------
@@ -1217,22 +1234,33 @@ class SegmentationImage:
         """
         return self._make_cmap(self.max_label + 1,
                                background_color=background_color,
-                               seed=seed)
+                               rng=rng)
 
-    @deprecated_positional_kwargs(since='3.0', until='4.0')
-    def reset_cmap(self, seed=None):
+    @deprecated_renamed_argument('seed', 'rng', '3.2', until='4.0')
+    @deprecated_positional_kwargs(since='3.0', until='4.0',
+                                  stacklevel=3)
+    def reset_cmap(self, rng=None):
         """
         Reset the colormap (`cmap` attribute) to a new random colormap.
 
         Parameters
         ----------
-        seed : int, optional
-            A seed to initialize the `numpy.random.BitGenerator`. If
-            `None`, then fresh, unpredictable entropy will be pulled
-            from the OS. Separate function calls with the same ``seed``
-            will generate the same colormap.
+        rng : `None`, int, or `numpy.random.Generator`, optional
+            The random number generator, or the seed used to
+            create one. An int (e.g., ``rng=0``) seeds a new
+            `numpy.random.Generator`, so the same int always gives the
+            same results. If `None`, the generator is seeded with fresh
+            entropy from the operating system, so the results differ
+            every time. A `numpy.random.Generator` is used as is, so
+            repeated calls continue its random stream. Any other input
+            accepted by `numpy.random.default_rng` (e.g., a sequence of
+            ints or a `numpy.random.SeedSequence`) is also allowed.
+
+            .. deprecated:: 3.2
+                The ``seed`` keyword is deprecated. Use ``rng``
+                instead.
         """
-        self.cmap = self.make_cmap(background_color='#000000ff', seed=seed)
+        self.cmap = self.make_cmap(background_color='#000000ff', rng=rng)
 
     @cached_property
     def cmap(self):
@@ -1242,7 +1270,7 @@ class SegmentationImage:
         This is useful for plotting the segmentation array. It is `None`
         if the segmentation image has no labels.
         """
-        return self.make_cmap(background_color='#000000ff', seed=0)
+        return self.make_cmap(background_color='#000000ff', rng=0)
 
     @deprecated_positional_kwargs(since='3.0', until='4.0')
     def reassign_label(self, label, new_label, relabel=False):

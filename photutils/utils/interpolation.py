@@ -285,7 +285,8 @@ class ShepardIDWInterpolator:
 
     @deprecated_renamed_argument('reg', 'regularization', '3.0',
                                  until='4.0')
-    @deprecated_positional_kwargs(since='3.0', until='4.0')
+    @deprecated_positional_kwargs(since='3.0', until='4.0',
+                                  stacklevel=3)
     def __call__(self, positions, n_neighbors=8, eps=0.0, power=1.0,
                  regularization=0.0, conf_dist=1.0e-12, dtype=float):
         """

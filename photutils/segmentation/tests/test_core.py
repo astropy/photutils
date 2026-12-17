@@ -828,7 +828,7 @@ class TestSegmentationImage:
         """
         segm = self.segm.copy()
         cmap = segm.cmap.copy()
-        segm.reset_cmap(seed=123)
+        segm.reset_cmap(rng=123)
         assert not np.array_equal(cmap.colors, segm.cmap.colors)
 
     @pytest.mark.skipif(not HAS_MATPLOTLIB, reason='matplotlib is required')
@@ -842,7 +842,25 @@ class TestSegmentationImage:
 
         assert_allclose(self.segm.cmap.colors,
                         self.segm.make_cmap(background_color='#000000ff',
-                                            seed=0).colors)
+                                            rng=0).colors)
+
+    @pytest.mark.skipif(not HAS_MATPLOTLIB, reason='matplotlib is required')
+    def test_cmap_seed_deprecated(self):
+        """
+        Test that the deprecated ``seed`` keyword of make_cmap and
+        reset_cmap raises a deprecation warning.
+        """
+        match = "'seed' was deprecated in version 3.2"
+        with pytest.warns(PhotutilsDeprecationWarning, match=match) as record:
+            cmap = self.segm.make_cmap(seed=0)
+        assert record[0].filename == __file__
+        assert_allclose(cmap.colors, self.segm.cmap.colors)
+
+        segm = self.segm.copy()
+        with pytest.warns(PhotutilsDeprecationWarning, match=match) as record:
+            segm.reset_cmap(seed=0)
+        assert record[0].filename == __file__
+        assert_allclose(segm.cmap.colors, self.segm.cmap.colors)
 
     @pytest.mark.skipif(not HAS_MATPLOTLIB, reason='matplotlib is required')
     @pytest.mark.parametrize(('color', 'alpha'), [('#00000000', 0.0),
@@ -863,8 +881,8 @@ class TestSegmentationImage:
         Test that make_cmap keeps the first random color when
         background_color is None.
         """
-        cmap = self.segm.make_cmap(background_color=None, seed=0)
-        expected = make_random_cmap(n_colors=self.segm.max_label + 1, seed=0)
+        cmap = self.segm.make_cmap(background_color=None, rng=0)
+        expected = make_random_cmap(n_colors=self.segm.max_label + 1, rng=0)
         assert_allclose(cmap.colors, expected.colors)
 
     def test_reassign_labels(self):
