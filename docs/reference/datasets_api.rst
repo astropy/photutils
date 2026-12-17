@@ -1,7 +1,11 @@
+================================================
+Datasets (:mod:`photutils.datasets`, deprecated)
+================================================
 
-===================================================
-Datasets and Simulation (:mod:`photutils.datasets`)
-===================================================
+The ``photutils.datasets`` subpackage is deprecated and will be removed
+in version 4.0. For the functions that make simulated data, use
+:mod:`photutils.simulation` instead. The ``load_*`` functions and
+``get_path`` have no replacement and keep their existing deprecation.
 
 .. automodapi:: photutils.datasets
     :no-heading:
@@ -11,4 +15,4 @@ Datasets and Simulation (:mod:`photutils.datasets`)
 User Guide
 ^^^^^^^^^^
 
-:doc:`../user_guide/datasets`
+:doc:`../user_guide/simulation`
