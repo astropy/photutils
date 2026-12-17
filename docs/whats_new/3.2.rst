@@ -744,7 +744,7 @@ deprecated functions without breaking existing code. See
   parameters.
 
 - :func:`~photutils.simulation.make_wcs` and
-  :func:`~photutils.simulation.make_gwcs` have new ``skycoord``,
+  :func:`~photutils.simulation.make_gwcs` have new ``sky_center``,
   ``pixel_scale``, and ``position_angle`` keywords to set the reference
   position, pixel scale, and position angle of the +y axis (north
   through east). The default reference position is (RA, Dec) = (0, 0)
@@ -753,7 +753,7 @@ deprecated functions without breaking existing code. See
   -1.36555556) degrees and 60 degrees. The reference position is at the
   exact center of the image, while the deprecated functions place it
   half a pixel lower along each axis. The ``galactic`` keyword is
-  replaced by the frame of ``skycoord``, so a Galactic ``skycoord``
+  replaced by the frame of ``sky_center``, so a Galactic ``sky_center``
   gives a Galactic WCS.
 
 For example, this makes a Galactic WCS with 0.05 arcsec pixels::
@@ -761,8 +761,8 @@ For example, this makes a Galactic WCS with 0.05 arcsec pixels::
     >>> import astropy.units as u
     >>> from astropy.coordinates import SkyCoord
     >>> from photutils.simulation import make_wcs
-    >>> skycoord = SkyCoord(30.0, -40.0, unit='deg', frame='galactic')
-    >>> wcs = make_wcs((100, 100), skycoord=skycoord,
+    >>> sky_center = SkyCoord(30.0, -40.0, unit='deg', frame='galactic')
+    >>> wcs = make_wcs((100, 100), sky_center=sky_center,
     ...                pixel_scale=0.05 * u.arcsec)
     >>> print(wcs.wcs.ctype)
     ['GLON-TAN', 'GLAT-TAN']
@@ -1480,7 +1480,7 @@ must be passed by name. Replace the inputs that changed as follows:
      - Removed. Use ``model_shape``.
    * - ``galactic=True`` in ``make_wcs`` and
        ``make_gwcs``
-     - ``skycoord`` with a Galactic position
+     - ``sky_center`` with a Galactic position
    * - ``params_table_to_models(params_table, model)``
      - ``make_source_models(model, sources)``
 

@@ -28,7 +28,7 @@ def test_make_wcs():
     assert wcs.wcs.ctype[0] == 'RA---TAN'
     assert wcs.wcs.ctype[1] == 'DEC--TAN'
 
-    wcs = make_wcs(shape, skycoord=GALACTIC_COORD)
+    wcs = make_wcs(shape, sky_center=GALACTIC_COORD)
     assert wcs.wcs.ctype[0] == 'GLON-TAN'
     assert wcs.wcs.ctype[1] == 'GLAT-TAN'
 
@@ -49,7 +49,7 @@ def test_make_gwcs():
     assert wcs.output_frame.name == 'icrs'
     assert wcs.output_frame.axes_names == ('lon', 'lat')
 
-    wcs = make_gwcs(shape, skycoord=GALACTIC_COORD)
+    wcs = make_gwcs(shape, sky_center=GALACTIC_COORD)
     assert wcs.pixel_n_dim == 2
     assert wcs.available_frames == ['detector', 'galactic']
     assert wcs.output_frame.name == 'galactic'
@@ -57,8 +57,8 @@ def test_make_gwcs():
 
 
 @pytest.mark.skipif(not HAS_GWCS, reason='gwcs is required')
-@pytest.mark.parametrize('skycoord', [None, GALACTIC_COORD])
-def test_make_wcs_compare(skycoord):
+@pytest.mark.parametrize('sky_center', [None, GALACTIC_COORD])
+def test_make_wcs_compare(sky_center):
     """
     Test that make_wcs and make_gwcs return equivalent WCS
     transformations.
@@ -67,8 +67,8 @@ def test_make_wcs_compare(skycoord):
     reference pixel to distinguish between projections.
     """
     shape = (4000, 6000)
-    wcs = make_wcs(shape, skycoord=skycoord)
-    gwcs_obj = make_gwcs(shape, skycoord=skycoord)
+    wcs = make_wcs(shape, sky_center=sky_center)
+    gwcs_obj = make_gwcs(shape, sky_center=sky_center)
     xpos = (0, 5999, 0, 5999, 3000)
     ypos = (0, 0, 3999, 3999, 2000)
     sc1 = wcs.pixel_to_world(xpos, ypos)
@@ -83,11 +83,11 @@ def test_make_wcs_compare(skycoord):
 def test_make_wcs_compare_keywords(frame, position_angle):
     """
     Test that make_wcs and make_gwcs return equivalent WCS
-    transformations with the skycoord, pixel_scale, and position_angle
+    transformations with the sky_center, pixel_scale, and position_angle
     keywords.
     """
     shape = (4000, 6000)
-    kwargs = {'skycoord': SkyCoord(150.0, 2.0, unit='deg', frame=frame),
+    kwargs = {'sky_center': SkyCoord(150.0, 2.0, unit='deg', frame=frame),
               'pixel_scale': 0.05 * u.arcsec,
               'position_angle': position_angle * u.deg}
     wcs = make_wcs(shape, **kwargs)
@@ -102,15 +102,15 @@ def test_make_wcs_compare_keywords(frame, position_angle):
 
 def test_make_gwcs_inputs():
     """
-    Test that make_gwcs validates its skycoord, pixel_scale, and
+    Test that make_gwcs validates its sky_center, pixel_scale, and
     position_angle inputs.
 
     The inputs are validated before gwcs is imported, so this test does
     not require gwcs.
     """
-    match = 'skycoord must be a SkyCoord object'
+    match = 'sky_center must be a SkyCoord object'
     with pytest.raises(TypeError, match=match):
-        make_gwcs((100, 100), skycoord=(10.0, 20.0))
+        make_gwcs((100, 100), sky_center=(10.0, 20.0))
     match = 'pixel_scale must be a finite positive number'
     with pytest.raises(ValueError, match=match):
         make_gwcs((100, 100), pixel_scale=-0.1 * u.arcsec)
@@ -174,29 +174,29 @@ def test_make_wcs_position_angle_pixel_scale(pa):
                     rtol=1e-6)
 
 
-def test_make_wcs_skycoord():
+def test_make_wcs_sky_center():
     """
-    Test that skycoord sets the reference position and the frame of the
+    Test that sky_center sets the reference position and the frame of the
     output WCS.
     """
-    skycoord = SkyCoord(10.0, 20.0, unit='deg')
-    wcs = make_wcs((100, 100), skycoord=skycoord)
+    sky_center = SkyCoord(10.0, 20.0, unit='deg')
+    wcs = make_wcs((100, 100), sky_center=sky_center)
     assert wcs.wcs.radesys == 'ICRS'
     assert_allclose(wcs.wcs.crval, [10.0, 20.0])
 
     # A Galactic position gives a Galactic WCS
-    wcs = make_wcs((100, 100), skycoord=GALACTIC_COORD)
+    wcs = make_wcs((100, 100), sky_center=GALACTIC_COORD)
     assert wcs.wcs.ctype[0] == 'GLON-TAN'
     assert_allclose(wcs.wcs.crval, [30.0, -40.0])
 
     # A position in any other frame is converted to ICRS
-    skycoord = SkyCoord(10.0, 20.0, unit='deg', frame='fk5')
-    wcs = make_wcs((100, 100), skycoord=skycoord)
+    sky_center = SkyCoord(10.0, 20.0, unit='deg', frame='fk5')
+    wcs = make_wcs((100, 100), sky_center=sky_center)
     assert wcs.wcs.radesys == 'ICRS'
-    assert_allclose(wcs.wcs.crval, [skycoord.icrs.ra.deg,
-                                    skycoord.icrs.dec.deg])
+    assert_allclose(wcs.wcs.crval, [sky_center.icrs.ra.deg,
+                                    sky_center.icrs.dec.deg])
     center = wcs.pixel_to_world(49.5, 49.5)
-    assert_allclose(center.separation(skycoord).arcsec, 0.0, atol=1e-6)
+    assert_allclose(center.separation(sky_center).arcsec, 0.0, atol=1e-6)
 
 
 @pytest.mark.parametrize('func', [
@@ -204,13 +204,13 @@ def test_make_wcs_skycoord():
     pytest.param(make_gwcs, marks=pytest.mark.skipif(
         not HAS_GWCS, reason='gwcs is required'))])
 @pytest.mark.parametrize('shape', [(100, 100), (101, 101), (60, 81)])
-def test_skycoord_at_image_center(func, shape):
+def test_sky_center_at_image_center(func, shape):
     """
-    Test that skycoord is at the center of the image for even and odd
+    Test that sky_center is at the center of the image for even and odd
     shapes.
     """
-    skycoord = SkyCoord(10.0, 20.0, unit='deg')
-    xpos, ypos = func(shape, skycoord=skycoord).world_to_pixel(skycoord)
+    sky_center = SkyCoord(10.0, 20.0, unit='deg')
+    xpos, ypos = func(shape, sky_center=sky_center).world_to_pixel(sky_center)
     assert_allclose((xpos, ypos), ((shape[1] - 1) / 2, (shape[0] - 1) / 2),
                     atol=1e-6)
 
@@ -226,23 +226,23 @@ def test_position_angle_at_pole(func, frame, dec):
     Test that position_angle is the position angle of the +y axis for a
     reference position at or near a celestial pole.
     """
-    skycoord = SkyCoord(30.0, dec, unit='deg', frame=frame)
-    wcs = func((101, 101), skycoord=skycoord, position_angle=20 * u.deg)
-    angle = skycoord.position_angle(wcs.pixel_to_world(50, 70))
+    sky_center = SkyCoord(30.0, dec, unit='deg', frame=frame)
+    wcs = func((101, 101), sky_center=sky_center, position_angle=20 * u.deg)
+    angle = sky_center.position_angle(wcs.pixel_to_world(50, 70))
     assert_allclose(angle.to_value(u.deg), 20.0, atol=1e-6)
 
 
 def test_make_wcs_inputs():
     """
-    Test that invalid skycoord, pixel_scale, and position_angle inputs
+    Test that invalid sky_center, pixel_scale, and position_angle inputs
     raise errors.
     """
-    match = 'skycoord must be a SkyCoord object'
+    match = 'sky_center must be a SkyCoord object'
     with pytest.raises(TypeError, match=match):
-        make_wcs((100, 100), skycoord=(10.0, 20.0))
-    match = 'skycoord must be a scalar SkyCoord'
+        make_wcs((100, 100), sky_center=(10.0, 20.0))
+    match = 'sky_center must be a scalar SkyCoord'
     with pytest.raises(ValueError, match=match):
-        make_wcs((100, 100), skycoord=SkyCoord([1, 2], [3, 4], unit='deg'))
+        make_wcs((100, 100), sky_center=SkyCoord([1, 2], [3, 4], unit='deg'))
     for name, kind in (('pixel_scale', 'an angle or angle per pixel'),
                        ('position_angle', 'an angle')):
         match = f'{name} must be {kind} Quantity'

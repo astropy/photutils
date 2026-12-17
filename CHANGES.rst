@@ -461,7 +461,7 @@ New Features
     [#2634]
 
   - The ``photutils.simulation`` versions of ``make_wcs`` and
-    ``make_gwcs`` have new ``skycoord``, ``pixel_scale``, and
+    ``make_gwcs`` have new ``sky_center``, ``pixel_scale``, and
     ``position_angle`` keywords to set the reference position, pixel
     scale (an angle or an angle per pixel), and position angle of the +y
     axis (north through east). The default reference position is (RA,
@@ -471,7 +471,7 @@ New Features
     reference position is at the exact center of the image, while the
     ``photutils.datasets`` versions place it half a pixel lower along
     each axis. The ``galactic`` keyword is replaced by the frame of
-    ``skycoord``, so a Galactic ``skycoord`` gives a Galactic WCS.
+    ``sky_center``, so a Galactic ``sky_center`` gives a Galactic WCS.
     [#2634]
 
 - ``photutils.utils``

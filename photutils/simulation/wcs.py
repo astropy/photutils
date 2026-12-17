@@ -17,7 +17,7 @@ __all__ = ['make_gwcs', 'make_wcs']
 __doctest_requires__ = {'make_gwcs': ['gwcs']}
 
 
-def make_wcs(shape, *, skycoord=None, pixel_scale=0.1 * u.arcsec,
+def make_wcs(shape, *, sky_center=None, pixel_scale=0.1 * u.arcsec,
              position_angle=0 * u.deg):
     """
     Create a simple celestial `~astropy.wcs.WCS` object in either the
@@ -30,7 +30,7 @@ def make_wcs(shape, *, skycoord=None, pixel_scale=0.1 * u.arcsec,
         `~astropy.wcs.WCS` object. If a single integer is provided, it is
         used for both dimensions.
 
-    skycoord : `~astropy.coordinates.SkyCoord` or `None`, optional
+    sky_center : `~astropy.coordinates.SkyCoord` or `None`, optional
         The sky position of the reference pixel at the center of the
         image. If its frame is Galactic, the output WCS is in the
         Galactic frame. Otherwise, the position is converted to ICRS and
@@ -56,14 +56,14 @@ def make_wcs(shape, *, skycoord=None, pixel_scale=0.1 * u.arcsec,
     ------
     TypeError
         If ``shape`` is not an integer or a pair of integers, if
-        ``skycoord`` is not a `~astropy.coordinates.SkyCoord`, if
+        ``sky_center`` is not a `~astropy.coordinates.SkyCoord`, if
         ``pixel_scale`` is not an angle or angle per pixel
         `~astropy.units.Quantity`, or if ``position_angle`` is not an
         angle `~astropy.units.Quantity`.
 
     ValueError
         If ``shape`` does not have one or two elements, if a ``shape``
-        value is smaller than 1, if ``skycoord`` is not a scalar, if
+        value is smaller than 1, if ``sky_center`` is not a scalar, if
         ``pixel_scale`` or ``position_angle`` is not a finite scalar, or
         if ``pixel_scale`` is not positive.
 
@@ -91,7 +91,7 @@ def make_wcs(shape, *, skycoord=None, pixel_scale=0.1 * u.arcsec,
         (0.00020833, 0.00020833)>
     """
     shape = tuple(int(n) for n in as_pair('shape', shape, minimum=1))
-    crval, cd_matrix, galactic = _celestial_parameters(skycoord, pixel_scale,
+    crval, cd_matrix, galactic = _celestial_parameters(sky_center, pixel_scale,
                                                        position_angle)
 
     wcs = WCS(naxis=2)
@@ -113,7 +113,7 @@ def make_wcs(shape, *, skycoord=None, pixel_scale=0.1 * u.arcsec,
     return wcs
 
 
-def make_gwcs(shape, *, skycoord=None, pixel_scale=0.1 * u.arcsec,
+def make_gwcs(shape, *, sky_center=None, pixel_scale=0.1 * u.arcsec,
               position_angle=0 * u.deg):
     """
     Create a simple celestial gWCS object in either the ICRS or Galactic
@@ -129,7 +129,7 @@ def make_gwcs(shape, *, skycoord=None, pixel_scale=0.1 * u.arcsec,
         `~gwcs.wcs.WCS` object. If a single integer is provided, it is
         used for both dimensions.
 
-    skycoord : `~astropy.coordinates.SkyCoord` or `None`, optional
+    sky_center : `~astropy.coordinates.SkyCoord` or `None`, optional
         The sky position of the reference pixel at the center of the
         image. If its frame is Galactic, the output WCS is in the
         Galactic frame. Otherwise, the position is converted to ICRS and
@@ -157,14 +157,14 @@ def make_gwcs(shape, *, skycoord=None, pixel_scale=0.1 * u.arcsec,
     ------
     TypeError
         If ``shape`` is not an integer or a pair of integers, if
-        ``skycoord`` is not a `~astropy.coordinates.SkyCoord`, if
+        ``sky_center`` is not a `~astropy.coordinates.SkyCoord`, if
         ``pixel_scale`` is not an angle or angle per pixel
         `~astropy.units.Quantity`, or if ``position_angle`` is not an
         angle `~astropy.units.Quantity`.
 
     ValueError
         If ``shape`` does not have one or two elements, if a ``shape``
-        value is smaller than 1, if ``skycoord`` is not a scalar, if
+        value is smaller than 1, if ``sky_center`` is not a scalar, if
         ``pixel_scale`` or ``position_angle`` is not a finite scalar, or
         if ``pixel_scale`` is not positive.
 
@@ -193,7 +193,7 @@ def make_gwcs(shape, *, skycoord=None, pixel_scale=0.1 * u.arcsec,
         (0.00020833, 0.00020833)>
     """
     shape = tuple(int(n) for n in as_pair('shape', shape, minimum=1))
-    crval, cd_matrix, galactic = _celestial_parameters(skycoord, pixel_scale,
+    crval, cd_matrix, galactic = _celestial_parameters(sky_center, pixel_scale,
                                                        position_angle)
 
     # gwcs is an optional dependency
@@ -231,14 +231,14 @@ def make_gwcs(shape, *, skycoord=None, pixel_scale=0.1 * u.arcsec,
     return wcs
 
 
-def _celestial_parameters(skycoord, pixel_scale, position_angle):
+def _celestial_parameters(sky_center, pixel_scale, position_angle):
     """
     Validate the sky keywords of `make_wcs` and `make_gwcs` and return
     the reference position, the CD matrix, and the output frame.
 
     Parameters
     ----------
-    skycoord, pixel_scale, position_angle
+    sky_center, pixel_scale, position_angle
         See `make_wcs`.
 
     Returns
@@ -256,31 +256,31 @@ def _celestial_parameters(skycoord, pixel_scale, position_angle):
     Raises
     ------
     TypeError
-        If ``skycoord`` is not a `~astropy.coordinates.SkyCoord`, if
+        If ``sky_center`` is not a `~astropy.coordinates.SkyCoord`, if
         ``pixel_scale`` is not an angle or angle per pixel
         `~astropy.units.Quantity`, or if ``position_angle`` is not an
         angle `~astropy.units.Quantity`.
 
     ValueError
-        If ``skycoord`` is not a scalar, if ``pixel_scale`` or
+        If ``sky_center`` is not a scalar, if ``pixel_scale`` or
         ``position_angle`` is not a finite scalar, or if ``pixel_scale``
         is not positive.
     """
     galactic = False
-    if skycoord is None:
+    if sky_center is None:
         crval = [0.0, 0.0]
     else:
-        if not isinstance(skycoord, SkyCoord):
-            msg = 'skycoord must be a SkyCoord object'
+        if not isinstance(sky_center, SkyCoord):
+            msg = 'sky_center must be a SkyCoord object'
             raise TypeError(msg)
-        if not skycoord.isscalar:
-            msg = 'skycoord must be a scalar SkyCoord'
+        if not sky_center.isscalar:
+            msg = 'sky_center must be a scalar SkyCoord'
             raise ValueError(msg)
-        if isinstance(skycoord.frame, Galactic):
+        if isinstance(sky_center.frame, Galactic):
             galactic = True
-            crval = [skycoord.l.deg, skycoord.b.deg]
+            crval = [sky_center.l.deg, sky_center.b.deg]
         else:
-            frame_coord = skycoord.icrs
+            frame_coord = sky_center.icrs
             crval = [frame_coord.ra.deg, frame_coord.dec.deg]
 
     # A pixel scale in angle per pixel (e.g., arcsec / pix) is the angle

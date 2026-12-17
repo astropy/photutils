@@ -106,8 +106,8 @@ def test_deprecated_same_results():
     # position angle of 60 degrees, and a reference pixel that is half a
     # pixel below the image center
     old = photutils.datasets.make_wcs((10, 10))
-    skycoord = SkyCoord(197.8925, -1.36555556, unit='deg')
-    new = photutils.simulation.make_wcs((10, 10), skycoord=skycoord,
+    sky_center = SkyCoord(197.8925, -1.36555556, unit='deg')
+    new = photutils.simulation.make_wcs((10, 10), sky_center=sky_center,
                                         position_angle=60 * u.deg)
     new.wcs.crpix -= 0.5
     assert old.to_header() == new.to_header()

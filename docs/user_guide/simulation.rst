@@ -1052,15 +1052,16 @@ north along +y, and east along -x::
     <SkyCoord (ICRS): (ra, dec) in deg
         (0.00709722, -0.00709722)>
 
-The ``skycoord``, ``pixel_scale``, and ``position_angle`` keywords set
-the reference position, the pixel scale, and the position angle of the
-+y axis (measured from north through east). A Galactic ``skycoord``
+The ``sky_center``, ``pixel_scale``, and ``position_angle`` keywords
+set the reference position, the pixel scale, and the position angle of
+the +y axis (measured from north through east). A Galactic ``sky_center``
 gives a WCS in the Galactic frame::
 
     >>> import astropy.units as u
     >>> from astropy.coordinates import SkyCoord
-    >>> skycoord = SkyCoord(30.0, -40.0, unit='deg', frame='galactic')
-    >>> wcs = make_wcs(shape, skycoord=skycoord, pixel_scale=0.05 * u.arcsec,
+    >>> sky_center = SkyCoord(30.0, -40.0, unit='deg', frame='galactic')
+    >>> wcs = make_wcs(shape, sky_center=sky_center,
+    ...                pixel_scale=0.05 * u.arcsec,
     ...                position_angle=30 * u.deg)
     >>> print(wcs.wcs.ctype)
     ['GLON-TAN', 'GLAT-TAN']
