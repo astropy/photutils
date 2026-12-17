@@ -43,7 +43,7 @@ class TestImageDepth:
         """
         radius = 4
         depth = ImageDepth(radius, n_sigma=5.0, n_apertures=100, n_iters=2,
-                           mask_pad=5, overlap=overlap, seed=123,
+                           mask_pad=5, overlap=overlap, rng=123,
                            zeropoint=23.9, progress_bar=False)
 
         if overlap:
@@ -72,7 +72,7 @@ class TestImageDepth:
         with the input mask.
         """
         depth = ImageDepth(4, n_sigma=5.0, n_apertures=100, n_iters=2,
-                           mask_pad=5, seed=123, progress_bar=False)
+                           mask_pad=5, rng=123, progress_bar=False)
         mask2 = np.zeros(self.data.shape, dtype=bool)
         mask2[:, :250] = True
         data_ma = masked_cls(self.data, mask=mask2)
@@ -91,7 +91,7 @@ class TestImageDepth:
         """
         radius = 4
         depth = ImageDepth(radius, n_sigma=5.0, n_apertures=100, n_iters=2,
-                           mask_pad=5, overlap=True, seed=123, zeropoint=23.9,
+                           mask_pad=5, overlap=True, rng=123, zeropoint=23.9,
                            progress_bar=False)
         limits = depth(self.data, mask=None)
         assert_allclose(limits, (79.348118, 19.151158))
@@ -101,7 +101,7 @@ class TestImageDepth:
         """
         Test that a nonboolean mask raises an error.
         """
-        depth = ImageDepth(4, n_apertures=100, seed=123, progress_bar=False)
+        depth = ImageDepth(4, n_apertures=100, rng=123, progress_bar=False)
         match = 'mask must be a boolean array'
         with pytest.raises(TypeError, match=match):
             depth(self.data, self.mask.astype(dtype))
@@ -112,7 +112,7 @@ class TestImageDepth:
         """
         radius = 4
         depth = ImageDepth(radius, n_sigma=5.0, n_apertures=5000, n_iters=2,
-                           mask_pad=5, overlap=True, seed=123, zeropoint=23.9,
+                           mask_pad=5, overlap=True, rng=123, zeropoint=23.9,
                            progress_bar=False)
         mask = np.zeros(self.data.shape, dtype=bool)
         mask[:, 20:] = True
@@ -121,7 +121,7 @@ class TestImageDepth:
             depth(self.data, mask)
 
         depth = ImageDepth(radius, n_sigma=5.0, n_apertures=250, n_iters=2,
-                           mask_pad=5, overlap=False, seed=123, zeropoint=23.9,
+                           mask_pad=5, overlap=False, rng=123, zeropoint=23.9,
                            progress_bar=False)
         mask = np.zeros(self.data.shape, dtype=bool)
         mask[:, 100:] = True
@@ -132,7 +132,7 @@ class TestImageDepth:
         # Test for zero nonoverlapping apertures before slow loop
         radius = 5
         depth = ImageDepth(radius, n_sigma=5.0, n_apertures=100, n_iters=2,
-                           overlap=False, seed=123, zeropoint=23.9,
+                           overlap=False, rng=123, zeropoint=23.9,
                            progress_bar=False)
         mask = np.zeros(self.data.shape, dtype=bool)
         mask[:, 40:] = True
@@ -146,7 +146,7 @@ class TestImageDepth:
         """
         radius = 4
         depth = ImageDepth(radius, n_apertures=500, n_iters=2,
-                           overlap=True, seed=123, progress_bar=False)
+                           overlap=True, rng=123, progress_bar=False)
         data = np.zeros((300, 400))
         mask = None
         match = 'One or more flux_limit values was zero'
@@ -160,7 +160,7 @@ class TestImageDepth:
         """
         radius = 4
         depth = ImageDepth(radius, n_apertures=500, n_iters=1, mask_pad=5,
-                           overlap=True, seed=123, progress_bar=False)
+                           overlap=True, rng=123, progress_bar=False)
         data = np.zeros(self.data.shape)
         mask = np.zeros(data.shape, dtype=bool)
         mask[:, 10:] = True
@@ -174,7 +174,7 @@ class TestImageDepth:
         """
         radius = 4
         depth = ImageDepth(radius, n_sigma=5.0, n_apertures=100, n_iters=2,
-                           mask_pad=5, overlap=True, seed=123,
+                           mask_pad=5, overlap=True, rng=123,
                            zeropoint=23.9, progress_bar=False)
         mask_orig = np.zeros(self.data.shape, dtype=bool)
         mask_copy = mask_orig.copy()
@@ -194,7 +194,7 @@ class TestImageDepth:
         """
         radius = 4
         depth = ImageDepth(radius, n_sigma=5.0, n_apertures=100, n_iters=2,
-                           mask_pad=5, overlap=True, seed=123,
+                           mask_pad=5, overlap=True, rng=123,
                            zeropoint=23.9, sigma_clip=None,
                            progress_bar=False)
         flux_limit, _ = depth(self.data, self.mask)
@@ -210,19 +210,19 @@ class TestImageDepth:
         match = 'aper_radius must be a finite positive number'
         with pytest.raises(ValueError, match=match):
             ImageDepth(0.0, n_sigma=5.0, n_apertures=500, n_iters=2,
-                       overlap=True, seed=123, zeropoint=23.9,
+                       overlap=True, rng=123, zeropoint=23.9,
                        progress_bar=False)
 
         match = 'aper_radius must be a finite positive number'
         with pytest.raises(ValueError, match=match):
             ImageDepth(-12.4, n_sigma=5.0, n_apertures=500, n_iters=2,
-                       overlap=True, seed=123, zeropoint=23.9,
+                       overlap=True, rng=123, zeropoint=23.9,
                        progress_bar=False)
 
         match = 'mask_pad must be a finite nonnegative number'
         with pytest.raises(ValueError, match=match):
             ImageDepth(12.4, n_sigma=5.0, n_apertures=500, n_iters=2,
-                       mask_pad=-7.1, overlap=True, seed=123, zeropoint=23.9,
+                       mask_pad=-7.1, overlap=True, rng=123, zeropoint=23.9,
                        progress_bar=False)
 
         match = 'n_apertures must be a positive integer'
@@ -266,11 +266,11 @@ class TestImageDepth:
 
     def test_repeated_calls(self):
         """
-        Test that repeated calls with a fixed seed produce identical
+        Test that repeated calls with a fixed rng produce identical
         results and do not accumulate state from previous calls.
         """
         depth = ImageDepth(4, n_sigma=5.0, n_apertures=100, n_iters=2,
-                           mask_pad=5, overlap=True, seed=123,
+                           mask_pad=5, overlap=True, rng=123,
                            zeropoint=23.9, progress_bar=False)
         limits1 = depth(self.data, self.mask)
         fluxes1 = depth.fluxes
@@ -293,15 +293,22 @@ class TestImageDepth:
                                     strict=True):
             assert_allclose(apers_a.positions, apers_b.positions)
 
-    def test_repr(self):
+    @pytest.mark.parametrize(('rng', 'expected'),
+                             [(123, '123'),
+                              (np.random.default_rng(0), '<Generator>')])
+    def test_repr(self, rng, expected):
         """
         Test ImageDepth __repr__ output.
         """
         depth = ImageDepth(aper_radius=4, n_sigma=5.0, n_apertures=100,
-                           n_iters=2, overlap=False, seed=123,
-                           zeropoint=23.9, progress_bar=False)
-        cls_repr = repr(depth)
-        assert cls_repr.startswith(f'{depth.__class__.__name__}')
+                           n_iters=2, overlap=False, rng=rng,
+                           zeropoint=23.9, sigma_clip=None,
+                           progress_bar=False)
+        assert repr(depth) == (
+            'ImageDepth(aper_radius=4, n_sigma=5.0, mask_pad=0, '
+            'n_apertures=100, n_iters=2, overlap=False, '
+            f'rng={expected}, zeropoint=23.9, sigma_clip=None, '
+            'progress_bar=False)')
 
     def test_overlap_maxiters_deprecation(self):
         """
@@ -317,7 +324,7 @@ class TestImageDepth:
         """
         radius = 4
         depth = ImageDepth(radius, n_sigma=5.0, n_apertures=100, n_iters=1,
-                           mask_pad=5, overlap=True, seed=123,
+                           mask_pad=5, overlap=True, rng=123,
                            zeropoint=23.9, progress_bar=True)
         limits = depth(self.data, self.mask)
         assert np.isfinite(limits[0])
@@ -328,11 +335,48 @@ class TestImageDepth:
         Test ImageDepth deprecation warnings.
         """
         depth = ImageDepth(aper_radius=4, n_sigma=5.0, n_apertures=100,
-                           n_iters=2, mask_pad=5, overlap=True, seed=123,
+                           n_iters=2, mask_pad=5, overlap=True, rng=123,
                            zeropoint=23.9, progress_bar=False)
         match = 'attribute was deprecated'
         with pytest.warns(PhotutilsDeprecationWarning, match=match):
             _ = depth.napers
+
+    def test_seed_deprecation(self):
+        """
+        Test that the deprecated ``seed`` keyword and attribute raise
+        deprecation warnings and that setting the attribute sets
+        ``rng``.
+        """
+        match = "'seed' was deprecated in version 3.2"
+        with pytest.warns(PhotutilsDeprecationWarning, match=match) as record:
+            depth = ImageDepth(4, n_apertures=100, n_iters=1, seed=123,
+                               progress_bar=False)
+        assert record[0].filename == __file__
+        assert depth.rng == 123
+
+        match = "'seed' attribute was deprecated in version 3.2"
+        with pytest.warns(PhotutilsDeprecationWarning, match=match):
+            assert depth.seed == 123
+        with pytest.warns(PhotutilsDeprecationWarning, match=match):
+            depth.seed = 456
+        assert depth.rng == 456
+        assert 'seed' not in vars(depth)
+
+    def test_rng_generator(self):
+        """
+        Test that a Generator input is used directly, so separate calls
+        continue its random stream.
+        """
+        kwargs = {'n_sigma': 5.0, 'n_apertures': 100, 'n_iters': 1,
+                  'mask_pad': 5, 'overlap': True, 'progress_bar': False}
+        rng = np.random.default_rng(123)
+        depth = ImageDepth(4, rng=rng, **kwargs)
+        limits1 = depth(self.data, self.mask)
+        limits2 = depth(self.data, self.mask)
+        assert not np.allclose(limits1, limits2)
+
+        depth = ImageDepth(4, rng=np.random.default_rng(123), **kwargs)
+        assert_allclose(depth(self.data, self.mask), limits1)
 
     def test_user_sigma_clip_instance_not_called(self, monkeypatch):
         """
@@ -345,7 +389,7 @@ class TestImageDepth:
         """
         sigclip = SigmaClip(sigma=3.0, maxiters=5)
         depth = ImageDepth(4, n_sigma=5.0, n_apertures=50, n_iters=1,
-                           mask_pad=5, overlap=True, seed=123,
+                           mask_pad=5, overlap=True, rng=123,
                            sigma_clip=sigclip, progress_bar=False)
 
         called_ids = []

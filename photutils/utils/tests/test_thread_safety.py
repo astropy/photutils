@@ -61,7 +61,7 @@ def test_concurrent_image_depth_shared_instance():
     data, mask = _make_depth_inputs()
     n_iters = 2
     depth = ImageDepth(3, n_sigma=5.0, n_apertures=50, n_iters=n_iters,
-                       mask_pad=2, overlap=True, seed=123, zeropoint=23.9,
+                       mask_pad=2, overlap=True, rng=123, zeropoint=23.9,
                        progress_bar=False)
     expected = depth(data, mask)
     expected_fluxes = depth.fluxes
@@ -92,7 +92,7 @@ def test_concurrent_image_depth_shared_sigma_clip():
 
     def make_depth():
         return ImageDepth(3, n_sigma=5.0, n_apertures=50, n_iters=1,
-                          mask_pad=2, overlap=True, seed=42,
+                          mask_pad=2, overlap=True, rng=42,
                           sigma_clip=sigma_clip, progress_bar=False)
 
     expected = make_depth()(data, mask)

@@ -12,7 +12,8 @@ from astropy.utils.exceptions import AstropyUserWarning
 from scipy.ndimage import binary_dilation
 
 from photutils.utils._coords import apply_separation
-from photutils.utils._deprecation import (deprecated_getattr,
+from photutils.utils._deprecation import (deprecated_attribute,
+                                          deprecated_getattr,
                                           deprecated_renamed_argument)
 from photutils.utils._misc import split_masked_array
 from photutils.utils._parameters import SigmaClipSentinelDefault
@@ -87,12 +88,21 @@ class ImageDepth:
             The ``overlap_maxiters`` keyword is deprecated and will be
             removed in version 4.0.
 
-    seed : int, optional
-        A seed to initialize the `numpy.random.BitGenerator`. If `None`,
-        then fresh, unpredictable entropy will be pulled from the OS.
-        Each call to the object creates a fresh generator initialized
-        with ``seed``, so all calls with the same ``seed`` generate
-        identical results.
+    rng : `None`, int, or `numpy.random.Generator`, optional
+        The random number generator, or the seed used to create one.
+        An int (e.g., ``rng=0``) seeds a new `numpy.random.Generator`,
+        so the same int always gives the same results. If `None`,
+        the generator is seeded with fresh entropy from the
+        operating system, so the results differ every time. A
+        `numpy.random.Generator` is used as is, so repeated calls
+        continue its random stream. Any other input accepted by
+        `numpy.random.default_rng` (e.g., a sequence of ints or a
+        `numpy.random.SeedSequence`) is also allowed. Each call to the
+        object seeds a new generator from an int, so every call gives
+        the same results.
+
+        .. deprecated:: 3.2
+            The ``seed`` keyword is deprecated. Use ``rng`` instead.
 
     zeropoint : float, optional
         The zeropoint used to calculate the magnitude limit from the
@@ -141,6 +151,10 @@ class ImageDepth:
 
     mag_limits : 1D `~numpy.ndarray`
         An array of the magnitude limits for each iteration.
+
+    seed : `None`, int, or `numpy.random.Generator`
+        .. deprecated:: 3.2
+            Use ``rng`` instead.
 
     Notes
     -----
@@ -199,15 +213,19 @@ class ImageDepth:
         m_{\mathrm{lim}} = -2.5 \log_{10} f_{\mathrm{lim}}
             + \mathrm{zeropoint}
 
-    Instances are safe to call concurrently from multiple threads.
-    Each call uses only local state, including a fresh random
-    generator initialized with ``seed``. The result attributes
-    (``apertures``, ``n_apertures_used``, ``fluxes``, ``flux_limits``,
-    and ``mag_limits``) reflect the most recently completed call.
+    Instances are safe to call concurrently from multiple threads. Each
+    call uses only local state, including a fresh random generator
+    initialized with ``rng``. A `numpy.random.Generator` input is the
+    exception, because all calls draw from it. The results of concurrent
+    calls then depend on the order in which the threads draw from it,
+    so use an integer ``rng`` for reproducible concurrent calls. The
+    result attributes (``apertures``, ``n_apertures_used``, ``fluxes``,
+    ``flux_limits``, and ``mag_limits``) reflect the most recently
+    completed call.
 
     A `ValueError` is raised if no unmasked pixels remain after dilating
-    the mask and masking the border, or if ``n_apertures`` exceeds the
-    number of unmasked pixels. A warning is issued if fewer than
+    the mask and masking the border, or if ``n_apertures`` exceeds
+    the number of unmasked pixels. A warning is issued if fewer than
     ``n_apertures`` nonoverlapping apertures could be placed, or if any
     flux limit is zero.
 
@@ -230,7 +248,7 @@ class ImageDepth:
     >>> radius = 4
     >>> depth = ImageDepth(radius, n_sigma=5.0, n_apertures=500,
     ...                    n_iters=2, mask_pad=5, overlap=False,
-    ...                    seed=123, zeropoint=23.9,
+    ...                    rng=123, zeropoint=23.9,
     ...                    progress_bar=False)
     >>> limits = depth(data, mask)
     >>> print(np.array(limits))
@@ -260,7 +278,7 @@ class ImageDepth:
         radius = 4
         depth = ImageDepth(radius, n_sigma=5.0, n_apertures=500,
                            n_iters=2, mask_pad=5, overlap=False,
-                           seed=123, zeropoint=23.9,
+                           rng=123, zeropoint=23.9,
                            progress_bar=False)
         limits = depth(data, mask)
 
@@ -278,16 +296,16 @@ class ImageDepth:
     """
 
     _repr_params = ('aper_radius', 'n_sigma', 'mask_pad', 'n_apertures',
-                    'n_iters', 'overlap', 'seed', 'zeropoint', 'sigma_clip',
+                    'n_iters', 'overlap', 'rng', 'zeropoint', 'sigma_clip',
                     'progress_bar')
 
     @deprecated_renamed_argument(
-        ['nsigma', 'napers', 'niters', 'overlap_maxiters'],
-        ['n_sigma', 'n_apertures', 'n_iters', None],
-        ['3.0', '3.0', '3.0', '3.1'], until='4.0')
+        ['nsigma', 'napers', 'niters', 'overlap_maxiters', 'seed'],
+        ['n_sigma', 'n_apertures', 'n_iters', None, 'rng'],
+        ['3.0', '3.0', '3.0', '3.1', '3.2'], until='4.0')
     def __init__(self, aper_radius, *, n_sigma=5.0, mask_pad=0,
                  n_apertures=1000, n_iters=10, overlap=True,
-                 overlap_maxiters=100, seed=None, zeropoint=0.0,
+                 overlap_maxiters=100, rng=None, zeropoint=0.0,
                  sigma_clip=SIGMA_CLIP, progress_bar=True):
 
         validate_number(aper_radius, 'aper_radius')
@@ -301,7 +319,7 @@ class ImageDepth:
         self.n_iters = validate_int(n_iters, 'n_iters')
         self.overlap = overlap
         self.overlap_maxiters = overlap_maxiters  # remove in 4.0
-        self.seed = seed
+        self.rng = rng
         self.zeropoint = zeropoint
         # The stack level skips the frame of the
         # deprecated_renamed_argument decorator.
@@ -323,6 +341,9 @@ class ImageDepth:
 
     def __str__(self):
         return make_str(self, self._repr_params)
+
+    # Remove in 4.0
+    seed = deprecated_attribute('seed', 'rng', '3.2', until='4.0')
 
     # Remove in 4.0
     def __getattr__(self, name):
@@ -388,9 +409,9 @@ class ImageDepth:
 
         # Use a fresh, local random generator so that calls use no
         # shared mutable state and are safe to run concurrently from
-        # multiple threads. With a fixed seed, every call produces
-        # identical results.
-        rng = np.random.default_rng(self.seed)
+        # multiple threads. With a fixed integer rng, every call
+        # produces identical results.
+        rng = np.random.default_rng(self.rng)
 
         # Use a local copy of the SigmaClip instance because, in astropy
         # versions before 8.1, SigmaClip stores internal state on the

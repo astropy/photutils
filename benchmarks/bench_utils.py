@@ -90,7 +90,7 @@ def make_depth(n_apertures, *, overlap=True):
         The ImageDepth instance.
     """
     return ImageDepth(APER_RADIUS, n_sigma=5.0, n_apertures=n_apertures,
-                      n_iters=2, mask_pad=2, overlap=overlap, seed=0,
+                      n_iters=2, mask_pad=2, overlap=overlap, rng=0,
                       progress_bar=False)
 
 
