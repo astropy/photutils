@@ -32,9 +32,10 @@ def make_sources(n_sources, *, shape=None, params=None, density=None,
 
     Each parameter in ``params`` is drawn from its given distribution
     (e.g., `~photutils.simulation.Uniform` or
-    `~photutils.simulation.LogUniform`), or is the same for every source
-    if it is a number, and is added as a column in the order given. If
-    ``shape`` is given, random x and y positions within an image of that
+    `~photutils.simulation.LogUniform`), is the same for every source
+    if it is a number, or is the given value for each source if it is
+    an array, and is added as a column in the order given. If ``shape``
+    is given, random x and y positions within an image of that
     shape are also made, and they are added as the first columns after
     the source ``id``. The positions are uniformly distributed unless
     ``density`` is given, e.g., to make a star cluster. Without
@@ -55,11 +56,14 @@ def make_sources(n_sources, *, shape=None, params=None, density=None,
 
     params : dict-like or `None`, optional
         A dictionary that maps the names of model parameters to their
-        values. Each value is either a number, which is used for every
-        source, or a distribution that the values of the sources are
-        drawn from. A distribution must have a ``sample(shape, rng)``
-        method, as the distribution classes of `photutils.simulation`
-        (e.g., `~photutils.simulation.Uniform`,
+        values. Each value is a number, which is used for every source,
+        a list or 1D array with one number for each source, which is
+        used in the given order, or a distribution that the values of
+        the sources are drawn from. A ``(lower, upper)`` tuple is not
+        allowed. Use ``Uniform(lower, upper)`` for a uniform range. A
+        distribution must have a ``sample(shape, rng)`` method, as the
+        distribution classes of `photutils.simulation` (e.g.,
+        `~photutils.simulation.Uniform`,
         `~photutils.simulation.LogUniform`,
         `~photutils.simulation.PowerLaw`,
         `~photutils.simulation.Normal`, and
@@ -67,13 +71,13 @@ def make_sources(n_sources, *, shape=None, params=None, density=None,
         distributions (e.g., `scipy.stats.Normal`) do, or an ``rvs(size,
         random_state)`` method, as the frozen `scipy.stats`
         distributions (e.g., ``scipy.stats.norm(0, 1)``) do. The values
-        have no units. They are drawn from the random number generator
-        set by ``rng``, and each parameter is added as a column in the
-        order of the dictionary. The name ``id`` cannot be used because
-        it is the name of the ID column. If ``shape`` is given, ``x``
-        and ``y`` also cannot be used because they are the names of the
-        position columns. If `None`, no parameters other than the
-        positions are made.
+        have no units. Random values are drawn from the random number
+        generator set by ``rng``, and each parameter is added as a
+        column in the order of the dictionary. The name ``id`` cannot be
+        used because it is the name of the ID column. If ``shape`` is
+        given, ``x`` and ``y`` also cannot be used because they are the
+        names of the position columns. If `None`, no parameters other
+        than the positions are made.
 
     density : 2D `~numpy.ndarray`, 2D `~astropy.modeling.Model`, \
             callable, or `None`, optional
@@ -161,14 +165,13 @@ def make_sources(n_sources, *, shape=None, params=None, density=None,
     ------
     TypeError
         If ``n_sources`` is not an integer, if ``shape`` is not an
-        integer or a pair of integers, if ``border`` is not an
-        integer or a pair of integers, if ``min_separation`` is not a
-        real number, if ``params`` is not a dictionary or
-        other mapping, if a ``params`` value is not a number and has no
-        ``sample`` or ``rvs`` method or returns a masked array or a
-        `~astropy.units.Quantity`, if ``density`` is not an array,
-        a model, or a function, or if its values are masked or are not
-        real numbers.
+        integer or a pair of integers, if ``border`` is not an integer
+        or a pair of integers, if ``min_separation`` is not a real
+        number, if ``params`` is not a dictionary or other mapping, if a
+        ``params`` value is not a number, a list or array of numbers, or
+        a distribution, if it is or returns a masked array or has units,
+        if ``density`` is not an array, a model, or a function, or if
+        its values are masked or are not real numbers.
 
     ValueError
         If ``n_sources`` is negative, if ``shape`` or ``border`` does
@@ -177,11 +180,11 @@ def make_sources(n_sources, *, shape=None, params=None, density=None,
         smaller than 1, if a ``border`` value is negative, if
         ``min_separation`` is negative or not finite, if a ``params``
         key is ``id`` (or, with ``shape``, is ``x`` or ``y``), if a
-        ``params`` number is not finite, if a distribution does not
-        return one finite value for each source, if ``density`` is given
-        without ``shape``, if ``density`` is a model that is not
-        two-dimensional, if the density values do not have the shape of
-        the image, are negative or nonfinite, or are zero everywhere
+        ``params`` number is not finite, if an array or a distribution
+        does not give one finite value for each source, if ``density``
+        is given without ``shape``, if ``density`` is a model that is
+        not two-dimensional, if the density values do not have the shape
+        of the image, are negative or nonfinite, or are zero everywhere
         outside of the border, or if ``n_sources`` sources cannot be
         placed with the given ``min_separation``.
 
@@ -241,6 +244,19 @@ def make_sources(n_sources, *, shape=None, params=None, density=None,
       4 64.357404 26.502739 219.88476
       5 68.229655 44.533586 269.07489
 
+    Give each source a known flux at a random position:
+
+    >>> sources = make_sources(3, shape=(100, 100),
+    ...                        params={'flux': [100, 200, 400]}, rng=0)
+    >>> for name in ('x', 'y'):
+    ...     sources[name].info.format = '%.8g'  # for consistent table output
+    >>> print(sources)
+     id     x         y      flux
+    --- --------- --------- -----
+      1 63.196169 1.1527636 100.0
+      2 26.478671 80.827024 200.0
+      3 3.5973524 90.775558 400.0
+
     Without ``shape``, only the parameters are made. Positions from a
     catalog can then be added as columns:
 
@@ -261,7 +277,7 @@ def make_sources(n_sources, *, shape=None, params=None, density=None,
         msg = 'density requires shape'
         raise ValueError(msg)
     names = ('id',) if shape is None else ('id', 'x', 'y')
-    params = _validate_params(params, names)
+    params = _validate_params(params, names, n_sources)
 
     rng = np.random.default_rng(rng)
     sources = QTable()
@@ -355,13 +371,13 @@ def make_galaxy_sources(n_sources, *, shape=None, flux=None, density=None,
         another source. The ``min_separation`` and ``border`` keywords
         are then ignored, and ``density`` must be `None`.
 
-    flux : float, distribution, or `None`, optional
-        The distribution of the galaxy fluxes, or a number if all of the
-        fluxes are the same (see the ``params`` keyword of
-        `make_sources`). The fluxes must be positive. The galaxy sizes
-        depend only on the relative fluxes, so any flux units can be
-        used. If `None`, the fluxes are drawn from ``PowerLaw(100, 1e5,
-        index=-2)``.
+    flux : float, 1D array_like, distribution, or `None`, optional
+        The distribution of the galaxy fluxes, a number if all of the
+        fluxes are the same, or a list or array with the flux of each
+        galaxy (see the ``params`` keyword of `make_sources`). The
+        fluxes must be positive. The galaxy sizes depend only on the
+        relative fluxes, so any flux units can be used. If `None`, the
+        fluxes are drawn from ``PowerLaw(100, 1e5, index=-2)``.
 
     density : 2D `~numpy.ndarray`, 2D `~astropy.modeling.Model`, \
             callable, or `None`, optional
@@ -655,34 +671,38 @@ def _make_column_map(model, colnames, column_map, *, position_names=None,
     return result
 
 
-def _validate_params(params, reserved):
+def _validate_params(params, reserved, n_sources):
     """
     Validate the ``params`` input of `make_sources`.
 
     Parameters
     ----------
     params : dict or `None`
-        A dictionary that maps parameter names to numbers or
+        A dictionary that maps parameter names to numbers, arrays, or
         distributions.
 
     reserved : tuple of str
         The names of the ID and position columns, which cannot be
         keys.
 
+    n_sources : int
+        The number of sources.
+
     Returns
     -------
     params : dict
-        A dictionary whose numbers are converted to `float`. It is empty
-        if the input is `None`.
+        A dictionary whose numbers and arrays are converted to `float`.
+        It is empty if the input is `None`.
 
     Raises
     ------
     TypeError
         If ``params`` is not a dictionary or other mapping or if a value
-        is not a real number and has no ``sample`` or ``rvs`` method.
+        is not a number, a list or array of numbers, or a distribution.
 
     ValueError
-        If a key is in ``reserved`` or if a number is not finite.
+        If a key is in ``reserved``, if a number is not finite, or if an
+        array does not have one finite value for each source.
     """
     if params is None:
         return {}
@@ -696,15 +716,70 @@ def _validate_params(params, reserved):
                    'of the ID or a position column')
             raise ValueError(msg)
         if not _is_distribution(value):
-            try:
-                value = validate_real(value, f'params[{name!r}]')
-            except TypeError as exc:
-                msg = (f'params[{name!r}] must be a number without units or '
-                       'a distribution with a sample or rvs method, e.g., '
-                       'Uniform(lower, upper) for a uniform range')
-                raise TypeError(msg) from exc
+            value = _validate_param_values(value, f'params[{name!r}]',
+                                           n_sources)
         result[name] = value
     return result
+
+
+def _validate_param_values(value, name, n_sources):
+    """
+    Validate a number or an array of numbers in ``params``.
+
+    Parameters
+    ----------
+    value : float or 1D array_like
+        The number, or the values of the sources.
+
+    name : str
+        The name of the value used in the error messages.
+
+    n_sources : int
+        The number of sources.
+
+    Returns
+    -------
+    value : float or 1D `~numpy.ndarray`
+        The input converted to `float`.
+
+    Raises
+    ------
+    TypeError
+        If ``value`` is not a real number or a list or array of real
+        numbers, if it is a masked array, or if it has units.
+
+    ValueError
+        If ``value`` is not finite or if it is an array that does not
+        have one value for each source.
+    """
+    msg = (f'{name} must be a number or a list or array of numbers without '
+           'units, or a distribution with a sample or rvs method, e.g., '
+           'Uniform(lower, upper) for a uniform range')
+
+    # A tuple is rejected because it is likely meant as a (lower, upper)
+    # range, as in the deprecated photutils.datasets functions
+    if (isinstance(value, tuple)
+            or getattr(value, 'unit', None) is not None):
+        raise TypeError(msg)
+
+    if np.ndim(value) == 0:
+        try:
+            return validate_real(value, name)
+        except TypeError as exc:
+            raise TypeError(msg) from exc
+
+    values = validate_plain_array(value, name)
+    if values.shape != (n_sources,):
+        msg = (f'{name} must be a 1D array with one value for each of the '
+               f'{n_sources} sources, but it has shape {values.shape}. For '
+               'a uniform range, use Uniform(lower, upper).')
+        raise ValueError(msg)
+    if values.dtype.kind not in 'fiu':
+        raise TypeError(msg)
+    if not np.all(np.isfinite(values)):
+        msg = f'{name} must contain only finite values'
+        raise ValueError(msg)
+    return values.astype(float)
 
 
 def make_source_models(model, sources, *, x_name=None, y_name=None,

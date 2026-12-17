@@ -7,14 +7,16 @@ import astropy.units as u
 import numpy as np
 import pytest
 from astropy.modeling.models import Const2D, Gaussian2D, Moffat2D
-from astropy.table import MaskedColumn, QTable, Table
+from astropy.table import Column, MaskedColumn, QTable, Table
+from astropy.utils.masked import Masked
 from numpy.testing import assert_allclose, assert_equal
 from scipy import stats
 from scipy.spatial.distance import pdist
 
 from photutils.psf import CircularGaussianPSF
 from photutils.simulation import (LogNormal, LogUniform, Normal, PowerLaw,
-                                  Uniform, make_source_models, make_sources)
+                                  Uniform, make_galaxy_sources,
+                                  make_source_models, make_sources)
 
 
 def test_make_sources():
@@ -66,19 +68,109 @@ def test_make_sources():
                      params={'flux': Uniform(1, 2)})
 
 
-@pytest.mark.parametrize('value', [(1, 2), [1, 2], np.array([1, 2]), 'a',
-                                   True, None, 5 * u.Jy])
+@pytest.mark.parametrize('value', [
+    (1, 2), 'a', True, None, 5 * u.Jy, [1, 2] * u.Jy,
+    Column([1, 2], unit='Jy'), ['a', 'b'], [True, False], [1j, 2j]])
 def test_make_sources_invalid_params(value):
     """
-    Test that a params value must be a finite number or a distribution.
-    In particular, a range cannot be given as a tuple.
+    Test that a params value must be a number, an array, or a
+    distribution.
+
+    In particular, a range cannot be given as a tuple, even if it has
+    the same length as the number of sources.
     """
-    match = (r"params\['alpha'\] must be a number without units or a "
-             r'distribution with a sample or rvs method, e\.g\., '
-             r'Uniform\(lower, upper\)')
+    match = (r"params\['alpha'\] must be a number or a list or array of "
+             r'numbers without units, or a distribution with a sample or rvs '
+             r'method, e\.g\., Uniform\(lower, upper\)')
     with pytest.raises(TypeError, match=match):
-        make_sources(5, shape=(50, 50), params={'flux': Uniform(1, 2),
+        make_sources(2, shape=(50, 50), params={'flux': Uniform(1, 2),
                                                 'alpha': value})
+
+
+@pytest.mark.parametrize('value', [
+    [3, 1, 2], np.array([3.0, 1.0, 2.0]), np.array([3, 1, 2], dtype='>f4'),
+    Column([3, 1, 2])])
+def test_make_sources_array(value):
+    """
+    Test that an array gives each source its own value and does not use
+    any random numbers.
+    """
+    sources = make_sources(3, shape=(50, 50),
+                           params={'known': value, 'flux': Uniform(1, 2)},
+                           rng=0)
+    assert sources.colnames == ['id', 'x', 'y', 'known', 'flux']
+    assert sources['known'].dtype == float
+    assert_equal(sources['known'], [3, 1, 2])
+    expected = make_sources(3, shape=(50, 50), params={'flux': Uniform(1, 2)},
+                            rng=0)
+    for name in expected.colnames:
+        assert_equal(sources[name], expected[name])
+
+    # The table has a copy of the input
+    sources['known'] += 1
+    assert_equal(value, [3, 1, 2])
+
+
+def test_make_sources_array_empty():
+    """
+    Test an empty array for zero sources.
+    """
+    sources = make_sources(0, params={'flux': []})
+    assert len(sources) == 0
+    assert sources.colnames == ['id', 'flux']
+
+
+def test_make_sources_array_with_sample_method():
+    """
+    Test that an array-like object is not used as a distribution if it
+    has a ``sample`` method, as a pandas Series does.
+    """
+    class Series:
+        def __array__(self, dtype=None, copy=None):
+            return np.array([3.0, 1.0], dtype=dtype)
+
+        def sample(self):
+            raise AssertionError
+
+    sources = make_sources(2, params={'flux': Series()})
+    assert_equal(sources['flux'], [3, 1])
+
+
+@pytest.mark.parametrize('value', [[1, 2], [1], [[1, 2, 3]], np.ones((3, 1))])
+def test_make_sources_array_shape(value):
+    """
+    Test that an array must have one value for each source.
+    """
+    match = (r"params\['flux'\] must be a 1D array with one value for each of "
+             r'the 3 sources, but it has shape .* For a uniform range, use '
+             r'Uniform\(lower, upper\)')
+    with pytest.raises(ValueError, match=match):
+        make_sources(3, params={'flux': value})
+
+
+@pytest.mark.parametrize('value', [np.nan, np.inf])
+def test_make_sources_array_nonfinite(value):
+    match = r"params\['flux'\] must contain only finite values"
+    with pytest.raises(ValueError, match=match):
+        make_sources(2, params={'flux': [1.0, value]})
+
+
+@pytest.mark.parametrize('convert', [np.ma.array, Masked, MaskedColumn])
+def test_make_sources_array_masked(convert):
+    match = r"params\['flux'\] must not be a masked array"
+    with pytest.raises(TypeError, match=match):
+        make_sources(2, params={'flux': convert([1.0, 2.0])})
+
+
+def test_make_galaxy_sources_flux_array():
+    """
+    Test that the galaxy fluxes can be an array.
+    """
+    sources = make_galaxy_sources(3, flux=[10, 20, 30], rng=0)
+    assert_equal(sources['flux'], [10, 20, 30])
+    match = 'The galaxy fluxes must be positive'
+    with pytest.raises(ValueError, match=match):
+        make_galaxy_sources(2, flux=[10, -1])
 
 
 @pytest.mark.parametrize('value', [np.nan, np.inf])

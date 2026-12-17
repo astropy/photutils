@@ -173,9 +173,9 @@ Parameter Distributions
 Uniform distributions are a natural choice for positions and
 orientations, but not for most physical parameters. Fluxes and sizes
 often span several orders of magnitude, and many parameters scatter
-around a typical value. Each value of the ``params`` dictionary is
-either a number, which is used for every source, or one of these
-distribution classes:
+around a typical value. Each value of the ``params`` dictionary is a
+number, which is used for every source, a list or array with one number
+for each source, or one of these distribution classes:
 
 * :class:`~photutils.simulation.Uniform`: a uniform distribution
   between ``lower`` and ``upper``.
@@ -240,8 +240,17 @@ fluxes for three catalog positions and render the sources::
     >>> data = make_image((512, 512), CircularGaussianPRF(fwhm=3.0),
     ...                   catalog_params, model_shape=15)
 
-The random values have no units. To make an image with units, add the
-units to the table before rendering the sources::
+In the same way, known values can be combined with random positions by
+using a list or array in ``params``. Here we make five stars whose
+fluxes are evenly spaced in the logarithm::
+
+    >>> params = {'flux': np.geomspace(100, 1e4, 5)}
+    >>> flux_steps = make_sources(5, shape=(512, 512), params=params, rng=0)
+    >>> print(np.round(flux_steps['flux'], 1).tolist())
+    [100.0, 316.2, 1000.0, 3162.3, 10000.0]
+
+The values in ``params`` have no units. To make an image with units, add
+the units to the table before rendering the sources::
 
     >>> import astropy.units as u
     >>> catalog_params['flux'] <<= u.nJy

@@ -512,9 +512,9 @@ def make_random_image(shape, model, n_sources, *, params=None,
 
     params : dict-like or `None`, optional
         A dictionary that maps model parameter names to numbers, which
-        are used for every source, or to the distributions that the
-        values of the sources are drawn from (e.g.,
-        `~photutils.simulation.Uniform` or
+        are used for every source, to lists or 1D arrays with one number
+        for each source, or to the distributions that the values of the
+        sources are drawn from (e.g., `~photutils.simulation.Uniform` or
         `~photutils.simulation.LogUniform`). See `make_sources` for the
         distributions that can be used. A ``'flux'`` key is mapped to
         the parameter named by the ``flux_name`` attribute of ``model``
@@ -617,12 +617,11 @@ def make_random_image(shape, model, n_sources, *, params=None,
         ``n_sources`` is not an integer, if ``shape``, ``model_shape``,
         or ``border`` is not an integer or a pair of integers, if
         ``min_separation`` is not a real number, if ``progress_bar`` is
-        not a bool, if ``params`` is not a dictionary or
-        other mapping, if a ``params`` value is not a number and has no
-        ``sample`` or ``rvs`` method or returns a masked array or a
-        `~astropy.units.Quantity`, if ``density`` is not an array, a
-        model, or a function, or if its values are masked or are not
-        real numbers.
+        not a bool, if ``params`` is not a dictionary or other mapping,
+        if a ``params`` value is not a number, a list or array of
+        numbers, or a distribution, if it is or returns a masked array
+        or has units, if ``density`` is not an array, a model, or a
+        function, or if its values are masked or are not real numbers.
 
     ValueError
         If ``model`` does not have 2 inputs and 1 output, if
@@ -636,16 +635,17 @@ def make_random_image(shape, model, n_sources, *, params=None,
         position parameters of ``model`` have units, if a ``params`` key
         is not a parameter name of ``model`` or is the name of its x or
         y position parameter or of a parameter that has units, if two
-        ``params`` keys are for the same parameter, if a distribution
-        does not return one finite value for each source, if a value is
-        not finite or is outside of the bounds of the model parameter,
-        if ``density`` is a model that is not two-dimensional, if the
-        density values do not have the shape of the image, are negative
-        or nonfinite, or are zero everywhere outside of the border, if
-        ``model_shape`` is `None` and the model has no bounding box, if
-        ``model_shape`` and ``border`` are `None` and the bounding box
-        of ``model`` does not have a positive size, or if ``n_sources``
-        sources cannot be placed with the given ``min_separation``.
+        ``params`` keys are for the same parameter, if an array or a
+        distribution does not give one finite value for each source, if
+        a value is not finite or is outside of the bounds of the model
+        parameter, if ``density`` is a model that is not
+        two-dimensional, if the density values do not have the shape of
+        the image, are negative or nonfinite, or are zero everywhere
+        outside of the border, if ``model_shape`` is `None` and the
+        model has no bounding box, if ``model_shape`` and ``border`` are
+        `None` and the bounding box of ``model`` does not have a
+        positive size, or if ``n_sources`` sources cannot be placed with
+        the given ``min_separation``.
 
     Warns
     -----
@@ -778,10 +778,10 @@ def make_random_image(shape, model, n_sources, *, params=None,
         lower, upper = getattr(model, name).bounds
         if ((lower is not None and np.any(sources[name] < lower))
                 or (upper is not None and np.any(sources[name] > upper))):
-            msg = (f'The random values of {name!r} must be within the bounds '
-                   f'({lower}, {upper}) of the model parameter. Use a '
-                   'distribution with limits, e.g., Normal(mean, sigma, '
-                   'lower=lower)')
+            msg = (f'The values of {name!r} must be within the bounds '
+                   f'({lower}, {upper}) of the model parameter. To draw '
+                   'random values, use a distribution with limits, e.g., '
+                   'Normal(mean, sigma, lower=lower)')
             raise ValueError(msg)
 
     data = make_image(shape, model, sources, model_shape=model_shape,
@@ -1181,7 +1181,7 @@ def _map_params(model, params, x_name, y_name):
         The source model.
 
     params : dict or `None`
-        A dictionary that maps parameter names to numbers or
+        A dictionary that maps parameter names to numbers, arrays, or
         distributions.
 
     x_name, y_name : str
@@ -1224,7 +1224,7 @@ def _map_params(model, params, x_name, y_name):
                    f'parameters are {model.param_names}')
             raise ValueError(msg)
         if getattr(model, param).unit is not None:
-            msg = (f'Parameter {param!r} of model has units, but random '
+            msg = (f'Parameter {param!r} of model has units, but the params '
                    'values do not. Use a model without units, or add the '
                    'units to the table from make_sources and input it '
                    'to make_image.')

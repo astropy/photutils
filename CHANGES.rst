@@ -411,8 +411,9 @@ New Features
     ``params`` dictionary instead of keyword arguments with ``(lower,
     upper)`` ranges, so a parameter name can never clash with a keyword
     of the function. Each value is a number, which is used for every
-    source, or a distribution to draw from, such as ``Uniform(lower,
-    upper)``. [#2634]
+    source, a list or array with one number for each source, or a
+    distribution to draw from, such as ``Uniform(lower, upper)``.
+    [#2634]
 
   - ``make_sources`` makes random source positions only if the image
     ``shape`` is given, and ``shape`` is now an optional keyword

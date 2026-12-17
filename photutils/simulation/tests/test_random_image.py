@@ -90,6 +90,21 @@ def test_make_random_image_constant():
         make_random_image((51, 51), model, 5, params={'fwhm': -1})
 
 
+def test_make_random_image_array():
+    """
+    Test an array of values in params.
+    """
+    model = CircularGaussianPRF(fwhm=2.7)
+    flux = np.array([100.0, 200.0, 300.0])
+    data, sources = make_random_image((51, 51), model, 3,
+                                      params={'flux': flux}, rng=0)
+    assert_equal(sources['flux'], flux)
+    assert_allclose(data.sum(), 600, rtol=1e-3)
+    match = "The values of 'fwhm' must be within the bounds"
+    with pytest.raises(ValueError, match=match):
+        make_random_image((51, 51), model, 2, params={'fwhm': [2, -1]})
+
+
 @pytest.mark.parametrize('name', ['alpha', 'x_fwhm'])
 def test_make_random_image_unknown_param(name):
     """

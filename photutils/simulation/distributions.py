@@ -53,6 +53,10 @@ def _is_distribution(obj):
     result : bool
         Whether ``obj`` can be used as a distribution.
     """
+    # Some array-like objects (e.g., a pandas Series) have an unrelated
+    # sample method
+    if hasattr(obj, '__array__'):
+        return False
     return any(callable(getattr(obj, name, None))
                for name in ('sample', 'rvs'))
 
