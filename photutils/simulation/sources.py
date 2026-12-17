@@ -342,7 +342,10 @@ def make_galaxy_sources(n_sources, *, shape=None, flux=None, density=None,
       median_flux)**0.3`` pixels, where ``median_flux`` is the median
       flux of the galaxies in the table. They have a log-normal scatter
       with a standard deviation of about 0.13 dex (0.3 in the natural
-      logarithm, see `~photutils.simulation.LogNormal`).
+      logarithm, see `~photutils.simulation.LogNormal`). The sizes
+      depend on the other galaxies in the table, so sizes from separate
+      calls are not on the same scale unless the median fluxes are the
+      same.
 
     * The Sersic index is 1 (an exponential disk) for about 80% of the
       galaxies and 4 (an elliptical galaxy) for the others.
