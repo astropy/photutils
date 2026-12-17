@@ -298,6 +298,41 @@ def test_pixel_integrated_source_model(model):
                    psf_model=CircularGaussianPRF())
 
 
+@pytest.mark.parametrize('model', [CircularGaussianPRF(), make_image_psf(),
+                                   make_gridded_psf()])
+@pytest.mark.parametrize('oversample', [1, 5])
+def test_pixel_integrated_oversample(model, oversample):
+    """
+    Test that a model that is already integrated over the pixels is not
+    integrated again.
+    """
+    match = 'model is already integrated over the pixels'
+    with pytest.raises(TypeError, match=match):
+        make_image((21, 21), model, QTable({'x': [10], 'y': [10]}),
+                   oversample=oversample)
+
+
+def test_pixel_integrated_subclass():
+    """
+    Test that a subclass of a pixel-integrated model is recognized for
+    any class name.
+    """
+    class CustomPSF(CircularGaussianPRF):
+        pass
+
+    sources = QTable({'x': [10], 'y': [10]})
+    image = make_image((21, 21), SersicSource(), sources,
+                       psf_model=CustomPSF(fwhm=2.5))
+    expected = make_image((21, 21), SersicSource(), sources,
+                          psf_model=CircularGaussianPRF(fwhm=2.5))
+    assert_equal(image, expected)
+
+    match = 'model is already integrated over the pixels'
+    with pytest.raises(TypeError, match=match):
+        make_image((21, 21), CustomPSF(), sources,
+                   psf_model=CircularGaussianPRF())
+
+
 def test_psf_inputs():
     shape = (21, 21)
     model = SersicSource()

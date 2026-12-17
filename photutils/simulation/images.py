@@ -137,7 +137,9 @@ def make_image(shape, model, sources, *, psf_model=None, oversample=None,
         ``oversample``. The computation time increases as its square. If
         `None`, 5 is used for a `~photutils.simulation.SersicSource` or
         if ``psf_model`` is input. Otherwise, the model is evaluated
-        only at the center of each pixel.
+        only at the center of each pixel. This keyword cannot be used if
+        ``model`` is already integrated over the pixels (e.g., an ePSF
+        or a model whose name ends in ``PRF``).
 
     model_shape : 2-tuple of int, int, or `None`, optional
         The shape around the (x, y) center of each source that will be
@@ -201,8 +203,9 @@ def make_image(shape, model, sources, *, psf_model=None, oversample=None,
         is not an integer or a pair of integers, if ``oversample`` is
         not an integer, if ``psf_model`` is not an
         `astropy.modeling.Model` instance or is not integrated over the
-        pixels, if ``psf_model`` is input and ``model`` is already
-        integrated over the pixels, if ``progress_bar`` is not a bool,
+        pixels, if ``psf_model`` or ``oversample`` is input and
+        ``model`` is already integrated over the pixels, if
+        ``progress_bar`` is not a bool,
         if ``sources`` is not an `~astropy.table.Table`, or if
         ``column_map`` is not a dictionary or other mapping.
 
@@ -315,6 +318,10 @@ def make_image(shape, model, sources, *, psf_model=None, oversample=None,
         raise TypeError(msg)
     if oversample is not None:
         oversample = validate_int(oversample, 'oversample')
+        if psf_model is None and _is_pixel_integrated(model):
+            msg = ('model is already integrated over the pixels, so '
+                   'oversample cannot be used')
+            raise TypeError(msg)
     elif psf_model is not None or isinstance(model, SersicSource):
         oversample = 5
 
@@ -901,6 +908,31 @@ def make_galaxy_image(shape, psf_model, n_sources, *, rng=None):
     return data, sources
 
 
+def _is_pixel_integrated(model):
+    """
+    Return whether the value of a model is the flux in a pixel.
+
+    Parameters
+    ----------
+    model : `astropy.modeling.Model`
+        The model.
+
+    Returns
+    -------
+    result : bool
+        Whether ``model`` is a pixel-integrated Photutils PSF model or
+        has a class name that ends in ``PRF``.
+    """
+    # Import here because photutils.psf imports photutils.simulation
+    from photutils.psf import (AiryDiskPRF, CircularGaussianPRF,
+                               CircularGaussianSigmaPRF, GaussianPRF,
+                               GriddedPSFModel, ImagePSF, MoffatPRF)
+
+    classes = (AiryDiskPRF, CircularGaussianPRF, CircularGaussianSigmaPRF,
+               GaussianPRF, GriddedPSFModel, ImagePSF, MoffatPRF)
+    return isinstance(model, classes) or type(model).__name__.endswith('PRF')
+
+
 def _make_psf_convolver(model, psf_model, shape, oversample):
     """
     Make the object that renders sources convolved with a PSF model.
@@ -935,21 +967,18 @@ def _make_psf_convolver(model, psf_model, shape, oversample):
         ``psf_model`` cannot be found.
     """
     # Import here because photutils.psf imports photutils.simulation
-    from photutils.psf import GriddedPSFModel, ImagePSF
     from photutils.psf.utils import _get_psf_model_main_params
 
     if not isinstance(psf_model, Model):
         msg = 'psf_model must be a Model instance'
         raise TypeError(msg)
-    image_models = (GriddedPSFModel, ImagePSF)
     name = type(psf_model).__name__
-    if name.endswith('PSF') and not isinstance(psf_model, image_models):
+    if name.endswith('PSF') and not _is_pixel_integrated(psf_model):
         msg = (f'psf_model {name} is not integrated over the pixels. Use an '
                'ImagePSF, a GriddedPSFModel, or a model whose name ends in '
                'PRF.')
         raise TypeError(msg)
-    if type(model).__name__.endswith('PRF') or isinstance(model,
-                                                          image_models):
+    if _is_pixel_integrated(model):
         msg = ('model is already integrated over the pixels, so it cannot be '
                'convolved with psf_model. To render stars, input the PSF '
                'model as model without psf_model.')
