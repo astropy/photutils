@@ -11,10 +11,13 @@ from astropy.modeling.models import Gaussian2D
 from astropy.table import QTable
 from astropy.utils.data import get_pkg_data_path
 
-from photutils.datasets import make_model_image
-from photutils.utils._deprecation import deprecated_positional_kwargs
+from photutils.datasets.images import make_model_image
+from photutils.utils._deprecation import (deprecated,
+                                          deprecated_positional_kwargs)
 
 __all__ = ['make_4gaussians_image', 'make_100gaussians_image']
+
+__doctest_skip__ = ['*']
 
 _DATASETS_DATA_DIR = pathlib.Path(get_pkg_data_path('datasets', 'data',
                                                     package='photutils'))
@@ -50,8 +53,11 @@ def _make_gaussians_image(filename, shape, noise, noise_stddev,
     model = Gaussian2D()
     params = QTable.read(_DATASETS_DATA_DIR / filename,
                          format='ascii.ecsv')
-    data = make_model_image(shape, model, params, x_name='x_mean',
-                            y_name='y_mean', **kwargs)
+    # The undecorated function does not issue a second deprecation
+    # warning
+    data = make_model_image.__wrapped__(shape, model, params,
+                                        x_name='x_mean', y_name='y_mean',
+                                        **kwargs)
     data += 5.0  # background
 
     if noise:
@@ -61,6 +67,9 @@ def _make_gaussians_image(filename, shape, noise, noise_stddev,
     return data
 
 
+@deprecated('3.2', until='4.0',
+            alternative=('photutils.simulation.make_image with a '
+                         'table of source parameters'))
 @deprecated_positional_kwargs(since='3.0', until='4.0')
 def make_4gaussians_image(noise=True):
     """
@@ -92,8 +101,7 @@ def make_4gaussians_image(noise=True):
 
     Examples
     --------
-    .. plot::
-        :include-source:
+    .. code-block:: python
 
         import matplotlib.pyplot as plt
         from astropy.visualization import simple_norm
@@ -108,6 +116,8 @@ def make_4gaussians_image(noise=True):
                                  noise, noise_stddev=5.0)
 
 
+@deprecated('3.2', alternative='photutils.simulation.make_galaxy_image',
+            until='4.0')
 @deprecated_positional_kwargs(since='3.0', until='4.0')
 def make_100gaussians_image(noise=True):
     """
@@ -139,8 +149,7 @@ def make_100gaussians_image(noise=True):
 
     Examples
     --------
-    .. plot::
-        :include-source:
+    .. code-block:: python
 
         import matplotlib.pyplot as plt
         from astropy.visualization import simple_norm

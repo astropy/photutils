@@ -4,19 +4,74 @@ Tools for making tables of model parameters or making models from a
 table of model parameters.
 """
 
+import warnings
+
 import numpy as np
 from astropy.modeling import Model
 from astropy.table import QTable
+from astropy.utils.exceptions import AstropyUserWarning
 
-from photutils.utils._coords import make_random_xycoords
-from photutils.utils._deprecation import deprecated_positional_kwargs
+from photutils.utils._coords import apply_separation
+from photutils.utils._deprecation import (deprecated,
+                                          deprecated_positional_kwargs)
 from photutils.utils._misc import _get_meta
 from photutils.utils._validation import as_pair, validate_int
 
 __all__ = ['make_model_params', 'make_random_models_table',
            'params_table_to_models']
 
+__doctest_skip__ = ['*']
 
+
+def _make_random_xycoords(size, x_range, y_range, min_separation, rng):
+    """
+    Make uniformly distributed random (x, y) coordinates.
+
+    Parameters
+    ----------
+    size : int
+        The number of coordinates to generate.
+
+    x_range, y_range : tuple
+        The (min, max) range of the x and y values.
+
+    min_separation : float
+        The minimum separation in pixels between coordinates.
+
+    rng : `numpy.random.Generator`
+        The random number generator.
+
+    Returns
+    -------
+    xycoords : `~numpy.ndarray`
+        The (x, y) random coordinates with shape ``(N, 2)``. If
+        ``min_separation`` is too large, ``N`` is smaller than ``size``
+        and a warning is issued.
+    """
+    if size == 0:
+        return np.empty((0, 2))
+
+    # Make extra candidates because some are discarded due to
+    # min_separation
+    n_coords = 10 * size if min_separation > 0 else size
+    xc = rng.uniform(*x_range, n_coords)
+    yc = rng.uniform(*y_range, n_coords)
+    xycoords = np.column_stack((xc, yc))
+
+    if min_separation > 0:
+        xycoords = apply_separation(xycoords, min_separation,
+                                    max_coords=size)
+    if len(xycoords) < size:
+        msg = (f'Unable to produce {size!r} coordinates within the '
+               'given shape and minimum separation. Only '
+               f'{len(xycoords)!r} coordinates were generated.')
+        warnings.warn(msg, AstropyUserWarning)
+
+    return xycoords
+
+
+@deprecated('3.2', alternative='photutils.simulation.make_sources',
+            until='4.0')
 def make_model_params(shape, n_sources, *, x_name='x_0', y_name='y_0',
                       min_separation=1, border_size=(0, 0), seed=0, **kwargs):
     """
@@ -91,10 +146,12 @@ def make_model_params(shape, n_sources, *, x_name='x_0', y_name='y_0',
     Raises
     ------
     ValueError
-        If ``n_sources`` is negative, if ``border_size`` leaves no
-        room for sources within the given ``shape``, if a keyword
-        argument value is not a 2-tuple, or if a keyword argument is
-        named ``id`` or has the same name as ``x_name`` or ``y_name``.
+        If ``shape`` or ``border_size`` does not have one or two
+        elements, if ``n_sources`` is negative, if ``border_size``
+        leaves no room for sources within the given ``shape``, if a
+        keyword argument value is not a 2-tuple, or if a keyword
+        argument is named ``id`` or has the same name as ``x_name`` or
+        ``y_name``.
 
     Warns
     -----
@@ -160,9 +217,8 @@ def make_model_params(shape, n_sources, *, x_name='x_0', y_name='y_0',
         raise ValueError(msg)
 
     rng = np.random.default_rng(seed)
-    xycoords = make_random_xycoords(n_sources, xrange, yrange,
-                                    min_separation=min_separation,
-                                    seed=rng)
+    xycoords = _make_random_xycoords(n_sources, xrange, yrange,
+                                     min_separation, rng)
     x, y = np.transpose(xycoords)
 
     model_params = QTable()
@@ -185,6 +241,8 @@ def make_model_params(shape, n_sources, *, x_name='x_0', y_name='y_0',
     return model_params
 
 
+@deprecated('3.2', alternative='photutils.simulation.make_sources',
+            until='4.0')
 @deprecated_positional_kwargs(since='3.0', until='4.0')
 def make_random_models_table(n_sources, param_ranges, seed=None):
     """
@@ -285,6 +343,8 @@ def make_random_models_table(n_sources, param_ranges, seed=None):
     return sources
 
 
+@deprecated('3.2', alternative='photutils.simulation.make_source_models',
+            until='4.0')
 def params_table_to_models(params_table, model):
     """
     Create a list of models from a table of model parameters.

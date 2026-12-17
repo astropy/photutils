@@ -5,14 +5,20 @@ Tools for creating images from PSF models.
 
 import numpy as np
 
-from photutils.datasets import make_model_image, make_model_params
-from photutils.datasets.images import _model_shape_from_bbox
 from photutils.psf.utils import _get_psf_model_main_params
+from photutils.simulation import make_image
+from photutils.simulation.images import _model_shape_from_bbox
+from photutils.utils._deprecation import deprecated
 from photutils.utils._validation import as_pair
 
 __all__ = ['make_psf_model_image']
 
+__doctest_skip__ = ['*']
 
+
+@deprecated('3.2',
+            alternative='photutils.simulation.make_random_image',
+            until='4.0')
 def make_psf_model_image(shape, psf_model, n_sources, *, model_shape=None,
                          min_separation=1, border_size=None, seed=0,
                          progress_bar=False, **kwargs):
@@ -136,8 +142,7 @@ def make_psf_model_image(shape, psf_model, n_sources, *, model_shape=None,
       9 180.0533 106.0888 174.9959
      10 158.1171  90.3260 211.6146
 
-    .. plot::
-        :include-source:
+    .. code-block:: python
 
         import matplotlib.pyplot as plt
         from photutils.psf import CircularGaussianPRF, make_psf_model_image
@@ -181,14 +186,20 @@ def make_psf_model_image(shape, psf_model, n_sources, *, model_shape=None,
                 continue  # skip the x, y parameters
             other_params[param] = val
 
-    x_name, y_name = main_params[0:2]
-    params = make_model_params(shape, n_sources, x_name=x_name, y_name=y_name,
-                               min_separation=min_separation,
-                               border_size=border_size, seed=seed,
-                               **other_params)
+    # This deprecated function keeps the source positions of the
+    # deprecated photutils.datasets.make_model_params. It is imported
+    # here to avoid an import cycle, and the undecorated function is
+    # called to avoid a second deprecation warning.
+    from photutils.datasets.model_params import make_model_params
 
-    data = make_model_image(shape, psf_model, params, model_shape=model_shape,
-                            x_name=x_name, y_name=y_name,
-                            progress_bar=progress_bar)
+    x_name, y_name = main_params[0:2]
+    params = make_model_params.__wrapped__(
+        shape, n_sources, x_name=x_name, y_name=y_name,
+        min_separation=min_separation, border_size=border_size, seed=seed,
+        **other_params)
+
+    data = make_image(shape, psf_model, params, model_shape=model_shape,
+                      x_name=x_name, y_name=y_name,
+                      progress_bar=progress_bar)
 
     return data, params
