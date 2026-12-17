@@ -15,7 +15,8 @@ __all__ = ['make_random_cmap']
 
 
 @deprecated_renamed_argument('ncolors', 'n_colors', '3.0', until='4.0')
-@deprecated_positional_kwargs(since='3.0', until='4.0')
+@deprecated_positional_kwargs(since='3.0', until='4.0',
+                              stacklevel=3)
 def make_random_cmap(n_colors=256, seed=None):
     """
     Make a matplotlib colormap consisting of (random) muted colors.

@@ -281,11 +281,10 @@ class ImageDepth:
                     'n_iters', 'overlap', 'seed', 'zeropoint', 'sigma_clip',
                     'progress_bar')
 
-    @deprecated_renamed_argument('nsigma', 'n_sigma', '3.0', until='4.0')
-    @deprecated_renamed_argument('napers', 'n_apertures', '3.0', until='4.0')
-    @deprecated_renamed_argument('niters', 'n_iters', '3.0', until='4.0')
-    @deprecated_renamed_argument('overlap_maxiters', None, '3.1',
-                                 until='4.0')
+    @deprecated_renamed_argument(
+        ['nsigma', 'napers', 'niters', 'overlap_maxiters'],
+        ['n_sigma', 'n_apertures', 'n_iters', None],
+        ['3.0', '3.0', '3.0', '3.1'], until='4.0')
     def __init__(self, aper_radius, *, n_sigma=5.0, mask_pad=0,
                  n_apertures=1000, n_iters=10, overlap=True,
                  overlap_maxiters=100, seed=None, zeropoint=0.0,
@@ -304,10 +303,10 @@ class ImageDepth:
         self.overlap_maxiters = overlap_maxiters  # remove in 4.0
         self.seed = seed
         self.zeropoint = zeropoint
-        # The stack level skips the frames of the four
-        # deprecated_renamed_argument decorators.
+        # The stack level skips the frame of the
+        # deprecated_renamed_argument decorator.
         self.sigma_clip = validate_sigma_clip(sigma_clip, warn_callable=True,
-                                              stacklevel=7)
+                                              stacklevel=4)
         self.progress_bar = progress_bar
 
         self.dilate_radius = int(np.ceil(self.aper_radius + self.mask_pad))

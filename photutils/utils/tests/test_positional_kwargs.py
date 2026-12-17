@@ -23,8 +23,9 @@ class TestMakeRandomCmapPositionalKwargs:
     @pytest.mark.skipif(not HAS_MATPLOTLIB, reason='matplotlib is required')
     def test_positional_warns(self):
         match = 'make_random_cmap'
-        with pytest.warns(PhotutilsDeprecationWarning, match=match):
+        with pytest.warns(PhotutilsDeprecationWarning, match=match) as record:
             make_random_cmap(100)
+        assert record[0].filename == __file__
 
     @pytest.mark.skipif(not HAS_MATPLOTLIB, reason='matplotlib is required')
     def test_keyword_no_warning(self):
@@ -85,8 +86,9 @@ class TestShepardIDWInterpolatorPositionalKwargs:
     def test_call_positional_warns(self):
         interp = ShepardIDWInterpolator(self.coords, self.values)
         match = '__call__'
-        with pytest.warns(PhotutilsDeprecationWarning, match=match):
+        with pytest.warns(PhotutilsDeprecationWarning, match=match) as record:
             interp([0.5, 0.6], 4)
+        assert record[0].filename == __file__
 
     def test_call_keyword_no_warning(self):
         interp = ShepardIDWInterpolator(self.coords, self.values)
