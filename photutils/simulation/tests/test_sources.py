@@ -439,6 +439,22 @@ def test_make_sources_density_types(scale):
         assert_allclose(sources['y'], expected['y'], rtol=1e-12)
 
 
+def test_make_sources_density_float_coordinates():
+    """
+    Test that a density function is evaluated with float coordinates, so
+    that negative and large powers do not fail.
+    """
+    def inverse_square(x, y):
+        return ((x - 25)**2 + (y - 20)**2 + 1)**-1
+
+    def steep(x, y):
+        return (x + y)**20
+
+    for density in (inverse_square, steep):
+        sources = make_sources(50, shape=(40, 50), density=density, rng=0)
+        assert len(sources) == 50
+
+
 def test_make_sources_density_plummer():
     """
     Test that a Moffat2D density with alpha=2 is a Plummer profile, half

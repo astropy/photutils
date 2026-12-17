@@ -94,8 +94,8 @@ def make_sources(n_sources, *, shape=None, params=None, density=None,
           ``alpha=2`` for a Plummer cluster whose core radius is
           ``gamma``.
 
-        * a function that takes arrays of the x and y pixel positions
-          and returns an array of the same shape.
+        * a function that takes float arrays of the x and y pixel
+          positions and returns an array of the same shape.
 
         A model or function is evaluated at the center of each pixel.
         Only the relative values matter, so ``density`` does not need to

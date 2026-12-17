@@ -48,7 +48,9 @@ def make_density_image(density, shape):
                 and (density.n_inputs != 2 or density.n_outputs != 1)):
             msg = 'density must be a 2D model'
             raise ValueError(msg)
-        yy, xx = np.mgrid[:shape[0], :shape[1]]
+        # A negative power of an integer array raises an error, and a
+        # large power can overflow
+        yy, xx = np.mgrid[:shape[0], :shape[1]].astype(float)
         density = density(xx, yy)
     elif not isinstance(density, (np.ndarray, Masked)):
         msg = ('density must be a 2D array, a 2D astropy model, or a function '
