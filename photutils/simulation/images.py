@@ -31,7 +31,7 @@ __all__ = [
 
 
 def make_image(shape, model, sources, *, psf_model=None, oversample=None,
-               model_shape=None, x_name=None, y_name=None, params_map=None,
+               model_shape=None, x_name=None, y_name=None, column_map=None,
                progress_bar=False):
     """
     Make a 2D image containing sources generated from a user-specified
@@ -41,7 +41,7 @@ def make_image(shape, model, sources, *, psf_model=None, oversample=None,
     ``sources`` table. The source positions are the ``'x'`` and ``'y'``
     columns, and the other columns are matched to the model parameters
     by name. However, the user can specify a different mapping between
-    model parameter names and column names using the ``params_map``
+    model parameter names and column names using the ``column_map``
     keyword.
 
     By default, each source is rendered by evaluating the model at the
@@ -78,7 +78,7 @@ def make_image(shape, model, sources, *, psf_model=None, oversample=None,
         columns named ``'x'`` and ``'y'`` or in columns with the names
         of the model position parameters (e.g., ``'x_0'`` and
         ``'y_0'``), but not both. Model parameters not defined in the
-        table or ``params_map`` keep the values of the input ``model``.
+        table or ``column_map`` keep the values of the input ``model``.
         To attach units to model parameters, ``sources`` must be input
         as a `~astropy.table.QTable`. The positions are in pixels and
         must not have units. Rows that contain any nonfinite or masked
@@ -112,7 +112,7 @@ def make_image(shape, model, sources, *, psf_model=None, oversample=None,
         Except for the ``'model_shape'`` and ``'local_bkg'`` columns,
         columns whose names do not match a model parameter name are
         ignored unless they are mapped to a model parameter by
-        ``params_map``.
+        ``column_map``.
 
     psf_model : 2D `astropy.modeling.Model` or `None`, optional
         The PSF model that the sources are convolved with. It must
@@ -167,16 +167,16 @@ def make_image(shape, model, sources, *, psf_model=None, oversample=None,
         ``model`` is used if it has one, and otherwise ``'y_0'`` or
         ``'y_mean'``.
 
-    params_map : dict-like or None, optional
+    column_map : dict-like or None, optional
         A dictionary mapping the model parameter names to the column
         names in the input ``sources``. The dictionary keys are the
         model parameter names and the values are the column names in the
         input ``sources``. This can be used to map column names to model
         parameter names that are different. For example, if the input
         column name is 'flux_f200w' and the model parameter name is
-        'flux', then use ``params_map={'flux': 'flux_f200w'}``. This
+        'flux', then use ``column_map={'flux': 'flux_f200w'}``. This
         dictionary may also be used to map the model x and y parameters
-        to columns with other names (e.g., ``params_map={'x_0': 'x_fit',
+        to columns with other names (e.g., ``column_map={'x_0': 'x_fit',
         'y_0': 'y_fit'}``).
 
     progress_bar : bool, optional
@@ -203,12 +203,12 @@ def make_image(shape, model, sources, *, psf_model=None, oversample=None,
         pixels, if ``psf_model`` is input and ``model`` is already
         integrated over the pixels, if ``progress_bar`` is not a bool,
         if ``sources`` is not an `~astropy.table.Table`, or if
-        ``params_map`` is not a dictionary or other mapping.
+        ``column_map`` is not a dictionary or other mapping.
 
     ValueError
         If ``model`` does not have 2 inputs and 1 output, if ``x_name``
         or ``y_name`` is not a parameter name of ``model``, if a
-        ``params_map`` key is not a model parameter name, if a required
+        ``column_map`` key is not a model parameter name, if a required
         column is not in ``sources``, if ``sources`` has two columns for
         the same position, if the model has no ``bounding_box``
         attribute and no model shape is specified, if the
@@ -318,7 +318,7 @@ def make_image(shape, model, sources, *, psf_model=None, oversample=None,
         oversample = 5
 
     x_name, y_name = _get_position_names(model, x_name, y_name)
-    params_map = _make_params_map(model, sources, x_name, y_name, params_map)
+    column_map = _make_column_map(model, sources, x_name, y_name, column_map)
 
     if model_shape is not None:
         model_shape = as_pair('model_shape', model_shape, minimum=1)
@@ -366,7 +366,7 @@ def make_image(shape, model, sources, *, psf_model=None, oversample=None,
     # done up front so that the output units do not depend on whether
     # any sources are actually rendered (e.g., a zero-row table or
     # sources that do not overlap the image).
-    for key, param in params_map.items():
+    for key, param in column_map.items():
         unit = getattr(sources[param], 'unit', None)
         try:
             setattr(model, key, 1 if unit is None else 1 * unit)
@@ -397,7 +397,7 @@ def make_image(shape, model, sources, *, psf_model=None, oversample=None,
 
     skipped_rows = []
     for i, source in enumerate(sources):
-        params = {key: source[param] for key, param in params_map.items()}
+        params = {key: source[param] for key, param in column_map.items()}
 
         # Skip sources that have any nonfinite parameter
         if not all(np.isfinite(value) for value in params.values()):
@@ -901,7 +901,7 @@ def make_galaxy_image(shape, psf_model, n_sources, *, rng=None):
     return data, sources
 
 
-def _make_params_map(model, sources, x_name, y_name, params_map):
+def _make_column_map(model, sources, x_name, y_name, column_map):
     """
     Map the model parameters to the columns of a table of sources.
 
@@ -916,20 +916,20 @@ def _make_params_map(model, sources, x_name, y_name, params_map):
     x_name, y_name : str
         The names of the model position parameters.
 
-    params_map : dict or `None`
+    column_map : dict or `None`
         The input mapping of model parameter names to column names,
         which takes precedence over the matching column names.
 
     Returns
     -------
-    params_map : dict
+    column_map : dict
         A dictionary that maps the names of the model parameters that
         are set by the table to column names.
 
     Raises
     ------
     TypeError
-        If ``params_map`` is not a dictionary or other mapping.
+        If ``column_map`` is not a dictionary or other mapping.
 
     ValueError
         If a key is not a model parameter name, if a column is not in
@@ -937,28 +937,27 @@ def _make_params_map(model, sources, x_name, y_name, params_map):
     """
     # By default, use the model parameter names as the column names
     # if they are in the table
-    column_map = {param: param for param in model.param_names
-                  if param in sources.colnames}
+    result = {param: param for param in model.param_names
+              if param in sources.colnames}
 
     # Map a 'flux' column to the flux parameter of a model that has
     # another name for it
     flux_name = _get_flux_name(model)
     if flux_name is not None and 'flux' in sources.colnames:
-        column_map.setdefault(flux_name, 'flux')
+        result.setdefault(flux_name, 'flux')
 
-    if params_map is None:
-        params_map = {}
-    elif not isinstance(params_map, Mapping):
-        msg = 'params_map must be a dict'
+    if column_map is None:
+        column_map = {}
+    elif not isinstance(column_map, Mapping):
+        msg = 'column_map must be a dict'
         raise TypeError(msg)
-    column_map.update(_map_position_columns(sources.colnames, x_name,
-                                            y_name, params_map=params_map))
-    # The input params_map takes precedence over the matching column
+    result.update(_map_position_columns(sources.colnames, x_name, y_name,
+                                        column_map=column_map))
+    # The input column_map takes precedence over the matching column
     # names in sources
-    column_map.update(params_map)
-    params_map = column_map
+    result.update(column_map)
 
-    for key, value in params_map.items():
+    for key, value in result.items():
         if key not in model.param_names:
             msg = f'key "{key}" not in model parameter names'
             raise ValueError(msg)
@@ -967,12 +966,12 @@ def _make_params_map(model, sources, x_name, y_name, params_map):
             raise ValueError(msg)
 
     for name in (x_name, y_name):
-        colname = params_map[name]
+        colname = result[name]
         _validate_position_unit(sources[colname], colname)
         _validate_position_unit(getattr(model, name), name)
 
     # The rows of a plain Table do not keep the units of its columns
-    colnames = set(params_map.values())
+    colnames = set(result.values())
     if 'local_bkg' in sources.colnames:
         colnames.add('local_bkg')
     for colname in colnames:
@@ -982,7 +981,7 @@ def _make_params_map(model, sources, x_name, y_name, params_map):
             msg = 'sources must be a QTable when its columns have units'
             raise ValueError(msg)
 
-    for key, colname in params_map.items():
+    for key, colname in result.items():
         column_unit = getattr(sources[colname], 'unit', None)
         param_unit = getattr(model, key).unit
         if (column_unit is not None and param_unit is not None
@@ -993,7 +992,7 @@ def _make_params_map(model, sources, x_name, y_name, params_map):
                    'model')
             raise ValueError(msg)
 
-    return params_map
+    return result
 
 
 def _make_psf_convolver(model, psf_model, shape, oversample):

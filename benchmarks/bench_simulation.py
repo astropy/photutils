@@ -72,7 +72,7 @@ def run_image(shape, params, n_iter, **kwargs):
 
     **kwargs : dict, optional
         Additional keyword arguments passed to ``make_image``
-        (e.g., ``params_map``).
+        (e.g., ``column_map``).
     """
     model = Gaussian2D()
     for _ in range(n_iter):

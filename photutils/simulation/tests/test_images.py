@@ -381,7 +381,7 @@ def test_make_image_model_units():
     assert image.unit == u.mJy
 
     # Units that cannot be converted raise an error, also with
-    # params_map and if no source is rendered
+    # column_map and if no source is rendered
     match = ("sources column 'flux' has units of m, which cannot be "
              r"converted to the units \(Jy\) of the 'flux' parameter")
     sources['flux'] = [100.0] * u.m
@@ -393,7 +393,7 @@ def test_make_image_model_units():
     match = "sources column 'flux_r' has units of m"
     with pytest.raises(ValueError, match=match):
         make_image((21, 21), model, sources, model_shape=11,
-                   params_map={'flux': 'flux_r'})
+                   column_map={'flux': 'flux_r'})
 
 
 @pytest.mark.parametrize('x_0', [[10.0], [np.nan], []])
@@ -536,7 +536,7 @@ def test_make_image_fixed_bbox():
     assert_equal(image, expected)
 
 
-def test_make_image_params_map():
+def test_make_image_column_map():
     """
     Test the model image when using a parameter mapping to map the model
     parameter names to different column names in the input table.
@@ -556,37 +556,37 @@ def test_make_image_params_map():
     sources['y_0'] = [50, 50, 50]
     sources['gamma2'] = [1.7, 2.32, 5.8]
     sources['alpha4'] = [2.9, 5.7, 4.6]
-    params_map = {'gamma': 'gamma2', 'alpha': 'alpha4'}
+    column_map = {'gamma': 'gamma2', 'alpha': 'alpha4'}
     model = Moffat2D(amplitude=1)
     shape = (300, 500)
     model_shape = (11, 11)
     image2 = make_image(shape, model, sources, model_shape=model_shape,
-                        params_map=params_map)
+                        column_map=column_map)
     assert_allclose(image, image2)
 
 
-@pytest.mark.parametrize('params_map', [['flux'], 'flux'])
-def test_make_image_params_map_type(params_map):
+@pytest.mark.parametrize('column_map', [['flux'], 'flux'])
+def test_make_image_column_map_type(column_map):
     """
-    Test that params_map must be a dictionary.
+    Test that column_map must be a dictionary.
     """
     sources = QTable({'x_0': [10.0], 'y_0': [10.0]})
-    match = 'params_map must be a dict'
+    match = 'column_map must be a dict'
     with pytest.raises(TypeError, match=match):
         make_image((21, 21), Moffat2D(), sources, model_shape=11,
-                   params_map=params_map)
+                   column_map=column_map)
 
 
-def test_make_image_params_map_key():
+def test_make_image_column_map_key():
     """
-    Test that a params_map key that is not a model parameter name raises
+    Test that a column_map key that is not a model parameter name raises
     an error.
     """
     sources = QTable({'x_0': [10.0], 'y_0': [10.0], 'flux': [1.0]})
     match = 'key "invalid" not in model parameter names'
     with pytest.raises(ValueError, match=match):
         make_image((21, 21), Moffat2D(), sources, model_shape=11,
-                   params_map={'invalid': 'flux'})
+                   column_map={'invalid': 'flux'})
 
 
 def test_make_image_nonfinite():
@@ -700,7 +700,7 @@ def test_make_image_position_columns(model, x_name, y_name):
     with pytest.raises(ValueError, match=match):
         make_image(shape, model, sources, model_shape=15)
     image = make_image(shape, model, sources, model_shape=15,
-                       params_map={x_name: 'x'})
+                       column_map={x_name: 'x'})
     assert_equal(image, expected)
 
     match = f"sources must have a column named 'y' or '{y_name}'"

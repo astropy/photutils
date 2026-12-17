@@ -525,7 +525,7 @@ def _get_position_names(model, x_name, y_name):
     return tuple(names)
 
 
-def _map_position_columns(colnames, x_name, y_name, *, params_map=None,
+def _map_position_columns(colnames, x_name, y_name, *, column_map=None,
                           required=True):
     """
     Map the model position parameters to table columns.
@@ -538,7 +538,7 @@ def _map_position_columns(colnames, x_name, y_name, *, params_map=None,
     x_name, y_name : str
         The names of the model position parameters.
 
-    params_map : dict or `None`, optional
+    column_map : dict or `None`, optional
         A dictionary that maps model parameter names to column names.
         The position parameters in it are skipped.
 
@@ -560,7 +560,7 @@ def _map_position_columns(colnames, x_name, y_name, *, params_map=None,
     """
     position_map = {}
     for axis, name in (('x', x_name), ('y', y_name)):
-        if params_map is not None and name in params_map:
+        if column_map is not None and name in column_map:
             continue
         matches = [colname for colname in dict.fromkeys((axis, name))
                    if colname in colnames]
@@ -572,7 +572,7 @@ def _map_position_columns(colnames, x_name, y_name, *, params_map=None,
             raise ValueError(msg)
         if len(matches) == 2:
             msg = (f'sources has both {axis!r} and {name!r} columns. '
-                   f'Remove one of them or use params_map to select the '
+                   f'Remove one of them or use column_map to select the '
                    f'column for the {axis} positions.')
             raise ValueError(msg)
         position_map[name] = matches[0]
@@ -714,20 +714,20 @@ def make_source_models(model, sources, *, x_name=None, y_name=None):
 
     # Map the model parameter names to the column names
     colnames = sources.colnames
-    params_map = {name: name for name in model.param_names
+    column_map = {name: name for name in model.param_names
                   if name in colnames}
     flux_name = _get_flux_name(model)
     if flux_name is not None and 'flux' in colnames:
-        params_map.setdefault(flux_name, 'flux')
+        column_map.setdefault(flux_name, 'flux')
     if 'x' in colnames or 'y' in colnames:
         x_name, y_name = _get_position_names(model, x_name, y_name)
-        params_map.update(_map_position_columns(colnames, x_name, y_name,
+        column_map.update(_map_position_columns(colnames, x_name, y_name,
                                                 required=False))
-    if not params_map:
+    if not column_map:
         msg = 'No matching model parameter names found in sources'
         raise ValueError(msg)
 
-    for param_name, colname in params_map.items():
+    for param_name, colname in column_map.items():
         column = sources[colname]
         if np.any(getattr(column, 'mask', False)):
             msg = f'sources column {colname!r} has masked values'
@@ -746,11 +746,11 @@ def make_source_models(model, sources, *, x_name=None, y_name=None):
             raise ValueError(msg)
 
     if 'name' in colnames:
-        params_map['name'] = 'name'
+        column_map['name'] = 'name'
     models = []
     for row in sources:
         new_model = model.copy()
-        for param_name, colname in params_map.items():
+        for param_name, colname in column_map.items():
             try:
                 setattr(new_model, param_name, row[colname])
             except u.UnitsError as exc:

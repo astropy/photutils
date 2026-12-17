@@ -307,10 +307,10 @@ def test_make_image_flux_mapping():
     image = make_image(shape, model, sources, model_shape=21)
     assert_allclose(image, 10.0 * unit_image)
 
-    # The params_map input takes precedence over both
+    # The column_map input takes precedence over both
     sources['other'] = [3.0]
     image = make_image(shape, model, sources, model_shape=21,
-                       params_map={model.flux_name: 'other'})
+                       column_map={model.flux_name: 'other'})
     assert_allclose(image, 3.0 * unit_image)
 
 

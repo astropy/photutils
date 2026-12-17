@@ -626,7 +626,8 @@ deprecated functions without breaking existing code. See
   (see below). They replace the ``discretize_method`` and
   ``discretize_oversample`` keywords. The ``bbox_factor`` keyword, which
   had no effect for the Photutils PSF models, is removed. Use
-  ``model_shape`` to set the size of the rendered sources.
+  ``model_shape`` to set the size of the rendered sources. The
+  ``params_map`` keyword is renamed to ``column_map``.
 
 - ``make_noise_image`` is replaced by
   :func:`~photutils.simulation.make_gaussian_noise`, which makes only
@@ -1454,6 +1455,8 @@ must be passed by name. Replace the inputs that changed as follows:
      - ``border``
    * - ``params_table``
      - ``sources``
+   * - ``params_map`` in ``make_model_image``
+     - ``column_map``
    * - ``x_0`` and ``y_0`` columns of the output tables
      - ``x`` and ``y`` columns
    * - ``x_name`` and ``y_name`` in ``make_model_params``

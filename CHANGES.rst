@@ -307,7 +307,8 @@ New Features
     the ``discretize_method`` and ``discretize_oversample`` keywords. It
     has no ``bbox_factor`` keyword, which had no effect for the
     Photutils PSF models. Use ``model_shape`` to set the size of the
-    rendered sources. [#2634]
+    rendered sources. The ``params_map`` keyword is renamed to
+    ``column_map``. [#2634]
 
   - Added a ``psf_model`` keyword to ``make_image`` to convolve extended
     sources, such as galaxies, with a PSF model that is integrated over
