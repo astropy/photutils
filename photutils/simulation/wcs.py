@@ -44,7 +44,10 @@ def make_wcs(shape, *, sky_center=None, pixel_scale=0.1 * u.arcsec,
     position_angle : `~astropy.units.Quantity`, optional
         The position angle of the image +y axis, measured from north
         through east. For a position angle of 0 degrees, north is along
-        +y and east is along -x.
+        +y and east is along -x. North and east are the directions of
+        increasing latitude and longitude in the frame of the output
+        WCS, e.g., of Galactic latitude and longitude for a Galactic
+        WCS.
 
     Returns
     -------
@@ -143,7 +146,10 @@ def make_gwcs(shape, *, sky_center=None, pixel_scale=0.1 * u.arcsec,
     position_angle : `~astropy.units.Quantity`, optional
         The position angle of the image +y axis, measured from north
         through east. For a position angle of 0 degrees, north is along
-        +y and east is along -x.
+        +y and east is along -x. North and east are the directions of
+        increasing latitude and longitude in the frame of the output
+        WCS, e.g., of Galactic latitude and longitude for a Galactic
+        WCS.
 
     Returns
     -------

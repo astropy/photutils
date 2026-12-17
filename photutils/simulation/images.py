@@ -483,8 +483,8 @@ def make_random_image(shape, model, n_sources, *, params=None,
     parameters.
 
     The source positions are drawn with `make_sources`, which keeps the
-    centers outside of the ``border`` border and, if ``min_separation``
-    is given, at least that far apart. They are uniformly distributed
+    centers out of the image ``border`` and, if ``min_separation`` is
+    given, at least that far apart. They are uniformly distributed
     unless ``density`` is given. The other parameters are set by
     ``params``. The sources are then rendered with `make_image`. This
     function is a convenience for the common combination of these two

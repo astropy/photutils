@@ -1099,7 +1099,8 @@ north along +y, and east along -x::
 The ``sky_center``, ``pixel_scale``, and ``position_angle`` keywords
 set the reference position, the pixel scale, and the position angle of
 the +y axis (measured from north through east). A Galactic ``sky_center``
-gives a WCS in the Galactic frame::
+gives a WCS in the Galactic frame, with the position angle measured from
+Galactic north::
 
     >>> import astropy.units as u
     >>> from astropy.coordinates import SkyCoord
