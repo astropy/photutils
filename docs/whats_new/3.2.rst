@@ -728,7 +728,9 @@ deprecated functions without breaking existing code. See
   converted to those of the model parameter. Previously, the masked
   values became 0, the units were dropped, and units that cannot be
   converted were accepted. It uses a ``flux`` column in the same way as
-  :func:`~photutils.simulation.make_image`.
+  :func:`~photutils.simulation.make_image`, and its new ``column_map``
+  keyword also works in the same way. For example, it can make models
+  from a table of PSF photometry results.
 
 - ``make_random_models_table`` has no ``photutils.simulation`` version.
   Use :func:`~photutils.simulation.make_sources` instead, which can also

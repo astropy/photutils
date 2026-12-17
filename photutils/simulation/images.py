@@ -16,7 +16,7 @@ from astropy.utils.exceptions import AstropyUserWarning
 from photutils.simulation._render import PSFConvolver, integrate_pixels
 from photutils.simulation.models import SersicSource
 from photutils.simulation.sources import (_get_flux_name, _get_position_names,
-                                          _map_position_columns,
+                                          _make_column_map,
                                           make_galaxy_sources, make_sources)
 from photutils.utils._misc import split_masked_array
 from photutils.utils._overlap import overlap_slices
@@ -318,7 +318,9 @@ def make_image(shape, model, sources, *, psf_model=None, oversample=None,
         oversample = 5
 
     x_name, y_name = _get_position_names(model, x_name, y_name)
-    column_map = _make_column_map(model, sources, x_name, y_name, column_map)
+    column_map = _make_column_map(model, sources.colnames, column_map,
+                                  position_names=(x_name, y_name))
+    _validate_columns(model, sources, x_name, y_name, column_map)
 
     if model_shape is not None:
         model_shape = as_pair('model_shape', model_shape, minimum=1)
@@ -901,9 +903,9 @@ def make_galaxy_image(shape, psf_model, n_sources, *, rng=None):
     return data, sources
 
 
-def _make_column_map(model, sources, x_name, y_name, column_map):
+def _validate_columns(model, sources, x_name, y_name, column_map):
     """
-    Map the model parameters to the columns of a table of sources.
+    Validate the units of the table columns used to render the sources.
 
     Parameters
     ----------
@@ -916,62 +918,22 @@ def _make_column_map(model, sources, x_name, y_name, column_map):
     x_name, y_name : str
         The names of the model position parameters.
 
-    column_map : dict or `None`
-        The input mapping of model parameter names to column names,
-        which takes precedence over the matching column names.
-
-    Returns
-    -------
     column_map : dict
         A dictionary that maps the names of the model parameters that
         are set by the table to column names.
 
     Raises
     ------
-    TypeError
-        If ``column_map`` is not a dictionary or other mapping.
-
     ValueError
-        If a key is not a model parameter name, if a column is not in
-        the table, or if a column has invalid units.
+        If a column has invalid units.
     """
-    # By default, use the model parameter names as the column names
-    # if they are in the table
-    result = {param: param for param in model.param_names
-              if param in sources.colnames}
-
-    # Map a 'flux' column to the flux parameter of a model that has
-    # another name for it
-    flux_name = _get_flux_name(model)
-    if flux_name is not None and 'flux' in sources.colnames:
-        result.setdefault(flux_name, 'flux')
-
-    if column_map is None:
-        column_map = {}
-    elif not isinstance(column_map, Mapping):
-        msg = 'column_map must be a dict'
-        raise TypeError(msg)
-    result.update(_map_position_columns(sources.colnames, x_name, y_name,
-                                        column_map=column_map))
-    # The input column_map takes precedence over the matching column
-    # names in sources
-    result.update(column_map)
-
-    for key, value in result.items():
-        if key not in model.param_names:
-            msg = f'key "{key}" not in model parameter names'
-            raise ValueError(msg)
-        if value not in sources.colnames:
-            msg = f'value "{value}" not in sources column names'
-            raise ValueError(msg)
-
     for name in (x_name, y_name):
-        colname = result[name]
+        colname = column_map[name]
         _validate_position_unit(sources[colname], colname)
         _validate_position_unit(getattr(model, name), name)
 
     # The rows of a plain Table do not keep the units of its columns
-    colnames = set(result.values())
+    colnames = set(column_map.values())
     if 'local_bkg' in sources.colnames:
         colnames.add('local_bkg')
     for colname in colnames:
@@ -981,7 +943,7 @@ def _make_column_map(model, sources, x_name, y_name, column_map):
             msg = 'sources must be a QTable when its columns have units'
             raise ValueError(msg)
 
-    for key, colname in result.items():
+    for key, colname in column_map.items():
         column_unit = getattr(sources[colname], 'unit', None)
         param_unit = getattr(model, key).unit
         if (column_unit is not None and param_unit is not None
@@ -991,8 +953,6 @@ def _make_column_map(model, sources, x_name, y_name, column_map):
                    f'units ({param_unit}) of the {key!r} parameter of '
                    'model')
             raise ValueError(msg)
-
-    return result
 
 
 def _make_psf_convolver(model, psf_model, shape, oversample):

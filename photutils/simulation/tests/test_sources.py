@@ -565,3 +565,58 @@ def test_make_source_models_position_names():
     # The position names are not needed without position columns
     models = make_source_models(model, sources['amplitude_0',])
     assert models[0].amplitude_0 == 3
+
+
+def test_make_source_models_column_map():
+    """
+    Test that column_map maps model parameters to columns with other
+    names, as for make_image.
+    """
+    model = CircularGaussianPSF()
+    sources = QTable({'x_fit': [1.0, 2.0], 'y_fit': [3.0, 4.0],
+                      'flux_fit': [5.0, 6.0], 'flux': [7.0, 8.0]})
+    column_map = {'x_0': 'x_fit', 'y_0': 'y_fit', 'flux': 'flux_fit'}
+    models = make_source_models(model, sources, column_map=column_map)
+    assert [item.x_0.value for item in models] == [1.0, 2.0]
+    assert [item.y_0.value for item in models] == [3.0, 4.0]
+    assert [item.flux.value for item in models] == [5.0, 6.0]
+
+    # The input mapping is not modified
+    assert column_map == {'x_0': 'x_fit', 'y_0': 'y_fit',
+                          'flux': 'flux_fit'}
+
+    # It selects one of two columns for the same position
+    sources = QTable({'x': [1.0], 'x_0': [2.0]})
+    match = "sources has both 'x' and 'x_0' columns"
+    with pytest.raises(ValueError, match=match):
+        make_source_models(model, sources)
+    for colname, value in (('x', 1.0), ('x_0', 2.0)):
+        models = make_source_models(model, sources,
+                                    column_map={'x_0': colname})
+        assert models[0].x_0 == value
+
+
+def test_make_source_models_column_map_invalid():
+    """
+    Test that invalid column_map inputs and mapped columns raise an
+    error.
+    """
+    model = CircularGaussianPSF()
+    sources = Table({'other': MaskedColumn([1.0, 2.0], mask=[False, True]),
+                     'length': [1.0, 2.0] * u.m})
+
+    match = 'column_map must be a dict'
+    with pytest.raises(TypeError, match=match):
+        make_source_models(model, sources, column_map=['flux'])
+    match = 'key "invalid" not in model parameter names'
+    with pytest.raises(ValueError, match=match):
+        make_source_models(model, sources, column_map={'invalid': 'other'})
+    match = 'value "invalid" not in sources column names'
+    with pytest.raises(ValueError, match=match):
+        make_source_models(model, sources, column_map={'flux': 'invalid'})
+    match = "sources column 'other' has masked values"
+    with pytest.raises(ValueError, match=match):
+        make_source_models(model, sources, column_map={'flux': 'other'})
+    match = 'sources must be a QTable when its columns have units'
+    with pytest.raises(ValueError, match=match):
+        make_source_models(model, sources, column_map={'flux': 'length'})

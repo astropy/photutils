@@ -391,12 +391,14 @@ New Features
     ``photutils.simulation``. It takes the model first,
     ``make_source_models(model, sources)``, in the same order as
     ``make_image``. It also uses a ``flux`` column for the parameter
-    named by the ``flux_name`` attribute of the model. It raises a
-    ``ValueError`` if a model parameter column has masked values, if it
-    has units and the table is not a ``QTable``, or if its units cannot
-    be converted to those of the model parameter. Previously, the masked
-    values became 0, the units were dropped, and units that cannot be
-    converted were accepted. [#2634]
+    named by the ``flux_name`` attribute of the model, and it has a
+    ``column_map`` keyword, as for ``make_image``, to use columns with
+    other names than the model parameters. It raises a ``ValueError`` if
+    a model parameter column has masked values, if it has units and the
+    table is not a ``QTable``, or if its units cannot be converted to
+    those of the model parameter. Previously, the masked values became
+    0, the units were dropped, and units that cannot be converted were
+    accepted. [#2634]
 
   - ``make_image`` skips sources whose bounding box does not have a
     positive size (e.g., because of a negative width) and issues a

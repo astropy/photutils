@@ -579,6 +579,82 @@ def _map_position_columns(colnames, x_name, y_name, *, column_map=None,
     return position_map
 
 
+def _make_column_map(model, colnames, column_map, *, position_names=None,
+                     positions_required=True):
+    """
+    Map the model parameters to the columns of a table of sources.
+
+    Parameters
+    ----------
+    model : `astropy.modeling.Model`
+        The source model.
+
+    colnames : list of str
+        The column names of the table.
+
+    column_map : dict or `None`
+        The input mapping of model parameter names to column names,
+        which takes precedence over the matching column names.
+
+    position_names : tuple of 2 str or `None`, optional
+        The names of the model x and y position parameters. If `None`,
+        the ``'x'`` and ``'y'`` columns are not used.
+
+    positions_required : bool, optional
+        Whether the table must have a column for each position. This
+        keyword is ignored if ``position_names`` is `None`.
+
+    Returns
+    -------
+    column_map : dict
+        A dictionary that maps the names of the model parameters that
+        are set by the table to column names.
+
+    Raises
+    ------
+    TypeError
+        If ``column_map`` is not a dictionary or other mapping.
+
+    ValueError
+        If a key is not a model parameter name, if a column is not in
+        the table, or if the position columns are missing or ambiguous.
+    """
+    if column_map is None:
+        column_map = {}
+    elif not isinstance(column_map, Mapping):
+        msg = 'column_map must be a dict'
+        raise TypeError(msg)
+
+    # By default, use the model parameter names as the column names
+    # if they are in the table
+    result = {name: name for name in model.param_names if name in colnames}
+
+    # Map a 'flux' column to the flux parameter of a model that has
+    # another name for it
+    flux_name = _get_flux_name(model)
+    if flux_name is not None and 'flux' in colnames:
+        result.setdefault(flux_name, 'flux')
+
+    if position_names is not None:
+        result.update(_map_position_columns(colnames, *position_names,
+                                            column_map=column_map,
+                                            required=positions_required))
+
+    # The input column_map takes precedence over the matching column
+    # names
+    result.update(column_map)
+
+    for key, value in result.items():
+        if key not in model.param_names:
+            msg = f'key "{key}" not in model parameter names'
+            raise ValueError(msg)
+        if value not in colnames:
+            msg = f'value "{value}" not in sources column names'
+            raise ValueError(msg)
+
+    return result
+
+
 def _validate_params(params, reserved):
     """
     Validate the ``params`` input of `make_sources`.
@@ -631,7 +707,8 @@ def _validate_params(params, reserved):
     return result
 
 
-def make_source_models(model, sources, *, x_name=None, y_name=None):
+def make_source_models(model, sources, *, x_name=None, y_name=None,
+                       column_map=None):
     """
     Make a list of source models from a table of model parameters.
 
@@ -651,7 +728,8 @@ def make_source_models(model, sources, *, x_name=None, y_name=None):
         ``'x_0'`` and ``'y_0'``), but not both. Model parameters not
         defined in the table keep the values of the input ``model``.
         Columns whose names do not match a model parameter name are
-        ignored, except that a ``'flux'`` column is used for the
+        ignored unless they are mapped to a model parameter by
+        ``column_map``, except that a ``'flux'`` column is used for the
         parameter named by the ``flux_name`` attribute of ``model`` if
         ``model`` has no ``flux`` parameter and the table has no column
         with that name. At least one column must be used for a parameter
@@ -667,6 +745,14 @@ def make_source_models(model, sources, *, x_name=None, y_name=None):
         ``model`` are used if it has them, and otherwise ``'x_0'`` and
         ``'y_0'`` or ``'x_mean'`` and ``'y_mean'``.
 
+    column_map : dict-like or `None`, optional
+        A dictionary that maps the names of the model parameters to the
+        names of the columns in ``sources``, for columns that have other
+        names than the parameters. For example, use ``column_map={'x_0':
+        'x_fit', 'y_0': 'y_fit', 'flux': 'flux_fit'}`` to make models
+        from a table of PSF photometry results. It takes precedence over
+        the columns that match by name.
+
     Returns
     -------
     models : list of `astropy.modeling.Model`
@@ -676,18 +762,21 @@ def make_source_models(model, sources, *, x_name=None, y_name=None):
     Raises
     ------
     TypeError
-        If ``model`` is not an `astropy.modeling.Model` instance or if
-        ``sources`` is not an `~astropy.table.Table`.
+        If ``model`` is not an `astropy.modeling.Model` instance, if
+        ``sources`` is not an `~astropy.table.Table`, or if
+        ``column_map`` is not a dictionary or other mapping.
 
     ValueError
         If no column in ``sources`` is used for a parameter of
-        ``model``, if ``sources`` has two columns for the same position,
-        if it has an ``'x'`` or ``'y'`` column and the model position
-        parameters are not known, if a column that is used for a
-        parameter has masked values, if it has units and ``sources`` is
-        not a `~astropy.table.QTable`, if it has units that cannot be
-        converted to the units of the parameter of ``model``, or if it
-        has no units and the parameter of ``model`` has units.
+        ``model``, if a ``column_map`` key is not a model parameter name
+        or its value is not a column in ``sources``, if ``sources`` has
+        two columns for the same position, if it has an ``'x'`` or
+        ``'y'`` column and the model position parameters are not known,
+        if a column that is used for a parameter has masked values, if
+        it has units and ``sources`` is not a `~astropy.table.QTable`,
+        if it has units that cannot be converted to the units of the
+        parameter of ``model``, or if it has no units and the parameter
+        of ``model`` has units.
 
     Examples
     --------
@@ -714,15 +803,12 @@ def make_source_models(model, sources, *, x_name=None, y_name=None):
 
     # Map the model parameter names to the column names
     colnames = sources.colnames
-    column_map = {name: name for name in model.param_names
-                  if name in colnames}
-    flux_name = _get_flux_name(model)
-    if flux_name is not None and 'flux' in colnames:
-        column_map.setdefault(flux_name, 'flux')
+    position_names = None
     if 'x' in colnames or 'y' in colnames:
-        x_name, y_name = _get_position_names(model, x_name, y_name)
-        column_map.update(_map_position_columns(colnames, x_name, y_name,
-                                                required=False))
+        position_names = _get_position_names(model, x_name, y_name)
+    column_map = _make_column_map(model, colnames, column_map,
+                                  position_names=position_names,
+                                  positions_required=False)
     if not column_map:
         msg = 'No matching model parameter names found in sources'
         raise ValueError(msg)
