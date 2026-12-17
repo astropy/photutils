@@ -209,12 +209,15 @@ class AperturePhotometry:
     [ 4829.15088243 27430.42681903  8306.35752045]
     >>> print(phot.flux_err)
     [1.38553058 1.38553058 1.38553058]
-    >>> print(phot.to_table(columns=['id', 'flux', 'flux_err']))
-     id        flux            flux_err
-    --- ----------------- ------------------
-      1 4829.150882434329 1.3855305772442865
-      2 27430.42681902543 1.3855305772442865
-      3  8306.35752045137 1.3855305772442865
+    >>> tbl = phot.to_table(columns=['id', 'flux', 'flux_err'])
+    >>> for col in ('flux', 'flux_err'):
+    ...     tbl[col].info.format = '%.8g'  # for consistent table output
+    >>> print(tbl)
+     id    flux    flux_err
+    --- --------- ---------
+      1 4829.1509 1.3855306
+      2 27430.427 1.3855306
+      3 8306.3575 1.3855306
     """
 
     _repr_params = ('method', 'subpixels', 'mask_method', 'n_threads')
