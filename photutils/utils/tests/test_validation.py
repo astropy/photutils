@@ -636,6 +636,27 @@ class TestMaskNonfinite:
         assert np.count_nonzero(result) == 1
 
 
+@pytest.mark.parametrize('func', [validate_number, validate_real])
+class TestMaskedScalar:
+    """
+    Tests for masked scalars input to validate_number and validate_real.
+    """
+
+    @pytest.mark.parametrize('value', [np.ma.masked,
+                                       np.ma.array(5.0, mask=True),
+                                       Masked(5.0, mask=True)])
+    def test_masked(self, func, value):
+        match = 'value must be a real number'
+        with pytest.raises(TypeError, match=match):
+            func(value, 'value')
+
+    @pytest.mark.parametrize('value', [np.ma.array(5.0),
+                                       np.ma.array(5.0, mask=False),
+                                       Masked(5.0, mask=False)])
+    def test_not_masked(self, func, value):
+        assert func(value, 'value') == 5.0
+
+
 class TestValidatePlainArray:
     """
     Tests for validate_plain_array.
@@ -656,6 +677,13 @@ class TestValidatePlainArray:
         Masked([1.0, 2.0] * u.Jy, mask=[False, True])])
     def test_invalid(self, value):
         match = 'data must not be a masked array or a Quantity'
+        with pytest.raises(TypeError, match=match):
+            validate_plain_array(value, 'data')
+
+    @pytest.mark.parametrize('value', [None, 'a', ['a', 'b'], [True, False],
+                                       [1j, 2.0], [None, 1.0]])
+    def test_invalid_dtype(self, value):
+        match = 'data must be an array of real numbers'
         with pytest.raises(TypeError, match=match):
             validate_plain_array(value, 'data')
 

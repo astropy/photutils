@@ -118,6 +118,13 @@ def test_apply_poisson_noise_masked_or_units(data):
         apply_poisson_noise(data)
 
 
+@pytest.mark.parametrize('data', [None, 'a', [True, False], [1j, 2.0]])
+def test_apply_poisson_noise_not_real(data):
+    match = 'data must be an array of real numbers'
+    with pytest.raises(TypeError, match=match):
+        apply_poisson_noise(data)
+
+
 def test_make_gaussian_noise():
     """
     Test the shape, dtype, mean, and standard deviation of the noise.

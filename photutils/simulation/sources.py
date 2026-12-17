@@ -777,8 +777,6 @@ def _validate_param_values(value, name, n_sources):
                f'{n_sources} sources, but it has shape {values.shape}. For '
                'a uniform range, use Uniform(lower, upper).')
         raise ValueError(msg)
-    if values.dtype.kind not in 'fiu':
-        raise TypeError(msg)
     if not np.all(np.isfinite(values)):
         msg = f'{name} must contain only finite values'
         raise ValueError(msg)

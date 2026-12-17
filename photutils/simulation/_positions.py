@@ -10,6 +10,7 @@ from astropy.utils.masked import Masked
 from scipy.spatial import cKDTree
 
 from photutils.utils._coords import apply_separation
+from photutils.utils._validation import validate_plain_array
 
 
 def make_density_image(density, shape):
@@ -60,15 +61,12 @@ def make_density_image(density, shape):
     if isinstance(density, u.Quantity):
         # Only the relative values are used
         density = density.value
-    density = np.asarray(density)
+    density = validate_plain_array(density, 'density')
     if density.shape != tuple(shape):
         shape = tuple(int(size) for size in shape)
         msg = (f'density must have the same shape as the image, {shape}, '
                f'got {density.shape}')
         raise ValueError(msg)
-    if density.dtype.kind not in 'fiu':
-        msg = 'density must be a real numeric array'
-        raise TypeError(msg)
     if not np.all(np.isfinite(density)) or np.any(density < 0):
         msg = 'density must not contain negative or nonfinite values'
         raise ValueError(msg)

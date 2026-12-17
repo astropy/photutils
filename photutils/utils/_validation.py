@@ -130,7 +130,8 @@ def validate_number(value, name, *, finite=True, allow_zero=False,
     """
     array = np.asarray(value)
     if (isinstance(value, u.Quantity) or array.ndim != 0
-            or array.dtype.kind not in 'fiu'):
+            or array.dtype.kind not in 'fiu'
+            or np.any(getattr(value, 'mask', False))):
         msg = f'{name} must be a real number, got {value!r}'
         raise TypeError(msg)
 
@@ -161,8 +162,8 @@ def validate_real(value, name):
     Validate that a value is a finite real number of any sign.
 
     Python and NumPy integer and floating-point scalars (including 0-d
-    arrays) are valid. Bools, strings, complex numbers, non-scalars, and
-    `~astropy.units.Quantity` objects are rejected.
+    arrays) are valid. Bools, strings, complex numbers, non-scalars,
+    masked values, and `~astropy.units.Quantity` objects are rejected.
 
     Parameters
     ----------
@@ -187,7 +188,8 @@ def validate_real(value, name):
     """
     array = np.asarray(value)
     if (isinstance(value, u.Quantity) or array.ndim != 0
-            or array.dtype.kind not in 'fiu'):
+            or array.dtype.kind not in 'fiu'
+            or np.any(getattr(value, 'mask', False))):
         msg = f'{name} must be a real number, got {value!r}'
         raise TypeError(msg)
     if not np.isfinite(array):
@@ -630,8 +632,8 @@ def validate_array(array, name, *, ndim=2, shape=None, ref_name='data'):
 
 def validate_plain_array(value, name):
     """
-    Convert an input to an array, rejecting inputs that would lose their
-    mask or unit in the conversion.
+    Convert an input to an array of real numbers, rejecting inputs that
+    would lose their mask or unit in the conversion.
 
     Parameters
     ----------
@@ -651,12 +653,17 @@ def validate_plain_array(value, name):
     TypeError
         If ``value`` is a `~numpy.ma.MaskedArray`, an
         `~astropy.utils.masked.Masked` array, or a
-        `~astropy.units.Quantity`.
+        `~astropy.units.Quantity`, or if its values are not integers or
+        floating-point numbers (e.g., bools or strings).
     """
     if isinstance(value, (np.ma.MaskedArray, Masked, u.Quantity)):
         msg = f'{name} must not be a masked array or a Quantity'
         raise TypeError(msg)
-    return np.asarray(value)
+    array = np.asarray(value)
+    if array.dtype.kind not in 'fiu':
+        msg = f'{name} must be an array of real numbers'
+        raise TypeError(msg)
+    return array
 
 
 def validate_mask(mask, *, name='mask'):

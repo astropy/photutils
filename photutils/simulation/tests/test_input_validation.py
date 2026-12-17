@@ -51,7 +51,7 @@ def test_make_sources_density_inputs():
         with pytest.raises(ValueError, match=match):
             make_sources(3, shape=shape, density=density)
 
-    match = 'density must be a real numeric array'
+    match = 'density must be an array of real numbers'
     for density in (np.full(shape, 'a'), np.ones(shape, dtype=complex)):
         with pytest.raises(TypeError, match=match):
             make_sources(3, shape=shape, density=density)

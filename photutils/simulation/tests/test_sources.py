@@ -70,7 +70,7 @@ def test_make_sources():
 
 @pytest.mark.parametrize('value', [
     (1, 2), 'a', True, None, 5 * u.Jy, [1, 2] * u.Jy,
-    Column([1, 2], unit='Jy'), ['a', 'b'], [True, False], [1j, 2j]])
+    Column([1, 2], unit='Jy'), np.ma.masked])
 def test_make_sources_invalid_params(value):
     """
     Test that a params value must be a number, an array, or a
@@ -85,6 +85,13 @@ def test_make_sources_invalid_params(value):
     with pytest.raises(TypeError, match=match):
         make_sources(2, shape=(50, 50), params={'flux': Uniform(1, 2),
                                                 'alpha': value})
+
+
+@pytest.mark.parametrize('value', [['a', 'b'], [True, False], [1j, 2j]])
+def test_make_sources_array_not_real(value):
+    match = r"params\['alpha'\] must be an array of real numbers"
+    with pytest.raises(TypeError, match=match):
+        make_sources(2, params={'alpha': value})
 
 
 @pytest.mark.parametrize('value', [

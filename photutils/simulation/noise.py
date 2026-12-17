@@ -51,7 +51,8 @@ def apply_poisson_noise(data, *, rng=None):
     Raises
     ------
     TypeError
-        If ``data`` is a masked array or a `~astropy.units.Quantity`.
+        If ``data`` is a masked array or a `~astropy.units.Quantity`, or
+        if its values are not real numbers.
 
     ValueError
         If ``data`` contains any nonfinite or negative values.
@@ -190,9 +191,6 @@ def make_gaussian_noise(shape, *, sigma, mean=0.0, rng=None):
             msg = ('sigma must be a number or a 2D array with the input '
                    f'shape {shape}, but it has shape {sigma.shape}')
             raise ValueError(msg)
-        if sigma.dtype.kind not in 'fiu':
-            msg = 'sigma must be an array of real numbers'
-            raise TypeError(msg)
         if not np.all(np.isfinite(sigma)) or np.any(sigma < 0):
             msg = 'sigma must contain only finite nonnegative values'
             raise ValueError(msg)
