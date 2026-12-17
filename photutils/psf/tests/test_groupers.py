@@ -10,6 +10,7 @@ from scipy.cluster.hierarchy import fclusterdata
 
 from photutils.psf import SourceGrouper, SourceGroups
 from photutils.utils._optional_deps import HAS_MATPLOTLIB
+from photutils.utils.exceptions import PhotutilsDeprecationWarning
 from photutils.utils.tests.thread_test_helpers import check_concurrent_deepcopy
 
 
@@ -811,6 +812,27 @@ class TestSourceGroups:
         result_ax = sample_groups['groups'].plot(radius=0.5, ax=ax)
 
         assert result_ax is ax
+        plt.close(fig)
+
+    @pytest.mark.skipif(not HAS_MATPLOTLIB, reason='matplotlib is required')
+    def test_plot_seed_deprecated(self, sample_groups):
+        """
+        Test that the deprecated ``seed`` keyword raises a deprecation
+        warning and gives the same colors as ``rng``.
+        """
+        # matplotlib is an optional dependency
+        import matplotlib.pyplot as plt
+
+        groups = sample_groups['groups']
+        fig, ax = plt.subplots(ncols=2)
+        groups.plot(radius=0.5, ax=ax[0], rng=123)
+        match = "'seed' was deprecated in version 3.2"
+        with pytest.warns(PhotutilsDeprecationWarning, match=match) as record:
+            groups.plot(radius=0.5, ax=ax[1], seed=123)
+        assert record[0].filename == __file__
+        colors0 = [patch.get_edgecolor() for patch in ax[0].patches]
+        colors1 = [patch.get_edgecolor() for patch in ax[1].patches]
+        assert_allclose(colors0, colors1)
         plt.close(fig)
 
     @pytest.mark.skipif(not HAS_MATPLOTLIB, reason='matplotlib is required')

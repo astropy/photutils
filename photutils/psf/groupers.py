@@ -11,7 +11,8 @@ from scipy.spatial import cKDTree
 
 from photutils.aperture import CircularAperture
 from photutils.utils import make_random_cmap
-from photutils.utils._deprecation import deprecated_positional_kwargs
+from photutils.utils._deprecation import (deprecated_positional_kwargs,
+                                          deprecated_renamed_argument)
 from photutils.utils._misc import deepcopy_instance
 from photutils.utils._repr import make_repr, make_str
 from photutils.utils._validation import validate_array, validate_number
@@ -198,7 +199,8 @@ class SourceGroups:
         mask = self.groups == group_id
         return self.x[mask], self.y[mask]
 
-    def plot(self, radius, *, ax=None, cmap=None, seed=0, label_groups=False,
+    @deprecated_renamed_argument('seed', 'rng', '3.2', until='4.0')
+    def plot(self, radius, *, ax=None, cmap=None, rng=0, label_groups=False,
              label_kwargs=None, label_offset=(0, 0), **kwargs):
         """
         Plot circular apertures around sources, color-coded by group.
@@ -217,8 +219,22 @@ class SourceGroups:
             The colormap to use for group colors. If None, a random
             colormap is generated.
 
-        seed : int, optional
-            Random seed for generating the colormap if ``cmap`` is None.
+        rng : `None`, int, or `numpy.random.Generator`, optional
+            The random number generator, or the seed used to
+            create one. An int (e.g., ``rng=0``) seeds a new
+            `numpy.random.Generator`, so the same int always gives the
+            same results. If `None`, the generator is seeded with fresh
+            entropy from the operating system, so the results differ
+            every time. A `numpy.random.Generator` is used as is, so
+            repeated calls continue its random stream. Any other input
+            accepted by `numpy.random.default_rng` (e.g., a sequence of
+            ints or a `numpy.random.SeedSequence`) is also allowed. The
+            generator is used only if ``cmap`` is `None`. The default is
+            0, so the group colors are the same in every call.
+
+            .. deprecated:: 3.2
+                The ``seed`` keyword is deprecated. Use ``rng``
+                instead.
 
         label_groups : bool, optional
             Whether to label each group with its group ID at the group
@@ -251,7 +267,7 @@ class SourceGroups:
             ax = plt.gca()
 
         if cmap is None:
-            cmap = make_random_cmap(n_colors=self.n_groups, seed=seed)
+            cmap = make_random_cmap(n_colors=self.n_groups, rng=rng)
         elif isinstance(cmap, str):
             cmap = colormaps[cmap]
 

@@ -9,6 +9,7 @@ import pytest
 
 from photutils.segmentation.core import SegmentationImage
 from photutils.segmentation.utils import make_2dgaussian_kernel
+from photutils.utils._optional_deps import HAS_MATPLOTLIB
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 
@@ -22,6 +23,22 @@ class TestSegmentationImagePositionalKwargs:
                               [1, 1, 0, 0, 2, 2],
                               [0, 0, 3, 3, 0, 0],
                               [0, 0, 3, 3, 0, 0]])
+
+    @pytest.mark.skipif(not HAS_MATPLOTLIB, reason='matplotlib is required')
+    def test_make_cmap_positional_warns(self):
+        segm = SegmentationImage(self.data.copy())
+        match = 'make_cmap'
+        with pytest.warns(PhotutilsDeprecationWarning, match=match) as record:
+            segm.make_cmap('#000000ff', 0)
+        assert record[0].filename == __file__
+
+    @pytest.mark.skipif(not HAS_MATPLOTLIB, reason='matplotlib is required')
+    def test_reset_cmap_positional_warns(self):
+        segm = SegmentationImage(self.data.copy())
+        match = 'reset_cmap'
+        with pytest.warns(PhotutilsDeprecationWarning, match=match) as record:
+            segm.reset_cmap(0)
+        assert record[0].filename == __file__
 
     def test_reassign_label_positional_warns(self):
         segm = SegmentationImage(self.data.copy())
