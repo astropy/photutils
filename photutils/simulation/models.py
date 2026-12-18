@@ -113,6 +113,7 @@ class SersicSource(Fittable2DModel):
 
         import matplotlib.pyplot as plt
         import numpy as np
+        from astropy.visualization import simple_norm
         from photutils.simulation import SersicSource
 
         model = SersicSource(flux=100, x_0=25, y_0=25, r_eff=5, n=2,
@@ -120,7 +121,8 @@ class SersicSource(Fittable2DModel):
         yy, xx = np.mgrid[0:51, 0:51]
         data = model(xx, yy)
         fig, ax = plt.subplots()
-        ax.imshow(data, origin='lower')
+        norm = simple_norm(data, 'sqrt', percent=99.5)
+        ax.imshow(data, norm=norm, origin='lower')
     """
 
     flux = Parameter(
