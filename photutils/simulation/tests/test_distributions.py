@@ -25,7 +25,7 @@ KS_CASES = [
     (Normal(3.0, 0.5), stats.norm(3.0, 0.5).cdf),
     (Normal(3.0, 0.5, lower=2.0, upper=3.5),
      stats.truncnorm(-2.0, 1.0, loc=3.0, scale=0.5).cdf),
-    (LogNormal(2.0, 0.13), stats.lognorm(0.13 * np.log(10), scale=2.0).cdf),
+    (LogNormal(2.0, 0.3), stats.lognorm(0.3, scale=2.0).cdf),
 ]
 
 
@@ -174,7 +174,7 @@ def test_repr_str():
             == 'PowerLaw(lower=1.0, upper=2.0, index=-2.5)')
     assert (repr(Normal(1, 2, lower=0))
             == 'Normal(mean=1.0, sigma=2.0, lower=0.0, upper=None)')
-    assert repr(LogNormal(1, 2)) == 'LogNormal(median=1.0, sigma_dex=2.0)'
+    assert repr(LogNormal(1, 2)) == 'LogNormal(median=1.0, sigma=2.0)'
     assert str(Uniform(1, 2)) == ('<photutils.simulation.Uniform>\n'
                                   'lower: 1.0\nupper: 2.0')
     assert str(LogUniform(1, 2)) == ('<photutils.simulation.LogUniform>\n'
@@ -186,7 +186,7 @@ def test_repr_str():
             == ('<photutils.simulation.Normal>\n'
                 'mean: 1.0\nsigma: 2.0\nlower: 0.0\nupper: None'))
     assert str(LogNormal(1, 2)) == ('<photutils.simulation.LogNormal>\n'
-                                    'median: 1.0\nsigma_dex: 2.0')
+                                    'median: 1.0\nsigma: 2.0')
 
 
 @pytest.mark.parametrize('cls', [Uniform, LogUniform])
@@ -232,6 +232,6 @@ def test_inputs():
     match = 'median must be a finite positive number'
     with pytest.raises(ValueError, match=match):
         LogNormal(0.0, 0.3)
-    match = 'sigma_dex must be a finite nonnegative number'
+    match = 'sigma must be a finite nonnegative number'
     with pytest.raises(ValueError, match=match):
         LogNormal(1.0, -0.3)
