@@ -22,12 +22,13 @@ data before creating a radial profile or curve of growth::
 
     >>> import numpy as np
     >>> from astropy.modeling.models import Gaussian2D
-    >>> from photutils.datasets import make_noise_image
+    >>> from photutils.simulation import make_gaussian_noise
     >>> gmodel = Gaussian2D(42.1, 47.8, 52.4, 4.7, 4.7, 0)
     >>> yy, xx = np.mgrid[0:100, 0:100]
     >>> data = gmodel(xx, yy)
     >>> bkg_sig = 2.1
-    >>> noise = make_noise_image(data.shape, mean=0., stddev=bkg_sig, seed=0)
+    >>> noise = make_gaussian_noise(data.shape, mean=0., sigma=bkg_sig,
+    ...                             rng=0)
     >>> data += noise
     >>> error = np.zeros_like(data) + bkg_sig
 
@@ -37,14 +38,14 @@ data before creating a radial profile or curve of growth::
     import numpy as np
     from astropy.modeling.models import Gaussian2D
     from astropy.visualization import simple_norm
-    from photutils.datasets import make_noise_image
+    from photutils.simulation import make_gaussian_noise
 
     # Create an artificial single source
     gmodel = Gaussian2D(42.1, 47.8, 52.4, 4.7, 4.7, 0)
     yy, xx = np.mgrid[0:100, 0:100]
     data = gmodel(xx, yy)
     bkg_sig = 2.1
-    noise = make_noise_image(data.shape, mean=0., stddev=bkg_sig, seed=0)
+    noise = make_gaussian_noise(data.shape, mean=0., sigma=bkg_sig, rng=0)
     data += noise
     error = np.zeros_like(data) + bkg_sig
 
@@ -130,15 +131,15 @@ error bars:
     import numpy as np
     from astropy.modeling.models import Gaussian2D
     from photutils.centroids import centroid_2dg
-    from photutils.datasets import make_noise_image
     from photutils.profiles import RadialProfile
+    from photutils.simulation import make_gaussian_noise
 
     # Create an artificial single source
     gmodel = Gaussian2D(42.1, 47.8, 52.4, 4.7, 4.7, 0)
     yy, xx = np.mgrid[0:100, 0:100]
     data = gmodel(xx, yy)
     bkg_sig = 2.1
-    noise = make_noise_image(data.shape, mean=0., stddev=bkg_sig, seed=0)
+    noise = make_gaussian_noise(data.shape, mean=0., sigma=bkg_sig, rng=0)
     data += noise
     error = np.zeros_like(data) + bkg_sig
 
@@ -191,15 +192,15 @@ to set the plot label.
     import numpy as np
     from astropy.modeling.models import Gaussian2D
     from photutils.centroids import centroid_2dg
-    from photutils.datasets import make_noise_image
     from photutils.profiles import RadialProfile
+    from photutils.simulation import make_gaussian_noise
 
     # Create an artificial single source
     gmodel = Gaussian2D(42.1, 47.8, 52.4, 4.7, 4.7, 0)
     yy, xx = np.mgrid[0:100, 0:100]
     data = gmodel(xx, yy)
     bkg_sig = 2.1
-    noise = make_noise_image(data.shape, mean=0., stddev=bkg_sig, seed=0)
+    noise = make_gaussian_noise(data.shape, mean=0., sigma=bkg_sig, rng=0)
     data += noise
     error = np.zeros_like(data) + bkg_sig
 
@@ -228,15 +229,15 @@ instance on the data:
     from astropy.modeling.models import Gaussian2D
     from astropy.visualization import simple_norm
     from photutils.centroids import centroid_2dg
-    from photutils.datasets import make_noise_image
     from photutils.profiles import RadialProfile
+    from photutils.simulation import make_gaussian_noise
 
     # Create an artificial single source
     gmodel = Gaussian2D(42.1, 47.8, 52.4, 4.7, 4.7, 0)
     yy, xx = np.mgrid[0:100, 0:100]
     data = gmodel(xx, yy)
     bkg_sig = 2.1
-    noise = make_noise_image(data.shape, mean=0., stddev=bkg_sig, seed=0)
+    noise = make_gaussian_noise(data.shape, mean=0., sigma=bkg_sig, rng=0)
     data += noise
     error = np.zeros_like(data) + bkg_sig
 
@@ -295,15 +296,15 @@ plot both fitted models on the radial profile:
     import numpy as np
     from astropy.modeling.models import Gaussian2D
     from photutils.centroids import centroid_2dg
-    from photutils.datasets import make_noise_image
     from photutils.profiles import RadialProfile
+    from photutils.simulation import make_gaussian_noise
 
     # Create an artificial single source
     gmodel = Gaussian2D(42.1, 47.8, 52.4, 4.7, 4.7, 0)
     yy, xx = np.mgrid[0:100, 0:100]
     data = gmodel(xx, yy)
     bkg_sig = 2.1
-    noise = make_noise_image(data.shape, mean=0., stddev=bkg_sig, seed=0)
+    noise = make_gaussian_noise(data.shape, mean=0., sigma=bkg_sig, rng=0)
     data += noise
     error = np.zeros_like(data) + bkg_sig
 

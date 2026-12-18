@@ -16,10 +16,10 @@ from numpy.testing import assert_allclose, assert_array_equal
 from scipy.integrate import quad
 
 from photutils.aperture import EllipticalAperture
-from photutils.datasets import make_noise_image
 from photutils.isophote.geometry import EllipseGeometry
 from photutils.isophote.tests.helpers import (make_geometry, make_test_image,
                                               record_deprecation_warnings)
+from photutils.simulation import make_gaussian_noise
 
 # Numbers without units, as Python and NumPy floats and integers
 NUMBERS = [0.5, 1, np.float32(0.5), np.float64(0.5), np.int64(1)]
@@ -490,8 +490,7 @@ class TestFindCenter:
         Test that the centerer does not find an object in an image of pure
         noise with the default threshold, as in the STSDAS ellipse task.
         """
-        data = make_noise_image((101, 101), distribution='gaussian', mean=0.0,
-                                stddev=1.0, seed=0)
+        data = make_gaussian_noise((101, 101), mean=0.0, sigma=1.0, rng=0)
         geometry = EllipseGeometry(50.0, 50.0, 10.0, 0.2, 0.1 * u.rad)
         with log.log_to_list() as log_list:
             geometry.find_center(data)
@@ -522,8 +521,7 @@ class TestFindCenter:
         """
         yy, xx = np.mgrid[0:101, 0:101]
         data = Gaussian2D(100.0, 50.0, 50.0, 6.0, 5.0, theta=0.4)(xx, yy)
-        data += make_noise_image(data.shape, distribution='gaussian', mean=0.0,
-                                 stddev=20.0, seed=9)
+        data += make_gaussian_noise(data.shape, mean=0.0, sigma=20.0, rng=9)
         geometry = EllipseGeometry(50.0, 50.0, 10.0, 0.2, 0.1 * u.rad)
         geometry.find_center(data, verbose=False)
         assert abs(geometry.x_center - 50) <= 2

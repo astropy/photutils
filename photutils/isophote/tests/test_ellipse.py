@@ -16,12 +16,12 @@ from astropy.utils.exceptions import AstropyUserWarning
 from astropy.utils.masked import Masked
 from numpy.testing import assert_allclose, assert_array_equal, assert_equal
 
-from photutils.datasets import make_noise_image
 from photutils.isophote.ellipse import Ellipse
 from photutils.isophote.geometry import EllipseGeometry
 from photutils.isophote.isophote import Isophote, IsophoteList
 from photutils.isophote.sample import EllipseSample
 from photutils.isophote.tests.helpers import make_test_image
+from photutils.simulation import make_gaussian_noise
 
 # The center of the off-center galaxy and the position angle of the
 # tilted galaxies
@@ -98,8 +98,7 @@ def spiral_galaxy_isophotes(request):
                            x_center + clump_radius * np.cos(clump_angle),
                            y_center + clump_radius * np.sin(clump_angle),
                            1.5, 1.5)(xx, yy)
-    data += make_noise_image(data.shape, distribution='gaussian', mean=0.0,
-                             stddev=1.0, seed=0)
+    data += make_gaussian_noise(data.shape, mean=0.0, sigma=1.0, rng=0)
     data.flags.writeable = False
 
     request.cls.data = data
@@ -214,8 +213,7 @@ class TestFitImage:
         model = Gaussian2D(100.0, nx / 2.0, ny / 2.0, 20, 12,
                            theta=np.deg2rad(40.0))
         y, x = np.mgrid[0:ny, 0:nx]
-        noise = make_noise_image((ny, nx), distribution='gaussian', mean=0.0,
-                                 stddev=2.0, seed=0)
+        noise = make_gaussian_noise((ny, nx), mean=0.0, sigma=2.0, rng=0)
         data = model(x, y) + noise
         ellipse = Ellipse(data)  # starts from the image center
         isolist = ellipse.fit_image()

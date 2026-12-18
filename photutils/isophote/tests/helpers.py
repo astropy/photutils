@@ -9,8 +9,8 @@ import astropy.units as u
 import numpy as np
 from astropy.table import QTable
 
-from photutils.datasets import make_noise_image
 from photutils.isophote.geometry import EllipseGeometry
+from photutils.simulation import make_gaussian_noise
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
 # The fixed parameters of a fit in which all the ellipse parameters are
@@ -170,8 +170,8 @@ def make_test_image(*, nx=512, ny=512, x_center=None, y_center=None,
                                    + image[int(ycen - 1), int(xcen)]
                                    + image[int(ycen + 1), int(xcen)]) / 4.0
 
-    image += make_noise_image(image.shape, distribution='gaussian', mean=0.0,
-                              stddev=noise, seed=seed)
+    image += make_gaussian_noise(image.shape, mean=0.0, sigma=noise,
+                                 rng=seed)
 
     return image
 

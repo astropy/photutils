@@ -20,10 +20,10 @@ from astropy.nddata import NDData
 from astropy.table import QTable
 from numpy.testing import assert_allclose, assert_equal
 
-from photutils.datasets import make_model_image
 from photutils.psf import GriddedPSFModel, PSFPhotometry, STDPSFGrid
 from photutils.psf.tests.test_model_io import STDPSF_FILENAMES
 from photutils.segmentation import SourceCatalog, detect_sources
+from photutils.simulation import make_image
 
 
 def _reference_find_bounding_points(model, x, y):
@@ -747,7 +747,7 @@ class TestGriddedPSFModel:
         params['x_0'] = [40, 50, 160, 160]
         params['y_0'] = [60, 150, 50, 140]
         params['flux'] = [100, 100, 100, 100]
-        data = make_model_image(shape, psfmodel, params)
+        data = make_image(shape, psfmodel, params)
 
         segm = detect_sources(data, 0.0, 5)
         cat = SourceCatalog(data, segm)
@@ -1301,7 +1301,7 @@ class TestMakeCutoutModel:
         params['x_0'] = [120.3, 150.6, 135.1]
         params['y_0'] = [100.7, 130.2, 145.4]
         params['flux'] = [500.0, 800.0, 650.0]
-        data = make_model_image((201, 201), psfmodel, params)
+        data = make_image((201, 201), psfmodel, params)
 
         init_params = QTable()
         init_params['x'] = params['x_0'] + 0.2

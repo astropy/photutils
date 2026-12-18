@@ -33,7 +33,7 @@ from photutils.aperture import (CircularAnnulus, CircularAperture,
                                 SkyEllipticalAperture, SkyPillAnnulus,
                                 SkyPillAperture, SkyRectangularAnnulus,
                                 SkyRectangularAperture)
-from photutils.datasets import make_gwcs
+from photutils.simulation import make_gwcs
 from photutils.utils._optional_deps import HAS_GWCS
 from photutils.utils.tests.wcs_test_helpers import (INVALID_WCS_PARAMS,
                                                     SIP_WCS_PARAM, CountingWCS)
@@ -490,7 +490,7 @@ class TestGWCSRoundTrip:
 
     @pytest.mark.parametrize('case', APERTURE_CASES)
     def test_sky_pixel_sky(self, case):
-        wcs = make_gwcs((100, 100))
+        wcs = make_gwcs((100, 100), position_angle=60 * u.deg)
         center = wcs.pixel_to_world(50, 50)
         sky = case['sky_cls'](center, **case['sky_kw'])
         sky_rt = sky.to_pixel(wcs).to_sky(wcs)
@@ -504,7 +504,7 @@ class TestGWCSRoundTrip:
 
     @pytest.mark.parametrize('case', APERTURE_CASES)
     def test_pixel_sky_pixel(self, case):
-        wcs = make_gwcs((100, 100))
+        wcs = make_gwcs((100, 100), position_angle=60 * u.deg)
         pix = case['pix_cls']((50, 50), **case['pix_kw'])
         pix_rt = pix.to_sky(wcs).to_pixel(wcs)
         assert_allclose(pix_rt.positions, pix.positions, rtol=1e-5)

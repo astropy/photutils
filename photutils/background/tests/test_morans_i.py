@@ -14,7 +14,7 @@ from scipy.ndimage import (binary_dilation, binary_erosion, binary_fill_holes,
                            uniform_filter)
 
 from photutils.background import make_morans_i_map, make_morans_i_mask
-from photutils.datasets import make_100gaussians_image
+from photutils.tests.helpers import make_100gaussians_image
 
 
 def _slow_box_sum(array, size):
@@ -713,7 +713,7 @@ class TestMakeMoransIMask:
         """
         Test the hole filling and the opening against SciPy.
         """
-        data = make_100gaussians_image()[:shape[0], :shape[1]]
+        data = make_100gaussians_image()[:shape[0], -shape[1]:]
         mask = make_morans_i_mask(data, percent=percent,
                                   opening_iterations=opening_iterations)
 

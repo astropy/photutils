@@ -37,7 +37,6 @@ datasets:
   - changed-files:
       - any-glob-to-any-file:
           - 'photutils/datasets/**'
-          - 'docs/user_guide/datasets.rst'
           - 'docs/reference/datasets_api.rst'
 
 detection:
@@ -107,6 +106,13 @@ segmentation:
           - 'photutils/segmentation/**'
           - 'docs/user_guide/segmentation.rst'
           - 'docs/reference/segmentation_api.rst'
+
+simulation:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'photutils/simulation/**'
+          - 'docs/user_guide/simulation.rst'
+          - 'docs/reference/simulation_api.rst'
 
 utils:
   - changed-files:

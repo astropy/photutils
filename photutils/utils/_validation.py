@@ -10,6 +10,7 @@ import astropy.units as u
 import numpy as np
 from astropy.stats import SigmaClip
 from astropy.utils.exceptions import AstropyUserWarning
+from astropy.utils.masked import Masked
 
 from photutils.utils._parameters import (SigmaClipSentinelDefault,
                                          create_default_sigmaclip)
@@ -129,7 +130,8 @@ def validate_number(value, name, *, finite=True, allow_zero=False,
     """
     array = np.asarray(value)
     if (isinstance(value, u.Quantity) or array.ndim != 0
-            or array.dtype.kind not in 'fiu'):
+            or array.dtype.kind not in 'fiu'
+            or np.any(getattr(value, 'mask', False))):
         msg = f'{name} must be a real number, got {value!r}'
         raise TypeError(msg)
 
@@ -152,6 +154,47 @@ def validate_number(value, name, *, finite=True, allow_zero=False,
         msg = f'{name} must be a {kind} number, got {value!r}'
         raise ValueError(msg)
 
+    return float(array)
+
+
+def validate_real(value, name):
+    """
+    Validate that a value is a finite real number of any sign.
+
+    Python and NumPy integer and floating-point scalars (including 0-d
+    arrays) are valid. Bools, strings, complex numbers, non-scalars,
+    masked values, and `~astropy.units.Quantity` objects are rejected.
+
+    Parameters
+    ----------
+    value : float
+        The value to validate.
+
+    name : str
+        The name of the value used in the error messages.
+
+    Returns
+    -------
+    result : float
+        The validated value as a Python `float`.
+
+    Raises
+    ------
+    TypeError
+        If ``value`` is not a real number.
+
+    ValueError
+        If ``value`` is not finite.
+    """
+    array = np.asarray(value)
+    if (isinstance(value, u.Quantity) or array.ndim != 0
+            or array.dtype.kind not in 'fiu'
+            or np.any(getattr(value, 'mask', False))):
+        msg = f'{name} must be a real number, got {value!r}'
+        raise TypeError(msg)
+    if not np.isfinite(array):
+        msg = f'{name} must be a finite number, got {value!r}'
+        raise ValueError(msg)
     return float(array)
 
 
@@ -584,6 +627,42 @@ def validate_array(array, name, *, ndim=2, shape=None, ref_name='data'):
     if shape is not None and array.shape != tuple(shape):
         msg = f'{name} must have the same shape as {ref_name}'
         raise ValueError(msg)
+    return array
+
+
+def validate_plain_array(value, name):
+    """
+    Convert an input to an array of real numbers, rejecting inputs that
+    would lose their mask or unit in the conversion.
+
+    Parameters
+    ----------
+    value : array_like
+        The value to validate.
+
+    name : str
+        The name of the value used in the error message.
+
+    Returns
+    -------
+    result : `~numpy.ndarray`
+        The input as a plain array.
+
+    Raises
+    ------
+    TypeError
+        If ``value`` is a `~numpy.ma.MaskedArray`, an
+        `~astropy.utils.masked.Masked` array, or a
+        `~astropy.units.Quantity`, or if its values are not integers or
+        floating-point numbers (e.g., bools or strings).
+    """
+    if isinstance(value, (np.ma.MaskedArray, Masked, u.Quantity)):
+        msg = f'{name} must not be a masked array or a Quantity'
+        raise TypeError(msg)
+    array = np.asarray(value)
+    if array.dtype.kind not in 'fiu':
+        msg = f'{name} must be an array of real numbers'
+        raise TypeError(msg)
     return array
 
 

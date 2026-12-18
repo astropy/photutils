@@ -12,6 +12,11 @@ from photutils.datasets import (make_model_params, make_random_models_table,
                                 params_table_to_models)
 from photutils.psf import CircularGaussianPSF
 
+# These tests cover the deprecated functions, so the deprecation
+# warning is ignored.
+pytestmark = pytest.mark.filterwarnings(
+    'ignore:The .* function was deprecated in version 3.2')
+
 
 def test_make_model_params():
     """
@@ -88,6 +93,15 @@ def test_make_model_params_nsources():
                                    amplitude=(100, 500), x_stddev=(1, 5),
                                    y_stddev=(1, 5), theta=(0, np.pi))
     assert len(params) < 100
+
+
+def test_make_model_params_no_sources():
+    """
+    Test that zero sources gives an empty table with all of the columns.
+    """
+    params = make_model_params((200, 500), 0, flux=(100, 500))
+    assert len(params) == 0
+    assert params.colnames == ['id', 'x_0', 'y_0', 'flux']
 
 
 def test_make_model_params_border_size():

@@ -572,21 +572,22 @@ PSF Photometry Examples
 
 Let's start with a simple example using simulated stars whose PSF is
 assumed to be Gaussian. We'll create a synthetic image using tools
-provided by the `photutils.psf` and :ref:`photutils.datasets <datasets>`
-modules::
+provided by the `photutils.psf` and
+:ref:`photutils.simulation <simulation>` modules::
 
     >>> import numpy as np
-    >>> from photutils.datasets import make_noise_image
-    >>> from photutils.psf import CircularGaussianPRF, make_psf_model_image
+    >>> from photutils.psf import CircularGaussianPRF
+    >>> from photutils.simulation import (Uniform, make_gaussian_noise,
+    ...                                   make_random_image)
     >>> psf_model = CircularGaussianPRF(flux=1, fwhm=2.7)
     >>> psf_shape = (9, 9)
     >>> n_sources = 10
     >>> shape = (101, 101)
-    >>> data, true_params = make_psf_model_image(shape, psf_model, n_sources,
-    ...                                          model_shape=psf_shape,
-    ...                                          flux=(500, 700),
-    ...                                          min_separation=10, seed=0)
-    >>> noise = make_noise_image(data.shape, mean=0, stddev=1, seed=0)
+    >>> data, true_params = make_random_image(
+    ...     shape, psf_model, n_sources,
+    ...     params={'flux': Uniform(500, 700)},
+    ...     model_shape=psf_shape, min_separation=10, rng=0)
+    >>> noise = make_gaussian_noise(data.shape, mean=0, sigma=1, rng=0)
     >>> data += noise
     >>> error = np.full(data.shape, 1.0)
 
@@ -595,18 +596,19 @@ Let's plot the image:
 .. plot::
 
     import matplotlib.pyplot as plt
-    from photutils.datasets import make_noise_image
-    from photutils.psf import CircularGaussianPRF, make_psf_model_image
+    from photutils.psf import CircularGaussianPRF
+    from photutils.simulation import (Uniform, make_gaussian_noise,
+                                      make_random_image)
 
     psf_model = CircularGaussianPRF(flux=1, fwhm=2.7)
     psf_shape = (9, 9)
     n_sources = 10
     shape = (101, 101)
-    data, true_params = make_psf_model_image(shape, psf_model, n_sources,
-                                             model_shape=psf_shape,
-                                             flux=(500, 700),
-                                             min_separation=10, seed=0)
-    noise = make_noise_image(data.shape, mean=0, stddev=1, seed=0)
+    data, true_params = make_random_image(
+        shape, psf_model, n_sources,
+        params={'flux': Uniform(500, 700)}, model_shape=psf_shape,
+        min_separation=10, rng=0)
+    noise = make_gaussian_noise(data.shape, mean=0, sigma=1, rng=0)
     data += noise
 
     fig, ax = plt.subplots()
@@ -679,16 +681,16 @@ print the source ID along with the fit x, y, and flux values::
     >>> print(phot[('id', 'x_fit', 'y_fit', 'flux_fit')])
      id  x_fit   y_fit  flux_fit
     --- ------- ------- --------
-      1 54.5716  7.7458 513.2209
-      2 29.0873 25.6223 534.1826
-      3 79.6336 28.7482 619.7632
-      4 63.2403 48.6157 560.0202
-      5 88.8816 54.1347 616.2282
-      6 79.8673 61.1302 650.1411
-      7 90.9502 72.0862 597.1119
-      8  7.8034 78.5703 638.4794
-      9  5.5219 89.8622 542.6817
-     10 71.8331 90.5734 692.6518
+      1 54.0724  7.2504 513.1636
+      2 28.5810 25.1126 534.1069
+      3 79.1456 28.2577 619.1487
+      4 62.7382 48.1155 562.4948
+      5 88.3744 53.6378 615.2590
+      6 79.3646 60.6266 652.4759
+      7 90.4410 71.5830 598.4498
+      8  7.3078 78.0690 639.2781
+      9  5.0284 89.3698 546.8514
+     10 71.3389 90.0853 694.5562
 
 If a celestial WCS is input with the ``wcs`` keyword (or as the
 ``wcs`` attribute of an `~astropy.nddata.NDData` input), the table
@@ -701,7 +703,7 @@ account for the covariance of the fit x and y positions (the
 sky errors is in the ``sky_position_err_covariance_lon_lat``
 column::
 
-    >>> from photutils.datasets import make_wcs
+    >>> from photutils.simulation import make_wcs
     >>> wcs = make_wcs(data.shape)
     >>> phot = psfphot(data, error=error, wcs=wcs)
     >>> phot['sky_position_lon_err'].info.format = '.5f'  # optional format
@@ -711,7 +713,7 @@ column::
      id sky_position_lon_err sky_position_lat_err
                arcsec               arcsec
     --- -------------------- --------------------
-      1              0.00139              0.00140
+      1              0.00138              0.00139
       2              0.00134              0.00133
       3              0.00115              0.00115
 
@@ -726,21 +728,21 @@ and plot it:
     import matplotlib.pyplot as plt
     import numpy as np
     from astropy.visualization import simple_norm
-    from photutils.datasets import make_noise_image
     from photutils.detection import DAOStarFinder
-    from photutils.psf import (CircularGaussianPRF, PSFPhotometry,
-                               make_psf_model_image)
+    from photutils.psf import CircularGaussianPRF, PSFPhotometry
+    from photutils.simulation import (Uniform, make_gaussian_noise,
+                                      make_random_image)
 
     psf_model = CircularGaussianPRF(flux=1, fwhm=2.7)
     psf_shape = (9, 9)
     n_sources = 10
     shape = (101, 101)
 
-    data, true_params = make_psf_model_image(shape, psf_model, n_sources,
-                                             model_shape=psf_shape,
-                                             flux=(500, 700),
-                                             min_separation=10, seed=0)
-    noise = make_noise_image(data.shape, mean=0, stddev=1, seed=0)
+    data, true_params = make_random_image(
+        shape, psf_model, n_sources,
+        params={'flux': Uniform(500, 700)}, model_shape=psf_shape,
+        min_separation=10, rng=0)
+    noise = make_gaussian_noise(data.shape, mean=0, sigma=1, rng=0)
     data += noise
     error = np.full(data.shape, 1.0)
 
@@ -782,16 +784,16 @@ Astropy table)::
     >>> print(psfphot.finder_results)
      id x_centroid y_centroid sharpness ...   peak    flux     mag   daofind_mag
     --- ---------- ---------- --------- ... ------- -------- ------- -----------
-      1    54.5299     7.7460    0.6006 ... 53.5953 374.4040 -6.4334     -2.1093
-      2    29.0927    25.5992    0.5955 ... 57.1982 397.4367 -6.4982     -2.1958
-      3    79.6185    28.7515    0.5957 ... 65.7175 458.8443 -6.6542     -2.3401
-      4    63.2485    48.6134    0.5802 ... 58.3985 414.0679 -6.5427     -2.2209
-      5    88.8820    54.1311    0.5948 ... 69.1869 467.3428 -6.6741     -2.4379
-      6    79.8727    61.1208    0.6216 ... 74.0935 493.8497 -6.7340     -2.4799
-      7    90.9621    72.0803    0.6167 ... 68.4157 455.3896 -6.6460     -2.4035
-      8     7.7962    78.5465    0.5979 ... 66.2173 472.3818 -6.6857     -2.3167
-      9     5.5858    89.8664    0.5741 ... 54.3786 396.0783 -6.4945     -2.1188
-     10    71.8303    90.5624    0.6038 ... 73.5747 512.3211 -6.7739     -2.4516
+      1    54.0640     7.2413    0.6242 ... 58.0953 387.1144 -6.4696     -2.2115
+      2    28.5730    25.1109    0.6170 ... 57.2457 398.0803 -6.4999     -2.1572
+      3    79.1417    28.2659    0.6073 ... 68.6819 466.2874 -6.6716     -2.4014
+      4    62.7420    48.1044    0.5985 ... 61.9936 422.5758 -6.5648     -2.3013
+      5    88.3949    53.6178    0.6031 ... 64.3926 448.7481 -6.6300     -2.3071
+      6    79.3901    60.6061    0.5802 ... 66.3380 476.4017 -6.6949     -2.3425
+      7    90.4896    71.5529    0.5712 ... 58.2958 432.3923 -6.5897     -2.1742
+      8     7.2952    78.0671    0.6075 ... 70.5544 481.8367 -6.7072     -2.4231
+      9     5.0455    89.3669    0.6158 ... 60.1367 408.2941 -6.5274     -2.2420
+     10    71.3454    90.0851    0.5842 ... 74.4853 518.6609 -6.7872     -2.5006
 
 
 Fitting a Single Source
@@ -800,14 +802,14 @@ Fitting a Single Source
 In some cases, one may want to fit only a single source (or a few
 sources) in an image. We can do that by defining a table of the sources
 that we want to fit. For this example, let's fit the single source at
-``(x, y) = (63, 49)``. We first define a table with this position and
+``(x, y) = (63, 48)``. We first define a table with this position and
 then pass that table into the ``init_params`` keyword when calling the
 PSF photometry class on the data::
 
     >>> from astropy.table import QTable
     >>> init_params = QTable()
     >>> init_params['x'] = [63]
-    >>> init_params['y'] = [49]
+    >>> init_params['y'] = [48]
     >>> phot = psfphot(data, error=error, init_params=init_params)
 
 The PSF photometry class allows for flexible input column names
@@ -822,7 +824,7 @@ The output table contains only the fit results for the input source::
     >>> print(phot[('id', 'x_fit', 'y_fit', 'flux_fit')])
      id  x_fit   y_fit  flux_fit
     --- ------- ------- --------
-      1 63.2403 48.6157 560.0201
+      1 62.7382 48.1155 562.4948
 
 Finally, let's show the residual image. The red circular aperture shows
 the location of the source that was fit and subtracted.
@@ -834,21 +836,21 @@ the location of the source that was fit and subtracted.
     from astropy.table import QTable
     from astropy.visualization import simple_norm
     from photutils.aperture import CircularAperture
-    from photutils.datasets import make_noise_image
     from photutils.detection import DAOStarFinder
-    from photutils.psf import (CircularGaussianPRF, PSFPhotometry,
-                               make_psf_model_image)
+    from photutils.psf import CircularGaussianPRF, PSFPhotometry
+    from photutils.simulation import (Uniform, make_gaussian_noise,
+                                      make_random_image)
 
     psf_model = CircularGaussianPRF(flux=1, fwhm=2.7)
     psf_shape = (9, 9)
     n_sources = 10
     shape = (101, 101)
 
-    data, true_params = make_psf_model_image(shape, psf_model, n_sources,
-                                             model_shape=psf_shape,
-                                             flux=(500, 700),
-                                             min_separation=10, seed=0)
-    noise = make_noise_image(data.shape, mean=0, stddev=1, seed=0)
+    data, true_params = make_random_image(
+        shape, psf_model, n_sources,
+        params={'flux': Uniform(500, 700)}, model_shape=psf_shape,
+        min_separation=10, rng=0)
+    noise = make_gaussian_noise(data.shape, mean=0, sigma=1, rng=0)
     data += noise
     error = np.full(data.shape, 1.0)
 
@@ -860,7 +862,7 @@ the location of the source that was fit and subtracted.
 
     init_params = QTable()
     init_params['x'] = [63]
-    init_params['y'] = [49]
+    init_params['y'] = [48]
     phot = psfphot(data, error=error, init_params=init_params)
 
     resid = psfphot.make_residual_image(data)
@@ -917,7 +919,7 @@ fit::
     ...             'y_fit', 'flux_fit')])
      id x_init y_init flux_init x_fit y_fit flux_fit
     --- ------ ------ --------- ----- ----- --------
-      1     63     49  556.5067  63.0  49.0 539.4673
+      1     63     48  556.4320  63.0  48.0 554.1395
 
 
 .. _psf-bounded-parameters:
@@ -1031,16 +1033,16 @@ The local background values are output in the table::
     >>> print(phot[('id', 'local_bkg')])
      id local_bkg
     --- ---------
-      1   -0.0839
-      2    0.1784
-      3    0.2593
-      4   -0.0574
-      5    0.2492
-      6   -0.0818
-      7   -0.1130
-      8   -0.2166
-      9    0.0102
-     10    0.3926
+      1   -0.0648
+      2    0.1359
+      3    0.2364
+      4   -0.0607
+      5    0.2960
+      6   -0.1251
+      7   -0.0235
+      8   -0.2226
+      9    0.1916
+     10    0.4467
 
 The local background values can also be input directly using the
 ``init_params`` keyword.
@@ -1066,8 +1068,8 @@ find additional sources::
     >>> bkgstat = MMMBackground()
     >>> local_bkg_estimator = LocalBackground(5, 10, bkg_estimator=bkgstat)
     >>> init_params = QTable()
-    >>> init_params['x'] = [54, 29, 80]
-    >>> init_params['y'] = [8, 26, 29]
+    >>> init_params['x'] = [54, 29, 79]
+    >>> init_params['y'] = [7, 25, 28]
     >>> psfphot2 = IterativePSFPhotometry(psf_model, fit_shape, finder=finder,
     ...                                   local_bkg_estimator=local_bkg_estimator,
     ...                                   aperture_radius=4)
@@ -1083,16 +1085,16 @@ the source was detected::
     >>> print(phot[('id', 'iter_detected', 'x_fit', 'y_fit', 'flux_fit')])
      id iter_detected  x_fit   y_fit  flux_fit
     --- ------------- ------- ------- --------
-      1             1 54.5694  7.7454 513.4505
-      2             1 29.0875 25.6216 531.3096
-      3             1 79.6327 28.7475 615.1111
-      4             2 63.2401 48.6159 560.9633
-      5             2 88.8813 54.1350 612.0937
-      6             2 79.8674 61.1301 651.4973
-      7             2 90.9502 72.0861 598.9888
-      8             2  7.8037 78.5711 642.0335
-      9             2  5.5218 89.8621 542.5141
-     10             2 71.8326 90.5721 686.2071
+      1             1 54.0723  7.2503 513.9375
+      2             1 28.5803 25.1128 531.2012
+      3             1 79.1459 28.2581 616.1533
+      4             2 62.7384 48.1154 563.4983
+      5             2 88.3754 53.6368 610.4133
+      6             2 79.3642 60.6269 654.5244
+      7             2 90.4409 71.5831 598.8322
+      8             2  7.3072 78.0689 642.9561
+      9             2  5.0284 89.3705 543.6916
+     10             2 71.3401 90.0856 687.1831
 
 The ``mode`` keyword sets which sources are fit in each iteration:
 
@@ -1145,15 +1147,15 @@ defined above::
     >>> fwhm = fit_fwhm(data, xypos=xypos, error=error, fit_shape=(5, 5),
     ...                 fwhm=2)
     >>> print(fwhm)
-    [2.70583788 2.71009672 2.67319671 2.69326964 2.66743315 2.69499684
-     2.68722492 2.73280668 2.72006396 2.68340929]
+    [2.68576783 2.71388806 2.67836943 2.7036311  2.65485395 2.69755556
+     2.70211472 2.69079834 2.69789491 2.7015713 ]
 
 The FWHM of the pixelated image of each source is then::
 
     >>> fwhm_pixelated = np.sqrt(fwhm**2 + 8 * np.log(2) / 12)
     >>> print(fwhm_pixelated)
-    [2.78992056 2.79405124 2.7582746  2.7777328  2.75268918 2.7794075
-     2.77187227 2.81608425 2.80372005 2.76817332]
+    [2.7704597  2.79772881 2.76328806 2.78778034 2.74050134 2.78188859
+     2.78630976 2.77533671 2.78221765 2.78578276]
 
 
 Convenience Gaussian Fitting Function
@@ -1164,6 +1166,16 @@ The `photutils.psf` package also provides a convenience function called
 with a 2D Gaussian PRF model (`~photutils.psf.CircularGaussianPRF`)
 using the `~photutils.psf.PSFPhotometry` class. See the function
 documentation for more details and examples.
+
+
+Making Images of Artificial Stars
+---------------------------------
+
+The :meth:`~photutils.psf.PSFPhotometry.make_model_image` method makes
+an image of the stars that were fit, so it requires photometry results.
+To make an image of artificial stars from a PSF model and a table of
+positions and fluxes, use :func:`photutils.simulation.make_image`
+instead. See :ref:`simulation-artificial-stars` for an example.
 
 
 API Reference

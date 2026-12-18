@@ -10,13 +10,18 @@ from astropy.modeling import Model
 from astropy.nddata import NoOverlapError
 from astropy.table import Table
 
+from photutils.utils._deprecation import deprecated
 from photutils.utils._overlap import overlap_slices
 from photutils.utils._progress_bars import add_progress_bar
 from photutils.utils._validation import as_pair, validate_choice
 
 __all__ = ['make_model_image']
 
+__doctest_skip__ = ['*']
 
+
+@deprecated('3.2', alternative='photutils.simulation.make_image',
+            until='4.0')
 def make_model_image(shape, model, params_table, *, model_shape=None,
                      bbox_factor=None, x_name='x_0', y_name='y_0',
                      params_map=None, discretize_method='center',
@@ -192,7 +197,8 @@ def make_model_image(shape, model, params_table, *, model_shape=None,
         ``params_table`` is not an `~astropy.table.Table`.
 
     ValueError
-        If ``model`` does not have 2 inputs and 1 output, if
+        If ``shape`` or ``model_shape`` does not have one or two
+        elements, if ``model`` does not have 2 inputs and 1 output, if
         ``discretize_method`` is invalid, if a ``params_map`` key is
         not a model parameter name, if a required column is not in
         ``params_table``, if the model has no ``bounding_box``
@@ -216,8 +222,7 @@ def make_model_image(shape, model, params_table, *, model_shape=None,
 
     Examples
     --------
-    .. plot::
-        :include-source:
+    .. code-block:: python
 
         import matplotlib.pyplot as plt
         from astropy.modeling.models import Moffat2D
@@ -241,8 +246,7 @@ def make_model_image(shape, model, params_table, *, model_shape=None,
         ax.imshow(data, origin='lower')
         fig.tight_layout()
 
-    .. plot::
-        :include-source:
+    .. code-block:: python
 
         import matplotlib.pyplot as plt
         import numpy as np

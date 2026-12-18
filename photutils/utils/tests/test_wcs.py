@@ -16,7 +16,7 @@ from astropy.wcs.utils import proj_plane_pixel_area
 from astropy.wcs.wcsapi import SlicedLowLevelWCS
 from numpy.testing import assert_allclose, assert_equal
 
-from photutils.datasets import make_gwcs
+from photutils.simulation import make_gwcs
 from photutils.utils._optional_deps import HAS_GWCS
 from photutils.utils._wcs_helpers import compute_pixel_to_sky_jacobians
 from photutils.utils.tests.wcs_test_helpers import (
@@ -403,7 +403,7 @@ class TestPixelAreaMap:
     @pytest.mark.skipif(not HAS_GWCS, reason='gwcs is required')
     def test_gwcs_bounding_box(self):
         shape = (40, 50)
-        gwcs = make_gwcs(shape)
+        gwcs = make_gwcs(shape, position_angle=60 * u.deg)
         gwcs.bounding_box = ((-0.5, shape[1] - 0.5), (-0.5, shape[0] - 0.5))
         area = compute_pixel_area_map(gwcs, shape)
         assert np.all(np.isfinite(area))
@@ -1026,7 +1026,7 @@ class TestPixelToSkyCovariance:
         finite differences step outside it.
         """
         shape = (40, 50)
-        gwcs = make_gwcs(shape)
+        gwcs = make_gwcs(shape, position_angle=60 * u.deg)
         gwcs.bounding_box = ((-0.5, shape[1] - 0.5), (-0.5, shape[0] - 0.5))
         x = np.array([0.0, 49.0, 25.0, -0.5, -0.3, 49.3, 49.5, -0.6, 49.6,
                       25.0, 25.0])

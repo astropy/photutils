@@ -26,6 +26,8 @@ from photutils.psf_matching import (CosineBellWindow, HanningWindow,
                                     SplitCosineBellWindow, TopHatWindow,
                                     TukeyWindow)
 from photutils.segmentation import SourceFinder
+from photutils.simulation import (LogNormal, LogUniform, Normal, PowerLaw,
+                                  Uniform)
 from photutils.utils import ImageDepth, ShepardIDWInterpolator
 from photutils.utils._repr import get_public_path
 
@@ -71,6 +73,11 @@ def make_instances():
         CosineBellWindow(alpha=0.3),
         TopHatWindow(beta=0.4),
         SourceFinder(n_pixels=5),
+        LogNormal(2.0, 0.3),
+        LogUniform(1.0, 10.0),
+        Normal(3.0, 0.5, lower=2.0),
+        PowerLaw(1.0, 10.0, index=-2.5),
+        Uniform(1.0, 2.0),
         ImageDepth(3, n_apertures=10),
         ShepardIDWInterpolator(np.zeros((20, 2)), np.arange(20.0)),
         pytest.param(ShepardIDWInterpolator(

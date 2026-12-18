@@ -24,10 +24,10 @@ from astropy.table import Table
 from bench_helpers import (add_memory_argument, parse_int_list,
                            print_environment, set_memory_mode, time_best)
 
-from photutils.datasets import make_model_image
 from photutils.psf import CircularGaussianPRF, EPSFBuilder, extract_stars
 from photutils.psf.epsf_builder import _suppress_alias_modes
 from photutils.psf.image_models import ImagePSF
+from photutils.simulation import make_image
 from photutils.utils._stats import nanmedian
 
 
@@ -73,8 +73,8 @@ def make_stars(n_stars, *, fwhm=2.8, cutout_size=25, seed=0):
     params = Table({'x_0': xpos, 'y_0': ypos, 'flux': flux})
 
     model = CircularGaussianPRF(fwhm=fwhm)
-    data = make_model_image((size, size), model, params,
-                            model_shape=(cutout_size + 4, cutout_size + 4))
+    data = make_image((size, size), model, params,
+                      model_shape=(cutout_size + 4, cutout_size + 4))
     data += rng.normal(0.0, np.sqrt(np.abs(data) + 100.0))
     catalog = Table({'x': xpos, 'y': ypos})
     return extract_stars(NDData(data), catalog, size=cutout_size)

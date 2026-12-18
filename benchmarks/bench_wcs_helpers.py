@@ -26,7 +26,7 @@ from bench_helpers import (add_memory_argument, parse_int_list,
 
 from photutils.aperture import (CircularAperture, EllipticalAperture,
                                 SkyCircularAperture, SkyEllipticalAperture)
-from photutils.datasets import make_gwcs, make_wcs
+from photutils.simulation import make_gwcs, make_wcs
 from photutils.utils import compute_pixel_area_map, compute_pixel_areas
 from photutils.utils._wcs_helpers import (compute_pixel_to_sky_jacobians,
                                           pixel_shape_to_sky_svd,
@@ -94,9 +94,9 @@ def make_wcs_cases(shape):
     result : list of (str, wcs) tuples
         The WCS name and instance pairs.
     """
-    return [('TAN', make_wcs(shape)),
+    return [('TAN', make_wcs(shape, position_angle=60 * u.deg)),
             ('TAN-SIP', make_sip_wcs(shape)),
-            ('gwcs', make_gwcs(shape))]
+            ('gwcs', make_gwcs(shape, position_angle=60 * u.deg))]
 
 
 def make_positions(shape, n_positions, *, seed=0):

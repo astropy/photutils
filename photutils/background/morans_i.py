@@ -983,8 +983,11 @@ def make_morans_i_mask(data, *, patch_size=21, n_sigma=3.0, percent=None,
     Examples
     --------
     >>> from photutils.background import Background2D, make_morans_i_mask
-    >>> from photutils.datasets import make_100gaussians_image
-    >>> data = make_100gaussians_image()
+    >>> from photutils.psf import CircularGaussianPRF
+    >>> from photutils.simulation import make_galaxy_image, make_gaussian_noise
+    >>> psf_model = CircularGaussianPRF(fwhm=2.5)
+    >>> data, _ = make_galaxy_image((300, 500), psf_model, 100, rng=0)
+    >>> data += 5.0 + make_gaussian_noise(data.shape, sigma=2.0, rng=1)
     >>> mask = make_morans_i_mask(data)
     >>> bkg = Background2D(data, (50, 50), mask=mask, filter_size=(3, 3),
     ...                    exclude_percentile=50.0)

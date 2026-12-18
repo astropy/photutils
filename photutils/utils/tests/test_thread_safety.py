@@ -17,7 +17,6 @@ from astropy.stats import SigmaClip
 from numpy.testing import assert_equal
 
 from photutils.utils import CutoutImage, ImageDepth, ShepardIDWInterpolator
-from photutils.utils._coords import make_random_xycoords
 from photutils.utils.tests.thread_test_helpers import check_concurrent_deepcopy
 
 N_THREADS = 8
@@ -118,21 +117,6 @@ def test_concurrent_idw_interpolator():
 
     def task():
         return interp(positions)
-
-    for result in _run_concurrently(task, n_calls=10):
-        assert_equal(result, expected)
-
-
-def test_concurrent_make_random_xycoords():
-    """
-    Test that concurrent seeded make_random_xycoords calls return
-    results identical to a serial call.
-    """
-    kwargs = {'min_separation': 2.0, 'seed': 7}
-    expected = make_random_xycoords(100, (0, 500), (0, 300), **kwargs)
-
-    def task():
-        return make_random_xycoords(100, (0, 500), (0, 300), **kwargs)
 
     for result in _run_concurrently(task, n_calls=10):
         assert_equal(result, expected)

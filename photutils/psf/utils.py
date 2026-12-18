@@ -234,14 +234,15 @@ def fit_2dgaussian(data, *, xypos=None, fwhm=None, fix_fwhm=True,
     Fit a 2D Gaussian model to multiple sources in an image:
 
     >>> import numpy as np
-    >>> from photutils.psf import (CircularGaussianPRF, fit_2dgaussian,
-    ...                            make_psf_model_image)
+    >>> from photutils.psf import CircularGaussianPRF, fit_2dgaussian
+    >>> from photutils.simulation import Uniform, make_random_image
     >>> model = CircularGaussianPRF()
-    >>> data, sources = make_psf_model_image((100, 100), model, 5,
-    ...                                      min_separation=25,
-    ...                                      model_shape=(15, 15),
-    ...                                      flux=(100, 200), fwhm=[3, 8])
-    >>> xypos = zip(sources['x_0'], sources['y_0'])
+    >>> data, sources = make_random_image(
+    ...     (100, 100), model, 5,
+    ...     params={'flux': Uniform(100, 200),
+    ...             'fwhm': Uniform(3, 8)},
+    ...     min_separation=25, model_shape=(15, 15), rng=0)
+    >>> xypos = zip(sources['x'], sources['y'])
     >>> psfphot = fit_2dgaussian(data, xypos=xypos, fit_shape=7,
     ...                          fix_fwhm=False)
     >>> phot_tbl = psfphot.results
@@ -256,11 +257,11 @@ def fit_2dgaussian(data, *, xypos=None, fwhm=None, fix_fwhm=True,
     >>> print(phot_tbl[['id'] + cols])
      id  x_fit   y_fit  fwhm_fit flux_fit
     --- ------- ------- -------- --------
-      1 61.7787 74.6905   5.6947 147.9988
-      2 30.2017 27.5858   5.2138 123.2373
-      3 10.5237 82.3776   7.6551 180.1881
-      4  8.4214 12.0369   3.2026 192.3530
-      5 76.9412 35.9061   6.6600 126.6130
+      1 61.2787 74.1905   5.6947 147.9988
+      2 29.7017 27.0858   5.2138 123.2373
+      3 10.0237 81.8776   7.6551 180.1881
+      4  7.9214 11.5369   3.2026 192.3530
+      5 76.4412 35.4061   6.6600 126.6130
     """
     return _fit_2dgaussian(data, xypos=xypos, fwhm=fwhm, fix_fwhm=fix_fwhm,
                            fit_shape=fit_shape, mask=mask, error=error)
@@ -481,14 +482,15 @@ def fit_fwhm(data, *, xypos=None, fwhm=None, fit_shape=None, mask=None,
     Fit the FWHMs of multiple sources in an image:
 
     >>> import numpy as np
-    >>> from photutils.psf import (CircularGaussianPRF, fit_fwhm,
-    ...                            make_psf_model_image)
+    >>> from photutils.psf import CircularGaussianPRF, fit_fwhm
+    >>> from photutils.simulation import Uniform, make_random_image
     >>> model = CircularGaussianPRF()
-    >>> data, sources = make_psf_model_image((100, 100), model, 5,
-    ...                                      min_separation=25,
-    ...                                      model_shape=(15, 15),
-    ...                                      flux=(100, 200), fwhm=[3, 8])
-    >>> xypos = zip(sources['x_0'], sources['y_0'])
+    >>> data, sources = make_random_image(
+    ...     (100, 100), model, 5,
+    ...     params={'flux': Uniform(100, 200),
+    ...             'fwhm': Uniform(3, 8)},
+    ...     min_separation=25, model_shape=(15, 15), rng=0)
+    >>> xypos = zip(sources['x'], sources['y'])
     >>> fwhms = fit_fwhm(data, xypos=xypos, fit_shape=7)
     >>> fwhms
     array([5.69467204, 5.21376414, 7.65508658, 3.20255356, 6.66003098])

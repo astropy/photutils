@@ -66,9 +66,9 @@ Let's start by loading a simulated HST/WFC3 image in the F160W band::
 The simulated image does not contain any background or noise, so let's
 add those to the image::
 
-    >>> from photutils.datasets import make_noise_image
-    >>> data += make_noise_image(data.shape, distribution='gaussian',
-    ...                          mean=10.0, stddev=5.0, seed=0)  # doctest: +REMOTE_DATA
+    >>> from photutils.simulation import make_gaussian_noise
+    >>> data += make_gaussian_noise(data.shape, mean=10.0, sigma=5.0,
+    ...                             rng=0)  # doctest: +REMOTE_DATA
 
 Let's show the image:
 
@@ -77,13 +77,12 @@ Let's show the image:
     import matplotlib.pyplot as plt
     from astropy.io import fits
     from astropy.visualization import simple_norm
-    from photutils.datasets import make_noise_image
+    from photutils.simulation import make_gaussian_noise
 
     url = ('https://github.com/astropy/photutils-datasets/raw/main/'
            'data/hst_wfc3ir_f160w_simulated_starfield.fits')
     data = fits.getdata(url)
-    data += make_noise_image(data.shape, distribution='gaussian', mean=10.0,
-                             stddev=5.0, seed=0)
+    data += make_gaussian_noise(data.shape, mean=10.0, sigma=5.0, rng=0)
 
     fig, ax = plt.subplots(figsize=(8, 8))
     norm = simple_norm(data, 'sqrt', percent=99.0)
@@ -122,14 +121,13 @@ Let's show the detected stars overlaid on the image:
     import matplotlib.pyplot as plt
     from astropy.io import fits
     from astropy.visualization import simple_norm
-    from photutils.datasets import make_noise_image
     from photutils.detection import DAOStarFinder
+    from photutils.simulation import make_gaussian_noise
 
     url = ('https://github.com/astropy/photutils-datasets/raw/main/'
            'data/hst_wfc3ir_f160w_simulated_starfield.fits')
     data = fits.getdata(url)
-    data += make_noise_image(data.shape, distribution='gaussian', mean=10.0,
-                             stddev=5.0, seed=0)
+    data += make_gaussian_noise(data.shape, mean=10.0, sigma=5.0, rng=0)
 
     finder = DAOStarFinder(threshold=100.0, fwhm=1.5)
     sources = finder(data)
@@ -256,17 +254,16 @@ show the first 25 of them:
     from astropy.io import fits
     from astropy.stats import sigma_clipped_stats
     from astropy.visualization import simple_norm
-    from photutils.datasets import make_noise_image
     from photutils.detection import DAOStarFinder
     from photutils.psf import extract_stars
+    from photutils.simulation import make_gaussian_noise
     from photutils.utils import circular_footprint
     from scipy.ndimage import binary_dilation
 
     url = ('https://github.com/astropy/photutils-datasets/raw/main/'
            'data/hst_wfc3ir_f160w_simulated_starfield.fits')
     data = fits.getdata(url)
-    data += make_noise_image(data.shape, distribution='gaussian', mean=10.0,
-                             stddev=5.0, seed=0)
+    data += make_gaussian_noise(data.shape, mean=10.0, sigma=5.0, rng=0)
     finder = DAOStarFinder(threshold=100.0, fwhm=1.5)
     sources = finder(data)
 
@@ -394,17 +391,16 @@ Finally, let's show the constructed ePSF:
     from astropy.io import fits
     from astropy.stats import sigma_clipped_stats
     from astropy.visualization import simple_norm
-    from photutils.datasets import make_noise_image
     from photutils.detection import DAOStarFinder
     from photutils.psf import EPSFBuilder, extract_stars
+    from photutils.simulation import make_gaussian_noise
     from photutils.utils import circular_footprint
     from scipy.ndimage import binary_dilation
 
     url = ('https://github.com/astropy/photutils-datasets/raw/main/'
            'data/hst_wfc3ir_f160w_simulated_starfield.fits')
     data = fits.getdata(url)
-    data += make_noise_image(data.shape, distribution='gaussian', mean=10.0,
-                             stddev=5.0, seed=0)
+    data += make_gaussian_noise(data.shape, mean=10.0, sigma=5.0, rng=0)
 
     finder = DAOStarFinder(threshold=100.0, fwhm=1.5)
     sources = finder(data)

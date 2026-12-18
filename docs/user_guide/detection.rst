@@ -65,30 +65,31 @@ example, :class:`~photutils.detection.DAOStarFinder` includes
 list of output columns.
 
 As an example, let's simulate an image of 500 stars with
-:func:`~photutils.psf.make_psf_model_image` and add Gaussian noise.
+:func:`~photutils.simulation.make_random_image` and add Gaussian noise.
 The stars are Moffat profiles integrated over the pixels
-(:class:`~photutils.psf.MoffatPRF`) with a FWHM of about 1.5 pixels.
-We will then estimate the background and background noise using
+(:class:`~photutils.psf.MoffatPRF`) with a FWHM of about 1.5 pixels. We
+will then estimate the background and background noise using
 sigma-clipped statistics. The light from the stars, including their
-faint wings, biases these statistics upward, so we first mask the
-stars with :func:`~photutils.background.make_morans_i_mask`::
+faint wings, biases these statistics upward, so we first mask the stars
+with :func:`~photutils.background.make_morans_i_mask`::
 
     >>> import numpy as np
     >>> from astropy.stats import sigma_clipped_stats
     >>> from photutils.background import make_morans_i_mask
-    >>> from photutils.datasets import make_noise_image
-    >>> from photutils.psf import MoffatPRF, make_psf_model_image
+    >>> from photutils.psf import MoffatPRF
+    >>> from photutils.simulation import (Uniform, make_gaussian_noise,
+    ...                                   make_random_image)
     >>> psf_model = MoffatPRF(alpha=1.33, beta=2.5)
-    >>> data, _ = make_psf_model_image((1000, 1000), psf_model, 500,
-    ...                                flux=(1000, 10000), min_separation=25,
-    ...                                border_size=0, seed=0)
-    >>> data += make_noise_image(data.shape, distribution='gaussian',
-    ...                          mean=10.0, stddev=5.0, seed=0)
+    >>> data, _ = make_random_image(
+    ...     (1000, 1000), psf_model, 500,
+    ...     params={'flux': Uniform(1000, 10000)},
+    ...     min_separation=25, border=0, rng=0)
+    >>> data += make_gaussian_noise(data.shape, mean=10.0, sigma=5.0, rng=0)
     >>> source_mask = make_morans_i_mask(data)
     >>> mean, median, std = sigma_clipped_stats(data, sigma=3.0,
     ...                                         mask=source_mask)
     >>> print(np.array((mean, median, std)))
-    [10.01245295 10.01371934  4.93155215]
+    [10.01444855 10.01486465  4.93078108]
 
 The background in this simulated image is constant, so a single
 masked sigma-clipped median is sufficient. For images with a spatially
@@ -131,15 +132,15 @@ Running the finder on the background-subtracted data::
     >>> sources.pprint(max_lines=12, max_width=76)
      id x_centroid y_centroid sharpness ...   peak    flux   mag  daofind_mag
     --- ---------- ---------- --------- ... ------- ------- ----- -----------
-      1     560.81       0.37      0.89 ... 1590.69 4975.10 -9.24       -4.30
-      2     438.33       2.23      0.73 ...  337.53 1455.44 -7.91       -2.69
-      3     586.31       1.53      0.69 ... 1516.02 7135.32 -9.63       -4.33
-      4      32.52       3.97      0.72 ... 1003.72 4391.33 -9.11       -3.88
+      1     560.32       0.19      0.94 ... 1316.31 3681.44 -8.92       -4.07
+      2     585.80       1.09      0.77 ... 1871.08 7193.91 -9.64       -4.55
+      3     437.82       1.72      0.74 ...  348.63 1460.84 -7.91       -2.72
+      4      32.06       3.54      0.71 ...  974.94 4381.58 -9.10       -3.84
     ...        ...        ...       ... ...     ...     ...   ...         ...
-    497       0.52     991.15      0.83 ...  973.05 3416.44 -8.83       -3.80
-    498     127.41     993.49      0.66 ...  278.58 1375.88 -7.85       -2.51
-    499     488.85     996.92      0.78 ... 1569.73 6068.49 -9.46       -4.34
-    500     258.27     998.86      0.95 ...  591.01 1614.58 -8.02       -3.19
+    497       0.24     990.64      0.90 ...  933.11 2758.35 -8.60       -3.72
+    498     126.90     992.94      0.80 ...  387.30 1433.77 -7.89       -2.82
+    499     488.37     996.46      0.68 ... 1226.08 5897.43 -9.43       -4.11
+    500     257.77     998.82      0.95 ... 1076.29 2856.73 -8.64       -3.85
     Length = 500 rows
 
 Let's plot the image and mark the location of detected sources:
@@ -152,16 +153,17 @@ Let's plot the image and mark the location of detected sources:
     from astropy.visualization import simple_norm
     from photutils.aperture import CircularAperture
     from photutils.background import make_morans_i_mask
-    from photutils.datasets import make_noise_image
     from photutils.detection import DAOStarFinder
-    from photutils.psf import MoffatPRF, make_psf_model_image
+    from photutils.psf import MoffatPRF
+    from photutils.simulation import (Uniform, make_gaussian_noise,
+                                      make_random_image)
 
     psf_model = MoffatPRF(alpha=1.33, beta=2.5)
-    data, _ = make_psf_model_image((1000, 1000), psf_model, 500,
-                                   flux=(1000, 10000), min_separation=25,
-                                   border_size=0, seed=0)
-    data += make_noise_image(data.shape, distribution='gaussian', mean=10.0,
-                             stddev=5.0, seed=0)
+    data, _ = make_random_image(
+        (1000, 1000), psf_model, 500,
+        params={'flux': Uniform(1000, 10000)}, min_separation=25,
+        border=0, rng=0)
+    data += make_gaussian_noise(data.shape, mean=10.0, sigma=5.0, rng=0)
     source_mask = make_morans_i_mask(data)
     mean, median, std = sigma_clipped_stats(data, sigma=3.0,
                                             mask=source_mask)
@@ -202,16 +204,17 @@ rectangular regions. No sources will be detected in the masked regions::
     from astropy.visualization import simple_norm
     from photutils.aperture import CircularAperture, RectangularAperture
     from photutils.background import make_morans_i_mask
-    from photutils.datasets import make_noise_image
     from photutils.detection import DAOStarFinder
-    from photutils.psf import MoffatPRF, make_psf_model_image
+    from photutils.psf import MoffatPRF
+    from photutils.simulation import (Uniform, make_gaussian_noise,
+                                      make_random_image)
 
     psf_model = MoffatPRF(alpha=1.33, beta=2.5)
-    data, _ = make_psf_model_image((1000, 1000), psf_model, 500,
-                                   flux=(1000, 10000), min_separation=25,
-                                   border_size=0, seed=0)
-    data += make_noise_image(data.shape, distribution='gaussian', mean=10.0,
-                             stddev=5.0, seed=0)
+    data, _ = make_random_image(
+        (1000, 1000), psf_model, 500,
+        params={'flux': Uniform(1000, 10000)}, min_separation=25,
+        border=0, rng=0)
+    data += make_gaussian_noise(data.shape, mean=10.0, sigma=5.0, rng=0)
     source_mask = make_morans_i_mask(data)
     mean, median, std = sigma_clipped_stats(data, sigma=3.0,
                                             mask=source_mask)
@@ -266,17 +269,17 @@ are 5 sigma above the background using a box size of 11 pixels::
     >>> print(tbl)
      id x_peak y_peak peak_value
     --- ------ ------ ----------
-      1    561      0  1600.7024
-      2    438      2  347.54612
-      3    586      2  1526.0359
-      4     33      4  1013.7295
-      5    383      4  623.91355
+      1    560      0  1326.3283
+      2    586      1  1881.0988
+      3    438      2  358.64696
+      4     32      3  984.95306
+      5    382      3  483.81108
     ...    ...    ...        ...
-    496    307    990  2056.8864
-    497      0    991  983.06594
-    498    127    993  288.59612
-    499    489    997  1579.7473
-    500    258    999  601.01992
+    496    306    989  1643.4966
+    497      0    991  943.12133
+    498    127    993   397.3179
+    499    488    996  1236.0973
+    500    258    999  1086.3003
     Length = 500 rows
 
 Let's plot the location of the detected peaks in the image:
@@ -289,16 +292,17 @@ Let's plot the location of the detected peaks in the image:
     from astropy.visualization import simple_norm
     from photutils.aperture import CircularAperture
     from photutils.background import make_morans_i_mask
-    from photutils.datasets import make_noise_image
     from photutils.detection import find_peaks
-    from photutils.psf import MoffatPRF, make_psf_model_image
+    from photutils.psf import MoffatPRF
+    from photutils.simulation import (Uniform, make_gaussian_noise,
+                                      make_random_image)
 
     psf_model = MoffatPRF(alpha=1.33, beta=2.5)
-    data, _ = make_psf_model_image((1000, 1000), psf_model, 500,
-                                   flux=(1000, 10000), min_separation=25,
-                                   border_size=0, seed=0)
-    data += make_noise_image(data.shape, distribution='gaussian', mean=10.0,
-                             stddev=5.0, seed=0)
+    data, _ = make_random_image(
+        (1000, 1000), psf_model, 500,
+        params={'flux': Uniform(1000, 10000)}, min_separation=25,
+        border=0, rng=0)
+    data += make_gaussian_noise(data.shape, mean=10.0, sigma=5.0, rng=0)
     source_mask = make_morans_i_mask(data)
     mean, median, std = sigma_clipped_stats(data, sigma=3.0,
                                             mask=source_mask)

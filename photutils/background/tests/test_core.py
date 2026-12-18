@@ -18,7 +18,7 @@ from photutils.background.core import (BiweightLocationBackground,
                                        MedianBackground, MMMBackground,
                                        ModeEstimatorBackground,
                                        SExtractorBackground, StdBackgroundRMS)
-from photutils.datasets import make_noise_image
+from photutils.simulation import make_gaussian_noise
 from photutils.utils._stats import nanmean
 
 # Parametrize lists for background estimator classes
@@ -52,8 +52,8 @@ def test_data(bkg_value, std_value):
     """
     Create test data with Gaussian noise.
     """
-    return make_noise_image((100, 100), distribution='gaussian',
-                            mean=bkg_value, stddev=std_value, seed=0)
+    return make_gaussian_noise((100, 100), mean=bkg_value, sigma=std_value,
+                               rng=0)
 
 
 @pytest.fixture

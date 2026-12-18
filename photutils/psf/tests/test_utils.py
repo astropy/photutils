@@ -13,11 +13,12 @@ from astropy.utils.masked import Masked
 from numpy.testing import assert_allclose
 
 from photutils.psf import (CircularGaussianPRF, IterativePSFPhotometry,
-                           PSFPhotometry, extract_stars, make_psf_model_image)
+                           PSFPhotometry, extract_stars)
 from photutils.psf.flags import decode_psf_flags
 from photutils.psf.utils import (_get_psf_model_main_params,
                                  _interpolate_missing_data,
                                  _validate_psf_model, fit_2dgaussian, fit_fwhm)
+from photutils.simulation import Uniform, make_random_image
 
 
 @pytest.fixture(name='test_data')
@@ -26,10 +27,11 @@ def fixture_test_data():
     model_shape = (9, 9)
     n_sources = 10
     shape = (101, 101)
-    data, true_params = make_psf_model_image(shape, psf_model, n_sources,
-                                             model_shape=model_shape,
-                                             flux=(500, 700), fwhm=(2.7, 2.7),
-                                             min_separation=10, seed=0)
+    data, true_params = make_random_image(
+        shape, psf_model, n_sources,
+        params={'flux': Uniform(500, 700),
+                'fwhm': Uniform(2.7, 2.7)},
+        model_shape=model_shape, min_separation=10, rng=0)
     return data, true_params
 
 
@@ -125,7 +127,7 @@ def test_fit_2dgaussian_multiple(test_data, fix_fwhm, with_units):
     if with_units:
         data = data * unit
 
-    xypos = list(zip(sources['x_0'], sources['y_0'], strict=True))
+    xypos = list(zip(sources['x'], sources['y'], strict=True))
     fit = fit_2dgaussian(data, xypos=xypos, fit_shape=(5, 5),
                          fix_fwhm=fix_fwhm)
     fit_tbl = fit.results
@@ -138,7 +140,7 @@ def test_fit_2dgaussian_multiple(test_data, fix_fwhm, with_units):
         assert_allclose(fit_tbl['fwhm_fit'], sources['fwhm'])
 
     # Test with zip instead of list
-    xypos = zip(sources['x_0'], sources['y_0'], strict=True)
+    xypos = zip(sources['x'], sources['y'], strict=True)
     fit2 = fit_2dgaussian(data, xypos=xypos, fit_shape=(5, 5),
                           fix_fwhm=fix_fwhm)
     fit_tbl2 = fit2.results
@@ -160,7 +162,7 @@ def test_fit_2dgaussian_no_overlap(test_data, with_units):
     data, sources = test_data
     if with_units:
         data = data * u.nJy
-    xypos = [(sources['x_0'][0], sources['y_0'][0]), (200.0, 50.0)]
+    xypos = [(sources['x'][0], sources['y'][0]), (200.0, 50.0)]
     fit = fit_2dgaussian(data, xypos=xypos, fit_shape=(5, 5),
                          fix_fwhm=False)
     fit_tbl = fit.results
@@ -180,7 +182,7 @@ def test_fit_2dgaussian_generator_xypos(test_data):
     """
     data, sources = test_data
 
-    xypos = ((x, y) for x, y in zip(sources['x_0'], sources['y_0'],
+    xypos = ((x, y) for x, y in zip(sources['x'], sources['y'],
                                     strict=True))
     fit = fit_2dgaussian(data, xypos=xypos, fit_shape=(5, 5))
     fit_tbl = fit.results
@@ -314,7 +316,7 @@ def test_fit_fwhm_multiple(test_data, with_units):
     if with_units:
         data = data * unit
 
-    xypos = list(zip(sources['x_0'], sources['y_0'], strict=True))
+    xypos = list(zip(sources['x'], sources['y'], strict=True))
     fwhms = fit_fwhm(data, xypos=xypos, fit_shape=(5, 5))
     assert isinstance(fwhms, np.ndarray)
     assert len(fwhms) == len(sources)
@@ -323,7 +325,7 @@ def test_fit_fwhm_multiple(test_data, with_units):
 
 def test_fit_fwhm_fit_shape_none(test_data):
     data, sources = test_data
-    xypos = (sources['x_0'][0], sources['y_0'][0])
+    xypos = (sources['x'][0], sources['y'][0])
 
     match = ('fit_shape is None, so the input data array is assumed to be '
              'a cutout image')

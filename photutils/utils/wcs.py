@@ -74,7 +74,7 @@ def compute_pixel_areas(wcs, x, y):
     Examples
     --------
     >>> import numpy as np
-    >>> from photutils.datasets import make_wcs
+    >>> from photutils.simulation import make_wcs
     >>> from photutils.utils import compute_pixel_areas
     >>> wcs = make_wcs((100, 100))
     >>> areas = compute_pixel_areas(wcs, [10.0, 50.0], [20.0, 50.0])
@@ -207,7 +207,7 @@ def compute_pixel_area_map(wcs, shape, *, interpolate=True, step=None):
     Examples
     --------
     >>> import numpy as np
-    >>> from photutils.datasets import make_wcs
+    >>> from photutils.simulation import make_wcs
     >>> from photutils.utils import compute_pixel_area_map
     >>> shape = (100, 100)
     >>> wcs = make_wcs(shape)
@@ -405,12 +405,15 @@ def pixel_to_sky_covariance(wcs, x, y, covariance):
     Examples
     --------
     Convert the covariance matrix of a position with errors of 0.1 and
-    0.2 pixels along ``x`` and ``y`` and a correlation of 0.5:
+    0.2 pixels along ``x`` and ``y`` and a correlation of 0.5 for an
+    image with 0.1 arcsec pixels whose +y axis is rotated by 60 degrees
+    from north:
 
+    >>> import astropy.units as u
     >>> import numpy as np
-    >>> from photutils.datasets import make_wcs
+    >>> from photutils.simulation import make_wcs
     >>> from photutils.utils import pixel_to_sky_covariance
-    >>> wcs = make_wcs((100, 100))  # 0.1 arcsec pixels
+    >>> wcs = make_wcs((100, 100), position_angle=60 * u.deg)
     >>> x_err = 0.1
     >>> y_err = 0.2
     >>> xy_cov = 0.5 * x_err * y_err
@@ -424,7 +427,7 @@ def pixel_to_sky_covariance(wcs, x, y, covariance):
     square roots of the diagonal elements:
 
     >>> np.sqrt(np.diagonal(sky_cov))  # doctest: +FLOAT_CMP
-    <Quantity [0.01544012, 0.01617413] arcsec>
+    <Quantity [0.01544013, 0.01617413] arcsec>
     """
     # The WCS is checked first so that an invalid WCS raises an error
     # even when no position is finite.

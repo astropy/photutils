@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 from astropy.stats import SigmaClip
 from astropy.utils.exceptions import AstropyUserWarning
+from astropy.utils.masked import Masked
 from numpy.testing import assert_equal
 
 from photutils.utils._parameters import SigmaClipSentinelDefault
@@ -15,7 +16,8 @@ from photutils.utils._validation import (as_pair, mask_nonfinite,
                                          validate_array, validate_bool,
                                          validate_callable, validate_choice,
                                          validate_int, validate_number,
-                                         validate_origin, validate_sigma_clip,
+                                         validate_origin, validate_plain_array,
+                                         validate_real, validate_sigma_clip,
                                          validate_table_columns)
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 
@@ -632,3 +634,81 @@ class TestMaskNonfinite:
             result = mask_nonfinite(data)
         assert result.dtype == bool
         assert np.count_nonzero(result) == 1
+
+
+@pytest.mark.parametrize('func', [validate_number, validate_real])
+class TestMaskedScalar:
+    """
+    Tests for masked scalars input to validate_number and validate_real.
+    """
+
+    @pytest.mark.parametrize('value', [np.ma.masked,
+                                       np.ma.array(5.0, mask=True),
+                                       Masked(5.0, mask=True)])
+    def test_masked(self, func, value):
+        match = 'value must be a real number'
+        with pytest.raises(TypeError, match=match):
+            func(value, 'value')
+
+    @pytest.mark.parametrize('value', [np.ma.array(5.0),
+                                       np.ma.array(5.0, mask=False),
+                                       Masked(5.0, mask=False)])
+    def test_not_masked(self, func, value):
+        assert func(value, 'value') == 5.0
+
+
+class TestValidatePlainArray:
+    """
+    Tests for validate_plain_array.
+    """
+
+    @pytest.mark.parametrize('value', [1.0, [1, 2], np.ones((2, 3))])
+    def test_valid(self, value):
+        result = validate_plain_array(value, 'data')
+        assert type(result) is np.ndarray
+        assert_equal(result, value)
+
+    @pytest.mark.parametrize('value', [
+        np.ma.array([1.0, 2.0], mask=[False, True]),
+        np.ma.array([1.0, 2.0]),
+        Masked([1.0, 2.0], mask=[False, True]),
+        [1.0, 2.0] * u.electron,
+        [1.0, 2.0] * u.dimensionless_unscaled,
+        Masked([1.0, 2.0] * u.Jy, mask=[False, True])])
+    def test_invalid(self, value):
+        match = 'data must not be a masked array or a Quantity'
+        with pytest.raises(TypeError, match=match):
+            validate_plain_array(value, 'data')
+
+    @pytest.mark.parametrize('value', [None, 'a', ['a', 'b'], [True, False],
+                                       [1j, 2.0], [None, 1.0]])
+    def test_invalid_dtype(self, value):
+        match = 'data must be an array of real numbers'
+        with pytest.raises(TypeError, match=match):
+            validate_plain_array(value, 'data')
+
+
+class TestValidateReal:
+    """
+    Tests for validate_real.
+    """
+
+    @pytest.mark.parametrize('value', [-2, 0, 1.5, np.int32(-3),
+                                       np.float32(0.5), np.array(-1.5)])
+    def test_valid(self, value):
+        result = validate_real(value, 'value')
+        assert type(result) is float
+        assert result == value
+
+    @pytest.mark.parametrize('value', [None, True, np.True_, '1', 1j,
+                                       [1.0], np.ones(2), 1.0 * u.m])
+    def test_invalid_type(self, value):
+        match = 'value must be a real number'
+        with pytest.raises(TypeError, match=match):
+            validate_real(value, 'value')
+
+    @pytest.mark.parametrize('value', [np.nan, np.inf, -np.inf])
+    def test_nonfinite(self, value):
+        match = 'value must be a finite number'
+        with pytest.raises(ValueError, match=match):
+            validate_real(value, 'value')

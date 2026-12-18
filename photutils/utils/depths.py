@@ -233,11 +233,13 @@ class ImageDepth:
     --------
     >>> import numpy as np
     >>> from astropy.convolution import convolve
-    >>> from photutils.datasets import make_100gaussians_image
+    >>> from photutils.psf import CircularGaussianPRF
+    >>> from photutils.simulation import make_galaxy_image, make_gaussian_noise
     >>> from photutils.segmentation import SourceFinder, make_2dgaussian_kernel
     >>> from photutils.utils import ImageDepth
-    >>> bkg = 5.0
-    >>> data = make_100gaussians_image() - bkg
+    >>> psf_model = CircularGaussianPRF(fwhm=2.5)
+    >>> data, _ = make_galaxy_image((300, 500), psf_model, 100, rng=0)
+    >>> data += make_gaussian_noise(data.shape, sigma=2.0, rng=1)
     >>> kernel = make_2dgaussian_kernel(3.0, size=5)
     >>> convolved_data = convolve(data, kernel)
     >>> n_pixels = 10
@@ -252,7 +254,7 @@ class ImageDepth:
     ...                    progress_bar=False)
     >>> limits = depth(data, mask)
     >>> print(np.array(limits))
-    [68.7403149  19.30697121]
+    [66.32634469 19.34578484]
 
     .. plot::
         :include-source:
@@ -262,12 +264,14 @@ class ImageDepth:
         import matplotlib.pyplot as plt
         from astropy.convolution import convolve
         from astropy.visualization import simple_norm
-        from photutils.datasets import make_100gaussians_image
+        from photutils.psf import CircularGaussianPRF
+        from photutils.simulation import make_galaxy_image, make_gaussian_noise
         from photutils.segmentation import SourceFinder, make_2dgaussian_kernel
         from photutils.utils import ImageDepth
 
-        bkg = 5.0
-        data = make_100gaussians_image() - bkg
+        psf_model = CircularGaussianPRF(fwhm=2.5)
+        data, _ = make_galaxy_image((300, 500), psf_model, 100, rng=0)
+        data += make_gaussian_noise(data.shape, sigma=2.0, rng=1)
         kernel = make_2dgaussian_kernel(3.0, size=5)
         convolved_data = convolve(data, kernel)
         n_pixels = 10
@@ -432,8 +436,8 @@ class ImageDepth:
                 xycoords = self._make_coords(all_xycoords,
                                              n_apertures * 10, rng=rng)
                 min_separation = self.aper_radius * 2.0
-                xycoords = apply_separation(xycoords, min_separation)
-                xycoords = xycoords[0:self.n_apertures]
+                xycoords = apply_separation(xycoords, min_separation,
+                                            max_coords=self.n_apertures)
 
             apers = CircularAperture(xycoords, r=self.aper_radius)
             apertures.append(apers)

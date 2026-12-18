@@ -402,12 +402,15 @@ def detect_sources(data, threshold, n_pixels, *, connectivity=8, mask=None):
         from astropy.convolution import convolve
         from astropy.visualization import simple_norm
         from photutils.background import Background2D, MedianBackground
-        from photutils.datasets import make_100gaussians_image
+        from photutils.psf import CircularGaussianPRF
+        from photutils.simulation import make_galaxy_image, make_gaussian_noise
         from photutils.segmentation import (detect_sources,
                                             make_2dgaussian_kernel)
 
         # Make a simulated image
-        data = make_100gaussians_image()
+        psf_model = CircularGaussianPRF(fwhm=2.5)
+        data, _ = make_galaxy_image((300, 500), psf_model, 100, rng=0)
+        data += 5.0 + make_gaussian_noise(data.shape, sigma=2.0, rng=1)
 
         # Estimate the background using Background2D and subtract it
         bkg_estimator = MedianBackground()

@@ -36,9 +36,10 @@ from photutils.aperture.rectangle import (RectangularAnnulus,
 from photutils.aperture.stats import (_BLOCK_MAX_PIXELS, _MAD_STD_SCALE,
                                       ApertureStats)
 from photutils.aperture.tests.conftest import NoBatchCircularAperture
-from photutils.datasets import make_100gaussians_image, make_gwcs, make_wcs
 from photutils.segmentation import (SEGMENTATION_FLAGS, SegmentationImage,
                                     SourceCatalog)
+from photutils.simulation import make_gwcs, make_wcs
+from photutils.tests.helpers import make_100gaussians_image
 from photutils.utils._optional_deps import HAS_GWCS, HAS_REGIONS
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 from photutils.utils.tests.wcs_test_helpers import (INVALID_NDDATA_WCS_PARAMS,
@@ -72,7 +73,7 @@ def stats_data(request):
     cls = request.cls
     cls.data = make_100gaussians_image()
     cls.error = np.sqrt(np.abs(cls.data))
-    cls.wcs = make_wcs(cls.data.shape)
+    cls.wcs = make_wcs(cls.data.shape, position_angle=60 * u.deg)
     # Set up the WCS once, before any test threads copy it. Before
     # astropy 8.1 (astropy PR 19862), copying a WCS rewrites its
     # undefined parameters in place, which corrupts concurrent copies
@@ -1429,7 +1430,7 @@ class TestApertureMetadata:
                     assert (tbl.meta[f'aperture_{param}']
                             == getattr(aper, param))
 
-        wcs = make_wcs(data.shape)
+        wcs = make_wcs(data.shape, position_angle=60 * u.deg)
         skycoord = wcs.pixel_to_world(10, 10)
         unit = u.arcsec
         saper = SkyEllipticalAnnulus(skycoord, a_in=0.1 * unit,
@@ -1725,7 +1726,7 @@ class TestNThreads:
         off-edge positions, masked pixels, and nonfinite data values.
         """
         data, error, mask, positions = self.make_inputs()
-        wcs = make_wcs(data.shape)
+        wcs = make_wcs(data.shape, position_angle=60 * u.deg)
         sigma_clip = (SigmaClip(sigma=3.0, maxiters=10) if use_sigma_clip
                       else None)
         aper = CircularAperture(positions, r=7.0)
@@ -1886,7 +1887,7 @@ class TestBoundedMemory:
         off-edge positions, masked pixels, and nonfinite data values.
         """
         data, error, mask, positions = TestNThreads.make_inputs()
-        wcs = make_wcs(data.shape)
+        wcs = make_wcs(data.shape, position_angle=60 * u.deg)
         sigma_clip = (SigmaClip(sigma=3.0, maxiters=10) if use_sigma_clip
                       else None)
         aper = CircularAperture(positions, r=7.0)
@@ -2635,7 +2636,7 @@ class TestSkyOrientation:
         Test that the sky orientation is NaN for a centroid outside the
         bounding box of a gwcs, where the sky centroid is also NaN.
         """
-        gwcs = make_gwcs((31, 31))
+        gwcs = make_gwcs((31, 31), position_angle=60 * u.deg)
         apstats = self._elongated_source_stats(30.0, gwcs)
         assert np.isfinite(apstats.sky_orientation[0])
 
@@ -2719,7 +2720,7 @@ def agreement_inputs(request):
 
     cls.data = data
     cls.mask = mask
-    cls.wcs = make_wcs(shape)
+    cls.wcs = make_wcs(shape, position_angle=60 * u.deg)
     cls.apertures = apertures
     cls.segm = SegmentationImage(segm)
 

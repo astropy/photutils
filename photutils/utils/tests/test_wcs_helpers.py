@@ -13,7 +13,7 @@ from astropy.wcs import WCS as APWCS
 from astropy.wcs.wcsapi import HighLevelWCSWrapper, SlicedLowLevelWCS
 from numpy.testing import assert_allclose
 
-from photutils.datasets import make_gwcs
+from photutils.simulation import make_gwcs
 from photutils.utils._optional_deps import HAS_GWCS
 from photutils.utils._wcs_helpers import (compute_pixel_to_sky_jacobians,
                                           frame_rotation,
@@ -848,7 +848,7 @@ class TestGWCSBoundingBox:
     @pytest.fixture
     def bounded_gwcs(self):
         shape = (50, 60)
-        gwcs = make_gwcs(shape)
+        gwcs = make_gwcs(shape, position_angle=60 * u.deg)
         gwcs.bounding_box = ((-0.5, shape[1] - 0.5), (-0.5, shape[0] - 0.5))
         return gwcs
 
@@ -1487,7 +1487,7 @@ class TestGetCelestialAxisIndices:
             def output_frame(self):
                 return None
 
-        celestial_wcs = make_gwcs((20, 20))
+        celestial_wcs = make_gwcs((20, 20), position_angle=60 * u.deg)
         wcs = NoOutputFrameGWCS(
             forward_transform=celestial_wcs.forward_transform,
             input_frame=celestial_wcs.input_frame,
@@ -1510,7 +1510,7 @@ class TestValidateWCS:
 
     @pytest.mark.skipif(not HAS_GWCS, reason='gwcs is required')
     def test_gwcs(self):
-        wcs = make_gwcs((20, 20))
+        wcs = make_gwcs((20, 20), position_angle=60 * u.deg)
         validate_wcs(wcs)
         validate_wcs(HighLevelWCSWrapper(wcs))
 

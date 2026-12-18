@@ -13,8 +13,8 @@ from numpy.testing import assert_array_equal, assert_equal
 from scipy.spatial import cKDTree
 
 from photutils.centroids import centroid_com
-from photutils.datasets import make_gwcs, make_wcs
 from photutils.detection import find_peaks, peakfinder
+from photutils.simulation import make_gwcs, make_wcs
 from photutils.utils._optional_deps import HAS_GWCS
 from photutils.utils.exceptions import (NoDetectionsWarning,
                                         PhotutilsDeprecationWarning)
@@ -376,7 +376,7 @@ class TestFindPeaks:
         """
         columns = ['skycoord_peak', 'skycoord_centroid']
 
-        fits_wcs = make_wcs(data.shape)
+        fits_wcs = make_wcs(data.shape, position_angle=60 * u.deg)
         tbl = find_peaks(data, 1, wcs=fits_wcs, centroid_func=centroid_com)
         for column in columns:
             assert column in tbl.colnames
@@ -397,7 +397,7 @@ class TestFindPeaks:
         """
         columns = ['skycoord_peak', 'skycoord_centroid']
 
-        gwcs_obj = make_gwcs(data.shape)
+        gwcs_obj = make_gwcs(data.shape, position_angle=60 * u.deg)
         tbl = find_peaks(data, 1, wcs=gwcs_obj, centroid_func=centroid_com)
         for column in columns:
             assert column in tbl.colnames
@@ -407,8 +407,8 @@ class TestFindPeaks:
         """
         Test that WCS and GWCS give the same sky coordinates.
         """
-        fits_wcs = make_wcs(data.shape)
-        gwcs_obj = make_gwcs(data.shape)
+        fits_wcs = make_wcs(data.shape, position_angle=60 * u.deg)
+        gwcs_obj = make_gwcs(data.shape, position_angle=60 * u.deg)
         tbl1 = find_peaks(data, 1, wcs=fits_wcs, centroid_func=centroid_com)
         tbl2 = find_peaks(data, 1, wcs=gwcs_obj, centroid_func=centroid_com)
         columns = ['skycoord_peak', 'skycoord_centroid']
@@ -430,7 +430,7 @@ class TestFindPeaks:
         """
         Tests for when no peaks are found.
         """
-        fits_wcs = make_wcs(data.shape)
+        fits_wcs = make_wcs(data.shape, position_angle=60 * u.deg)
 
         match = 'No local peaks were found'
         with pytest.warns(NoDetectionsWarning, match=match):

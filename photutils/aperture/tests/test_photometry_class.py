@@ -24,8 +24,8 @@ from photutils.aperture.polygon import PolygonAperture
 from photutils.aperture.stats import ApertureStats
 from photutils.aperture.tests.conftest import (NoBatchCircularAperture,
                                                make_scene)
-from photutils.datasets import make_wcs
 from photutils.segmentation import SegmentationImage
+from photutils.simulation import make_wcs
 from photutils.utils._optional_deps import HAS_REGIONS
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 from photutils.utils.tests.thread_test_helpers import check_concurrent_deepcopy
@@ -130,7 +130,7 @@ class TestListOfApertures:
 
 class TestSkyApertures:
     def test_sky_center_from_pixel_wcs(self, data):
-        wcs = make_wcs(data.shape)
+        wcs = make_wcs(data.shape, position_angle=60 * u.deg)
         aper = CircularAperture((150, 25), 8)
         phot = AperturePhotometry(data, aper, wcs=wcs)
         assert isinstance(phot.sky_center, SkyCoord)
@@ -143,7 +143,7 @@ class TestSkyApertures:
         assert 'sky_center' not in phot.to_table().colnames
 
     def test_sky_aperture(self, data):
-        wcs = make_wcs(data.shape)
+        wcs = make_wcs(data.shape, position_angle=60 * u.deg)
         skycoord = wcs.pixel_to_world(150, 25)
         sky_aper = SkyCircularAperture(skycoord, r=0.7 * u.arcsec)
         pix_aper = sky_aper.to_pixel(wcs)
@@ -154,7 +154,7 @@ class TestSkyApertures:
         assert phot.sky_center.isscalar is True
 
     def test_sky_aperture_multiple_positions(self, data):
-        wcs = make_wcs(data.shape)
+        wcs = make_wcs(data.shape, position_angle=60 * u.deg)
         skycoord = wcs.pixel_to_world([150, 90], [25, 60])
         sky_aper = SkyCircularAperture(skycoord, r=0.7 * u.arcsec)
         pix_aper = sky_aper.to_pixel(wcs)
@@ -166,7 +166,7 @@ class TestSkyApertures:
 
     def test_sky_aperture_requires_wcs(self):
         data = np.ones((11, 11))
-        wcs = make_wcs(data.shape)
+        wcs = make_wcs(data.shape, position_angle=60 * u.deg)
         sky_aper = CircularAperture((5, 5), r=3).to_sky(wcs=wcs)
         match = 'A WCS transform must be defined'
         with pytest.raises(ValueError, match=match):
@@ -192,7 +192,7 @@ class TestSkyApertures:
         assert 'sky_center' not in phot.to_table().colnames
 
         # The WCS is needed to convert a sky aperture
-        wcs = make_wcs(data.shape)
+        wcs = make_wcs(data.shape, position_angle=60 * u.deg)
         sky_aper = aper.to_sky(wcs)
         with pytest.raises(error, match=match):
             AperturePhotometry(data, sky_aper, wcs=bad_wcs)
@@ -241,7 +241,7 @@ class TestSkyApertures:
         assert phot.sky_center is None
 
         # The WCS is needed to convert a sky aperture
-        sky_aper = aper.to_sky(make_wcs(data.shape))
+        sky_aper = aper.to_sky(make_wcs(data.shape, position_angle=60 * u.deg))
         with pytest.raises(error, match=match):
             AperturePhotometry(nddata, sky_aper)
 
@@ -399,7 +399,7 @@ class TestToTable:
                                 'flux_err', 'area', 'flags']
 
     def test_default_columns_with_wcs(self, data):
-        wcs = make_wcs(data.shape)
+        wcs = make_wcs(data.shape, position_angle=60 * u.deg)
         aper = CircularAperture((150, 25), 8)
         tbl = AperturePhotometry(data, aper, wcs=wcs).to_table()
         assert tbl.colnames == ['id', 'x_center', 'y_center', 'sky_center',
@@ -646,14 +646,14 @@ class TestScalarBehavior:
         assert phot.flux.shape == (2, 2)
 
     def test_sky_center_scalar(self, data):
-        wcs = make_wcs(data.shape)
+        wcs = make_wcs(data.shape, position_angle=60 * u.deg)
         phot = AperturePhotometry(data, CircularAperture((150, 25), r=8),
                                   wcs=wcs)
         assert isinstance(phot.sky_center, SkyCoord)
         assert phot.sky_center.isscalar is True
 
     def test_sky_center_array(self, data):
-        wcs = make_wcs(data.shape)
+        wcs = make_wcs(data.shape, position_angle=60 * u.deg)
         phot = AperturePhotometry(data, CircularAperture([(150, 25)], r=8),
                                   wcs=wcs)
         assert phot.sky_center.isscalar is False
@@ -1149,8 +1149,9 @@ class TestReprAndImmutability:
         which is required for the instance to be thread-safe.
         """
         aper = CircularAperture(((150, 25), (90, 60)), 8)
+        wcs = make_wcs(data.shape, position_angle=60 * u.deg)
         phot = AperturePhotometry(data, aper, error=np.ones_like(data),
-                                  wcs=make_wcs(data.shape))
+                                  wcs=wcs)
         init_keys = set(vars(phot).keys())
 
         # Touch every public and private lazy property/attribute

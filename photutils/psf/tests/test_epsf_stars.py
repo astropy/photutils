@@ -22,13 +22,14 @@ from numpy.testing import assert_allclose, assert_array_equal
 
 from photutils.centroids import centroid_com
 from photutils.detection import DAOStarFinder, find_peaks
-from photutils.psf import PSFPhotometry, make_psf_model_image
+from photutils.psf import PSFPhotometry
 from photutils.psf.epsf_stars import (EPSFStar, EPSFStars, LinkedEPSFStar,
                                       _compute_mean_sky_coordinate,
                                       _create_weights_cutout,
                                       _prepare_uncertainty_info, extract_stars)
 from photutils.psf.functional_models import CircularGaussianPRF
 from photutils.psf.image_models import ImagePSF
+from photutils.simulation import Uniform, make_random_image
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 from photutils.utils.tests.thread_test_helpers import check_concurrent_deepcopy
 from photutils.utils.tests.wcs_test_helpers import (INVALID_NDDATA_WCS_PARAMS,
@@ -56,16 +57,15 @@ def epsf_test_data():
     model_shape = (9, 9)
     n_sources = 100
     shape = (750, 750)
-    data, true_params = make_psf_model_image(shape, psf_model, n_sources,
-                                             model_shape=model_shape,
-                                             flux=(500, 700),
-                                             min_separation=25,
-                                             border_size=25, seed=0)
+    data, true_params = make_random_image(
+        shape, psf_model, n_sources,
+        params={'flux': Uniform(500, 700)},
+        model_shape=model_shape, min_separation=25, border=25, rng=0)
 
     nddata = NDData(data)
     init_stars = Table()
-    init_stars['x'] = true_params['x_0'].astype(int)
-    init_stars['y'] = true_params['y_0'].astype(int)
+    init_stars['x'] = true_params['x'].astype(int)
+    init_stars['y'] = true_params['y'].astype(int)
 
     return {
         'fwhm': fwhm,

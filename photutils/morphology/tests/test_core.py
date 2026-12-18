@@ -9,8 +9,8 @@ import pytest
 from astropy.utils.masked import Masked
 from numpy.testing import assert_allclose
 
-from photutils.datasets import make_wcs
 from photutils.morphology import data_properties
+from photutils.simulation import make_wcs
 from photutils.utils.exceptions import PhotutilsDeprecationWarning
 from photutils.utils.tests.wcs_test_helpers import INVALID_WCS_PARAMS
 
@@ -31,7 +31,7 @@ def test_data_properties():
     assert props.area.value == 4.0
     assert props2.area.value == 2.0
 
-    wcs = make_wcs(data.shape)
+    wcs = make_wcs(data.shape, position_angle=60 * u.deg)
     props = data_properties(data, mask=None, wcs=wcs)
     assert props.sky_centroid is not None
 

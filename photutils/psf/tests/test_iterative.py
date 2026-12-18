@@ -20,12 +20,12 @@ from astropy.wcs import WCS
 from numpy.testing import assert_allclose, assert_equal
 
 from photutils.background import LocalBackground, MMMBackground
-from photutils.datasets import make_model_image, make_noise_image, make_wcs
 from photutils.detection import DAOStarFinder
 from photutils.psf import (CircularGaussianPRF, GaussianPRF,
-                           IterativePSFPhotometry, SourceGrouper,
-                           make_psf_model_image)
+                           IterativePSFPhotometry, SourceGrouper)
 from photutils.psf.flags import decode_psf_flags
+from photutils.simulation import (Uniform, make_gaussian_noise, make_image,
+                                  make_random_image, make_wcs)
 from photutils.utils import pixel_to_sky_covariance
 from photutils.utils.exceptions import (NoDetectionsWarning,
                                         PhotutilsDeprecationWarning)
@@ -37,11 +37,11 @@ def fixture_test_data():
     model_shape = (9, 9)
     n_sources = 10
     shape = (101, 101)
-    data, true_params = make_psf_model_image(shape, psf_model, n_sources,
-                                             model_shape=model_shape,
-                                             flux=(500, 700),
-                                             min_separation=10, seed=0)
-    noise = make_noise_image(data.shape, mean=0, stddev=1, seed=0)
+    data, true_params = make_random_image(
+        shape, psf_model, n_sources,
+        params={'flux': Uniform(500, 700)},
+        model_shape=model_shape, min_separation=10, rng=0)
+    noise = make_gaussian_noise(data.shape, mean=0, sigma=1, rng=0)
     data += noise
     error = np.ones(data.shape)
 
@@ -85,24 +85,23 @@ def test_iterative_psf_photometry_compound(mode):
     psf_model.amplitude_0.fixed = True
     psf_model.theta_0.fixed = True
 
-    other_params = {psf_model.flux_name: (500, 700)}
+    other_params = {psf_model.flux_name: Uniform(500, 700)}
 
     model_shape = (9, 9)
     n_sources = 10
     shape = (101, 101)
-    data, true_params = make_psf_model_image(shape, psf_model, n_sources,
-                                             model_shape=model_shape,
-                                             **other_params,
-                                             min_separation=10, seed=0)
-    noise = make_noise_image(data.shape, mean=0, stddev=1, seed=0)
+    data, true_params = make_random_image(
+        shape, psf_model, n_sources, params=other_params,
+        model_shape=model_shape, min_separation=10, rng=0)
+    noise = make_gaussian_noise(data.shape, mean=0, sigma=1, rng=0)
     data += noise
     error = np.ones(data.shape)
 
     init_params = QTable()
-    init_params['x'] = [54, 29, 80]
-    init_params['y'] = [8, 26, 29]
+    init_params['x'] = [53.5, 28.5, 79.5]
+    init_params['y'] = [7.5, 25.5, 28.5]
     fit_shape = (5, 5)
-    finder = DAOStarFinder(6.0, 3.0)
+    finder = DAOStarFinder(8.0, 3.0)
     grouper = SourceGrouper(min_separation=2)
 
     psfphot = IterativePSFPhotometry(psf_model, fit_shape, finder=finder,
@@ -245,7 +244,7 @@ def test_iterative_psf_photometry_mode_all():
     shape = (101, 101)
     psf_model = CircularGaussianPRF(flux=500, fwhm=9.4)
     psf_shape = (41, 41)
-    data = make_model_image(shape, psf_model, sources, model_shape=psf_shape)
+    data = make_image(shape, psf_model, sources, model_shape=psf_shape)
 
     fit_shape = (5, 5)
     finder = DAOStarFinder(0.2, fwhm=6.0, min_separation=0)
@@ -316,8 +315,8 @@ def test_iterative_mode_all_local_bkg_init_flux():
     model = CircularGaussianPRF(fwhm=3)
     sources = Table({'x_0': [30.0, 34.5], 'y_0': [30.0, 30.0],
                      'flux': [5000.0, 800.0]})
-    data = make_model_image((61, 61), model, sources, model_shape=(31, 31))
-    data += make_noise_image(data.shape, mean=0, stddev=0.05, seed=0)
+    data = make_image((61, 61), model, sources, model_shape=(31, 31))
+    data += make_gaussian_noise(data.shape, mean=0, sigma=0.05, rng=0)
     bkg_level = 5.0
     local_bkg_estimator = LocalBackground(12, 18,
                                           bkg_estimator=MMMBackground())
@@ -350,8 +349,8 @@ def test_iterative_mode_all_local_bkg_units():
     model = CircularGaussianPRF(fwhm=3)
     sources = Table({'x_0': [30.0, 34.5], 'y_0': [30.0, 30.0],
                      'flux': [5000.0, 800.0]})
-    data = make_model_image((61, 61), model, sources, model_shape=(31, 31))
-    data += make_noise_image(data.shape, mean=5.0, stddev=0.05, seed=0)
+    data = make_image((61, 61), model, sources, model_shape=(31, 31))
+    data += make_gaussian_noise(data.shape, mean=5.0, sigma=0.05, rng=0)
     local_bkg_estimator = LocalBackground(12, 18,
                                           bkg_estimator=MMMBackground())
 
@@ -391,7 +390,7 @@ def test_iterative_psf_photometry_mode_all_local_bkg():
     shape = (101, 101)
     psf_model = CircularGaussianPRF(flux=500, fwhm=9.4)
     psf_shape = (41, 41)
-    data = make_model_image(shape, psf_model, sources, model_shape=psf_shape)
+    data = make_image(shape, psf_model, sources, model_shape=psf_shape)
 
     fit_shape = (5, 5)
     finder = DAOStarFinder(0.2, fwhm=6.0, min_separation=0)
@@ -440,8 +439,8 @@ def test_mode_all_invalid_source():
     sources['y_0'] = [30.0, 70.0, 50.0]
     sources['flux'] = [500.0, 300.0, 200.0]
     psf_model = CircularGaussianPRF(flux=1, fwhm=2.7)
-    data = make_model_image((101, 101), psf_model, sources,
-                            model_shape=(9, 9))
+    data = make_image((101, 101), psf_model, sources,
+                      model_shape=(9, 9))
     init_params = QTable()
     init_params['x'] = [30.0, 70.0, 1000.0]
     init_params['y'] = [30.0, 70.0, 1000.0]
@@ -467,8 +466,8 @@ def test_mode_all_carries_local_bkg():
     sources['y_0'] = [30.0, 70.0, 50.0]
     sources['flux'] = [500.0, 300.0, 200.0]
     psf_model = CircularGaussianPRF(flux=1, fwhm=2.7)
-    data = make_model_image((101, 101), psf_model, sources,
-                            model_shape=(9, 9)) + 5.0
+    data = make_image((101, 101), psf_model, sources,
+                      model_shape=(9, 9)) + 5.0
 
     init_params = QTable()
     init_params['x'] = [30.0, 70.0]
@@ -514,8 +513,8 @@ def test_empty_finder_table_stops_iteration():
     sources['y_0'] = [30.0, 70.0]
     sources['flux'] = [500.0, 300.0]
     psf_model = CircularGaussianPRF(flux=1, fwhm=2.7)
-    data = make_model_image((101, 101), psf_model, sources,
-                            model_shape=(9, 9))
+    data = make_image((101, 101), psf_model, sources,
+                      model_shape=(9, 9))
 
     def finder(data, *, mask=None):  # noqa: ARG001
         tbl = QTable()
@@ -576,10 +575,10 @@ def test_iterative_psf_photometry_overlap():
     """
     fwhm = 3.5
     psf_model = CircularGaussianPRF(flux=1, fwhm=fwhm)
-    data, _ = make_psf_model_image((150, 150), psf_model, n_sources=300,
-                                   model_shape=(11, 11), flux=(50, 100),
-                                   min_separation=1, seed=0)
-    noise = make_noise_image(data.shape, mean=0, stddev=0.01, seed=0)
+    data, _ = make_random_image(
+        (150, 150), psf_model, params={'flux': Uniform(50, 100)},
+        n_sources=300, model_shape=(11, 11), min_separation=1, rng=0)
+    noise = make_gaussian_noise(data.shape, mean=0, sigma=0.01, rng=0)
     data += noise
     error = np.abs(noise)
     slc = (slice(0, 50), slice(0, 50))
@@ -599,7 +598,7 @@ def test_iterative_psf_photometry_overlap():
     match = r'One or more .* may not have converged'
     with pytest.warns(AstropyUserWarning, match=match):
         phot = psfphot(data, error=error)
-    assert len(phot) == 38
+    assert len(phot) == 37
 
 
 def test_iterative_psf_photometry_subshape():
@@ -609,9 +608,9 @@ def test_iterative_psf_photometry_subshape():
     """
     fwhm = 3.5
     psf_model = CircularGaussianPRF(flux=1, fwhm=fwhm)
-    data, _ = make_psf_model_image((150, 150), psf_model, n_sources=30,
-                                   model_shape=(11, 11), flux=(50, 100),
-                                   min_separation=1, seed=0)
+    data, _ = make_random_image(
+        (150, 150), psf_model, params={'flux': Uniform(50, 100)},
+        n_sources=30, model_shape=(11, 11), min_separation=1, rng=0)
 
     daofinder = DAOStarFinder(threshold=0.5, fwhm=fwhm)
     grouper = SourceGrouper(min_separation=1.3 * fwhm)
@@ -681,7 +680,7 @@ def test_iterative_finder_column_names(x_col, y_col):
     sources['y_0'] = 25.0
     shape = (31, 31)
     psf_model = CircularGaussianPRF(flux=1.0, fwhm=3.1)
-    data = make_model_image(shape, psf_model, sources)
+    data = make_image(shape, psf_model, sources)
 
     fit_shape = (9, 9)
     psfphot = IterativePSFPhotometry(psf_model, fit_shape, finder=finder,
@@ -1010,11 +1009,11 @@ def test_masked_array(test_data, mode, masked_cls):
                                      maxiters=2)
 
     # Mask the left column and top row of the fit box of the source at
-    # ~(63, 49), but not its peak
+    # ~(63, 48), but not its peak
     mask1 = np.zeros(data.shape, dtype=bool)
     mask1[:, :62] = True
     mask2 = np.zeros(data.shape, dtype=bool)
-    mask2[51, 62:66] = True
+    mask2[50, 62:66] = True
     data_ma = masked_cls(data, mask=mask1)
 
     phot0 = psfphot(data, error=error, mask=mask1)
@@ -1052,10 +1051,10 @@ def fixture_rotated_psf_data():
     sources['x_0'] = [30.0, 70.0, 50.0]
     sources['y_0'] = [30.0, 70.0, 50.0]
     sources['flux'] = [500.0, 300.0, 400.0]
-    data = make_model_image((101, 101), psf_model, sources,
-                            model_shape=(15, 15))
+    data = make_image((101, 101), psf_model, sources,
+                      model_shape=(15, 15))
     sigma = 0.5
-    data += make_noise_image(data.shape, mean=0, stddev=sigma, seed=0)
+    data += make_gaussian_noise(data.shape, mean=0, sigma=sigma, rng=0)
     error = np.full(data.shape, sigma)
 
     init_params = QTable()
@@ -1125,7 +1124,7 @@ def test_wcs(rotated_psf_data, mode):
     every iteration when a WCS is input.
     """
     psf_model, data, error, init_params = rotated_psf_data
-    wcs = make_wcs(data.shape)
+    wcs = make_wcs(data.shape, position_angle=60 * u.deg)
 
     psfphot = make_rotated_psfphot(psf_model, mode)
     phot0 = psfphot(data, error=error, init_params=init_params)
@@ -1161,7 +1160,7 @@ def test_wcs_nddata(rotated_psf_data, mode):
     set with an NDData input.
     """
     psf_model, data, error, init_params = rotated_psf_data
-    wcs = make_wcs(data.shape)
+    wcs = make_wcs(data.shape, position_angle=60 * u.deg)
 
     psfphot = make_rotated_psfphot(psf_model, mode)
     phot = psfphot(data, error=error, init_params=init_params, wcs=wcs)

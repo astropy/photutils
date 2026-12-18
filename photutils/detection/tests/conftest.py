@@ -7,7 +7,8 @@ import numpy as np
 import pytest
 from astropy.modeling.models import Gaussian2D
 
-from photutils.psf import CircularGaussianPRF, make_psf_model_image
+from photutils.psf import CircularGaussianPRF
+from photutils.simulation import Uniform, make_random_image
 
 
 @pytest.fixture(name='kernel')
@@ -34,11 +35,9 @@ def fixture_data():
     fwhm = 1.5 * 2.0 * np.sqrt(2.0 * np.log(2.0))
     psf_model = CircularGaussianPRF(flux=1, fwhm=fwhm)
     n_sources = 25
-    data, _ = make_psf_model_image(shape, psf_model, n_sources,
-                                   model_shape=model_shape,
-                                   flux=(100, 200),
-                                   min_separation=10,
-                                   seed=0,
-                                   border_size=(10, 10),
-                                   progress_bar=False)
+    data, _ = make_random_image(
+        shape, psf_model, n_sources,
+        params={'flux': Uniform(100, 200)},
+        model_shape=model_shape, min_separation=10, rng=0,
+        border=(10, 10))
     return data

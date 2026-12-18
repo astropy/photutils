@@ -85,25 +85,31 @@ def centroid_com(data, mask=None):
     Examples
     --------
     >>> import numpy as np
-    >>> from photutils.datasets import make_4gaussians_image
+    >>> from photutils.psf import GaussianPRF
+    >>> from photutils.simulation import make_gaussian_noise
     >>> from photutils.centroids import centroid_com
-    >>> data = make_4gaussians_image()
-    >>> data -= np.median(data[0:30, 0:125])
-    >>> data = data[40:80, 70:110]
+    >>> yy, xx = np.mgrid[:40, :40]
+    >>> model = GaussianPRF(flux=50000, x_0=20, y_0=20, x_fwhm=19,
+    ...                     y_fwhm=11, theta=60)
+    >>> data = model(xx, yy)
+    >>> data += make_gaussian_noise(data.shape, sigma=5.0, rng=0)
     >>> x1, y1 = centroid_com(data)
     >>> print(np.array((x1, y1)))
-    [19.9796724  20.00992593]
+    [19.90696    20.02647734]
 
     .. plot::
 
         import matplotlib.pyplot as plt
         import numpy as np
         from photutils.centroids import centroid_com
-        from photutils.datasets import make_4gaussians_image
+        from photutils.psf import GaussianPRF
+        from photutils.simulation import make_gaussian_noise
 
-        data = make_4gaussians_image()
-        data -= np.median(data[0:30, 0:125])
-        data = data[40:80, 70:110]
+        yy, xx = np.mgrid[:40, :40]
+        model = GaussianPRF(flux=50000, x_0=20, y_0=20, x_fwhm=19,
+                            y_fwhm=11, theta=60)
+        data = model(xx, yy)
+        data += make_gaussian_noise(data.shape, sigma=5.0, rng=0)
         xycen = centroid_com(data)
         fig, ax = plt.subplots(figsize=(8, 8))
         ax.imshow(data, origin='lower')
@@ -269,24 +275,30 @@ def centroid_symmetry(data, *, mask=None, radius=None):
     --------
     >>> import numpy as np
     >>> from photutils.centroids import centroid_symmetry
-    >>> from photutils.datasets import make_4gaussians_image
-    >>> data = make_4gaussians_image()
-    >>> data -= np.median(data[0:30, 0:125])
-    >>> data = data[40:80, 70:110]
+    >>> from photutils.psf import GaussianPRF
+    >>> from photutils.simulation import make_gaussian_noise
+    >>> yy, xx = np.mgrid[:40, :40]
+    >>> model = GaussianPRF(flux=50000, x_0=20, y_0=20, x_fwhm=19,
+    ...                     y_fwhm=11, theta=60)
+    >>> data = model(xx, yy)
+    >>> data += make_gaussian_noise(data.shape, sigma=5.0, rng=0)
     >>> x1, y1 = centroid_symmetry(data)
     >>> print(np.array((x1, y1)))
-    [19.98462513 20.0077986 ]
+    [19.9644567  19.95547312]
 
     .. plot::
 
         import matplotlib.pyplot as plt
         import numpy as np
         from photutils.centroids import centroid_symmetry
-        from photutils.datasets import make_4gaussians_image
+        from photutils.psf import GaussianPRF
+        from photutils.simulation import make_gaussian_noise
 
-        data = make_4gaussians_image()
-        data -= np.median(data[0:30, 0:125])
-        data = data[40:80, 70:110]
+        yy, xx = np.mgrid[:40, :40]
+        model = GaussianPRF(flux=50000, x_0=20, y_0=20, x_fwhm=19,
+                            y_fwhm=11, theta=60)
+        data = model(xx, yy)
+        data += make_gaussian_noise(data.shape, sigma=5.0, rng=0)
         xycen = centroid_symmetry(data)
         fig, ax = plt.subplots(figsize=(8, 8))
         ax.imshow(data, origin='lower')
@@ -718,25 +730,31 @@ def centroid_quadratic(data, mask=None, fit_boxsize=5, xpeak=None,
     Examples
     --------
     >>> import numpy as np
-    >>> from photutils.datasets import make_4gaussians_image
+    >>> from photutils.psf import GaussianPRF
+    >>> from photutils.simulation import make_gaussian_noise
     >>> from photutils.centroids import centroid_quadratic
-    >>> data = make_4gaussians_image()
-    >>> data -= np.median(data[0:30, 0:125])
-    >>> data = data[40:80, 70:110]
+    >>> yy, xx = np.mgrid[:40, :40]
+    >>> model = GaussianPRF(flux=50000, x_0=20, y_0=20, x_fwhm=19,
+    ...                     y_fwhm=11, theta=60)
+    >>> data = model(xx, yy)
+    >>> data += make_gaussian_noise(data.shape, sigma=5.0, rng=0)
     >>> x1, y1 = centroid_quadratic(data)
     >>> print(np.array((x1, y1)))
-    [19.94009505 20.06884997]
+    [19.69283527 19.96164939]
 
     .. plot::
 
         import matplotlib.pyplot as plt
         import numpy as np
         from photutils.centroids import centroid_quadratic
-        from photutils.datasets import make_4gaussians_image
+        from photutils.psf import GaussianPRF
+        from photutils.simulation import make_gaussian_noise
 
-        data = make_4gaussians_image()
-        data -= np.median(data[0:30, 0:125])
-        data = data[40:80, 70:110]
+        yy, xx = np.mgrid[:40, :40]
+        model = GaussianPRF(flux=50000, x_0=20, y_0=20, x_fwhm=19,
+                            y_fwhm=11, theta=60)
+        data = model(xx, yy)
+        data += make_gaussian_noise(data.shape, sigma=5.0, rng=0)
         xycen = centroid_quadratic(data)
         fig, ax = plt.subplots(figsize=(8, 8))
         ax.imshow(data, origin='lower')
@@ -911,21 +929,32 @@ class CentroidQuadratic:
     Examples
     --------
     >>> import numpy as np
-    >>> from photutils.datasets import make_4gaussians_image
+    >>> from photutils.psf import GaussianPRF
+    >>> from photutils.simulation import make_gaussian_noise
     >>> from photutils.centroids import CentroidQuadratic
-    >>> data = make_4gaussians_image()
-    >>> data -= np.median(data[0:30, 0:125])
-    >>> data = data[40:80, 70:110]
+    >>> yy, xx = np.mgrid[:40, :40]
+    >>> model = GaussianPRF(flux=50000, x_0=20, y_0=20, x_fwhm=19,
+    ...                     y_fwhm=11, theta=60)
+    >>> data = model(xx, yy)
+    >>> data += make_gaussian_noise(data.shape, sigma=5.0, rng=0)
     >>> centroid_func = CentroidQuadratic(fit_boxsize=5)
     >>> x1, y1 = centroid_func(data)
     >>> print(np.array((x1, y1)))
-    [19.94009505 20.06884997]
+    [19.69283527 19.96164939]
 
     Using with `~photutils.centroids.centroid_sources`::
 
+        >>> from astropy.table import QTable
         >>> from photutils.centroids import centroid_sources
-        >>> data = make_4gaussians_image()
-        >>> data -= np.median(data[0:30, 0:125])
+        >>> from photutils.simulation import make_image
+        >>> sources = QTable({'x': [25, 90, 150, 160],
+        ...                   'y': [40, 60, 25, 70],
+        ...                   'flux': [5600, 50000, 8500, 12000],
+        ...                   'x_fwhm': [12, 19, 7, 36],
+        ...                   'y_fwhm': [6, 11, 7, 6],
+        ...                   'theta': [20, 60, 0, 145]})
+        >>> data = make_image((100, 200), GaussianPRF(), sources)
+        >>> data += make_gaussian_noise(data.shape, sigma=5.0, rng=0)
         >>> x_init = (25, 91, 151, 160)
         >>> y_init = (40, 61, 24, 71)
         >>> centroid_func = CentroidQuadratic(fit_boxsize=3)
@@ -1089,28 +1118,44 @@ def centroid_sources(data, xpos, ypos, box_size=11, footprint=None,
     --------
     >>> import numpy as np
     >>> from photutils.centroids import centroid_2dg, centroid_sources
-    >>> from photutils.datasets import make_4gaussians_image
+    >>> from astropy.table import QTable
+    >>> from photutils.psf import GaussianPRF
+    >>> from photutils.simulation import make_gaussian_noise, make_image
 
-    >>> data = make_4gaussians_image()
-    >>> data -= np.median(data[0:30, 0:125])
+    >>> sources = QTable({'x': [25, 90, 150, 160],
+    ...                   'y': [40, 60, 25, 70],
+    ...                   'flux': [5600, 50000, 8500, 12000],
+    ...                   'x_fwhm': [12, 19, 7, 36],
+    ...                   'y_fwhm': [6, 11, 7, 6],
+    ...                   'theta': [20, 60, 0, 145]})
+    >>> data = make_image((100, 200), GaussianPRF(), sources)
+    >>> data += make_gaussian_noise(data.shape, sigma=5.0, rng=0)
     >>> x_init = (25, 91, 151, 160)
     >>> y_init = (40, 61, 24, 71)
     >>> x, y = centroid_sources(data, x_init, y_init, box_size=25,
     ...                         centroid_func=centroid_2dg)
     >>> print(x)
-    [ 24.96807828  89.98684636 149.96545721 160.18810915]
+    [ 24.96748574  89.98694906 149.96558918 160.19439897]
     >>> print(y)
-    [40.03657613 60.01836631 24.96777946 69.80208702]
+    [40.03676267 60.01800468 24.96803959 69.79460206]
 
     .. plot::
 
         import matplotlib.pyplot as plt
         import numpy as np
+        from astropy.table import QTable
         from photutils.centroids import centroid_2dg, centroid_sources
-        from photutils.datasets import make_4gaussians_image
+        from photutils.psf import GaussianPRF
+        from photutils.simulation import make_gaussian_noise, make_image
 
-        data = make_4gaussians_image()
-        data -= np.median(data[0:30, 0:125])
+        sources = QTable({'x': [25, 90, 150, 160],
+                          'y': [40, 60, 25, 70],
+                          'flux': [5600, 50000, 8500, 12000],
+                          'x_fwhm': [12, 19, 7, 36],
+                          'y_fwhm': [6, 11, 7, 6],
+                          'theta': [20, 60, 0, 145]})
+        data = make_image((100, 200), GaussianPRF(), sources)
+        data += make_gaussian_noise(data.shape, sigma=5.0, rng=0)
         x_init = (25, 91, 151, 160)
         y_init = (40, 61, 24, 71)
         x, y = centroid_sources(data, x_init, y_init, box_size=25,
