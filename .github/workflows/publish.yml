@@ -91,7 +91,11 @@ jobs:
           runs-on: ubuntu-24.04-arm
 
         # MacOS X wheels
-        - cp3*-macosx_x86_64
+        # The x86_64 wheels are tested on a native Intel runner because
+        # tests run under Rosetta on an arm64 runner give sporadic wrong
+        # numerical results
+        - target: cp3*-macosx_x86_64
+          runs-on: macos-26-intel
         - cp3*-macosx_arm64
 
         # Windows wheels
