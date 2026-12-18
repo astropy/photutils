@@ -47,10 +47,10 @@ to produce a background and background noise image::
 
 After subtracting the background, we need to define the detection
 threshold. In this example, we'll define a 2D detection threshold image
-using the background RMS image. We set the threshold at the 1.5-sigma (per
+using the background RMS image. We set the threshold at the 1.2-sigma (per
 pixel) noise level::
 
-    >>> threshold = 1.5 * bkg.background_rms
+    >>> threshold = 1.2 * bkg.background_rms
 
 Next, let's convolve the data with a 2D Gaussian kernel with a FWHM of 3
 pixels::
@@ -63,7 +63,7 @@ pixels::
 Now we are ready to detect the sources in the background-subtracted
 convolved image. Let's find sources that have at least 10 connected pixels that
 are each greater than the corresponding pixel-wise ``threshold`` level
-defined above (i.e., 1.5 sigma per pixel above the background noise).
+defined above (i.e., 1.2 sigma per pixel above the background noise).
 
 Note that by default "connected pixels" means "8-connected" pixels,
 where pixels touch along their edges or corners. One can also use
@@ -75,8 +75,8 @@ where pixels touch along their edges or corners. One can also use
     >>> print(segment_map)
     <photutils.segmentation.SegmentationImage>
     shape: (300, 500)
-    n_labels: 91
-    labels: [ 1  2  3  4  5 ... 87 88 89 90 91]
+    n_labels: 95
+    labels: [ 1  2  3  4  5 ... 91 92 93 94 95]
 
 The result is a :class:`~photutils.segmentation.SegmentationImage`
 object with the same shape as the data, where detected sources are
@@ -120,7 +120,7 @@ image showing the detected sources:
                        bkg_estimator=bkg_estimator)
     data -= bkg.background  # subtract the background
 
-    threshold = 1.5 * bkg.background_rms
+    threshold = 1.2 * bkg.background_rms
 
     kernel = make_2dgaussian_kernel(3.0, size=5)
     convolved_data = convolve(data, kernel)
@@ -213,7 +213,7 @@ deblended segmentation image:
                        bkg_estimator=bkg_estimator)
     data -= bkg.background  # subtract the background
 
-    threshold = 1.5 * bkg.background_rms
+    threshold = 1.2 * bkg.background_rms
 
     kernel = make_2dgaussian_kernel(3.0, size=5)
     convolved_data = convolve(data, kernel)
@@ -249,7 +249,7 @@ Let's plot one of the deblended sources:
                        bkg_estimator=bkg_estimator)
     data -= bkg.background  # subtract the background
 
-    threshold = 1.5 * bkg.background_rms
+    threshold = 1.2 * bkg.background_rms
 
     kernel = make_2dgaussian_kernel(3.0, size=5)
     convolved_data = convolve(data, kernel)
@@ -290,8 +290,8 @@ the background-subtracted (convolved) image and threshold::
     >>> print(segment_map)
     <photutils.segmentation.SegmentationImage>
     shape: (300, 500)
-    n_labels: 92
-    labels: [ 1  2  3  4  5 ... 88 89 90 91 92]
+    n_labels: 97
+    labels: [ 1  2  3  4  5 ... 93 94 95 96 97]
 
 
 Modifying a Segmentation Image
@@ -329,8 +329,8 @@ result::
     >>> print(segment_map3)
     <photutils.segmentation.SegmentationImage>
     shape: (300, 500)
-    n_labels: 75
-    labels: [ 1  2  3  4  5 ... 71 72 73 74 75]
+    n_labels: 78
+    labels: [ 1  2  3  4  5 ... 74 75 76 77 78]
 
 
 Source Masks
@@ -429,7 +429,7 @@ segmentation image and the science image:
                        bkg_estimator=bkg_estimator)
     data -= bkg.background
 
-    threshold = 1.5 * bkg.background_rms
+    threshold = 1.2 * bkg.background_rms
 
     kernel = make_2dgaussian_kernel(3.0, size=5)
     convolved_data = convolve(data, kernel)
@@ -476,12 +476,12 @@ labels::
 
     >>> segments = segment_map.segments
     >>> segments[0]
-    <Segment(label=1, area=13)>
+    <Segment(label=1, area=15)>
     >>> print(segments[0])
     <photutils.segmentation.Segment>
     label: 1
     slices: (slice(0, 4, None), slice(72, 76, None))
-    area: 13
+    area: 15
 
 For working with individual labels, the
 :meth:`~photutils.segmentation.SegmentationImage.get_segment` and
@@ -491,7 +491,7 @@ subset of labels is needed::
 
     >>> segment = segment_map.get_segment(1)
     >>> print(segment.label, segment.area)
-    1 13
+    1 15
 
     >>> segments = segment_map.get_segments([1, 5, 10])
     >>> [int(segment.label) for segment in segments]
@@ -525,8 +525,8 @@ detected sources::
     >>> cat = SourceCatalog(data, segment_map, convolved_data=convolved_data)
     >>> print(cat)
     <photutils.segmentation.SourceCatalog>
-    n_labels: 92
-    labels: [ 1  2  3  4  5 ... 88 89 90 91 92]
+    n_labels: 97
+    labels: [ 1  2  3  4  5 ... 93 94 95 96 97]
 
 The source properties can be accessed using
 `~photutils.segmentation.SourceCatalog` attributes or
@@ -552,27 +552,27 @@ properties are shown below::
     label x_centroid y_centroid sky_centroid ... kron_flux kron_flux_err flags
                                              ...
     ----- ---------- ---------- ------------ ... --------- ------------- ------
-        1      73.63       1.58         None ...     94.86           nan  10256
-        2      16.32       4.28         None ...    383.64           nan  10240
-        3     393.15       2.58         None ...    148.54           nan   8192
-        4       1.28       7.98         None ...    155.72           nan   8208
-        5     271.18      11.71         None ...    207.75           nan   2048
-        6     113.01      12.40         None ...    280.73           nan      0
-        7     437.67      23.14         None ...  14140.11           nan   2048
-        8      25.59      17.60         None ...    382.99           nan      0
-        9     210.86      19.47         None ...    441.79           nan      0
+        1      73.62       1.44         None ...     93.93           nan  10256
+        2     393.08       2.65         None ...    142.02           nan   8208
+        3      16.34       4.30         None ...    384.79           nan  10240
+        4       1.32       7.84         None ...    163.01           nan  10256
+        5     113.01      12.36         None ...    278.30           nan   2048
+        6     437.67      23.15         None ...  14167.34           nan   2048
+        7      25.60      17.65         None ...    387.71           nan      0
+        8     210.92      19.45         None ...    438.84           nan   2048
+        9     342.12      36.77         None ...    293.85           nan   2048
       ...        ...        ...          ... ...       ...           ...    ...
-       83     364.75     278.98         None ...    112.69           nan      0
-       84     467.00     287.27         None ...    230.97           nan 131072
-       85     496.99     287.01         None ...    147.63           nan  10256
-       86     334.55     289.28         None ...    114.13           nan      0
-       87     444.70     292.83         None ...    319.82           nan   2048
-       88     289.63     292.61         None ...    119.93           nan      0
-       89     490.05     294.19         None ...    169.75           nan   2048
-       90     463.08     297.44         None ...    455.48           nan  10256
-       91     410.53     176.54         None ...    584.46           nan 133152
-       92     407.27     183.71         None ...    204.10           nan 393248
-    Length = 92 rows
+       88     496.98     287.07         None ...    147.26           nan  10256
+       89     334.77     289.21         None ...    111.22           nan      0
+       90     444.70     292.90         None ...    315.41           nan   2048
+       91     289.86     292.73         None ...    121.81           nan   2048
+       92     490.14     294.32         None ...    175.91           nan   2048
+       93     463.06     297.45         None ...    459.21           nan  10256
+       94     271.24      11.81         None ...    208.94           nan 133152
+       95     270.28      19.41         None ...    224.54           nan 131104
+       96     410.55     176.46         None ...    576.80           nan 395296
+       97     407.37     183.65         None ...    199.73           nan 393248
+    Length = 97 rows
 
 The error columns are NaN because we did not input an error array (see
 the :ref:`photutils-segmentation_errors` section below).
@@ -614,7 +614,7 @@ of each source) on the data:
                        bkg_estimator=bkg_estimator)
     data -= bkg.background  # subtract the background
 
-    threshold = 1.5 * bkg.background_rms
+    threshold = 1.2 * bkg.background_rms
 
     kernel = make_2dgaussian_kernel(3.0, size=5)
     convolved_data = convolve(data, kernel)
@@ -650,12 +650,12 @@ label numbers in the segmentation image::
     label x_centroid y_centroid sky_centroid ... kron_flux kron_flux_err flags
                                              ...
     ----- ---------- ---------- ------------ ... --------- ------------- -----
-        1      73.63       1.58         None ...     94.86           nan 10256
-        5     271.18      11.71         None ...    207.75           nan  2048
-       20     191.50      71.94         None ...    233.00           nan     0
-       50      56.88     167.84         None ...    215.85           nan  2048
-       75     249.38     263.52         None ...    517.16           nan  2048
-       80     431.16     278.17         None ...    742.56           nan  2048
+        1      73.62       1.44         None ...     93.93           nan 10256
+        5     113.01      12.36         None ...    278.30           nan  2048
+       20     307.15      77.24         None ...    764.31           nan  2048
+       50      56.83     167.75         None ...    214.74           nan  2048
+       75     378.16     257.73         None ...    166.49           nan  2048
+       80     497.71     265.97         None ...    168.43           nan 10256
 
 By default, the :meth:`~photutils.segmentation.SourceCatalog.to_table`
 method includes only a small subset of source properties. The output table
@@ -674,12 +674,12 @@ properties can be customized in the `~astropy.table.QTable` using the
     label x_centroid y_centroid area segment_flux
                                 pix2
     ----- ---------- ---------- ---- ------------
-        1    73.6305     1.5795 13.0      78.7541
-        5   271.1771    11.7070 24.0     205.8511
-       20   191.5007    71.9373 27.0     198.5304
-       50    56.8780   167.8360 26.0     191.6411
-       75   249.3795   263.5177 52.0     482.2403
-       80   431.1635   278.1737 60.0     718.2399
+        1    73.6215     1.4361 15.0      84.8460
+        5   113.0052    12.3614 37.0     240.8019
+       20   307.1502    77.2402 79.0     712.8259
+       50    56.8331   167.7464 30.0     203.0579
+       75   378.1551   257.7257 24.0     169.7207
+       80   497.7088   265.9705 20.0     159.9144
 
 A `~astropy.wcs.WCS` transformation can also be input to
 :class:`~photutils.segmentation.SourceCatalog` via the ``wcs`` keyword,
@@ -709,12 +709,12 @@ properties for each source will also be calculated::
     >>> print(tbl4)
     label background_centroid background_mean background_sum
     ----- ------------------- --------------- --------------
-        1        5.0319560472    5.0319666758  65.4155667856
-        5        5.0156080790    5.0156630502 120.3759132039
-       20        5.0291315036    5.0291182765 135.7861934642
-       50        5.0821335473    5.0820609491 132.1335846774
-       75        5.0727213581    5.0726456699 263.7775748357
-       80        5.0970751682    5.0972822130 305.8369327773
+        1        5.0319535246    5.0319644670  75.4794670048
+        5        5.0352687393    5.0352584750 186.3045635757
+       20        5.0154144076    5.0154986939 396.2243968177
+       50        5.0820950680    5.0819436627 152.4583098796
+       75        5.0771306097    5.0771276224 121.8510629367
+       80        5.1541768454    5.1534976425 103.0699528500
 
 .. _photutils-segmentation_errors:
 
@@ -767,12 +767,12 @@ instrumental flux and propagated flux error within the source segments::
     >>> print(tbl5)
     label x_centroid y_centroid segment_flux segment_flux_err
     ----- ---------- ---------- ------------ ----------------
-        1   73.63443  1.5219847    78.754114        7.1159028
-        5  271.20913  11.714784     205.8511        9.8173289
-       20  191.53141  71.927523    198.53037        10.367788
-       50    56.8628  167.89014     191.6411        10.223328
-       75  249.40274  263.48945    482.24034        14.485024
-       80  431.13853  278.15329    718.23992        15.819386
+        1  73.717477  1.4127076    84.845977        7.6428978
+        5  112.99756  12.354732    240.80188        12.022087
+       20  307.10213  77.222274    712.82595        17.827866
+       50  56.841471  167.82627    203.05794        10.979884
+       75  378.19289  257.75287    169.72068         9.835949
+       80  497.88196  265.98924    159.91439        9.2755359
 
 The 1-sigma centroid position errors are also calculated
 when a total ``error`` is input, via the
@@ -796,12 +796,12 @@ equivalents::
     >>> print(tbl6)
     label x_centroid x_centroid_err y_centroid y_centroid_err
     ----- ---------- -------------- ---------- --------------
-        1   73.63443    0.090603342  1.5219847    0.091004879
-        5  271.20913    0.060590191  11.714784    0.071074614
-       20  191.53141    0.083210999  71.927523    0.069474804
-       50    56.8628    0.071445135  167.89014    0.083265733
-       75  249.40274    0.059055868  263.48945    0.061105666
-       80  431.13853    0.044396873  278.15329     0.04732275
+        1  73.717477    0.098101264  1.4127076    0.097564158
+        5  112.99756    0.085274531  12.354732    0.076381766
+       20  307.10213     0.05556165  77.222274    0.065137954
+       50  56.841471    0.081885399  167.82627    0.085681242
+       75  378.19289    0.073575247  257.75287    0.086494159
+       80  497.88196    0.064018732  265.98924    0.086935397
 
 When a ``wcs`` is also input, the corresponding sky
 position errors are available in arcsec via the
@@ -996,11 +996,11 @@ sources whose fits converged with a status of 0::
     >>> print(converged_cat.labels)
     [5 6 7]
     >>> print(np.round(converged_cat.sigma_adaptive.value, 2))
-    [1.21 1.35 2.99]
+    [1.35 2.99 1.5 ]
     >>> print(np.round(converged_cat.e1_adaptive, 2))
-    [-0.13 -0.08  0.17]
+    [-0.08  0.17  0.12]
     >>> print(np.round(converged_cat.e2_adaptive, 2))
-    [-0.1   0.21 -0.14]
+    [ 0.21 -0.14 -0.05]
     >>> print(converged_cat.adaptive_status)
     [0 0 0]
 
@@ -1067,7 +1067,7 @@ source:
     bkg = Background2D(data, (50, 50), filter_size=(3, 3),
                        bkg_estimator=bkg_estimator)
     data -= bkg.background  # subtract the background
-    threshold = 1.5 * bkg.background_rms
+    threshold = 1.2 * bkg.background_rms
     kernel = make_2dgaussian_kernel(3.0, size=5)
     convolved_data = convolve(data, kernel)
     finder = SourceFinder(n_pixels=10)
