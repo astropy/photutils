@@ -290,9 +290,13 @@ def test_iterative_psf_photometry_mode_all():
     assert_equal(phot2['group_id'], [1, 2, 3, 1, 2, 2, 3])
     assert_equal(phot2['iter_detected'], [1, 1, 1, 2, 2, 2, 2])
     colnames = ('flux_init', 'flux_fit', 'flux_err', 'local_bkg')
+    # The flux errors of noiseless data are only rounding noise, which
+    # differs between the unit and unitless fits on some platforms, so
+    # they are compared with an absolute tolerance.
+    atols = {'flux_err': 1e-9}
     for col in colnames:
         assert phot2[col].unit == unit
-        assert_allclose(phot2[col].value, phot[col])
+        assert_allclose(phot2[col].value, phot[col], atol=atols.get(col, 0))
 
     # Test NDData with units
     nddata = NDData(data * unit)
@@ -300,7 +304,7 @@ def test_iterative_psf_photometry_mode_all():
     colnames = ('flux_init', 'flux_fit', 'flux_err', 'local_bkg')
     for col in colnames:
         assert phot3[col].unit == unit
-        assert_allclose(phot3[col].value, phot[col])
+        assert_allclose(phot3[col].value, phot[col], atol=atols.get(col, 0))
     resid_nddata = psfphotu.make_residual_image(nddata, psf_shape=fit_shape)
     assert isinstance(resid_nddata, NDData)
     assert resid_nddata.unit == unit
