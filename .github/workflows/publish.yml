@@ -68,6 +68,9 @@ jobs:
 
     uses: OpenAstronomy/github-actions-workflows/.github/workflows/publish.yml@1285b95e32c783cfa40eb2ffbd6ca4cd023fb884 # v3.2.2
 
+    # A pull request builds wheels when it has the 'Build all wheels'
+    # label. Adding any other label to such a pull request does not
+    # start a new build.
     if: |
       !cancelled() &&
       needs.check_new_commits.outputs.build != 'false' &&
@@ -76,7 +79,13 @@ jobs:
         github.event_name == 'push' ||
         github.event_name == 'schedule' ||
         github.event_name == 'workflow_dispatch' ||
-        contains(github.event.pull_request.labels.*.name, 'Build all wheels')
+        (
+          contains(github.event.pull_request.labels.*.name, 'Build all wheels') &&
+          (
+            github.event.action != 'labeled' ||
+            github.event.label.name == 'Build all wheels'
+          )
+        )
       )
     with:
       upload_to_pypi: false
