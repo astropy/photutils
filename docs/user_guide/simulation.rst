@@ -590,12 +590,13 @@ Adding Artificial Stars to an Existing Image
 --------------------------------------------
 
 Artificial stars with known positions and fluxes are often added to a
-real image, e.g., to measure how many faint stars are detected or how
-accurate the photometry is. To add them, make an image of only the
-artificial stars with :func:`~photutils.simulation.make_image`, and then
-add it to the existing image. The inputs are a PSF model and a table
-with the position and flux of each star. Any PSF model can be used,
-including an ePSF (`~photutils.psf.ImagePSF`) or a gridded PSF model
+real image, e.g., to measure the completeness (the fraction of stars
+that are detected) as a function of flux or magnitude, or how accurate
+the photometry is. To add them, make an image of only the artificial
+stars with :func:`~photutils.simulation.make_image`, and then add it to
+the existing image. The inputs are a PSF model and a table with the
+position and flux of each star. Any PSF model can be used, including an
+ePSF (`~photutils.psf.ImagePSF`) or a gridded PSF model
 (`~photutils.psf.GriddedPSFModel`).
 
 In this example, the existing image is a simulated star field, which
@@ -732,7 +733,7 @@ in real images.
     CircularAperture(xypos[~recovered], r=7).plot(ax=ax2, color='orange',
                                                   ls='--')
 
-To measure how the recovered fraction depends on flux, repeat this many
+To measure the completeness as a function of flux, repeat this many
 times with new positions and fluxes. Add only a limited number of stars
 at a time, so that the artificial stars do not crowd each other or make
 the image more crowded than it really is.
