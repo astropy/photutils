@@ -67,18 +67,21 @@ def apply_poisson_noise(data, *, rng=None):
         :include-source:
 
         import matplotlib.pyplot as plt
+        from astropy.visualization import simple_norm
         from photutils.psf import CircularGaussianPRF
         from photutils.simulation import apply_poisson_noise, make_galaxy_image
 
         psf_model = CircularGaussianPRF(fwhm=2.5)
         data1, _ = make_galaxy_image((150, 250), psf_model, 40, rng=0)
+        data1 += 10.0  # add a constant background level
         data2 = apply_poisson_noise(data1, rng=1)
 
         # Plot the images
         fig, (ax1, ax2) = plt.subplots(nrows=2, figsize=(8, 8))
-        ax1.imshow(data1, origin='lower')
+        norm = simple_norm(data1, 'sqrt', percent=98)
+        ax1.imshow(data1, norm=norm, origin='lower')
         ax1.set_title('Original image')
-        ax2.imshow(data2, origin='lower')
+        ax2.imshow(data2, norm=norm, origin='lower')
         ax2.set_title('Original image with Poisson noise applied')
     """
     data = validate_plain_array(data, 'data')
