@@ -1047,7 +1047,8 @@ source:
     >>> adaptive = fit_cat.plot_adaptive_apertures(ax=ax, scale=3.0,
     ...                                            color='C1', lw=1.5)
     >>> ax.legend(handles=[kron[0], adaptive[0]],
-    ...           labels=['Kron aperture', 'Adaptive 3-sigma ellipse'])
+    ...           labels=['Kron aperture', 'Adaptive 3-sigma ellipse'],
+    ...           loc='upper left')
 
 .. plot::
 
@@ -1085,7 +1086,8 @@ source:
         adaptive = fit_cat.plot_adaptive_apertures(ax=ax, scale=3.0,
                                                    color='C1', lw=1.5)
     ax1.legend(handles=[kron[0], adaptive[0]],
-               labels=['Kron aperture', 'Adaptive 3-sigma ellipse'])
+               labels=['Kron aperture', 'Adaptive 3-sigma ellipse'],
+               loc='upper left')
     ax1.set_title('Kron apertures and adaptive moments ellipses')
     ax2.set_xlim(150, 330)
     ax2.set_ylim(80, 200)
