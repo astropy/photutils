@@ -1048,7 +1048,7 @@ source:
     ...                                            color='C1', lw=1.5)
     >>> ax.legend(handles=[kron[0], adaptive[0]],
     ...           labels=['Kron aperture', 'Adaptive 3-sigma ellipse'],
-    ...           loc='upper left')
+    ...           loc='upper left', bbox_to_anchor=(0.06, 1.0))
 
 .. plot::
 
@@ -1087,7 +1087,7 @@ source:
                                                    color='C1', lw=1.5)
     ax1.legend(handles=[kron[0], adaptive[0]],
                labels=['Kron aperture', 'Adaptive 3-sigma ellipse'],
-               loc='upper left')
+               loc='upper left', bbox_to_anchor=(0.06, 1.0))
     ax1.set_title('Kron apertures and adaptive moments ellipses')
     ax2.set_xlim(150, 330)
     ax2.set_ylim(80, 200)
