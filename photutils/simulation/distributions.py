@@ -609,31 +609,33 @@ class LogNormal:
     """
     A log-normal distribution.
 
-    The base-10 logarithm of the values is normally distributed with
-    a mean of ``log10(median)`` and a standard deviation of
-    ``sigma_dex``, so the values are multiplicatively scattered around
-    ``median``. This is often used for sizes or other positive
-    quantities that scatter by a factor rather than by an amount. A
-    scatter of ``sigma_dex`` is a factor of ``10**sigma_dex`` at one
-    standard deviation, e.g., a factor of about 1.26 for 0.1 dex.
+    The natural logarithm of the values is normally distributed with
+    a mean of ``log(median)`` and a standard deviation of ``sigma``,
+    so the values are multiplicatively scattered around ``median``.
+    This is often used for sizes or other positive quantities that
+    scatter by a factor rather than by an amount. A scatter of
+    ``sigma`` is a factor of ``exp(sigma)`` at one standard deviation,
+    e.g., a factor of about 1.22 for ``sigma=0.2``. For a small
+    ``sigma``, it is approximately the fractional scatter of the values.
 
     Parameters
     ----------
     median : float
-        The positive median of the distribution.
+        The positive median of the distribution. The mean of the values
+        is ``median * exp(sigma**2 / 2)``.
 
-    sigma_dex : float
-        The nonnegative standard deviation of the base-10 logarithm of
-        the values, in dex. Unlike the ``sigma`` of `Normal`, it is not
-        in the units of the values.
+    sigma : float
+        The nonnegative standard deviation of the natural logarithm of
+        the values. Unlike the ``sigma`` of `Normal`, it is not in the
+        units of the values.
 
     Raises
     ------
     TypeError
-        If ``median`` or ``sigma_dex`` is not a real number.
+        If ``median`` or ``sigma`` is not a real number.
 
     ValueError
-        If ``median`` is not finite and positive or if ``sigma_dex`` is
+        If ``median`` is not finite and positive or if ``sigma`` is
         negative or not finite.
 
     See Also
@@ -642,23 +644,25 @@ class LogNormal:
 
     Notes
     -----
-    For a scatter given as the standard deviation ``sigma`` of the
-    natural logarithm of the values, use `scipy.stats.lognorm` with
-    ``s=sigma`` and ``scale=median``. Its frozen distribution can
-    be used directly in ``params``. Alternatively, draw
-    the values with `numpy.random.Generator.lognormal` with
-    ``mean=log(median)`` and ``sigma=sigma``. The two scatters are
-    related by ``sigma = sigma_dex * log(10)``.
+    This is the standard definition of the log-normal distribution,
+    as in `numpy.random.Generator.lognormal` with ``mean=log(median)``
+    and `scipy.stats.lognorm` with ``s=sigma`` and ``scale=median``.
+
+    A scatter given in dex, the standard deviation ``sigma_dex`` of
+    the base-10 logarithm of the values, is converted with ``sigma =
+    sigma_dex * log(10)``, e.g., ``sigma=0.23`` for 0.1 dex. A scatter
+    given in magnitudes, ``sigma_mag``, is converted with ``sigma = 0.4
+    * log(10) * sigma_mag``, e.g., ``sigma=0.092`` for 0.1 mag.
 
     Examples
     --------
     >>> from photutils.simulation import LogNormal
-    >>> dist = LogNormal(2.0, 0.1)
+    >>> dist = LogNormal(2.0, 0.2)
     >>> dist.sample(shape=3, rng=0)  # doctest: +FLOAT_CMP
-    array([2.05874718, 1.94007942, 2.31778027])
+    array([2.05092975, 1.94785001, 2.27329816])
 
     The distribution has a tail toward large values that is longer for a
-    larger ``sigma_dex``. In logarithmic bins, the distribution is symmetric
+    larger ``sigma``. In logarithmic bins, the distribution is symmetric
     around the median (dashed line):
 
     .. plot::
@@ -672,12 +676,12 @@ class LogNormal:
 
         fig, (ax1, ax2) = plt.subplots(ncols=2, figsize=(9, 4),
                                        layout='constrained')
-        for sigma_dex in (0.1, 0.2, 0.35):
-            dist = LogNormal(2, sigma_dex)
+        for sigma in (0.25, 0.5, 0.8):
+            dist = LogNormal(2, sigma)
             values = dist.sample(shape=100_000, rng=rng)
             kwargs = {'histtype': 'step', 'linewidth': 2,
-                      'label': f'sigma_dex={sigma_dex}'}
-            # Values larger than 10 (about 2% for sigma_dex=0.35) are not
+                      'label': f'sigma={sigma}'}
+            # Values larger than 10 (about 2% for sigma=0.8) are not
             # shown
             ax1.hist(values, bins=np.linspace(0, 10, 81), **kwargs)
             ax2.hist(values, bins=np.geomspace(0.1, 40, 81), **kwargs)
@@ -689,19 +693,18 @@ class LogNormal:
             ax.set_xlabel('Value')
             ax.set_ylabel('Number of values')
             ax.legend()
-        fig.suptitle('LogNormal(2, sigma_dex)')
+        fig.suptitle('LogNormal(2, sigma)')
     """
 
-    def __init__(self, median, sigma_dex):
+    def __init__(self, median, sigma):
         self.median = validate_number(median, 'median')
-        self.sigma_dex = validate_number(sigma_dex, 'sigma_dex',
-                                         allow_zero=True)
+        self.sigma = validate_number(sigma, 'sigma', allow_zero=True)
 
     def __repr__(self):
-        return make_repr(self, ('median', 'sigma_dex'))
+        return make_repr(self, ('median', 'sigma'))
 
     def __str__(self):
-        return make_str(self, ('median', 'sigma_dex'))
+        return make_str(self, ('median', 'sigma'))
 
     def sample(self, *, shape=(), rng=None):
         """
@@ -731,5 +734,4 @@ class LogNormal:
         """
         size = _shape_to_size(shape)
         rng = np.random.default_rng(rng)
-        return rng.lognormal(np.log(self.median),
-                             self.sigma_dex * np.log(10), size)
+        return rng.lognormal(np.log(self.median), self.sigma, size)

@@ -341,8 +341,8 @@ def make_galaxy_sources(n_sources, *, shape=None, flux=None, density=None,
     * The half-light radii along the major axis are ``1.2 * (flux /
       median_flux)**0.3`` pixels, where ``median_flux`` is the median
       flux of the galaxies in the table. They have a log-normal scatter
-      with a standard deviation of about 0.13 dex (0.3 in the natural
-      logarithm, see `~photutils.simulation.LogNormal`). The sizes
+      with a standard deviation of 0.3 in the natural logarithm (about
+      0.13 dex, see `~photutils.simulation.LogNormal`). The sizes
       depend on the other galaxies in the table, so sizes from separate
       calls are not on the same scale unless the median fluxes are the
       same.
@@ -447,9 +447,8 @@ def make_galaxy_sources(n_sources, *, shape=None, flux=None, density=None,
     """
     if flux is None:
         flux = PowerLaw(100, 1e5, index=-2.0)
-    # The size scatter is 0.3 in the natural logarithm
     params = {'flux': flux,
-              'r_eff': LogNormal(1.2, 0.3 / np.log(10)),
+              'r_eff': LogNormal(1.2, 0.3),
               'n': Uniform(0, 1),
               'ellip': Uniform(0, 0.8),
               'theta': Uniform(0, 180)}

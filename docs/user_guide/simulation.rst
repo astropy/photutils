@@ -197,13 +197,12 @@ for each source, or one of these distribution classes:
   ``upper``.
 
 * :class:`~photutils.simulation.LogNormal`: a log-normal distribution
-  with a ``median`` and a ``sigma_dex`` (the standard deviation of
-  the base-10 logarithm of the values, in dex), for positive values
-  that scatter by a factor. For a scatter given as the standard
-  deviation ``sigma`` of the natural logarithm of the values, use
-  ``scipy.stats.lognorm(s=sigma, scale=median)`` instead (see
-  `scipy.stats.lognorm`), or draw the values with
-  `numpy.random.Generator.lognormal`.
+  with a ``median`` and a ``sigma`` (the standard deviation of the
+  natural logarithm of the values), for positive values that scatter
+  by a factor. It is the same distribution as
+  ``scipy.stats.lognorm(s=sigma, scale=median)``. For a scatter
+  given in dex (the standard deviation of the base-10 logarithm of
+  the values), use ``sigma = sigma_dex * np.log(10)``.
 
 Any other distribution with a ``sample(shape, rng)`` method, such as
 the `scipy.stats` distributions (e.g., `scipy.stats.Normal`), can also
@@ -266,7 +265,7 @@ ratios and orientations::
 
     >>> from photutils.simulation import LogNormal, PowerLaw
     >>> params = {'flux': PowerLaw(100, 1e4, index=-2.5),
-    ...           'size_scatter': LogNormal(1.0, 0.13),
+    ...           'size_scatter': LogNormal(1.0, 0.3),
     ...           'axis_ratio': Uniform(0.2, 1.0),
     ...           'theta': Uniform(0, 180)}
     >>> sources = make_sources(600, shape=(512, 512), params=params,
@@ -290,7 +289,7 @@ the model, so :func:`~photutils.simulation.make_image` ignores them.
                                       make_image, make_sources)
 
     params = {'flux': PowerLaw(100, 1e4, index=-2.5),
-              'size_scatter': LogNormal(1.0, 0.13),
+              'size_scatter': LogNormal(1.0, 0.3),
               'axis_ratio': Uniform(0.2, 1.0),
               'theta': Uniform(0, 180)}
     sources = make_sources(600, shape=(512, 512), params=params,
@@ -761,7 +760,7 @@ flux scatter for each star (see :ref:`simulation-distributions`)::
     ...                      x_stddev=80, y_stddev=80)
     >>> stars = make_sources(
     ...     600, shape=shape,
-    ...     params={'flux_scatter': LogNormal(1.0, 0.43)},
+    ...     params={'flux_scatter': LogNormal(1.0, 1.0)},
     ...     density=cluster, rng=0)
 
 Parameters that depend on the position are computed from the drawn
@@ -815,7 +814,7 @@ a detection or photometry method.
                          x_stddev=80, y_stddev=80)
     stars = make_sources(
         600, shape=shape,
-        params={'flux_scatter': LogNormal(1.0, 0.43)},
+        params={'flux_scatter': LogNormal(1.0, 1.0)},
         density=cluster, rng=0)
 
     radius = np.hypot(stars['x'] - center[0], stars['y'] - center[1])
