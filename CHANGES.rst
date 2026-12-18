@@ -382,13 +382,20 @@ New Features
     raises a ``ValueError`` if the source positions have units or if
     ``x_name`` and ``y_name`` are the same. [#2634]
 
-  - ``make_image`` raises a ``ValueError`` if a ``local_bkg`` column has
-    units and the table is not a ``QTable``, or if a model parameter
-    column has units that cannot be converted to those of the model
-    parameter. Previously, the ``local_bkg`` units were dropped, and the
-    units that cannot be converted were accepted and set the units of
-    the image. A source with a masked ``local_bkg`` value is rendered
-    without a local background. [#2634]
+  - ``make_image`` raises a ``ValueError`` if a model parameter column
+    has units that cannot be converted to those of the model parameter.
+    Previously, those units were accepted and set the units of the
+    image. [#2634]
+
+  - ``make_image`` ignores a ``local_bkg`` column, as it does any other
+    column that is not a model parameter, so the image contains only
+    the sources. The deprecated ``make_model_image`` adds the values of
+    that column around each source, which leaves steps in the image
+    and no background between the sources. To simulate a background,
+    add it to the image. The ``make_model_image`` and
+    ``make_residual_image`` methods of ``PSFPhotometry`` and
+    ``IterativePSFPhotometry`` with ``include_local_bkg=True`` are not
+    changed. [#2634]
 
   - ``params_table_to_models`` is replaced by ``make_source_models`` in
     ``photutils.simulation``. It takes the model first,

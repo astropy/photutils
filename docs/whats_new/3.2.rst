@@ -718,10 +718,22 @@ deprecated functions without breaking existing code. See
   and issues a warning. It no longer truncates sources whose bounding
   box is not centered on the source position (e.g., an
   `~photutils.psf.ImagePSF` with an ``origin`` that is not its center).
-  It raises a ``ValueError`` if the source positions have units, if a
-  ``local_bkg`` column has units and the table is not a
-  `~astropy.table.QTable`, or if a model parameter column has units that
-  cannot be converted to those of the model parameter.
+  It raises a ``ValueError`` if the source positions have units or if a
+  model parameter column has units that cannot be converted to those of
+  the model parameter.
+
+- :func:`~photutils.simulation.make_image` ignores a ``local_bkg``
+  column, as it does any other column that is not a model parameter, so
+  the image contains only the sources. The deprecated
+  ``make_model_image`` adds the values of that column over the region
+  around each source, which leaves steps in the image at the edges of
+  those regions and no background between the sources. A table of PSF
+  photometry results always has a ``local_bkg`` column, so it can now be
+  rendered without those regions. To simulate a background, add it to
+  the image. The ``make_model_image`` and ``make_residual_image``
+  methods of `~photutils.psf.PSFPhotometry` and
+  `~photutils.psf.IterativePSFPhotometry` with
+  ``include_local_bkg=True`` are not changed.
 
 - ``params_table_to_models`` is replaced by
   :func:`~photutils.simulation.make_source_models`. It takes the model
@@ -1474,6 +1486,8 @@ must be passed by name. Replace the inputs that changed as follows:
      - ``model``
    * - ``progress_bar`` in ``make_psf_model_image``
      - Removed. Use ``make_sources`` and ``make_image``.
+   * - ``local_bkg`` column in ``make_model_image``
+     - Ignored. Add a background to the image.
    * - ``stddev`` in ``make_noise_image``
      - ``sigma`` in ``make_gaussian_noise``
    * - ``make_noise_image(shape,``

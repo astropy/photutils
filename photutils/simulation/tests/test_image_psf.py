@@ -358,11 +358,6 @@ def test_psf_inputs():
     with pytest.raises(ValueError, match=match):
         make_image(shape, model, sources, psf_model=prf)
 
-    sources['local_bkg'] = 1.0
-    match = "sources cannot have a 'local_bkg' column if psf_model is input"
-    with pytest.raises(ValueError, match=match):
-        make_image(shape, model, sources, psf_model=CircularGaussianPRF())
-
 
 def test_psf_no_sources():
     """

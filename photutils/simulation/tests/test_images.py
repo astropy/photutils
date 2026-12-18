@@ -14,7 +14,8 @@ from numpy.testing import assert_allclose, assert_equal
 
 from photutils.psf import (CircularGaussianPRF, CircularGaussianPSF,
                            CircularGaussianSigmaPRF, ImagePSF, MoffatPRF)
-from photutils.simulation import make_image
+from photutils.simulation import SersicSource, make_image
+from photutils.simulation.images import _make_image
 
 
 def test_make_image():
@@ -43,17 +44,15 @@ def test_make_image():
     assert_equal(image[50, [50, 70, 90]], 1.0)
     assert np.count_nonzero(image) == 9**2 + 7**2 + 11**2
 
-    # Test local_bkg
-    sources['local_bkg'] = [1, 2, 3]
-    image_bkg = make_image(shape, model, sources,
-                           model_shape=model_shape)
+    # Test local backgrounds
+    image_bkg = _make_image(shape, model, sources, model_shape=model_shape,
+                            local_bkg=[1, 2, 3])
     assert image_bkg.shape == shape
     assert_allclose(image_bkg.sum() - image.sum(),
                     1 * 9**2 + 2 * 7**2 + 3 * 11**2)
 
     # Test scalar shape
     del sources['model_shape']
-    del sources['local_bkg']
     image = make_image(300, model, sources, model_shape=model_shape)
     assert image.shape == (300, 300)
 
@@ -102,9 +101,27 @@ def test_make_image_variable_shape_invalid():
         make_image(shape, model, sources)
 
 
+def test_make_image_local_bkg_column_ignored():
+    """
+    Test that a local_bkg column, as in a table of PSF photometry
+    results, is ignored like any other column that is not a model
+    parameter.
+    """
+    model = CircularGaussianPSF(fwhm=2.0)
+    for table_cls in (Table, QTable):
+        sources = table_cls({'x_0': [10.0], 'y_0': [10.0], 'flux': [5.0]})
+        expected = make_image((21, 21), model, sources, model_shape=5)
+        sources['local_bkg'] = [2.0] * u.Jy
+        image = make_image((21, 21), model, sources, model_shape=5)
+        assert_equal(image, expected)
+        image = make_image((21, 21), SersicSource(), sources,
+                           psf_model=CircularGaussianPRF())
+        assert image.sum() > 4.9
+
+
 def test_make_image_nonfinite_local_bkg():
     """
-    Test that a source with a nonfinite local_bkg value is rendered
+    Test that a source with a nonfinite local background is rendered
     without a local background and that the value is left out of the
     mean where model_shape regions overlap.
     """
@@ -121,8 +138,8 @@ def test_make_image_nonfinite_local_bkg():
     assert image0[50, 90] > 0
 
     # The model_shape regions of the first two sources overlap
-    sources['local_bkg'] = [np.nan, 2.0, np.inf]
-    image = make_image(shape, model, sources, model_shape=model_shape)
+    image = _make_image(shape, model, sources, model_shape=model_shape,
+                        local_bkg=[np.nan, 2.0, np.inf])
     expected = np.zeros(shape)
     expected[45:56, 51:62] = 2.0
     assert_allclose(image - image0, expected, atol=1e-12)
@@ -147,8 +164,8 @@ def test_make_image_local_bkg_overlap(unit):
     model_shape = (9, 9)
     image_no_bkg = make_image(shape, model, sources,
                               model_shape=model_shape)
-    sources['local_bkg'] = local_bkg
-    image = make_image(shape, model, sources, model_shape=model_shape)
+    image = _make_image(shape, model, sources, model_shape=model_shape,
+                        local_bkg=local_bkg)
 
     expected = np.zeros(shape)
     expected[16:25, 16:25] = 1.0
@@ -181,22 +198,22 @@ def test_make_image_units():
     assert image.unit == unit
     assert model.flux == 1.0  # Default flux (unchanged)
 
-    sources['local_bkg'] = [0.1, 0.2, 0.3] * unit
-    image = make_image(shape, model, sources, model_shape=model_shape)
+    image = _make_image(shape, model, sources, model_shape=model_shape,
+                        local_bkg=[0.1, 0.2, 0.3] * unit)
     assert image.shape == shape
     assert isinstance(image, u.Quantity)
     assert image.unit == unit
 
-    match = 'The local_bkg column must have the same flux units'
-    sources['local_bkg'] = [0.1, 0.2, 0.3]
+    match = 'The local_bkg values must have the same flux units'
     with pytest.raises(ValueError, match=match):
-        make_image(shape, model, sources, model_shape=model_shape)
+        _make_image(shape, model, sources, model_shape=model_shape,
+                    local_bkg=[0.1, 0.2, 0.3])
 
-    # A local_bkg column with units and an image without units
+    # Local backgrounds with units and an image without units
     sources['flux'] = [1, 2, 3]
-    sources['local_bkg'] = [0.1, 0.2, 0.3] * unit
     with pytest.raises(ValueError, match=match):
-        make_image(shape, model, sources, model_shape=model_shape)
+        _make_image(shape, model, sources, model_shape=model_shape,
+                    local_bkg=[0.1, 0.2, 0.3] * unit)
 
 
 def test_make_image_units_no_overlap():
@@ -415,24 +432,11 @@ def test_make_image_table_units(x_0):
     assert image.unit == u.Jy
 
 
-def test_make_image_local_bkg_table_units():
-    """
-    Test that a local_bkg column with units in a plain Table raises an
-    error instead of losing its units.
-    """
-    sources = Table({'x_0': [10.0], 'y_0': [10.0],
-                     'local_bkg': [2.0] * u.Jy})
-    match = 'sources must be a QTable'
-    with pytest.raises(ValueError, match=match):
-        make_image((21, 21), CircularGaussianPSF(), sources,
-                   model_shape=5)
-
-
 @pytest.mark.parametrize('unit', [None, u.Jy])
 def test_make_image_masked(unit):
     """
     Test that a source with a masked parameter is skipped and that a
-    source with a masked local_bkg is rendered without a local
+    source with a masked local background is rendered without a local
     background.
     """
     def make_column(values, mask):
@@ -451,8 +455,9 @@ def test_make_image_masked(unit):
 
     sources['flux'] = make_column([1.0, 5.0], [False, False])
     image0 = make_image(shape, model, sources, model_shape=5)
-    sources['local_bkg'] = make_column([2.0, 3.0], [False, True])
-    image = make_image(shape, model, sources, model_shape=5)
+    local_bkg = make_column([2.0, 3.0], [False, True])
+    image = _make_image(shape, model, sources, model_shape=5,
+                        local_bkg=local_bkg)
     expected = np.zeros(shape)
     expected[8:13, 8:13] = 2.0
     assert_allclose(u.Quantity(image - image0).value, expected, atol=1e-12)

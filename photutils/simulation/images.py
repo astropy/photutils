@@ -91,29 +91,17 @@ def make_image(shape, model, sources, *, psf_model=None, oversample=None,
         source. This can be used to render each source with a different
         shape.
 
-        If the table contains a column named ``'local_bkg'``, then the
-        per-pixel local background values in that column will be added
-        to each model source over the region defined by its
-        ``model_shape``. It cannot be used with ``psf_model``. Where the
-        ``model_shape`` regions of sources overlap, the mean of their
-        local backgrounds is added (see Notes below). A source with a
-        nonfinite or masked ``'local_bkg'`` value is rendered without a
-        local background, and that value is left out of the mean. The
-        ``'local_bkg'`` column must have the same flux units as the
-        output image (e.g., if the input ``model`` has 'amplitude' or
-        'flux' parameters with units). Including ``'local_bkg'`` should
-        be used with care, especially in crowded fields where the
-        ``model_shape`` of sources overlap (see Notes below).
-
         If ``model`` has no ``flux`` parameter, then a column named
         ``'flux'`` is used for the parameter named by the ``flux_name``
         attribute of ``model``, unless the table also has a column with
         that name.
 
-        Except for the ``'model_shape'`` and ``'local_bkg'`` columns,
-        columns whose names do not match a model parameter name are
-        ignored unless they are mapped to a model parameter by
-        ``column_map``.
+        Except for the ``'model_shape'`` column, columns whose names do
+        not match a model parameter name are ignored unless they are
+        mapped to a model parameter by ``column_map``. For example, the
+        ``'local_bkg'`` column of a table of PSF photometry results is
+        ignored. The image contains only the sources, so add any
+        background to the output image.
 
     psf_model : 2D `astropy.modeling.Model` or `None`, optional
         The PSF model that the sources are convolved with. It must
@@ -205,9 +193,9 @@ def make_image(shape, model, sources, *, psf_model=None, oversample=None,
         `astropy.modeling.Model` instance or is not integrated over the
         pixels, if ``psf_model`` or ``oversample`` is input and
         ``model`` is already integrated over the pixels, if
-        ``progress_bar`` is not a bool,
-        if ``sources`` is not an `~astropy.table.Table`, or if
-        ``column_map`` is not a dictionary or other mapping.
+        ``progress_bar`` is not a bool, if ``sources`` is not an
+        `~astropy.table.Table`, or if ``column_map`` is not a dictionary
+        or other mapping.
 
     ValueError
         If ``model`` does not have 2 inputs and 1 output, if ``x_name``
@@ -215,20 +203,18 @@ def make_image(shape, model, sources, *, psf_model=None, oversample=None,
         ``column_map`` key is not a model parameter name, if a required
         column is not in ``sources``, if ``sources`` has two columns for
         the same position, if the model has no ``bounding_box``
-        attribute and no model shape is specified, if the
-        ``'local_bkg'`` column does not have the same flux units as the
-        output image, if ``shape``, ``model_shape``, or a
-        ``'model_shape'`` column value does not have one or two
-        elements, if a ``shape`` or model shape value is smaller than 1,
-        if ``oversample`` is not positive, if the position and flux
-        parameters or the bounding box of ``psf_model`` cannot be found,
-        if ``psf_model`` is input and ``sources`` has a ``'local_bkg'``
-        column, if ``x_name`` and ``y_name`` are the same, if the source
-        positions have units, if a ``sources`` column has units and
-        ``sources`` is not a `~astropy.table.QTable`, if a ``sources``
-        column has units that cannot be converted to the units of its
-        model parameter, or if a ``sources`` column has no units and its
-        model parameter has units.
+        attribute and no model shape is specified, if ``shape``,
+        ``model_shape``, or a ``'model_shape'`` column value does not
+        have one or two elements, if a ``shape`` or model shape value is
+        smaller than 1, if ``oversample`` is not positive, if the
+        position and flux parameters or the bounding box of
+        ``psf_model`` cannot be found, if ``x_name`` and ``y_name`` are
+        the same, if the source positions have units, if a ``sources``
+        column has units and ``sources`` is not a
+        `~astropy.table.QTable`, if a ``sources`` column has units that
+        cannot be converted to the units of its model parameter, or if a
+        ``sources`` column has no units and its model parameter has
+        units.
 
     Warns
     -----
@@ -241,19 +227,6 @@ def make_image(shape, model, sources, *, psf_model=None, oversample=None,
         negative size, before the source is skipped. If warnings are
         turned into errors, this warning is raised as an error, and the
         sources are not skipped.
-
-    Notes
-    -----
-    The local background value around each source is optionally included
-    using the ``'local_bkg'`` column in the input ``sources``. This
-    local background is added to each source over its ``model_shape``
-    region. In regions where the ``model_shape`` of sources overlap,
-    the mean of the local backgrounds of the overlapping sources is
-    added. The output image has no background outside of the
-    ``model_shape`` regions, and the background is discontinuous where
-    the local backgrounds of neighboring sources differ. This is not
-    an issue if the sources are well-separated, but for crowded fields,
-    this option should be used with care.
 
     Examples
     --------
@@ -304,6 +277,61 @@ def make_image(shape, model, sources, *, psf_model=None, oversample=None,
         ax.imshow(data, origin='lower')
         fig.tight_layout()
     """
+    return _make_image(shape, model, sources, psf_model=psf_model,
+                       oversample=oversample, model_shape=model_shape,
+                       x_name=x_name, y_name=y_name, column_map=column_map,
+                       progress_bar=progress_bar)
+
+
+def _make_image(shape, model, sources, *, psf_model=None, oversample=None,
+                model_shape=None, x_name=None, y_name=None, column_map=None,
+                progress_bar=False, local_bkg=None):
+    """
+    Make a 2D image of model sources, optionally with a local background
+    around each source.
+
+    This function is `make_image` with a ``local_bkg`` keyword, which
+    is used for the model and residual images of the PSF photometry
+    classes. The local backgrounds are not a simulated background. The
+    image has no background outside of the ``model_shape`` regions of
+    the sources, and the background is discontinuous where the local
+    backgrounds of neighboring sources differ.
+
+    Parameters
+    ----------
+    shape, model, sources
+        See `make_image`.
+
+    psf_model, oversample, model_shape, x_name, y_name, column_map, \
+            progress_bar
+        See `make_image`.
+
+    local_bkg : 1D array_like, `~astropy.units.Quantity`, or `None`, \
+            optional
+        The per-pixel local background of each source, in the order of
+        the rows of ``sources``. It is added over the ``model_shape``
+        region of the source. Where the regions of sources overlap, the
+        mean of their local backgrounds is added. A source with a
+        nonfinite or masked value is rendered without a local
+        background, and that value is left out of the mean. The values
+        must have the same flux units as the output image. This keyword
+        is not used with ``psf_model``.
+
+    Returns
+    -------
+    array : 2D `~numpy.ndarray` or `~astropy.units.Quantity`
+        The rendered image.
+
+    Raises
+    ------
+    TypeError
+        If any input has an invalid type (see `make_image`).
+
+    ValueError
+        If any input has an invalid value (see `make_image`), or if
+        ``local_bkg`` does not have the same flux units as the output
+        image.
+    """
     shape = as_pair('shape', shape, minimum=1)
     progress_bar = validate_bool(progress_bar, 'progress_bar')
 
@@ -332,10 +360,7 @@ def make_image(shape, model, sources, *, psf_model=None, oversample=None,
         colname = column_map[name]
         _validate_position_unit(sources[colname], colname)
         _validate_position_unit(getattr(model, name), name)
-    has_local_bkg = 'local_bkg' in sources.colnames
-    _validate_column_units(
-        model, sources, column_map,
-        other_names=('local_bkg',) if has_local_bkg else ())
+    _validate_column_units(model, sources, column_map)
 
     if model_shape is not None:
         model_shape = as_pair('model_shape', model_shape, minimum=1)
@@ -358,13 +383,9 @@ def make_image(shape, model, sources, *, psf_model=None, oversample=None,
 
     convolver = None
     if psf_model is not None:
-        if has_local_bkg:
-            msg = ("sources cannot have a 'local_bkg' column if psf_model is "
-                   'input')
-            raise ValueError(msg)
         convolver = _make_psf_convolver(model, psf_model, shape, oversample)
+    has_local_bkg = local_bkg is not None
     if has_local_bkg:
-        local_bkg = sources['local_bkg']
         # A masked local background is handled like a nonfinite one
         local_bkg, bkg_mask = split_masked_array(local_bkg, None)
         bkg_finite = np.isfinite(local_bkg)
@@ -448,7 +469,7 @@ def make_image(shape, model, sources, *, psf_model=None, oversample=None,
             try:
                 bkg_sum[slc_lg] += local_bkg[i]
             except u.UnitsError as exc:
-                msg = ('The local_bkg column must have the same flux units '
+                msg = ('The local_bkg values must have the same flux units '
                        'as the output image')
                 raise ValueError(msg) from exc
             n_bkg_sources[slc_lg] += 1

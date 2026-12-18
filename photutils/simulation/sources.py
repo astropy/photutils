@@ -674,7 +674,7 @@ def _make_column_map(model, colnames, column_map, *, position_names=None,
     return result
 
 
-def _validate_column_units(model, sources, column_map, *, other_names=()):
+def _validate_column_units(model, sources, column_map):
     """
     Validate the units of the table columns used for the sources.
 
@@ -690,10 +690,6 @@ def _validate_column_units(model, sources, column_map, *, other_names=()):
         A dictionary that maps the names of the model parameters that
         are set by the table to column names.
 
-    other_names : iterable of str, optional
-        The names of other columns used for the sources, which are not
-        model parameters.
-
     Raises
     ------
     ValueError
@@ -703,7 +699,7 @@ def _validate_column_units(model, sources, column_map, *, other_names=()):
         units and its model parameter has units.
     """
     # The rows of a plain Table do not keep the units of its columns
-    for colname in (*column_map.values(), *other_names):
+    for colname in column_map.values():
         column = sources[colname]
         if (getattr(column, 'unit', None) is not None
                 and not isinstance(column, u.Quantity)):

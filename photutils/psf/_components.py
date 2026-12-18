@@ -20,7 +20,7 @@ from astropy.table import QTable, Table, hstack, join
 from astropy.utils.exceptions import AstropyUserWarning
 
 from photutils.aperture import AperturePhotometry, CircularAperture
-from photutils.simulation import make_image
+from photutils.simulation.images import _make_image
 from photutils.utils._deprecation import (DeprecatedColumnQTable,
                                           deprecated_renamed_argument)
 from photutils.utils._flags import update_flag_docstring
@@ -1897,12 +1897,12 @@ optional
         local_bkgs = self.local_bkg
         progress_bar = self.progress_bar
 
+        local_bkg = None
         if include_local_bkg and local_bkgs is not None:
             # A nonfinite local background is not included and is left
             # out of the mean where the psf_shape regions of sources
-            # overlap
-            model_params = model_params.copy()
-            model_params['local_bkg'] = local_bkgs
+            # overlap. A column with units is converted to a Quantity.
+            local_bkg = QTable({'local_bkg': local_bkgs})['local_bkg']
 
         try:
             x_name = psf_model.x_name
@@ -1911,10 +1911,10 @@ optional
             x_name = 'x_0'
             y_name = 'y_0'
 
-        return make_image(shape, psf_model, model_params,
-                          model_shape=psf_shape,
-                          x_name=x_name, y_name=y_name,
-                          progress_bar=progress_bar)
+        return _make_image(shape, psf_model, model_params,
+                           model_shape=psf_shape,
+                           x_name=x_name, y_name=y_name,
+                           progress_bar=progress_bar, local_bkg=local_bkg)
 
     @_make_residual_image_docstring
     def make_residual_image(self, data, *, psf_shape=None,
