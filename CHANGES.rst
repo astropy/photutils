@@ -347,7 +347,9 @@ New Features
     check the bounds. The new version also raises a ``ValueError`` if
     two keys are for the same model parameter. If ``model_shape`` is not
     given, the size of each source is set by its own parameters, so
-    sources with random widths are no longer truncated. [#2634]
+    sources with random widths are no longer truncated. It has no
+    ``progress_bar`` keyword. For a progress bar, use ``make_sources``
+    and ``make_image``. [#2634]
 
   - The ``seed`` keyword of the ``photutils.datasets`` functions and
     ``make_psf_model_image`` is named ``rng`` in the

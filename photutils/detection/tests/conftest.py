@@ -39,5 +39,5 @@ def fixture_data():
         shape, psf_model, n_sources,
         params={'flux': Uniform(100, 200)},
         model_shape=model_shape, min_separation=10, rng=0,
-        border=(10, 10), progress_bar=False)
+        border=(10, 10))
     return data

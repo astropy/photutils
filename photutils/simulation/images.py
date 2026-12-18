@@ -477,7 +477,7 @@ def make_image(shape, model, sources, *, psf_model=None, oversample=None,
 def make_random_image(shape, model, n_sources, *, params=None,
                       density=None, x_name=None, y_name=None,
                       model_shape=None, min_separation=0,
-                      border=None, rng=None, progress_bar=False):
+                      border=None, rng=None):
     """
     Make an image of randomly placed model sources and a table of their
     parameters.
@@ -596,11 +596,6 @@ def make_random_image(shape, model, n_sources, *, params=None,
         `numpy.random.default_rng` (e.g., a sequence of ints or a
         `numpy.random.SeedSequence`) is also allowed.
 
-    progress_bar : bool, optional
-        Whether to display a progress bar when rendering the sources.
-        The progress bar requires that the `tqdm
-        <https://tqdm.github.io/>`_ optional dependency be installed.
-
     Returns
     -------
     data : 2D `~numpy.ndarray` or `~astropy.units.Quantity`
@@ -621,12 +616,12 @@ def make_random_image(shape, model, n_sources, *, params=None,
         If ``model`` is not an `astropy.modeling.Model` instance, if
         ``n_sources`` is not an integer, if ``shape``, ``model_shape``,
         or ``border`` is not an integer or a pair of integers, if
-        ``min_separation`` is not a real number, if ``progress_bar`` is
-        not a bool, if ``params`` is not a dictionary or other mapping,
-        if a ``params`` value is not a number, a list or array of
-        numbers, or a distribution, if it is or returns a masked array
-        or has units, if ``density`` is not an array, a model, or a
-        function, or if its values are masked or are not real numbers.
+        ``min_separation`` is not a real number, if ``params`` is not a
+        dictionary or other mapping, if a ``params`` value is not a
+        number, a list or array of numbers, or a distribution, if it is
+        or returns a masked array or has units, if ``density`` is not an
+        array, a model, or a function, or if its values are masked or
+        are not real numbers.
 
     ValueError
         If ``model`` does not have 2 inputs and 1 output, if
@@ -790,8 +785,7 @@ def make_random_image(shape, model, n_sources, *, params=None,
             raise ValueError(msg)
 
     data = make_image(shape, model, sources, model_shape=model_shape,
-                      x_name=x_name, y_name=y_name,
-                      progress_bar=progress_bar)
+                      x_name=x_name, y_name=y_name)
 
     return data, sources
 

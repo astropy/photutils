@@ -662,6 +662,9 @@ deprecated functions without breaking existing code. See
   outside of the bounds of the model parameter (e.g., a negative width).
   If ``model_shape`` is not given, the size of each source is set by its
   own parameters, so sources with random widths are no longer truncated.
+  It has no ``progress_bar`` keyword. For a progress bar, use
+  :func:`~photutils.simulation.make_sources` and
+  :func:`~photutils.simulation.make_image`.
 
 - ``make_model_params`` is replaced by
   :func:`~photutils.simulation.make_sources`. It takes the model
@@ -1469,6 +1472,8 @@ must be passed by name. Replace the inputs that changed as follows:
      - ``params={'flux': Uniform(100, 500)}``
    * - ``psf_model`` in ``make_psf_model_image``
      - ``model``
+   * - ``progress_bar`` in ``make_psf_model_image``
+     - Removed. Use ``make_sources`` and ``make_image``.
    * - ``stddev`` in ``make_noise_image``
      - ``sigma`` in ``make_gaussian_noise``
    * - ``make_noise_image(shape,``
