@@ -400,7 +400,10 @@ def find_peaks(data, threshold, *, box_size=3, footprint=None, mask=None,
     then the coordinates of all such pixels are returned. Otherwise,
     there will be only one peak pixel per local region. Thus, the
     defined region effectively imposes a minimum separation between
-    peaks unless there are identical peaks within the region.
+    peaks unless there are identical peaks within the region. A flat
+    region, such as the saturated core of a star, therefore gives one
+    peak for each of its pixels. Set ``min_separation`` to get one peak
+    per flat region (see Notes).
 
     When ``min_separation`` is set, a fast algorithm is used that
     finds local maxima within a circular region of the given radius.
@@ -549,8 +552,8 @@ def find_peaks(data, threshold, *, box_size=3, footprint=None, mask=None,
     Notes
     -----
     By default, the returned pixel coordinates are the integer indices
-    of the maximum pixel value within the input ``box_size`` or
-    ``footprint`` (i.e., only the peak pixel is identified).
+    of the peak pixels, which have the maximum value within the input
+    ``box_size`` or ``footprint``. They are not centroids.
 
     When ``min_separation`` is given, peaks are detected in three
     steps. First, the local maxima within a circular ``footprint`` of
