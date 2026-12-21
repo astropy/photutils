@@ -1442,6 +1442,35 @@ class TestDeprecatedNames:
         assert "'old_function'" not in old_function.__doc__
         assert "'OldClass'" not in OldClass.__doc__
 
+    def test_docstring_note_class_with_new(self):
+        """
+        Test that the docstring of ``__init__`` is not changed for a
+        class that defines ``__new__``, which is deprecated instead.
+        """
+        @deprecated('3.2', until='4.0')
+        class OldClass:
+            """
+            Old class.
+            """
+
+            def __new__(cls):
+                """
+                Make the instance.
+                """
+                return super().__new__(cls)
+
+            def __init__(self):
+                """Initialize the instance."""
+
+        note = ('.. deprecated:: 3.2\n    This function was deprecated in '
+                'version 3.2 and will be removed in version 4.0.\n')
+        assert note in OldClass.__doc__
+        assert note in OldClass.__new__.__doc__
+        assert OldClass.__init__.__doc__ == 'Initialize the instance.'
+        message = ("The 'OldClass' class was deprecated in version 3.2. It "
+                   'will be removed in version 4.0.')
+        self._check(OldClass, message)
+
 
 def test_deprecated_attribute():
     class Thing:

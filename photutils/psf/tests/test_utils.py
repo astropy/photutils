@@ -17,6 +17,7 @@ from photutils.psf import (CircularGaussianPRF, IterativePSFPhotometry,
 from photutils.psf.flags import decode_psf_flags
 from photutils.psf.utils import (_get_psf_model_main_params,
                                  _interpolate_missing_data,
+                                 _update_colname_docstring,
                                  _validate_psf_model, fit_2dgaussian, fit_fwhm)
 from photutils.simulation import Uniform, make_random_image
 
@@ -563,3 +564,15 @@ def test_column_name_docstrings(obj, expected):
     assert '_colname' not in obj.__doc__
     for text in expected:
         assert text in obj.__doc__
+
+
+def test_column_name_docstrings_no_docstring():
+    """
+    Test that an object without a docstring (e.g., with ``python -OO``)
+    is not changed.
+    """
+    def func():
+        pass
+
+    assert _update_colname_docstring(func) is func
+    assert func.__doc__ is None

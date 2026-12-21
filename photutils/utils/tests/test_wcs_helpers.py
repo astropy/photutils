@@ -4,6 +4,7 @@ Tests for the _wcs_helpers module.
 """
 
 import warnings
+from types import SimpleNamespace
 
 import astropy.units as u
 import numpy as np
@@ -14,10 +15,12 @@ from astropy.wcs.wcsapi import HighLevelWCSWrapper, SlicedLowLevelWCS
 from numpy.testing import assert_allclose
 
 from photutils.simulation import make_gwcs
+from photutils.utils import _wcs_helpers
 from photutils.utils._optional_deps import HAS_GWCS
 from photutils.utils._wcs_helpers import (compute_pixel_to_sky_jacobians,
                                           frame_rotation,
                                           get_celestial_axis_indices,
+                                          get_user_stacklevel,
                                           pixel_shape_to_sky_svd,
                                           pixel_to_sky_mean_scale,
                                           pixel_to_sky_svd_scales,
@@ -1576,3 +1579,20 @@ class TestValidateWCS:
         """
         with pytest.raises(error, match=f'^my_wcs .*{match}'):
             validate_wcs(bad_wcs, name='my_wcs')
+
+
+# Remove in 4.0
+def test_get_user_stacklevel_no_user_frame(monkeypatch):
+    """
+    Test that the stack level is past the last frame if all of the
+    callers are in photutils.
+    """
+    code = SimpleNamespace(co_filename=_wcs_helpers.__file__)
+    frame = None
+    for _ in range(3):
+        frame = SimpleNamespace(f_code=code, f_back=frame)
+    # The sys module itself is not changed because pytest and coverage
+    # also use it
+    monkeypatch.setattr(_wcs_helpers, 'sys',
+                        SimpleNamespace(_getframe=lambda _depth: frame))
+    assert get_user_stacklevel() == 4
