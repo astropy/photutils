@@ -1488,6 +1488,12 @@ class TestMeasureIsophotes:
             assert iso.sample.geometry._step == 2.0
             assert iso.sample.geometry._linear_growth
 
+        # Only linear_growth is changed
+        isolist = ellipse.measure_isophotes(inputs, linear_growth=True)
+        assert [iso.sample.geometry._step for iso in isolist] == [0.3, 0.1]
+        for iso in isolist:
+            assert iso.sample.geometry._linear_growth
+
         sector_area = {}
         for step in (0.1, 0.3):
             isolist = ellipse.measure_isophotes([geometry], step=step,

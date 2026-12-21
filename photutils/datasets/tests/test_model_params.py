@@ -95,6 +95,15 @@ def test_make_model_params_nsources():
     assert len(params) < 100
 
 
+def test_make_model_params_no_min_separation():
+    """
+    Test that all of the sources are made in a crowded image if
+    ``min_separation`` is zero.
+    """
+    params = make_model_params((10, 10), 500, min_separation=0)
+    assert len(params) == 500
+
+
 def test_make_model_params_no_sources():
     """
     Test that zero sources gives an empty table with all of the columns.

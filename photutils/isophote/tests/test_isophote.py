@@ -525,6 +525,27 @@ class TestIsophoteErrors:
             assert np.isnan(getattr(isophote, name))
         assert np.isfinite(isophote.x_center_err)
 
+    def test_lower_harmonic_fit_failure(self, monkeypatch):
+        """
+        Test that the geometry errors and the upper harmonics are NaN
+        if the first and second harmonic fit fails, while the intensity
+        error is still measured.
+        """
+        def fail(*args, **kwargs):  # noqa: ARG001
+            msg = 'Singular matrix'
+            raise np.linalg.LinAlgError(msg)
+
+        monkeypatch.setattr('photutils.isophote.isophote.'
+                            '_fit_first_and_second_harmonics', fail)
+        sample = EllipseSample(make_test_image(seed=0), 40.0)
+        sample._update(fixed_parameters=DEFAULT_FIX)
+        isophote = Isophote(sample, 1, valid=True, stop_code=0)
+        for name in ('x_center_err', 'y_center_err', 'ellipticity_err',
+                     'orientation_err', 'a3', 'b3', 'a4', 'b4', 'a3_err',
+                     'b3_err', 'a4_err', 'b4_err'):
+            assert np.isnan(getattr(isophote, name))
+        assert np.isfinite(isophote.intensity_err)
+
     def test_unfitted_geometry_errors(self, galaxy_image):
         """
         Test that the geometry errors are NaN for isophotes whose geometry
