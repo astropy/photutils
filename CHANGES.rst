@@ -599,6 +599,11 @@ Bug Fixes
     a peak. An ``AstropyUserWarning`` is now emitted if any nonfinite
     ``data`` value is not already masked. [#2622]
 
+  - Fixed ``find_peaks`` returning every pixel as a peak when the
+    ``data`` are constant except at masked or nonfinite pixels. Such
+    ``data`` are now treated as constant, so a ``NoDetectionsWarning``
+    is emitted and ``None`` is returned. [#2640]
+
 - ``photutils.isophote``
 
   - The isophote fits now follow the STSDAS ``ellipse`` task more
@@ -689,12 +694,11 @@ Bug Fixes
     input ``EllipseGeometry``, so its ``fix_center``,
     ``fix_orientation``, ``fix_ellipticity``, and ``linear_growth``
     keywords persisted in later calls, and it ignored a
-    ``linear_growth`` value that is not a Python `bool`.
-    ``EllipseSample`` replaced an ``x_center`` or ``y_center`` of
-    zero, or both coordinates if only one was input, with the image
-    center.
+    ``linear_growth`` value that is not a Python ``bool``.
+    ``EllipseSample`` replaced an ``x_center`` or ``y_center`` of zero,
+    or both coordinates if only one was input, with the image center.
     ``EllipseSample.update`` cleared the fixed parameters of the
-    geometry when ``fixed_parameters`` is `None` and could change an
+    geometry when ``fixed_parameters`` is ``None`` and could change an
     unmeasurable gradient when called again. [#2549, #2553]
 
   - Fixed ``EllipseGeometry.find_center``, which returned a center that
