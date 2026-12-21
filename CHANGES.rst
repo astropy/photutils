@@ -576,6 +576,9 @@ Bug Fixes
 
 - ``photutils.detection``
 
+  - Fixed ``find_peaks`` reporting spurious peaks when all unmasked
+    finite pixels have the same value. [#2637]
+
   - Fixed a race condition on free-threaded Python builds where
     ``DAOStarFinder``, ``IRAFStarFinder``, and ``StarFinder`` could
     raise ``RuntimeError: dictionary changed size during iteration``

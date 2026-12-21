@@ -631,11 +631,6 @@ def find_peaks(data, threshold, *, box_size=3, footprint=None, mask=None,
     if footprint is None:
         box_size = as_pair('box_size', box_size, minimum=1)
 
-    if np.all(data == data.flat[0]):
-        msg = 'Input data is constant. No local peaks can be found.'
-        warnings.warn(msg, NoDetectionsWarning)
-        return None
-
     if not np.isscalar(threshold):
         threshold = validate_array(threshold, 'threshold', shape=data.shape)
 
@@ -656,6 +651,11 @@ def find_peaks(data, threshold, *, box_size=3, footprint=None, mask=None,
 
         data = np.copy(data)  # do not mutate the input data
         data[mask] = np.min(data[~mask])
+
+    if np.all(data == data.flat[0]):
+        msg = 'Input data is constant. No local peaks can be found.'
+        warnings.warn(msg, NoDetectionsWarning)
+        return None
 
     # peak_goodmask: good pixels are True
     use_min_separation = min_separation is not None and min_separation > 0

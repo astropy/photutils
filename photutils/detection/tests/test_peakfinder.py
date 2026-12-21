@@ -426,6 +426,22 @@ class TestFindPeaks:
             tbl = find_peaks(data, 0.0)
         assert tbl is None
 
+    @pytest.mark.parametrize('use_mask', [True, False])
+    def test_constant_unmasked_data(self, use_mask):
+        """A single bad pixel should not turn a flat image into peaks."""
+        data = np.ones((5, 5))
+        mask = None
+        if use_mask:
+            data[2, 2] = 10
+            mask = data > 1
+        else:
+            data[2, 2] = np.nan
+
+        with pytest.warns(AstropyUserWarning) as caught:
+            result = find_peaks(data, 0.0, mask=mask)
+        assert any(issubclass(w.category, NoDetectionsWarning) for w in caught)
+        assert result is None
+
     def test_no_peaks(self, data):
         """
         Tests for when no peaks are found.
