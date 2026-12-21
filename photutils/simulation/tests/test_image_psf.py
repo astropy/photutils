@@ -371,6 +371,26 @@ def test_psf_no_sources():
         assert_equal(image, np.zeros((11, 12)) * u.Jy)
 
 
+@pytest.mark.parametrize('xypos', [(-12.3, 20.2), (20.2, -12.3),
+                                   (-12.3, -11.6)])
+def test_source_center_beyond_psf(xypos):
+    """
+    Test a source whose center is so far outside the image that only
+    the light from its outer parts reaches the image.
+    """
+    model = SersicSource(flux=100, r_eff=6, n=1)
+    kwargs = {'psf_model': CircularGaussianPRF(fwhm=1.5), 'model_shape': 61}
+    sources = QTable({'x': [xypos[0]], 'y': [xypos[1]]})
+    image = make_image((41, 41), model, sources, **kwargs)
+    assert image.max() > 0
+
+    # The same source in a larger image that includes its center
+    pad = 20
+    sources = QTable({'x': [xypos[0] + pad], 'y': [xypos[1] + pad]})
+    expected = make_image((41 + pad, 41 + pad), model, sources, **kwargs)
+    assert_allclose(image, expected[pad:, pad:], atol=1e-12)
+
+
 def test_fixed_psf_bounding_box():
     """
     Test a PSF model with a bounding box that was set by the user.

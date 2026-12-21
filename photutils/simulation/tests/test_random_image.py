@@ -183,6 +183,21 @@ def test_make_random_image_offset_bbox():
     assert_allclose(data.sum(), 50.0, rtol=1e-3)
 
 
+def test_make_random_image_fixed_bbox():
+    """
+    Test that only the size of a bounding box that does not move with
+    the source sets the default border.
+    """
+    model = Gaussian2D(x_stddev=2, y_stddev=2)
+    model.bounding_box = ((-3, 9), (-4, 9))
+    data, sources = make_random_image((61, 61), model, 20, rng=0)
+    expected, expected_sources = make_random_image(
+        (61, 61), model, 20, model_shape=(12, 13), rng=0)
+    assert_equal(data, expected)
+    for name in ('x', 'y'):
+        assert_equal(sources[name], expected_sources[name])
+
+
 @pytest.mark.parametrize('size', [8, 9])
 def test_make_random_image_shape_equals_model_shape(size):
     """

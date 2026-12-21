@@ -3,10 +3,13 @@
 Tests for the _positions module.
 """
 
+import numpy as np
 import pytest
+from numpy.testing import assert_equal
 from scipy.spatial.distance import pdist
 
-from photutils.simulation._positions import make_random_xycoords
+from photutils.simulation._positions import (draw_separated_xycoords,
+                                             make_random_xycoords)
 
 
 @pytest.mark.parametrize('min_sep', [0.0, 5.7, 10.0, 17.4])
@@ -87,3 +90,23 @@ def test_make_random_xycoords_do_not_fit(size):
     with pytest.raises(ValueError, match=match):
         make_random_xycoords(size, (0, 50), (10, 30), min_separation=100,
                              rng=0)
+
+
+def test_draw_separated_xycoords_last_batch():
+    """
+    Test that the coordinates are returned if the last one is placed by
+    the last batch of candidates.
+    """
+    # All of the candidates of a batch are at the same position, so the
+    # initial draw and each of the 100 batches add one coordinate
+    n_draws = 0
+
+    def draw(size):
+        nonlocal n_draws
+        xycoords = np.full((size, 2), 10.0 * n_draws)
+        n_draws += 1
+        return xycoords
+
+    xycoords = draw_separated_xycoords(101, draw, 5.0)
+    assert n_draws == 101
+    assert_equal(xycoords, 10.0 * np.arange(101)[:, None] * np.ones(2))
