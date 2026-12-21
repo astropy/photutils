@@ -462,6 +462,13 @@ class Isophote:
         self.gradient_err = self._compute_gradient_err(
             sample, pixel_weights, mean_noise)
 
+        # The values of the gradient sample are released, because
+        # keeping them would double the memory of an isophote list.
+        # They are extracted again if another isophote is built from
+        # this sample.
+        if sample._gradient_sample is not None:
+            sample._gradient_sample._values = None
+
         # The sample value is tested because a gradient error that
         # could not be measured is `None` there.
         if sample.gradient_rel_err is None:
@@ -898,7 +905,7 @@ class Isophote:
             return gradient_err
 
         gradient_sample = sample._gradient_sample
-        gradient_values = gradient_sample.intensities
+        _, _, gradient_values = gradient_sample.extract()
         gradient_weights = gradient_sample._pixel_weights()
         variance = np.sum(mean_noise**2)
         if gradient_weights is None:

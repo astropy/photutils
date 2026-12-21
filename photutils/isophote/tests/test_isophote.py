@@ -504,6 +504,33 @@ class TestIsophoteErrors:
             if sma == 20.0:
                 assert isophote.gradient_err > 1.1 * sample.gradient_err
 
+    @pytest.mark.parametrize('mode', ['bilinear', 'nearest_neighbor',
+                                      'mean'])
+    def test_rebuilt_isophote_errors(self, mode):
+        """
+        Test that an isophote built again from the same sample has the
+        same errors.
+
+        The values of the gradient sample are released when the first
+        isophote is built, and they are extracted again for the second.
+        """
+        shape = (61, 61)
+        rng = np.random.default_rng(0)
+        yy, xx = np.mgrid[:shape[0], :shape[1]]
+        radius = np.hypot(xx - 30.3, yy - 29.6)
+        data = 200.0 * np.exp(-radius / 15.0) + rng.normal(0.0, 1.0, shape)
+        sample = EllipseSample(data, 25.0, x_center=30.3, y_center=29.6,
+                               ellipticity=0.2, orientation=0.5 * u.rad,
+                               integration_mode=mode)
+        sample.update()
+        names = ('intensity_err', 'gradient_err', 'gradient_rel_err',
+                 'a3_err', 'b3_err', 'a4_err', 'b4_err')
+        first = Isophote(sample, 1, valid=True, stop_code=0)
+        second = Isophote(sample, 1, valid=True, stop_code=0)
+        for name in names:
+            assert np.isfinite(getattr(first, name))
+            assert_equal(getattr(second, name), getattr(first, name))
+
     def test_shared_pixel_errors_monte_carlo(self):
         """
         Test the errors of bilinear samples against the scatter of the
