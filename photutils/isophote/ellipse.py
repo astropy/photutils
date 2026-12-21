@@ -204,8 +204,10 @@ class Ellipse:
     independent noise of equal variance, which is estimated from the
     scatter of the data points. The STSDAS ``ellipse`` task treats the
     data points as independent, which gives errors that are about 20%
-    smaller for the ``'bilinear'`` mode. The sector values of the
-    ``'mean'`` and ``'median'`` modes do not share pixels.
+    smaller for the ``'bilinear'`` mode, except for small ellipses. The
+    sector values of the ``'mean'`` and ``'median'`` modes do not share
+    pixels, but these modes use ``'bilinear'`` data points where the
+    sampling annulus is narrower than 2 pixels.
 
     After fitting the ellipse that corresponds to a given value of the
     semimajor axis (by the process described above), the axis length

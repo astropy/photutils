@@ -101,7 +101,7 @@ class _FittedColumns:
         is `None` for independent sample values.
     """
 
-    def __init__(self, pixel_weights=None):
+    def __init__(self, *, pixel_weights=None):
         self.pixel_weights = pixel_weights
         self.n_columns = 0
         self.basis = None

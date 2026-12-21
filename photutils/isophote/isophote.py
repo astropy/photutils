@@ -235,12 +235,13 @@ class Isophote:
             Use ``intensity`` instead.
 
     intensity_err : float
-        The error of the mean intensity. It is rms / sqrt(# data
-        points) for the ``'mean'`` and ``'median'`` integration modes.
-        For the ``'bilinear'`` and ``'nearest_neighbor'`` modes, it
-        also takes into account the image pixels shared by the data
-        points (see the Notes section of `~photutils.isophote.Ellipse`).
-        It is NaN for the central pixel.
+        The error of the mean intensity. For the ``'bilinear'`` and
+        ``'nearest_neighbor'`` integration modes, it takes into account
+        the image pixels shared by the data points (see the Notes
+        section of `~photutils.isophote.Ellipse`). So does the error of
+        the ``'mean'`` and ``'median'`` modes where they fall back to
+        the ``'bilinear'`` mode. Otherwise, it is rms / sqrt(# data
+        points). It is NaN for the central pixel.
 
     int_err : float
         .. deprecated:: 3.2
@@ -484,7 +485,7 @@ class Isophote:
          self.n_pixels_ellipse,
          self.n_pixels_circle) = self._compute_fluxes()
 
-        fitted = _FittedColumns(pixel_weights)
+        fitted = _FittedColumns(pixel_weights=pixel_weights)
         residual = self._compute_errors(fitted)
 
         # Deviations from a perfect ellipse. Each upper harmonic is fit

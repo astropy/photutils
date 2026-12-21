@@ -323,7 +323,7 @@ def test_coefficient_covariance_shared_pixels():
     n_pixels = 40
     design, unscaled, residual, indices, weights = _make_shared_pixel_fit(
         n_points, n_pixels)
-    fitted = _FittedColumns(_PixelWeights(indices, weights))
+    fitted = _FittedColumns(pixel_weights=_PixelWeights(indices, weights))
     fitted.add(design)
     covariance = _coefficient_covariance(unscaled, residual, design=design,
                                          fitted=fitted)
@@ -357,7 +357,7 @@ def test_coefficient_covariance_unconstrained():
     design, unscaled, _, _, _ = _make_shared_pixel_fit(60, 40)
     pixel_weights = _PixelWeights(np.zeros((60, 1), dtype=int),
                                   np.ones((60, 1)))
-    fitted = _FittedColumns(pixel_weights)
+    fitted = _FittedColumns(pixel_weights=pixel_weights)
     fitted.add(design)
     covariance = _coefficient_covariance(unscaled, np.zeros(60),
                                          design=design, fitted=fitted)
@@ -408,7 +408,7 @@ def test_coefficient_covariance_fit_in_steps(shared_pixels):
         residual = values - lower_design @ coeffs
         up_coeffs, unscaled = _fit_upper_harmonic(phi, residual, 3)
         residual -= upper_design @ up_coeffs
-        fitted = _FittedColumns(pixel_weights)
+        fitted = _FittedColumns(pixel_weights=pixel_weights)
         fitted.add(lower_design)
         fitted.add(upper_design[:, 1:])
         covariance = _coefficient_covariance(

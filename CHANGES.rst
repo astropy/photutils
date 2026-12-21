@@ -631,10 +631,13 @@ Bug Fixes
     errors now take the shared pixels into account, assuming that the
     image pixels have independent noise of equal variance. This
     increases the errors of the default ``'bilinear'`` mode by about
-    20%. The ``max_gradient_rel_err`` criterion of
+    20%, and the geometry errors of ellipses smaller than a few pixels
+    by up to several times. The gradient errors of small ellipses
+    decrease, because the two ellipses that measure the gradient share
+    pixels. The ``max_gradient_rel_err`` criterion of
     ``Ellipse.fit_image`` uses the new gradient error, so the outward
-    growth can stop at a slightly smaller semimajor axis length.
-    [#XXXX]
+    growth of noisy images can stop at a semimajor axis length that is
+    up to about 20% smaller. [#XXXX]
 
   - Fixed the errors of the third and fourth harmonic amplitudes of
     an isophote, which were too small because their residual variance

@@ -424,7 +424,10 @@ the complete list of fixes.
 The isophote errors of the ``'bilinear'`` and ``'nearest_neighbor'``
 integration modes now take into account that the data points along
 an ellipse share image pixels. The errors of the default
-``'bilinear'`` mode were about 20% too small.
+``'bilinear'`` mode were about 20% too small, and the geometry errors
+of small ellipses were too small by more. Because the gradient errors
+are larger, the fits of noisy images can stop at smaller semimajor
+axis lengths.
 
 The default geometry of `~photutils.isophote.Ellipse`, used when
 no ``geometry`` is input, now has an orientation of 0 degrees (the

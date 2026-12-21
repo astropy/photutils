@@ -729,9 +729,11 @@ class EllipseSample:
             center is not finite.
         """
         # The sample values themselves are kept cached to prevent
-        # multiple calls to the integrator code.
-        if self._values is not None:
-            return self._values
+        # multiple calls to the integrator code. The cache is read once
+        # because building an isophote releases the values of its
+        # gradient sample.
+        if (values := self._values) is not None:
+            return values
 
         # An ellipse with an ellipticity of 1 or larger or a nonfinite
         # center has no elliptical path. The geometry is checked here
