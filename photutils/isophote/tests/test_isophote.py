@@ -531,6 +531,23 @@ class TestIsophoteErrors:
             assert np.isfinite(getattr(first, name))
             assert_equal(getattr(second, name), getattr(first, name))
 
+    def test_not_updated_sample_errors(self):
+        """
+        Test the errors of an isophote whose sample was extracted but
+        not updated.
+
+        The sample has no gradient, so the gradient error and the
+        geometry errors are NaN, while the intensity error is measured.
+        """
+        sample = EllipseSample(make_test_image(seed=0), 40.0)
+        sample.extract()
+        isophote = Isophote(sample, 0, valid=True, stop_code=0)
+        assert isophote.gradient is None
+        assert np.isfinite(isophote.intensity_err)
+        for name in ('gradient_err', 'gradient_rel_err', 'x_center_err',
+                     'y_center_err', 'ellipticity_err', 'orientation_err'):
+            assert np.isnan(getattr(isophote, name))
+
     def test_shared_pixel_errors_monte_carlo(self):
         """
         Test the errors of bilinear samples against the scatter of the
@@ -685,7 +702,7 @@ class TestIsophoteErrors:
             raise np.linalg.LinAlgError(msg)
 
         monkeypatch.setattr('photutils.isophote.isophote.'
-                            '_fit_first_and_second_harmonics', fail)
+                            '_first_and_second_harmonic_design', fail)
         sample = EllipseSample(make_test_image(seed=0), 40.0)
         sample._update(fixed_parameters=DEFAULT_FIX)
         isophote = Isophote(sample, 1, valid=True, stop_code=0)
