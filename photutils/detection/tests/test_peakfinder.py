@@ -426,6 +426,32 @@ class TestFindPeaks:
             tbl = find_peaks(data, 0.0)
         assert tbl is None
 
+    @pytest.mark.parametrize('min_separation', [None, 2])
+    def test_constant_unmasked_data(self, min_separation):
+        """
+        Test that data that are constant except at masked or nonfinite
+        pixels are treated as constant.
+        """
+        data = np.ones((5, 5))
+        data[2, 2] = 10.0
+        mask = data > 1
+        match = 'Input data is constant'
+        with pytest.warns(NoDetectionsWarning, match=match):
+            tbl = find_peaks(data, 0.0, mask=mask,
+                             min_separation=min_separation)
+        assert tbl is None
+
+        with pytest.warns(NoDetectionsWarning, match=match):
+            tbl = find_peaks(np.ma.MaskedArray(data, mask=mask), 0.0,
+                             min_separation=min_separation)
+        assert tbl is None
+
+        data[2, 2] = np.nan
+        with (pytest.warns(AstropyUserWarning, match=NONFINITE_MATCH),
+              pytest.warns(NoDetectionsWarning, match=match)):
+            tbl = find_peaks(data, 0.0, min_separation=min_separation)
+        assert tbl is None
+
     def test_no_peaks(self, data):
         """
         Tests for when no peaks are found.

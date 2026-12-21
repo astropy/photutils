@@ -599,6 +599,11 @@ Bug Fixes
     a peak. An ``AstropyUserWarning`` is now emitted if any nonfinite
     ``data`` value is not already masked. [#2622]
 
+  - Fixed ``find_peaks`` returning every pixel as a peak when the
+    ``data`` are constant except at masked or nonfinite pixels. Such
+    ``data`` are now treated as constant, so a NoDetectionsWarning`` is
+    ``emitted and `None` is returned. [#2640]
+
 - ``photutils.isophote``
 
   - The isophote fits now follow the STSDAS ``ellipse`` task more
