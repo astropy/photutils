@@ -637,7 +637,7 @@ Bug Fixes
     pixels. The ``max_gradient_rel_err`` criterion of
     ``Ellipse.fit_image`` uses the new gradient error, so the outward
     growth of noisy images can stop at a semimajor axis length that is
-    up to about 20% smaller. [#XXXX]
+    up to about 20% smaller. [#2641]
 
   - Fixed the errors of the third and fourth harmonic amplitudes of
     an isophote, which were too small because their residual variance
@@ -645,7 +645,7 @@ Bug Fixes
     increase is about 2% for the ``'bilinear'`` mode at 200 data
     points, about 5% for the ``'mean'`` and ``'median'`` modes, which
     have one data point per sector, and up to 10% for small ellipses.
-    [#XXXX]
+    [#2641]
 
   - Fixed the sampling of the isophotes. The ``'bilinear'`` mode
     extrapolated the values before the first pixel center, and the
