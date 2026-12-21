@@ -91,6 +91,22 @@ def test_make_psf_model_image_flux_mapping():
     assert np.max(params[flux_name]) <= flux[1]
 
 
+def test_make_psf_model_image_border_size():
+    """
+    Test that an input border size is used instead of the default one.
+    """
+    shape = (100, 120)
+    border_size = (30, 40)
+    model = CircularGaussianPRF(fwhm=2.7)
+    _, params = make_psf_model_image(shape, model, 50, min_separation=0,
+                                     border_size=border_size)
+    assert len(params) == 50
+    for name, size, border in zip(('y_0', 'x_0'), shape, border_size,
+                                  strict=True):
+        assert np.min(params[name]) >= border
+        assert np.max(params[name]) <= size - border
+
+
 def test_make_psf_model_image_inputs():
     shape = (50, 50)
     match = 'psf_model must be an Astropy Model subclass'
