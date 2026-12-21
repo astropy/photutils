@@ -623,6 +623,30 @@ Bug Fixes
     too many flagged data points has a stop code of 1. [#2549, #2553,
     #2577]
 
+  - Fixed the isophote errors of the ``'bilinear'`` and
+    ``'nearest_neighbor'`` integration modes, which were too small
+    because data points that share image pixels were treated as
+    independent. The ``intensity_err``, ``gradient_err``,
+    ``gradient_rel_err``, geometry errors, and harmonic amplitude
+    errors now take the shared pixels into account, assuming that the
+    image pixels have independent noise of equal variance. This
+    increases the errors of the default ``'bilinear'`` mode by about
+    20%, and the geometry errors of ellipses smaller than a few pixels
+    by up to several times. The gradient errors of small ellipses
+    decrease, because the two ellipses that measure the gradient share
+    pixels. The ``max_gradient_rel_err`` criterion of
+    ``Ellipse.fit_image`` uses the new gradient error, so the outward
+    growth of noisy images can stop at a semimajor axis length that is
+    up to about 20% smaller. [#2641]
+
+  - Fixed the errors of the third and fourth harmonic amplitudes of
+    an isophote, which were too small because their residual variance
+    did not count the coefficients of the lower harmonic fits. The
+    increase is about 2% for the ``'bilinear'`` mode at 200 data
+    points, about 5% for the ``'mean'`` and ``'median'`` modes, which
+    have one data point per sector, and up to 10% for small ellipses.
+    [#2641]
+
   - Fixed the sampling of the isophotes. The ``'bilinear'`` mode
     extrapolated the values before the first pixel center, and the
     ``'nearest_neighbor'`` mode sampled the wrong pixel for half of
