@@ -94,7 +94,9 @@ def apply_poisson_noise(data, *, rng=None):
 
     rng = np.random.default_rng(rng)
 
-    counts = np.asarray(rng.poisson(data))
+    # A scalar draw is a Python int, whose default dtype is int32 on
+    # 32-bit platforms
+    counts = np.asarray(rng.poisson(data), dtype=np.int64)
     if data.dtype.kind == 'f':
         # The counts can be larger than the float16 maximum
         counts = counts.astype(np.result_type(data.dtype, np.float32))
